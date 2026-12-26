@@ -179,9 +179,14 @@ func printChange(to io.Writer, run string, c *tadav1.GetChangeResponse) {
 	section("Cost")
 	line("  %.4f EUR for the calls of the model", float64(c.CostMicroeuro)/1e6)
 
-	section("What an approval does")
+	alone := c.WithoutApproval != nil && len(c.WithoutApproval.NeedsPerson) == 0 && c.Decision == nil
+	if alone {
+		section("This change needs no approval in tada, as its run was started that way")
+	} else {
+		section("What an approval does")
+	}
 	line("  tada opens a pull request on %s for exactly this tree. Whoever can read that repository sees it.", revealed(c.Product))
-	line("  It merges nothing: a person does that on GitHub. If the product moves before that, the approval is worth nothing.")
+	line("  It merges nothing: a person does that on GitHub. If the product moves before that, tada brings the pull request up to date.")
 	line("  Title: %s", revealed(c.PullRequestTitle))
 	line("%s", indent(revealed(c.PullRequestBody)))
 
@@ -204,8 +209,30 @@ func printChange(to io.Writer, run string, c *tadav1.GetChangeResponse) {
 		}
 		return
 	}
-	line("\nTo decide:")
-	if len(c.Problems) == 0 {
+	if w := c.WithoutApproval; w != nil && !alone && len(w.NeedsPerson) > 0 {
+		line("\nThe run was started for a pull request without an approval, but this change needs one:")
+		for _, why := range w.NeedsPerson {
+			line("  %s", revealed(why))
+		}
+	}
+	if alone {
+		if p := c.Promotion; p != nil {
+			line("\npull request %s: %s, without an approval in tada", number(p.PullRequestNumber), p.Status)
+			if p.Status == "merged" || p.Status == "closed" {
+				return
+			}
+		} else if len(c.Problems) == 0 {
+			line("\nno pull request yet; tada opens it by itself, within a minute or two or after a pause")
+		}
+		if len(c.Problems) == 0 {
+			line("\nDecide about it on GitHub. To end it here:")
+		} else {
+			line("\nTo decide:")
+		}
+	} else {
+		line("\nTo decide:")
+	}
+	if len(c.Problems) == 0 && !alone {
 		var confirm, reason, means string
 		if unseen > 0 {
 			confirm += fmt.Sprintf(" --unseen %d", unseen)

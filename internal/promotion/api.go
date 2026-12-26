@@ -126,6 +126,9 @@ func (a API) GetChange(ctx context.Context, req *connect.Request[tadav1.GetChang
 			DecidedAt: timestamppb.New(approval.DecidedAt.Time), Exception: approval.IsException, InSpiteOf: approval.InSpiteOf,
 		}
 	}
+	if c.WithoutApproval {
+		answer.WithoutApproval = &tadav1.WithoutApproval{NeedsPerson: c.NeedsPerson}
+	}
 	promotion, err := q.GetPromotion(ctx, pgUUID(run))
 	if err == nil {
 		answer.Promotion = &tadav1.Promotion{Status: promotion.Status, PullRequestNumber: promotion.PullRequestNumber.Int32}
@@ -255,6 +258,9 @@ func (a API) decide(ctx context.Context, id, tree, reason string, approved bool,
 		decided := c.Approval != nil
 		if decided && (approved || c.Approval.Decision != "approved") {
 			return refuse(connect.CodeFailedPrecondition, "somebody has decided about this change already")
+		}
+		if approved && c.byPermission() {
+			return refuse(connect.CodeFailedPrecondition, "this change goes to GitHub without an approval; decide about it there, or reject it here")
 		}
 		if approved && len(c.Problems) > 0 {
 			return refuse(connect.CodeFailedPrecondition, strings.Join(c.Problems, " "))

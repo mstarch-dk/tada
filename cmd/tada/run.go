@@ -35,6 +35,8 @@ type runFlags struct {
 	request  string // only of a rework
 	waits    string // only of a run that changes code, as is work
 	work     string
+	// withoutApproval lets the change go to GitHub without a person before that.
+	withoutApproval bool
 }
 
 // newRunFlags returns a pointer, because the flags write into the struct itself.
@@ -61,6 +63,7 @@ func newRunFlags(name string, item bool) *runFlags {
 		f.set.StringVar(&f.settings.RecordedRunId, "recorded-run", "", "the run whose recording answers, for the mode replay")
 		if name == "run" || name == "start" {
 			f.set.StringVar(&f.waits, "wait", "never", "where the run waits for you, for as long as you need: plan, once the agent has a plan and before the work; questions, also at each question of the agent; never, so that a question ends the run")
+			f.set.BoolVar(&f.withoutApproval, "without-approval", false, "let tada open the pull request without your approval, if the change meets everything that its gates ask; the merge on GitHub is then the first decision of a person. Only for a repository that tada unattended shows as allowed. If something is missing later, the change waits for you")
 		}
 		f.detach = f.set.Bool("detach", false, "do not wait for the end")
 	}
@@ -299,7 +302,7 @@ func warnHidden(hidden *tadav1.HiddenText, what string) {
 }
 
 func begin(ctx context.Context, client tadav1connect.RunServiceClient, control tadav1connect.ControlServiceClient, item string, f *runFlags) error {
-	started, err := client.StartRun(ctx, connect.NewRequest(&tadav1.StartRunRequest{WorkItemId: item, Settings: f.settings, Request: f.request, Waits: f.waits, WorkType: f.work}))
+	started, err := client.StartRun(ctx, connect.NewRequest(&tadav1.StartRunRequest{WorkItemId: item, Settings: f.settings, Request: f.request, Waits: f.waits, WorkType: f.work, WithoutApproval: f.withoutApproval}))
 	if err != nil {
 		return fmt.Errorf("work item %s is stored, but the run did not start: %s", item, message(err))
 	}

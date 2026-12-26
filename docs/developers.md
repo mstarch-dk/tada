@@ -47,8 +47,7 @@ The [overview of internal/](../internal/README.md) has every package. These have
 1. [Fixtures](../dev/fixtures/README.md) and [fakes](../dev/fakes/README.md): repositories and models with known behaviour
 2. [Stack of the bug-fix tests](../dev/bugfix/README.md), with the kill test
 3. [Login with GitHub](../dev/auth/README.md), tried by hand
-4. [Independent changes side by side](../dev/sidebyside/README.md): a prototype
-5. [Evaluations](../evals/README.md), and [how they work](../internal/evals/README.md)
+4. [Evaluations](../evals/README.md), and [how they work](../internal/evals/README.md)
 
 ## Dependencies
 

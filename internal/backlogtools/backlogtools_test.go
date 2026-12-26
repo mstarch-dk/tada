@@ -339,7 +339,7 @@ func TestProtocol(t *testing.T) {
 	require.NoError(t, json.Unmarshal([]byte(body), &a))
 	require.Len(t, a.Result.Tools, 11)
 	for _, tool := range a.Result.Tools {
-		require.Equal(t, definition.Tool{PrivateData: true, UntrustedContent: tool.Name == "search" || tool.Name == "read" || strings.HasPrefix(tool.Name, "plan_")}, definition.Known.Tools["backlog/"+tool.Name], tool.Name)
+		require.Equal(t, definition.Tool{PrivateData: true, Marked: true, UntrustedContent: tool.Name == "search" || tool.Name == "read" || strings.HasPrefix(tool.Name, "plan_")}, definition.Known.Tools["backlog/"+tool.Name], tool.Name)
 	}
 	for body, want := range map[string]int{
 		`{"jsonrpc":"2.0","method":"notifications/initialized"}`: http.StatusAccepted, `{"id":1,"method":"initialize"}`: http.StatusOK,

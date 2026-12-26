@@ -63,7 +63,7 @@ var commands = append([]command{
 	{"stop all", "<reason>", "end every run, and pause everything", 1, stopAll},
 	{"resume repository", "<owner/name> <reason>", "let runs of a repository begin again", 2, resumeRepository},
 	{"resume all", "<reason>", "end the pause of everything", 1, resumeAll},
-	{"unattended allow", "[flags] <owner/name> <reason>", "let a repository work without an approval in tada, while GitHub meets the conditions; needs the role admin. Not in use yet: every change still needs an approval. tada unattended allow -h shows what you confirm", ownHelp, allowUnattended},
+	{"unattended allow", "[flags] <owner/name> <reason>", "let a repository work without an approval in tada, while GitHub meets the conditions; needs the role admin. Whoever starts a run then chooses with --without-approval. tada unattended allow -h shows what you confirm", ownHelp, allowUnattended},
 	{"unattended end", "<owner/name> <reason>", "let every change of a repository need an approval again", 2, endUnattended},
 	{"unattended", "", "show which repositories may work without an approval, and what is missing", 0, unattended},
 	{"repositories add", "[--forgejo <owner/name>] <owner/name on GitHub>", "make a repository known to tada. Its data level is none, so no model gets its code; needs the role admin. --forgejo names its copy in Forgejo if that has another name", ownHelp, addRepository},

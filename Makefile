@@ -12,7 +12,7 @@ MIGRATE_DATABASE_URL ?= postgres://tada_migrator:tada-migrator@localhost:5432/ta
 
 include tools.mk
 
-.PHONY: bugfix-test kill-test dev-snapshot help check check-plan check-times e2e-full doctor dev-up dev-obs-up dev-obs-smoke dev-down dev-reset dev-seed dev-seed-check dev-protected-paths dev-logs dev-sample dev-app-up dev-auth-up github-login-test app-up-locked dev-e2e dev-e2e-locked kind-up kind-down kind-test kind-policies kind-sandbox-test kind-gvisor-test kind-snapshots kind-deps kind-deps-check kind-app kind-e2e kind-e2e-locked kind-dev kind-dev-down tools web-build web-test web-dev generate generate-check lint lint-proto helm-lint sbom scan scan-test updates supply-chain supply-chain-due secrets build test diagrams-check docs-site limits limits-check fixtures-check baseline-test mirror-test sandbox-test environment environment-test gates-test migrations-test gateway-test mcp-test auth-test runcontrol-test failures-test scoreboard-test backlog-test audit-test recorded-data-test overview-test artifacts-test release-check agentrun-test side-by-side-test promotion-test definitions-test protection-test protection-check github-contract-test github-product-test credentials-test pilot-test pilot-tool backlog-map codeowners vet fmt tidy adr clean \
+.PHONY: bugfix-test kill-test dev-snapshot help check check-plan check-times e2e-full doctor dev-up dev-obs-up dev-obs-smoke dev-down dev-reset dev-seed dev-seed-check dev-protected-paths dev-logs dev-sample dev-app-up dev-auth-up github-login-test app-up-locked dev-e2e dev-e2e-locked kind-up kind-down kind-test kind-policies kind-sandbox-test kind-gvisor-test kind-snapshots kind-deps kind-deps-check kind-app kind-e2e kind-e2e-locked kind-dev kind-dev-down tools web-build web-test web-dev generate generate-check lint lint-proto helm-lint sbom scan scan-test updates supply-chain supply-chain-due secrets build test diagrams-check docs-site limits limits-check fixtures-check baseline-test mirror-test sandbox-test environment environment-test gates-test migrations-test gateway-test mcp-test auth-test runcontrol-test failures-test scoreboard-test backlog-test audit-test recorded-data-test overview-test artifacts-test release-check agentrun-test promotion-test definitions-test protection-test protection-check github-contract-test github-product-test credentials-test pilot-test pilot-tool backlog-map codeowners vet fmt tidy adr clean \
 	migrate-up migrate-down migrate-status migrate-new
 
 help: ## List the documented targets
@@ -277,9 +277,6 @@ gates-test: $(GOOSE) ## Test the gates on the fixtures, also with changes that t
 migrations-test: $(GOOSE) ## Test the migrations, up and down, on a throwaway Postgres
 	GOOSE="$(GOOSE)" dev/schema/with-postgres.sh $(GO) test -tags migrations -count=1 -v ./dev/schema
 
-side-by-side-test: ## Prototype TASK-30.1: five changes at the same time and five merges in a row, on throwaway Forgejos; RUN=TestForgejo/staging for one test
-	dev/staging/with-forgejos.sh $(GO) test -tags sidebyside -count=1 -v -timeout 20m -run "$(RUN)" ./dev/sidebyside
-
 credentials-test: $(GOOSE) ## Test that the credentials of a run end with it, on a throwaway Forgejo
 	dev/staging/with-forgejos.sh sh -c '$(MAKE) --no-print-directory migrate-up && $(GO) test -tags credentials -count=1 -v ./internal/runcreds'
 
@@ -332,7 +329,7 @@ scoreboard-test: $(GOOSE) ## Test which work counts for which model, and the com
 	dev/schema/with-postgres.sh sh -c '$(MAKE) --no-print-directory migrate-up && $(GO) test -tags postgres -count=1 -race $(if $(RUN),-run "$(RUN)") ./internal/scoreboard && $(GO) test -tags postgres -count=1 -race -run "$(or $(RUN),^TestScoreboard)" ./cmd/tada'
 
 backlog-test: $(GOOSE) ## Test the rules, the API and the commands of the shared backlog, with callers at the same time, the import from Backlog.md, and the start of released items, on a throwaway Postgres
-	dev/schema/with-postgres.sh sh -c '$(MAKE) --no-print-directory migrate-up && $(GO) test -tags postgres -count=1 -race $(if $(RUN),-run "$(RUN)") ./internal/backlog ./internal/backlogimport ./cmd/tada && $(GO) test -tags postgres -count=1 -race -run "$(or $(RUN),^TestModels|^TestReleased|^TestWaiting|^TestPlannerRun|^TestReworkRun)" ./internal/bugfix'
+	dev/schema/with-postgres.sh sh -c '$(MAKE) --no-print-directory migrate-up && $(GO) test -tags postgres -count=1 -race $(if $(RUN),-run "$(RUN)") ./internal/backlog ./internal/backlogimport ./cmd/tada && $(GO) test -tags postgres -count=1 -race -run "$(or $(RUN),^TestModels|^TestReleased|^TestWaiting|^TestPlannerRun|^TestReworkRun|^TestStartWithout)" ./internal/bugfix'
 
 audit-test: $(GOOSE) ## Test the copy of the audit log and that nobody can change it, on a throwaway Postgres and MinIO
 	dev/environment/with-minio.sh dev/schema/with-postgres.sh sh -c '$(MAKE) --no-print-directory migrate-up && $(GO) test -tags auditlog -count=1 -race ./internal/auditlog'

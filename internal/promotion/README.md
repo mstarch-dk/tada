@@ -1,6 +1,6 @@
 # internal/promotion
 
-The promotion of tada (Think, Architect, Develop, Assure): it brings the change of a run to a pull request on the product, after a person approved exactly its tree (threat T20). A person decides on the page of the run in [web/](../../web/README.md) or on the command line; both use the same API. The pictures are in [promotion.md](../../docs/architecture/promotion.md).
+The promotion of tada (Think, Architect, Develop, Assure): it brings the change of a run to a pull request on the product, after a person approved exactly its tree, or without that where the owner allows it (threat T20). A person decides on the page of the run in [web/](../../web/README.md) or on the command line; both use the same API. The pictures are in [promotion.md](../../docs/architecture/promotion.md).
 
 ```bash
 go run ./cmd/tada review <run>                  # effect, difference, gates, cost, what was not checked
@@ -30,6 +30,8 @@ go run ./cmd/tada outcomes [owner/name]          # the revert rate within 30 day
 ## What to know
 
 - **One check, used twice.** `Load` runs before the approval and again before the promotion: every gate passed for this tree, a real model did the work, and what the person sees is stored. **No setting makes it weaker.** A run with the modes `fake` or `replay` is always refused; the tests of the success write the rows of a real run into a throwaway database.
+- **A promotion has one of two grounds,** and names it: an approval, or the permission of the owner. `Change.byPermission` decides which one a waiting change can take. A change that a person has decided about never goes by the permission. `NeedsPerson` has what is missing, and `Went` says that its pull request is open already, so nothing is asked any more.
+- **Without an approval, the ground is asked again right before the pull request opens.** If it is gone, `takeBack` removes the branch and the promotion, and the change waits for a person. An open pull request stays.
 - **An approval can accept a gate that failed** ([ADR-0046](../../docs/adr/0046-a-person-can-approve-a-change-in-spite-of-four-gates.md)), if its row says `for_person`. `Load` puts it in `Open` and not in `Problems`. The approval has to name exactly these gates, with a reason, and `obstacles` compares them again at the promotion. The pull request has the names and the reason, which `harmless` makes plain text, and never the text of a gate.
 - **The tree is compared at the last moment:** that of the run's branch on Forgejo before the push, and that of the branch on GitHub before the pull request opens. The commit is always the same: the approved tree on `runs.base_commit`, where the run began.
 - **Each change stands alone** ([picture](../../docs/architecture/promotion.md#each-change-stands-alone)). A problem with one does not stop the others. `fits` tries the change on the `main` of now, and withdraws it if both changed the same place. An open pull request is left open when `main` moves.
@@ -38,7 +40,8 @@ go run ./cmd/tada outcomes [owner/name]          # the revert rate within 30 day
 - **The commit says `Update of tada run <id> for <item>: merge main`.** Its tree is git's own merge of its two parents, so it has nothing of its own.
 - **At most ten pull requests of a repository are open.** [internal/runcontrol](../runcontrol/runcontrol.go) counts them, together with the runs and changes that can still become one, before it lets a run begin. The keeper looks again before it opens one.
 - **There is no workflow.** The state is in Postgres and on the two hosts, and every step can be repeated. A service that stops goes on with the next round. A lock in Postgres lets one process work on a repository, and a unique index allows one active promotion for each run.
-- **Nothing of a change reaches the product before the approval,** not even a branch.
+- **Nothing of a change reaches the product before its ground,** not even a branch.
+- **Nothing here can merge, approve or switch on auto-merge.** `TestNothingMerges` reads all code of tada, and `TestMain` of `make promotion-test` fails if a call changed anything at the product but tada's own branches and pull requests.
 - **An approver can take an approval back** until the change is merged, with `tada reject`. tada then closes its pull request.
 - **A pause of the repository or of everything holds promotions back:** no new one begins, and one that is under way opens no pull request until somebody [resumes it](../../docs/runbooks/stop-runs.md). A person can still approve or reject. The copy of `main` stays in step, open pull requests are followed, and withdrawn ones are closed.
 - **What the page does not show, the approver confirms** ([ADR-0042](../../docs/adr/0042-a-person-can-approve-any-file-and-confirms-what-the-page-did-not-show.md)): a new or changed file that is not text, and the longest differences when all together have more than 1 MB. The number of these files is part of the approval, and the server refuses another one. `tada file` saves their content, or the difference if only that is too long.
@@ -54,7 +57,7 @@ go run ./cmd/tada outcomes [owner/name]          # the revert rate within 30 day
 - **The closing note of the agent is approved with the change.** The person sees the text in the evidence, and later agents read it only while the approval holds and the text is the same ([rules](../backlog/README.md#what-agents-may-write)).
 - **The agent's explanation is shown to the person, with the note that nobody has checked it.** It is not in the pull request, where its text could mention people or close issues.
 
-- **A look at the conditions stops nothing.** If it fails, the last one gets too old, and [the permission](../../docs/admin/unattended.md) does not count any more. Nothing uses the permission yet.
+- **A look at the conditions stops nothing.** If it fails, the last one gets too old, and [the permission](../../docs/admin/unattended.md) does not count any more.
 
 ## What a change had to show
 
@@ -79,7 +82,7 @@ The evidence has each acceptance criterion of the item with its tests and their 
 | `manual` | The approver confirms it. The number of these criteria is part of the approval, and the server refuses another one |
 | `auto`, `plan` | Nobody has to confirm it. It is only listed |
 
-- **`Change.mode` is the one place that gives the mode.** It is always `manual`, until 30.4 [Modes] gives each run its own. An unknown mode counts as `manual`.
+- **`Change.mode` is the one place that gives the mode.** It is `manual`, or `auto` or `plan` for a change that goes without an approval, until 30.4 [Modes] gives each run its own. An unknown mode counts as `manual`.
 - **The pull request lists the numbers** of the criteria with and without a test, and who accepted that. It has no text of a criterion, because the backlog may not be for everybody who can read the product. A line of its own has the numbers of those that the reviewer doubts.
 - **A change from before this gate** has no criteria in its evidence. The page says so, and nothing needs a confirmation.
 
@@ -101,6 +104,7 @@ make promotion-test                     # some minutes: two real Forgejos, Postg
 make promotion-test RUN=TestStops       # one test
 make promotion-test RUN=TestSideBySide  # several pull requests, merged one after the other
 make promotion-test RUN=TestRow         # the prepared row; the answers of the gates are made up
+make promotion-test RUN='TestWithoutApproval|TestNeedsPerson|TestPermissionEnds|TestGroundOfAPromotion'  # without an approval
 make promotion-test RUN=TestItems       # pull requests of people that complete items
 make promotion-test RUN=TestOutcomes    # merges in three ways, reverts and blames
 make github-contract-test               # by hand: a test repository at GitHub, with the app

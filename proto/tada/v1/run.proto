@@ -63,6 +63,10 @@ message StartRunRequest {
   // work needs one, unless the item has one from its release. Empty for every
   // other pipeline.
   string work_type = 5;
+  // The change becomes a pull request without an approval in tada. Refused unless
+  // the owner allows it for the repository and its conditions hold (ADR-0040).
+  // Default: a person approves it.
+  bool without_approval = 6;
 }
 
 message RunSettings {
@@ -121,6 +125,9 @@ message GetRunResponse {
   bool transcript_deleted = 12;
   // Only while the run waits for a person.
   RunWait wait = 13;
+  // The person who started the run let its change go without an approval. Whether
+  // it does, and what speaks against it, is in ChangeService.
+  bool without_approval = 17;
 }
 
 // RunWait is what a run waits for.

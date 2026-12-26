@@ -213,9 +213,13 @@ type StartRunRequest struct {
 	// small_feature, test_addition or refactoring. The gates go by it. The pipeline
 	// work needs one, unless the item has one from its release. Empty for every
 	// other pipeline.
-	WorkType      string `protobuf:"bytes,5,opt,name=work_type,json=workType,proto3" json:"work_type,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	WorkType string `protobuf:"bytes,5,opt,name=work_type,json=workType,proto3" json:"work_type,omitempty"`
+	// The change becomes a pull request without an approval in tada. Refused unless
+	// the owner allows it for the repository and its conditions hold (ADR-0040).
+	// Default: a person approves it.
+	WithoutApproval bool `protobuf:"varint,6,opt,name=without_approval,json=withoutApproval,proto3" json:"without_approval,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *StartRunRequest) Reset() {
@@ -281,6 +285,13 @@ func (x *StartRunRequest) GetWorkType() string {
 		return x.WorkType
 	}
 	return ""
+}
+
+func (x *StartRunRequest) GetWithoutApproval() bool {
+	if x != nil {
+		return x.WithoutApproval
+	}
+	return false
 }
 
 type RunSettings struct {
@@ -529,9 +540,12 @@ type GetRunResponse struct {
 	// The agents and the gates of the run are in its steps.
 	TranscriptDeleted bool `protobuf:"varint,12,opt,name=transcript_deleted,json=transcriptDeleted,proto3" json:"transcript_deleted,omitempty"`
 	// Only while the run waits for a person.
-	Wait          *RunWait `protobuf:"bytes,13,opt,name=wait,proto3" json:"wait,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Wait *RunWait `protobuf:"bytes,13,opt,name=wait,proto3" json:"wait,omitempty"`
+	// The person who started the run let its change go without an approval. Whether
+	// it does, and what speaks against it, is in ChangeService.
+	WithoutApproval bool `protobuf:"varint,17,opt,name=without_approval,json=withoutApproval,proto3" json:"without_approval,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *GetRunResponse) Reset() {
@@ -653,6 +667,13 @@ func (x *GetRunResponse) GetWait() *RunWait {
 		return x.Wait
 	}
 	return nil
+}
+
+func (x *GetRunResponse) GetWithoutApproval() bool {
+	if x != nil {
+		return x.WithoutApproval
+	}
+	return false
 }
 
 // RunWait is what a run waits for.
@@ -1712,14 +1733,15 @@ const file_tada_v1_run_proto_rawDesc = "" +
 	"characters\x18\x01 \x01(\x05R\n" +
 	"characters\x12\x1f\n" +
 	"\vcode_points\x18\x02 \x03(\tR\n" +
-	"codePoints\"\xb2\x01\n" +
+	"codePoints\"\xdd\x01\n" +
 	"\x0fStartRunRequest\x12 \n" +
 	"\fwork_item_id\x18\x01 \x01(\tR\n" +
 	"workItemId\x120\n" +
 	"\bsettings\x18\x02 \x01(\v2\x14.tada.v1.RunSettingsR\bsettings\x12\x18\n" +
 	"\arequest\x18\x03 \x01(\tR\arequest\x12\x14\n" +
 	"\x05waits\x18\x04 \x01(\tR\x05waits\x12\x1b\n" +
-	"\twork_type\x18\x05 \x01(\tR\bworkType\"\xc7\x04\n" +
+	"\twork_type\x18\x05 \x01(\tR\bworkType\x12)\n" +
+	"\x10without_approval\x18\x06 \x01(\bR\x0fwithoutApproval\"\xc7\x04\n" +
 	"\vRunSettings\x12\x1a\n" +
 	"\bexecutor\x18\x01 \x01(\tR\bexecutor\x12\x14\n" +
 	"\x05model\x18\x02 \x01(\tR\x05model\x12!\n" +
@@ -1749,7 +1771,7 @@ const file_tada_v1_run_proto_rawDesc = "" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"&\n" +
 	"\rGetRunRequest\x12\x15\n" +
-	"\x06run_id\x18\x01 \x01(\tR\x05runId\"\xca\x03\n" +
+	"\x06run_id\x18\x01 \x01(\tR\x05runId\"\xf5\x03\n" +
 	"\x0eGetRunResponse\x12 \n" +
 	"\fwork_item_id\x18\x01 \x01(\tR\n" +
 	"workItemId\x12&\n" +
@@ -1768,7 +1790,8 @@ const file_tada_v1_run_proto_rawDesc = "" +
 	" \x01(\tR\vstagingTree\x12%\n" +
 	"\x0ecost_microeuro\x18\v \x01(\x03R\rcostMicroeuro\x12-\n" +
 	"\x12transcript_deleted\x18\f \x01(\bR\x11transcriptDeleted\x12$\n" +
-	"\x04wait\x18\r \x01(\v2\x10.tada.v1.RunWaitR\x04wait\"\xe2\x01\n" +
+	"\x04wait\x18\r \x01(\v2\x10.tada.v1.RunWaitR\x04wait\x12)\n" +
+	"\x10without_approval\x18\x11 \x01(\bR\x0fwithoutApproval\"\xe2\x01\n" +
 	"\aRunWait\x12\x12\n" +
 	"\x04kind\x18\x01 \x01(\tR\x04kind\x120\n" +
 	"\x05since\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\x05since\x12\x12\n" +

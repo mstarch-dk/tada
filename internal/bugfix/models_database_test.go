@@ -253,3 +253,55 @@ func TestReleasedOnlyPublic(t *testing.T) {
 	w.exec("DELETE FROM unattended_permissions")
 	require.NoError(t, begin())
 }
+
+// TestStartWithoutApproval: criterion 1 of TASK-30.2. A person can choose it only
+// while the repository may work that way, and only for a run that can become a pull
+// request.
+func TestStartWithoutApproval(t *testing.T) {
+	w := newReleased(t)
+	item := w.item("marked", backlog.Change{})
+	w.release(w.operator, item)
+	w.exec("UPDATE work_items SET public = true WHERE id = $1", item)
+	set := withReviewer(t, definition.Model{Primary: claude})
+	begin := func(change func(*tadav1.StartRunRequest)) (string, error) {
+		m := &tadav1.StartRunRequest{WorkItemId: item.String(), WithoutApproval: true, WorkType: "bug_fix", Settings: &tadav1.RunSettings{Executor: "openhands", GatewayMode: "live", Model: "mistral-5-flash"}}
+		if change != nil {
+			change(m)
+		}
+		answer, err := API{Pool: w.Pool, Definitions: set}.StartRun(auth.WithCaller(t.Context(), w.operator), connect.NewRequest(m))
+		if err != nil {
+			return "", err
+		}
+		return answer.Msg.RunId, nil
+	}
+	refused := func(why string, change func(*tadav1.StartRunRequest)) {
+		t.Helper()
+		_, err := begin(change)
+		require.ErrorContains(t, err, why)
+	}
+	refused("only a test", func(m *tadav1.StartRunRequest) {
+		m.Settings = &tadav1.RunSettings{Executor: "fake:fix", GatewayMode: "fake", FakeScript: "s", Model: "mistral-5-flash"}
+	})
+	refused("has no change", func(m *tadav1.StartRunRequest) { m.Settings.Pipeline = "planner" })
+	refused("the owner has not allowed it", nil)
+	w.exec(`INSERT INTO unattended_permissions (repository_id, allowed_by, reason, private) SELECT repository_id, $2, 'r', false FROM work_items WHERE id = $1`, item, w.admin.ID)
+	refused("has not looked", nil)
+	w.exec("INSERT INTO product_looks (repository_id, looked_at, private, obstacles) SELECT repository_id, now(), false, '{\"no rules\"}' FROM work_items WHERE id = $1", item)
+	refused("no rules", nil)
+	w.exec("UPDATE product_looks SET obstacles = '{}'")
+
+	definition.Known.Tools["mail/read"] = definition.Tool{PrivateData: true}
+	defer delete(definition.Known.Tools, "mail/read")
+	reader := set.Agents["implementer"]
+	with := reader
+	with.Tools = []string{"backlog/read", "mail/read"}
+	set.Agents["implementer"] = with
+	refused("private data of elsewhere, which a pull request could show: mail/read", nil)
+	set.Agents["implementer"] = reader
+
+	run, err := begin(nil)
+	require.NoError(t, err)
+	var chosen, recorded string
+	require.NoError(t, w.Pool.QueryRow(t.Context(), "SELECT r.without_approval::text, e.data->>'without_approval' FROM runs r JOIN events e ON e.run_id = r.id AND e.type = 'run.started' WHERE r.id = $1", run).Scan(&chosen, &recorded))
+	require.Equal(t, "true true", chosen+" "+recorded)
+}

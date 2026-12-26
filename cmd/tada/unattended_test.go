@@ -26,3 +26,21 @@ func TestPrintUnattended(t *testing.T) {
 	require.Contains(t, shown(allowed), "MANUAL   acme/a needs an approval for now")
 	require.Contains(t, shown(allowed), "missing: a rule is gone")
 }
+
+func TestPrintChangeWithoutApproval(t *testing.T) {
+	shown := func(c *tadav1.GetChangeResponse) string {
+		c.Tree = "abc"
+		var out bytes.Buffer
+		printChange(&out, "run-1", c)
+		return out.String()
+	}
+	alone := &tadav1.GetChangeResponse{WithoutApproval: &tadav1.WithoutApproval{}}
+	require.Contains(t, shown(alone), "tada opens it by itself")
+	require.NotContains(t, shown(alone), "tada approve")
+	alone.Promotion = &tadav1.Promotion{Status: "open", PullRequestNumber: 7}
+	require.Contains(t, shown(alone), "open, without an approval in tada")
+	require.Contains(t, shown(alone), "tada reject run-1 abc")
+	needs := &tadav1.GetChangeResponse{WithoutApproval: &tadav1.WithoutApproval{NeedsPerson: []string{"a rule is gone\u202e"}}}
+	require.Contains(t, shown(needs), "this change needs one:\n  a rule is gone<U+202E>")
+	require.Contains(t, shown(needs), "tada approve run-1 abc")
+}

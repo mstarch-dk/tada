@@ -31,7 +31,7 @@ When a file has an error in its form, what refers to it is not judged. So a seco
 
 ## Add something
 
-- **A model, tool or role:** also in [catalog.go](catalog.go). For a tool, say honestly what it reads and whether its arguments leave the organisation.
+- **A model, tool or role:** also in [catalog.go](catalog.go). For a tool, say honestly what it reads, whether a person marks what of it may be public, and whether its arguments leave the organisation. A run with a tool that reads other private data cannot start [without an approval](../../docs/admin/unattended.md): `ReadsElsewhere`.
 - **A check:** see [internal/gates](../gates/README.md#add-a-gate).
 - **A field:** in the schema, in [definition.go](definition.go), and in `testdata/good`, which uses the whole language.
 - **A rule:** with a broken definition in `TestBroken`.

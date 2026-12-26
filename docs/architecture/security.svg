@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1700 1390" width="1700" height="1390" role="img" aria-labelledby="title desc">
   <title id="title">The security of tada: what stops an agent that does what an attacker wants</title>
-  <desc id="desc">An agent runs inside five barriers. It reaches four services, each with guards of its own; one of them, not on the pilot yet, leads to the shared backlog. A person releases the work. The change passes ten gates and needs the approval of a person before it gets to the product. Credentials stay on the platform.</desc>
+  <desc id="desc">An agent runs inside five barriers. It reaches four services, each with guards of its own; one of them, not on the pilot yet, leads to the shared backlog. A person releases the work. The change passes ten gates and needs the approval of a person before it gets to the product, or the permission of the owner for its repository. Credentials stay on the platform.</desc>
   <style>
     text { font-family: "Segoe UI", Helvetica, Arial, sans-serif; fill: #1f2a3a; font-size: 13px; }
     .title { font-size: 34px; font-weight: 700; } .ask { font-size: 18px; fill: #52617a; }
@@ -225,7 +225,8 @@
     <text class="tech" x="12" y="46">by a person, role approver</text>
     <text class="small" x="12" y="64">this exact state, with a</text>
     <text class="small" x="12" y="80">login of the last hour;</text>
-    <text class="small" x="12" y="96">no service or assistant can</text>
+    <text class="small" x="12" y="96">no service or assistant can.</text>
+    <text class="small" x="12" y="112">Or the owner allowed none</text>
   </g>
   <rect x="1120" y="734" width="63" height="18" rx="9" fill="#33415a"/><text class="mid chip" x="1152" y="747">T20 T26</text>
   <g class="box" transform="translate(1222 722)">

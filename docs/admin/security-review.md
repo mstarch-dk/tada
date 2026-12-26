@@ -55,7 +55,7 @@ It covers the fixed way for bug fixes, with your approval of each change. It doe
 
 ### What makes a verdict invalid
 
-- **Part 4 of 30.2 [Pull requests without an approval]** ends the sentence "a person approves every promotion" of control 8, for a repository with the permission. Control 6 then has to hold all the time and not once, because code of an agent reaches CI before a person looks. A yes to the first run does not cover this.
+- **Part 4 of 30.2 [Pull requests without an approval]** is built on 2026-12-26, and counts from the day on which the owner [allows it](unattended.md) for a repository. It then ends the sentence "a person approves every promotion" of control 8 there. Control 6 then has to hold all the time and not once, because code of an agent reaches CI before a person looks. A yes to the first run does not cover this.
 - **Part 3 of 30.2** changed how changes reach GitHub, and is on `main` since 2026-12-26 (`4b3b242`). The verdict on control 8 still holds: `make promotion-test` passed on `dfd5183`, whose code for promotion is the same, and `make github-contract-test` passed at GitHub on the same day. The pilot has it since the same day. There, the rehearsal shows control 8.
 - **21.31 [Phase 2 on the pilot]** brings tools for agents, the pages and signed definitions. Controls 1 and 2 need a new proof, and 9 has to be looked at with the pages.
 - **21.24 [Review of the general pipeline]** has to repeat 4 and 8 for the pipeline `work`.

@@ -64,7 +64,7 @@ This adds four rules:
 
 ## Note 2026-12-22: independent changes, and a prepared row for the merges
 
-*From the prototype of TASK-30.1 [Independent changes side by side]; [dev/sidebyside](../../dev/sidebyside/README.md) has the numbers and tests. It replaces rule 1 above, and is built since 2026-12-26.*
+*From the prototype of TASK-30.1 [Independent changes side by side]; the [measurements](#what-the-prototype-measured) are below. It replaces rule 1 above, and is built since 2026-12-26.*
 
 **Each change is made and judged on the product's `main` alone and has its own pull request. Before the morning, tada also tests what `main` will be after each merge: change 1, then 1 and 2, then 1 to 3, and so on. After a merge, it brings only the next pull request up to date. Its tree was tested at night, so the gates do not run again, only GitHub's CI.**
 
@@ -100,7 +100,7 @@ What the person reads meanwhile is not waiting. A test compares these formulas w
 - **`candidate` is the presumed `main`:** the product's `main` with every open change that fits, so the last state of the row. A person can look at the whole night there and try it, and slow tests can run on it. It is a branch on the same Forgejo, not another server.
 - `staging/main`, with its resets and replays, goes away. So does its repair.
 
-**When a change is rejected or amended, tada calculates `candidate` anew and reverts nothing.** Each time it gets one new commit on top of the old candidate, so no force push is needed. A revert can conflict with later changes. And when a rejected change came back amended, git took its old part for merged and left it out, without a word ([tested](../../dev/sidebyside/candidate_test.go)).
+**When a change is rejected or amended, tada calculates `candidate` anew and reverts nothing.** Each time it gets one new commit on top of the old candidate, so no force push is needed. A revert can conflict with later changes. And when a rejected change came back amended, git took its old part for merged and left it out, without a word (tested with the prototype).
 
 Two limits keep `candidate` from becoming the old `staging/main`: **no independent change starts there,** or one rejection would again touch everything after it. And **nothing is promoted from it:** each pull request comes from its own branch. It does not shorten the wait either, because a rejection still makes the states after it new.
 
@@ -111,6 +111,31 @@ Two limits keep `candidate` from becoming the old `staging/main`: **no independe
 - **The look once a minute is nearly all of tada's own wait.** Looking every 10 seconds while pull requests are open would bring it from about 60 to about 11 seconds. *Built on 2026-12-26.*
 - **Each update removes an approval on GitHub,** so a person approves each pull request only when it is its turn.
 - **Not shown:** the real GitHub, whose answers take longer than those of a local Forgejo, and which needs a few more calls for a signed commit.
+
+### What the prototype measured
+
+*Note 2026-12-26, TASK-30.2, part 4 of 4: the prototype `dev/sidebyside` is deleted, because [the real row](../../internal/promotion/row.go) has its own tests. Its numbers stay here. They are from 2026-12-22, on a machine with 16 processors that also did other work, and with a local Forgejo in place of GitHub.*
+
+| Step | Median | Most |
+| --- | --- | --- |
+| Read `main` and the open branches | 0.3 to 0.5 s | 0.8 s |
+| Calculate the row | 0.1 to 0.2 s | 0.3 s |
+| Push the update | 0.5 to 0.6 s | 1.0 s |
+| From noticing a merge to the update, 5 or 10 changes open; 10,000 more files add 0.1 to 0.2 s | 0.9 to 1.3 s | 1.7 s |
+| Open a pull request, at night | 0.8 to 1.0 s | 1.2 s |
+| One round of gates without the commands of the project (`TestOverhead` in `internal/gates`) | 7.8 s with runc, 11.7 s with gVisor | 9.1 s, 13.6 s |
+
+**When the order breaks,** the wait depends on how gates and CI overlap. As an example only: gates of 20 minutes, CI of 8, five changes that a person reads for 5 minutes each, and two rounds of gates at a time.
+
+| Way | In order | Second one closed | A person commits to `main` |
+| --- | --- | --- | --- |
+| All after each merge | 1 h 36 min | 1 h 7 min | 1 h 41 min |
+| Only the next | 1 h 36 min | 1 h 12 min | 1 h 41 min |
+| **Prepared row** | **16 min** | **34 min** | **43 min** |
+| Row with CI ahead | 0 | 34 min | 39 min |
+| One bundle | 0 | 29 min | 29 min |
+
+*Same day: a change no longer needs an approval in tada where the owner allows that ([how it works](../architecture/promotion.md#without-an-approval)). It stands in the same row, in the order of the pull requests.*
 
 ## Consequences
 

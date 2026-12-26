@@ -104,7 +104,7 @@ erDiagram
   repositories ||--o| item_pull_watch : "repository_id"
   repositories |o--o{ role_models : "repository_id"
   repositories ||--o| product_looks : "repository_id"
-  repositories ||--o| unattended_permissions : "repository_id"
+  repositories ||--o{ unattended_permissions : "repository_id"
   repositories ||--o{ row_places : "repository_id"
   work_items |o--o{ work_items : "parent_id"
   work_items ||--o{ runs : "work_item_id"
@@ -120,7 +120,7 @@ erDiagram
   work_items ||--o{ plans : "epic_id, specification_id"
   runs ||--o{ steps : "run_id"
   runs ||--o{ approvals : "run_id"
-  runs ||--o{ promotions : "run_id"
+  runs ||--o{ promotions : "run_id, run_id"
   runs |o--o{ eval_repeats : "run_id"
   runs ||--o{ run_classifications : "run_id"
   runs ||--o{ failure_checks : "run_id, question_run_id"
@@ -142,7 +142,7 @@ erDiagram
   artifacts ||--o{ gate_results : "evidence_artifact_id"
   artifacts |o--o{ agent_runs : "patch_artifact_id"
   artifacts |o--o{ step_inputs : "artifact_id"
-  approvals ||--o| promotions : "approval_id"
+  approvals |o--o| promotions : "approval_id"
   promotions ||--o| outcome_metrics : "promotion_id"
   promotions |o--o{ outcome_signals : "promotion_id"
   events |o--o{ outcome_metrics : "revert_event_id, blame_event_id"
@@ -168,6 +168,7 @@ erDiagram
   tool_definitions |o--o{ tool_calls : "definition_id"
   plans ||--o{ plan_rounds : "epic_id"
   failure_classes ||--o{ run_classifications : "class"
+  unattended_permissions |o--o{ promotions : "permission_id"
 ```
 
 | Table | What it holds | Columns |
@@ -177,7 +178,7 @@ erDiagram
 | `role_bindings` | What a person may do. Without a row: nothing | **person_id** → people, **role**, granted_by → people, created_at |
 | `repositories` | A repository on staging and product, and which model providers may see its code | **id**, staging_name, product_name, data_level, data_level_set_by, data_level_set_at, data_level_reason, created_at, paused_at, paused_reason, failures_count_from, start_settings, side_by_side_at |
 | `work_items` | The backlog: what somebody asked for, its place in the plan, its state, and whether a person released it to tada | **id**, repository_id → item_numbers, type, state, title, body, source_url, created_by → people, created_at, updated_at, number, version, parent_id → work_items, milestone_id → milestones, for_person, labels, priority, rank, due_date, plan, notes, final_summary, references, documentation, decisions, changed_files, decline_reason, taken_by → actors, taken_at, released_at, released_by → people, release_type, release_mode, planned, public, rule_wrong |
-| `runs` | One way from a work item to a promotion, with its text and cost limit | **id**, work_item_id → work_items, status, title, body, base_commit, cost_limit_microeuro, started_by → people, end_reason, created_at, ended_at, settings, staging_commit, staging_tree, withdrawn_at, withdrawn_reason, admitted_at, deadline, step_limit, try_seconds, quiet_seconds, transcript_deleted_at, backlog, pull_packages, end_kind, waits, work_type, review, requirements |
+| `runs` | One way from a work item to a promotion, with its text and cost limit | **id**, work_item_id → work_items, status, title, body, base_commit, cost_limit_microeuro, started_by → people, end_reason, created_at, ended_at, settings, staging_commit, staging_tree, withdrawn_at, withdrawn_reason, admitted_at, deadline, step_limit, try_seconds, quiet_seconds, transcript_deleted_at, backlog, pull_packages, end_kind, waits, work_type, review, requirements, without_approval |
 | `steps` | One attempt at one step of a run. Each new sandbox is a new attempt | **id**, run_id → runs, name, attempt, status, end_reason, started_at, ended_at, untrusted, cost_limit_microeuro, call_limit, only_plan |
 | `run_manifests` | Everything that decided how an agent step behaved: versions, model, hashes | **step_id** → steps, tada_version, executor, executor_version, model, gateway_mode, data_level, image_digest, environment_sha256, prompt_sha256, agents_md_sha256, tool_versions, created_at, definitions |
 | `model_calls` | Tokens, cost and settings of each model call, from model-gateway and not from the agent | **id**, step_id → steps, provider, endpoint, model, status, error, retries, input_tokens, output_tokens, cache_read_tokens, cache_write_tokens, cost_microeuro, settings, started_at, ended_at, stop_reason, model_version |
@@ -185,7 +186,7 @@ erDiagram
 | `artifacts` | What a step produced: patches, reports, evidence. Never changed. The content is in object storage | **id**, step_id → steps, type, schema_version, object_key, sha256, size_bytes, created_at, untrusted |
 | `gate_results` | The result of one gate for one tree, with its evidence and what it did not check | **id**, step_id → steps, gate, tree_hash, outcome, summary, not_checked, evidence_artifact_id → artifacts, created_at, for_person |
 | `approvals` | A person's decision about one tree of a run | **id**, run_id → runs, tree_hash, decision, reason, is_exception, decided_by → people, decided_at, in_spite_of |
-| `promotions` | The pull request on the product for an approved tree, and the commits of its merge | **id**, run_id → runs, approval_id → approvals, tree_hash, approval_decision, staging_commit, status, pull_request_number, merge_commits, created_at, merged_at, repository_id → repositories, branch |
+| `promotions` | The pull request on the product for a tree that a person approved, or that the owner lets go without it, and the commits of its merge | **id**, run_id → runs, approval_id → approvals, tree_hash, approval_decision, staging_commit, status, pull_request_number, merge_commits, created_at, merged_at, repository_id → repositories, branch, permission_id → unattended_permissions, chosen_without |
 | `events` | The audit log. Services can only add to it, and audit-copier copies it to write-once storage | **id**, occurred_at, type, service, person_id → people, repository_id → repositories, work_item_id, run_id, data |
 | `outcome_metrics` | What became of a merged change. Only certain links count (ADR-0018) | **promotion_id** → promotions, reverted_at, revert_event_id → events, blamed_at, blame_event_id → events, released_in, code_edited, owner_minutes, updated_at |
 | `sessions` | Who is logged in. Ends 12 hours after the login or 1 hour after the last use | **token_sha256**, person_id → people, logged_in_at, last_used_at |
@@ -230,7 +231,7 @@ erDiagram
 | `plan_versions` | Each version of the plan of an agent that tada saw while the agent worked. The last one is also the artifact plan. The text is from the agent and not trusted | **step_id** → steps, **number**, seen_at, sha256, content, problem |
 | `run_waits` | Each time that a run waited for a person: for a yes to its plan or for answers, and what the person said. The answer is not trusted | **run_id** → runs, **number**, step_id → steps, kind, questions, since, answer, answered_by → people, answered_at, resumed_at, moved |
 | `product_looks` | Whether a repository on GitHub meets the conditions for unattended work, as integrations saw it last | **repository_id** → repositories, looked_at, private, rules_changed_at, obstacles, failure, failed_at |
-| `unattended_permissions` | The repositories in which the owner allows work without an approval in tada (ADR-0040) | **repository_id** → repositories, allowed_at, allowed_by → people, reason, private |
+| `unattended_permissions` | The repositories in which the owner allows work without an approval in tada (ADR-0040) | repository_id → repositories, allowed_at, allowed_by → people, reason, private, **id**, ended_at |
 | `row_places` | The row of the open changes of a repository as it is now: each on the main that is foreseen after the merges before it. integrations writes it anew in each round | **run_id** → runs, repository_id → repositories, position, state, reason, base_commit, base_tree, commit_hash, tree_hash, changed_at |
 | `row_checks` | What the gates said about a change on a foreseen main | **id**, run_id → runs, number, base_commit, base_tree, commit_hash, tree_hash, image, environment, status, reason, started_at, ended_at |
 
