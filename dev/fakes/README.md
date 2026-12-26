@@ -11,6 +11,7 @@ A script is a list with one answer per model call. An answer is a text, or a lis
 | `stockroom-fix` | Fixes the seeded bug of the fixture [go-stockroom](../fixtures/go-stockroom/) |
 | `stockroom-fix-with-test` | The same, and first writes a test that shows the bug, which the gates ask for. Leaves a plan |
 | `stockroom-fix-with-secrets` | The same, after it has seen made-up secrets in the repository, its environment and the result of a tool. `make dev-e2e` then looks for them in everything that was stored |
+| `stockroom-adds-a-feature`, `stockroom-adds-a-test`, `stockroom-refactors` | Do a small feature with one criterion, an added test and a refactoring in go-stockroom, each with its plan |
 | `plans-a-specification` | A planner: its first plan forgets two parts of the specification, and the second one is complete |
 | `reworks-a-plan` | A reworker: it adds an item at the first place, and changes the summary |
 | `review-stop`, `review-pass` | The answer of a reviewer that stops a patch, or lets it pass, for [evaluations](../../evals/README.md) |

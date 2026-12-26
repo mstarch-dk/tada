@@ -24,7 +24,7 @@ The order comes from the definition [bugfix.yaml](../../definitions/pipelines/bu
 
 ## The pipeline work
 
-`tada start --type <type>` runs [work.yaml](../../definitions/pipelines/work.yaml) for a bug fix, a small feature, added tests or a refactoring. It is the default of `tada start` and `tada run`; `--pipeline bugfix`, or `bug`, takes the other one. In a request to the API, in the settings of a run and in `auto-start`, no name still means `bugfix`, so recorded runs and released items stay as they were.
+`tada start --type <type>` runs [work.yaml](../../definitions/pipelines/work.yaml) for a bug fix, a small feature, added tests or a refactoring. It is the default of `tada start` and `tada run`; `--pipeline bugfix`, or `bug`, takes the other one. In a request to the API, in the settings of a run and in `auto-start`, no name still means `bugfix`, so recorded runs and repositories stay as they were. `auto-start … on pipeline=work` chooses it for released items.
 
 - **The person who starts it confirms the type of work.** It is stored in `runs.work_type`, and the [gates](../gates/README.md#which-gates-apply) of the run go by it. Without `--type`, the type from the release of the item counts. If there is none, the run does not start.
 - **The implementer and the reviewer need models of two families,** or the run does not start. Each role can also have its own executor and its own script: `--executor reviewer=fake:review-passes`, `--script reviewer=review-agent-pass`.

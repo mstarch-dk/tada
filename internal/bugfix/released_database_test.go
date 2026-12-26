@@ -22,6 +22,7 @@ import (
 	"tada/internal/auth"
 	"tada/internal/backlog"
 	"tada/internal/backlogimport"
+	"tada/internal/definition"
 	"tada/internal/gen/db"
 	tadav1 "tada/internal/gen/proto/tada/v1"
 	"tada/internal/runcontrol"
@@ -54,9 +55,15 @@ func newReleased(t *testing.T) released {
 	require.NoError(t, err)
 	w := released{T: t, Backlog: backlog.Backlog{Pool: pool, Service: "test"}, name: "acme/market-radar"}
 	require.NoError(t, pool.QueryRow(t.Context(), "INSERT INTO repositories (staging_name, product_name) VALUES ($1, $1) RETURNING id", w.name).Scan(&w.repository))
-	require.NoError(t, SetAutoStart(t.Context(), pool, shipped(t), w.name, &made, by, "test"))
+	require.NoError(t, autoStart(t.Context(), pool, shipped(t), w.name, &made, by, "test"))
 	w.operator, w.admin = w.person(auth.Operator), w.person(auth.Admin)
 	return w
+}
+
+// autoStart is SetAutoStart for a test that does not ask which releases ended.
+func autoStart(ctx context.Context, pool *pgxpool.Pool, set *definition.Set, repository string, settings *Settings, by runcontrol.By, reason string) error {
+	_, err := SetAutoStart(ctx, pool, set, repository, settings, by, reason)
+	return err
 }
 
 func (w released) person(role auth.Role) auth.Caller {
@@ -196,7 +203,7 @@ func TestReleasedStarts(t *testing.T) {
 	paid.GatewayMode, paid.FakeScript, paid.Executor = "live", "", "openhands"
 	w.finish(after, "succeeded")
 	w.exec("UPDATE repositories SET data_level = $2, data_level_set_by = $3, data_level_set_at = now(), data_level_reason = 'test' WHERE id = $1", w.repository, "standard", w.admin.ID)
-	require.NoError(t, SetAutoStart(t.Context(), w.Pool, shipped(t), w.name, &paid, by, "test"))
+	require.NoError(t, autoStart(t.Context(), w.Pool, shipped(t), w.name, &paid, by, "test"))
 	w.limits("runs-at-once=5", "day-cost=3")
 	w.release(w.operator, w.item("paid", backlog.Change{}), w.item("paid too", backlog.Change{}))
 	require.Equal(t, []string{"paid"}, w.start(), "twice €2 do not fit into €3")
@@ -363,9 +370,9 @@ func TestReleasedIsTheOnlyWay(t *testing.T) {
 	// Without settings for the repository, nothing starts by itself.
 	last := w.item("last", backlog.Change{})
 	w.release(w.operator, last)
-	require.NoError(t, SetAutoStart(t.Context(), w.Pool, shipped(t), w.name, nil, by, "test"))
+	require.NoError(t, autoStart(t.Context(), w.Pool, shipped(t), w.name, nil, by, "test"))
 	require.Empty(t, w.start())
-	require.NoError(t, SetAutoStart(t.Context(), w.Pool, shipped(t), w.name, &made, by, "test"))
+	require.NoError(t, autoStart(t.Context(), w.Pool, shipped(t), w.name, &made, by, "test"))
 	require.Equal(t, []string{"last"}, w.start())
 }
 
@@ -469,17 +476,17 @@ func TestReleasedPulls(t *testing.T) {
 
 func TestReleasedSettings(t *testing.T) {
 	w := newReleased(t)
-	for args, want := range map[string]string{"nonsense": "is not known", "model=claude-sonnet-5-5": "tada models set <role>", "mode=live": "data level is none"} {
+	for args, want := range map[string]string{"nonsense": "is not known", "pipeline=planner": "there is no pipeline", "script=reviewer=": "want script=", "model=claude-sonnet-5-5": "tada models set <role>", "mode=live": "data level is none"} {
 		settings, err := ParseAutoStart([]string{args})
 		if err == nil {
-			err = SetAutoStart(t.Context(), w.Pool, shipped(t), w.name, settings, by, "test")
+			err = autoStart(t.Context(), w.Pool, shipped(t), w.name, settings, by, "test")
 		}
 		require.ErrorContains(t, err, want, args)
 	}
 	off, err := ParseAutoStart([]string{"off"})
 	require.NoError(t, err)
 	require.Nil(t, off)
-	require.ErrorIs(t, SetAutoStart(t.Context(), w.Pool, shipped(t), "acme/none", nil, by, "test"), runcontrol.ErrNoRepository)
+	require.ErrorIs(t, autoStart(t.Context(), w.Pool, shipped(t), "acme/none", nil, by, "test"), runcontrol.ErrNoRepository)
 	var stored []byte
 	require.NoError(t, w.Pool.QueryRow(t.Context(), "SELECT start_settings FROM repositories").Scan(&stored))
 	want, err := json.Marshal(made)
@@ -489,7 +496,7 @@ func TestReleasedSettings(t *testing.T) {
 	// A problem with the settings of one repository does not hold up another.
 	w.exec("UPDATE repositories SET start_settings = '{\"model\": 1}'")
 	w.exec("INSERT INTO repositories (staging_name, product_name) VALUES ('acme/other', 'acme/other')")
-	require.NoError(t, SetAutoStart(t.Context(), w.Pool, shipped(t), "acme/other", &made, by, "test"))
+	require.NoError(t, autoStart(t.Context(), w.Pool, shipped(t), "acme/other", &made, by, "test"))
 	broken := w.item("broken", backlog.Change{Priority: text("high")})
 	w.release(w.operator, broken)
 	other := w
@@ -499,6 +506,70 @@ func TestReleasedSettings(t *testing.T) {
 	require.ErrorContains(t, err, broken.String())
 	require.Len(t, runs, 1)
 	require.True(t, w.get(broken).Released)
+}
+
+// TestReleasedTypes: criterion 2 of TASK-21.23. Where the owner has chosen the
+// pipeline work, items of all four types begin by themselves, each with its type.
+func TestReleasedTypes(t *testing.T) {
+	w := newReleased(t)
+	w.limits("runs-at-once=20")
+	set := shipped(t)
+	w.exec("INSERT INTO role_models (role, model) VALUES ('reviewer', 'mistral-5-flash')")
+	on := func(args ...string) []string {
+		t.Helper()
+		settings, err := ParseAutoStart(append([]string{"on", "mode=fake", "script=s", "script=reviewer=r", "executor=reviewer=fake:review-passes"}, args...))
+		require.NoError(t, err)
+		if settings.Pipeline == "" { // it has no reviewer
+			settings.Executors, settings.FakeScripts = nil, nil
+		}
+		ended, err := SetAutoStart(t.Context(), w.Pool, set, w.name, settings, by, "test")
+		require.NoError(t, err)
+		return ended
+	}
+	release := func(id uuid.UUID, work string) error {
+		d := w.get(id)
+		_, err := w.ReleaseAll(t.Context(), backlog.Person(w.operator), w.repository, []backlog.Choice{{Number: d.Number, Version: d.Version, Type: work}})
+		return err
+	}
+	types := set.Pipelines[workName].TaskTypes
+	require.ElementsMatch(t, types, backlog.ReleaseTypes([]byte(`{"pipeline": "work"}`)), "the backlog and the definition know the same types")
+	require.Equal(t, set.Pipelines[pipelineName].TaskTypes, backlog.ReleaseTypes(nil))
+
+	items := map[string]uuid.UUID{}
+	for _, work := range types {
+		items[work] = w.item(work, backlog.Change{Criteria: backlog.Checklist{Add: []string{"It works"}}})
+		if work != "bug_fix" {
+			require.ErrorContains(t, release(items[work], work), "auto-start … on pipeline=work", "bugfix does only bug fixes")
+		}
+	}
+	require.Empty(t, on("pipeline=work"))
+	for _, work := range types {
+		require.NoError(t, release(items[work], work))
+	}
+	require.ElementsMatch(t, types, w.start())
+	for _, work := range types {
+		require.Equal(t, 1, w.count(`runs WHERE work_item_id = $1 AND work_type = $2 AND settings->>'pipeline' = 'work'
+			AND settings->'models'->>'reviewer' = 'mistral-5-flash' AND settings->'fake_scripts'->>'reviewer' = 'r'`, items[work], work), work)
+	}
+
+	// Another choice ends what it cannot do, says so, and keeps the rest.
+	bug, tidy := w.item("bug", backlog.Change{}), w.item("tidy", backlog.Change{})
+	require.NoError(t, release(bug, "bug_fix"))
+	require.NoError(t, release(tidy, "refactoring"))
+	require.Contains(t, on("pipeline=bugfix"), w.get(tidy).Number)
+	require.False(t, w.get(tidy).Released)
+	require.Equal(t, 1, w.count("events WHERE type = 'work_item.release_ended' AND work_item_id = $1 AND data->>'reason' LIKE '%refactoring by itself here any more'", tidy))
+	require.Equal(t, []string{"bug"}, w.start())
+	require.Equal(t, 1, w.count("runs WHERE work_item_id = $1 AND coalesce(settings->>'pipeline', '') = ''", bug))
+
+	// The models of both roles must fit, and no real one works yet.
+	w.exec("UPDATE role_models SET model = 'claude-sonnet-5-5' WHERE role = 'reviewer'")
+	for want, args := range map[string][]string{"both of the family claude": {"pipeline=work", "mode=fake", "script=s"}, "before its security review": {"pipeline=work"}} {
+		settings, err := ParseAutoStart(args)
+		require.NoError(t, err)
+		require.ErrorContains(t, autoStart(t.Context(), w.Pool, set, w.name, settings, by, "test"), want)
+	}
+	require.ErrorContains(t, autoStart(t.Context(), w.Pool, set, w.name, &Settings{Executor: "openhands", GatewayMode: "fake", FakeScript: "s", Pipeline: backlog.Planner}, by, "test"), "makes no plan by itself")
 }
 
 func (w released) pause(target runcontrol.Target) {

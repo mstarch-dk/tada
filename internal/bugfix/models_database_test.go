@@ -161,7 +161,7 @@ func TestModelsOfReleased(t *testing.T) {
 		require.Len(t, runs, 1)
 		return runs[0]
 	}
-	require.ErrorContains(t, SetAutoStart(t.Context(), w.Pool, w.set, w.name, &made, by, "test"), "no model is set for the role implementer")
+	require.ErrorContains(t, autoStart(t.Context(), w.Pool, w.set, w.name, &made, by, "test"), "no model is set for the role implementer")
 	require.Contains(t, preview()[0], "No run can begin by itself: no model is set for the role implementer")
 	w.sets("implementer", "", mistral)
 	require.Empty(t, preview())

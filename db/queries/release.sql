@@ -40,6 +40,9 @@ ORDER BY q.number;
 -- name: ListReleasedChildren :many
 SELECT * FROM work_items WHERE parent_id = $1 AND released_at IS NOT NULL ORDER BY id FOR UPDATE;
 
+-- name: ListReleasedOfOtherTypes :many
+SELECT * FROM work_items WHERE repository_id = $1 AND released_at IS NOT NULL AND release_type <> ALL (@types::text[]) ORDER BY id FOR UPDATE;
+
 -- name: GiveItemBack :execrows
 -- After a run that waits for an answer. The item keeps its release.
 UPDATE work_items w SET state = 'ready', updated_at = now()

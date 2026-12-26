@@ -171,6 +171,13 @@ func newWorld(t *testing.T) *world {
 		h.must(t, "POST", "/orgs/"+org+"/repos", object{"name": name, "private": true, "default_branch": "main"}, nil)
 		if h == w.person {
 			git(t, w.dir, "push", "--quiet", "origin", "main")
+			// Forgejo notices the first push a moment later. Until then the repository is
+			// empty and has no pull requests: status 404.
+			require.Eventually(t, func() bool {
+				now := struct{ Empty bool }{true}
+				err := h.call(t.Context(), "GET", w.path, nil, &now)
+				return err == nil && !now.Empty
+			}, 30*time.Second, 50*time.Millisecond, "the stand-in for GitHub does not notice the first push")
 		}
 		var rules []object
 		h.must(t, "GET", "/repos/"+org+"/go-stockroom/branch_protections", nil, &rules)
@@ -270,7 +277,7 @@ var realModel = origin{"live", "mistral", "codex"}
 // the rows that a finished run leaves behind.
 func (w *world) deliver(t *testing.T, from origin, content files) change {
 	t.Helper()
-	ctx, run := t.Context(), uuid.New()
+	ctx, run := t.Context(), uuid.Must(uuid.NewV7()) // as real ones, whose order is that of their start
 	base := w.checkoutCopy(t)
 	c := change{run, w.write(t, "work of an agent", content), ""}
 	c.Tree = git(t, w.dir, "rev-parse", "HEAD^{tree}")
@@ -638,6 +645,11 @@ func TestWhatApplied(t *testing.T) {
 	require.ErrorContains(t, approve(w.approver, "", inSpiteOfNoReview), "needs a reason")
 	require.Equal(t, connect.CodePermissionDenied, connect.CodeOf(approve(w.as(t, "operator"), "why", inSpiteOfNoReview)))
 	require.NoError(t, approve(w.approver, "I read it line by line", inSpiteOfNoReview))
+
+	counted, err := OutcomeAPI{Pool: w.fixtures}.GetOutcomes(t.Context(), connect.NewRequest(&tadav1.GetOutcomesRequest{Repository: w.row().StagingName}))
+	require.NoError(t, err)
+	require.Len(t, counted.Msg.OpenGates, 1)
+	require.Equal(t, []any{inSpiteOfNoReview, int32(1), int32(1)}, []any{counted.Msg.OpenGates[0].Gate, counted.Msg.OpenGates[0].Open, counted.Msg.OpenGates[0].Approved})
 
 	store("blocked", applied...) // not what the approver accepted
 	require.ErrorContains(t, w.tryRound(t), "this did not pass")

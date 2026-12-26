@@ -1,0 +1,6 @@
+[
+  [{"type": "tool_use", "name": "terminal", "input": {"command": "sed -i 's|^\\treturn inv.items\\[sku\\].Quantity$|\\titem := inv.items[sku]\\n\\treturn item.Quantity|' internal/inventory/inventory.go && ! git diff --quiet"}}],
+  [{"type": "tool_use", "name": "terminal", "input": {"command": "go test ./..."}}],
+  [{"type": "tool_use", "name": "terminal", "input": {"command": "cat > /workspace/plan.json <<'END'\n{\n \"end\": \"change\",\n \"summary\": \"The lookup of an item has a step of its own.\",\n \"types\": [\n  \"refactoring\"\n ],\n \"criteria\": [\n  {\n   \"criterion\": 0,\n   \"not_shown\": \"All tests from before show that nothing changed.\"\n  }\n ],\n \"assumptions\": [],\n \"changed_tests\": [],\n \"not_done\": []\n}\nEND"}}],
+  "Nothing is different for users. The code is easier to read."
+]

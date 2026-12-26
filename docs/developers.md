@@ -66,6 +66,7 @@ The [overview of internal/](../internal/README.md) has every package. These have
 
 Records of studies. They describe their date and are not updated.
 
+- **General pipeline:** [scenarios and cost](research/general-pipeline.md)
 - **Agents:** [baseline](research/baseline.md) with its [runner](../dev/baseline/README.md), [OpenHands](research/openhands.md), [Optio](research/optio.md)
 - **Infrastructure:** [gVisor](research/gvisor.md), [MCP gateways](research/mcp-gateways.md) with their [test setup](research/mcp-gateways-run/README.md), [object store](research/object-store-ceph-or-minio.md)
 - **Providers:** [terms and data handling](research/provider-terms.md)

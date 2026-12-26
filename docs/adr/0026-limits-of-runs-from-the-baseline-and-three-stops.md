@@ -57,6 +57,8 @@ The limits are for Mistral, with which the pilot begins. A merged pull request s
 - *The limits of market-radar are now 2.5 GiB for processes and 2 GiB for the workspace, with 1 GiB each for /tmp and the home directory. With its forwarder a sandbox may use 7.1 GB, more than three times what was measured. Two fit on the server of 16 GB, so no larger one is needed.*
 - *For any other project the numbers differ, so tada adds them up itself: a sandbox starts only when all of them together fit into the memory of the server, less 1 GiB for its system. Otherwise it waits, for at most an hour.*
 
+*Note 2026-12-25, decided by the owner for 21.23 [General pipeline]: the unusual cost is €1.50, because a run with two reviews can cost €1 without any fault ([estimate](../research/general-pipeline.md#what-a-run-costs)). The limit of €2 for a run stays.*
+
 ## Consequences
 
 - **GLM 5.3 would reach the unusual cost in about half of its runs,** and its costliest run fits below €2 only with one try. Raise the limits before using it.
