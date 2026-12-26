@@ -35,6 +35,8 @@ Steps 1 to 4 were followed on 2026-12-21 with a test repository, and the test pa
 
 On a product, do not make the rules by hand: `cmd/protection` makes them from the list of protected paths, with an exception for the owner's own pull requests, as [internal/protection](../../internal/protection/README.md#the-rules-on-github) describes. The test repository does not need that exception.
 
+The rule for tags is not made by hand: the test in step 4 sets it, as `cmd/protection` does on a product.
+
 In *Require status checks*, search for `check` with *Add checks* and choose the one from GitHub Actions. Without a named check, *Require branches to be up to date* does nothing.
 
 GitHub switches on one more setting by itself: *Require an additional approval for unattributed Copilot pull requests* (`require_extra_approval_for_unattributed_changes` in the API). Leave it on. [GitHub's documentation](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/available-rules-for-rulesets) (read 2026-12-21, public preview) describes it only for pull requests that **Copilot** opens without a person: they need one approval more. It says nothing about other apps. In the test, one approval was enough for tada's app; the test in step 4 fails if that changes.
@@ -59,10 +61,12 @@ GitHub switches on one more setting by itself: *Require an additional approval f
 ## 4. Show that it can do nothing else
 
 ```bash
-GITHUB_TEST_REPOSITORY=<owner>/tada-promotion-test GITHUB_APP_ID=<client ID> GITHUB_APP_INSTALLATION=<number> GITHUB_APP_KEY=$HOME/.config/tada/github-app-test.pem WAIT_FOR_APPROVAL=1 make github-contract-test
+GITHUB_TEST_REPOSITORY=<owner>/tada-promotion-test GITHUB_APP_ID=<client ID> GITHUB_APP_INSTALLATION=<number> GITHUB_APP_KEY=$HOME/.config/tada/github-app-test.pem GITHUB_OWNER_TOKEN=$(gh auth token) WAIT_FOR_APPROVAL=1 make github-contract-test
 ```
 
 It opens a pull request on the test repository and waits up to 10 minutes for you to approve it. Then it shows that the app cannot merge it before or after your approval, push to `main`, add a workflow or make a rule, and that GitHub signs the commit. Before your approval, it brings the pull request up to date with `main`, as tada does after a merge. So the app has pushed last, and your approval must still be enough. `main` of the test repository needs two commits for this. It refuses a repository with another name.
+
+A second part is about tags, and needs your own login (`GITHUB_OWNER_TOKEN`). It sets the rule `tada: only people push tags` on the test repository. Then it shows that the app cannot make, move or delete a tag, through the API or with git, nor make one with a release, and that you can. It deletes its tags. **Not run on GitHub yet** (TASK-46 [Tags on GitHub]).
 
 Read the line `merge with an approval` in the output as well. It must say that updates of `main` are restricted. If it names a missing approval or check, the test fails, because it has not shown that *Restrict updates* works. Find the cause and run it again. If it asks for a second approval although you gave one, the setting for Copilot from step 2 also counts for tada's app. Then the owner alone cannot merge tada's pull requests, and must decide whether to switch it off.
 

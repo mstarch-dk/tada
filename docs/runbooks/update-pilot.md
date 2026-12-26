@@ -16,6 +16,7 @@ deploy/pilot/pilot ssh sandbox "docker ps --filter label=tada.sandbox.id --forma
 ```
 
 - [ ] **From a version before 2026-12-25:** [finish what waits in `staging/main`](changes-side-by-side.md#go-over-from-stagingmain) first. The new version cannot promote it.
+- [ ] **From a version before TASK-46 [Tags on GitHub]:** set the new rule for tags on each product first, or `ProtectionDiffers` fires: `GITHUB_TOKEN=$(gh auth token) go run ./cmd/protection apply-github <product>`, for each file in `definitions/products`. `RulesetChanged` then mails for a day, because the rules did change.
 - [ ] **From a version before 2026-12-26:** nothing to prepare for the [prepared row](../architecture/promotion.md#the-prepared-row). It begins by itself after the update, and `tada status` shows it. For its first merge, watch that tada updates the next pull request. On the test repository it worked on 2026-12-26 (`make github-contract-test`).
 - [ ] **From a version before part 4 of TASK-30.2 [Pull requests without an approval]:** nothing to prepare, and nothing changes by itself: every change needs an approval as before. To use it, do this after the update, in this order: the rule for tags on the product, then [the permission](../admin/unattended.md#allow-it), then a run with `--without-approval`. The way back to the older version works only until the first pull request without an approval.
 - [ ] There is a fresh backup. This makes one now; the services stop for a minute or so:

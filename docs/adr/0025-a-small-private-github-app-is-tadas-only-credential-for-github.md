@@ -47,6 +47,8 @@ These are needed on each product repository before the app is installed there. T
 1. **Ruleset "tada: only people change main"**, with one rule, *Restrict updates*, and the owner as the only exception. It should refuse the merge with the token of the app, which the ruleset below does not once a person has approved.
 2. **Ruleset "tada: pull requests"**, with the rules of ADR-0016, and also *Require branches to be up to date before merging*. This last one has an effect only if **at least one status check is named**. It closes the gap that tada cannot close itself: a commit to `main` after the pull request was opened.
 
+*Note 2026-12-26, TASK-46 [Tags on GitHub]: a third ruleset, "tada: only people push tags", is for all tags, with the owner as the only exception. The right to push a branch also covers tags, and a tag can start a workflow that publishes. `make github-contract-test` has the attempts; it has not run on GitHub yet.*
+
 They are two rulesets because an exception covers every rule of its ruleset. With one, the owner would skip the status checks at each merge.
 
 **The app is not installed on a real product before a test has shown, on a test repository, that its token cannot do the four things:** merge, also after an approval; push to `main`; push a change in `.github/workflows`; change a rule.

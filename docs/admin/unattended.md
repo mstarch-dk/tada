@@ -17,7 +17,7 @@ tada looks at GitHub every five minutes, also in repositories without the permis
 | Condition | How tada knows |
 | --- | --- |
 | **Agent code in CI reaches nothing.** No workflow that a branch or pull request of tada can start names a secret or may write | It reads the workflows on `main`. One that starts only on `main`, on a tag, by hand or by the clock does not count |
-| **The rules on `main` are complete,** so tada's app cannot merge | It compares them with [the list](../../internal/protection/README.md#the-rules-on-github). The repository needs a file in `definitions/products` |
+| **The rules at GitHub are complete,** so tada's app cannot merge or push a tag | It compares them with [the list](../../internal/protection/README.md#the-rules-on-github). The repository needs a file in `definitions/products` |
 | **In a public repository, agents get only public items** | It does this by itself, from the moment of the permission |
 | **Only administrators have an exception from the rules** | **You look:** *Settings → Rules → Rulesets* on GitHub |
 | **The token of GitHub Actions may only read by default** | **You look:** *Settings → Actions → General → Workflow permissions* |
