@@ -121,7 +121,7 @@ var targets = map[string]target{}
 
 // register adds a provider. It panics on a mistake, which the first start or
 // test shows. The result only allows calling it in a variable declaration.
-func register(p Provider) bool {
+func register(p Provider) bool { //nolint:unparam // see above
 	if p.Name == runtoken.Fake || p.Name == runtoken.Replay {
 		panic("provider " + p.Name + ": model_calls uses this name for calls that no provider answered")
 	}

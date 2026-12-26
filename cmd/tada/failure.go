@@ -50,7 +50,7 @@ func failures(ctx context.Context, args []string) (err error) {
 	if *days < 1 || *days > 3650 {
 		return errors.New("want a number of days between 1 and 3650")
 	}
-	req.Days, req.MadeUp = int32(*days), *madeUp //nolint:gosec // checked above
+	req.Days, req.MadeUp = int32(*days), *madeUp
 	c, err := failureService()
 	if err != nil {
 		return err

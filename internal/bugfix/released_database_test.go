@@ -87,9 +87,6 @@ func (w released) count(from string, args ...any) (n int) {
 	return n
 }
 
-//go:fix inline
-func text[T any](v T) *T { return new(v) }
-
 func (w released) item(title string, c backlog.Change) uuid.UUID {
 	w.Helper()
 	c.Title = &title

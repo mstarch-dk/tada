@@ -139,7 +139,6 @@ type world struct {
 	pool     *pgxpool.Pool
 	temporal client.Client
 	runs     tadav1connect.RunServiceClient
-	login    func(user string) connect.ClientOption
 	url      string
 	env      []string
 	control  tadav1connect.ControlServiceClient

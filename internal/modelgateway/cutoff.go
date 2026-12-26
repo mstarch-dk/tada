@@ -21,7 +21,7 @@ func (a *Answer) checkCalls() error {
 		if b.Type != blockToolUse {
 			continue
 		}
-		_, err := object(b.Input)
+		err := object(b.Input)
 		switch {
 		case a.StopReason == StopCutOff && (err != nil || i == len(a.Content)-1):
 			// The cut can also be before these two, and without them the agent

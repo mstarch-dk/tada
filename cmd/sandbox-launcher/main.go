@@ -146,7 +146,7 @@ func prepare(gvisor bool, install string, dirs []string) error {
 		return err
 	}
 	defer func() { _ = self.Close() }()
-	target, err := os.OpenFile(install, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o755) //nolint:gosec // every container runs it
+	target, err := os.OpenFile(install, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o755)
 	if err != nil {
 		return err
 	}
@@ -256,7 +256,7 @@ func drain(args []string) (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	cmd := exec.Command("/proc/self/exe", append([]string{"exec"}, args...)...)
+	cmd := exec.Command("/proc/self/exe", append([]string{"exec"}, args...)...) //nolint:noctx // whoever started this program ends the sandbox
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = input, os.Stdout, os.Stderr
 	if err := cmd.Start(); err != nil {
 		return 0, err

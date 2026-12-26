@@ -137,7 +137,7 @@ func check(ctx context.Context, forgejo protection.Forgejo, github protection.Gi
 	if metrics != "" {
 		// In one step, because the node exporter can read at any time. Differences
 		// are not an error here: the metric raises the alert.
-		if err := os.WriteFile(metrics+".new", []byte(text.String()), 0o644); err != nil { //nolint:gosec // everybody may read metrics
+		if err := os.WriteFile(metrics+".new", []byte(text.String()), 0o644); err != nil {
 			return err
 		}
 		return os.Rename(metrics+".new", metrics)

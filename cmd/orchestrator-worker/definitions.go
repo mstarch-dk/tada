@@ -28,7 +28,7 @@ func newDefinitions(pool *pgxpool.Pool, getenv func(string) string) (definitionV
 	if name == "" {
 		return definitionVersions{}, nil
 	}
-	content, err := os.ReadFile(name) //nolint:gosec // from whoever deploys tada
+	content, err := os.ReadFile(name)
 	if err != nil {
 		return definitionVersions{}, err
 	}

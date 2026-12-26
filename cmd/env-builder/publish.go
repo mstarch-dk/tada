@@ -65,7 +65,7 @@ func publish(ctx context.Context, getenv func(string) string, names []string) er
 	}
 	var token string
 	if file := getenv("FIXTURES_TOKEN"); file != "" {
-		data, err := os.ReadFile(file) //nolint:gosec // a path of the deployment
+		data, err := os.ReadFile(file)
 		if err != nil {
 			return err
 		}

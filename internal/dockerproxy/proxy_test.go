@@ -82,7 +82,7 @@ func newProxyWith(t *testing.T, proof *Proof) (*daemon, func(method, path, body 
 	listener, err := net.Listen("unix", dir+"/docker.sock")
 	require.NoError(t, err)
 	d := &daemon{}
-	server := &httptest.Server{Listener: listener, Config: &http.Server{Handler: d}} //nolint:gosec // a test
+	server := &httptest.Server{Listener: listener, Config: &http.Server{Handler: d}}
 	server.Start()
 	t.Cleanup(server.Close)
 	p, err := New(config, dir+"/docker.sock")

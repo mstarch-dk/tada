@@ -41,7 +41,7 @@ func (p PlanAPI) ApprovePlan(ctx context.Context, req *connect.Request[tadav1.Ap
 	return answer(&tadav1.ApprovePlanResponse{Plan: planMessage(v)}, err)
 }
 
-func small(n int) int32 { return int32(max(math.MinInt32, min(n, math.MaxInt32))) } //nolint:gosec // it is inside the limits
+func small(n int) int32 { return int32(max(math.MinInt32, min(n, math.MaxInt32))) }
 
 func planMessage(v PlanView) *tadav1.Plan {
 	m := &tadav1.Plan{

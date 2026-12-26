@@ -42,7 +42,7 @@ func Serve(listener net.Listener, target string, limit int) error {
 
 func forward(inside *net.TCPConn, target string) {
 	defer func() { _ = inside.Close() }()
-	conn, err := net.DialTimeout("tcp", target, 10*time.Second)
+	conn, err := net.DialTimeout("tcp", target, 10*time.Second) //nolint:noctx // it has a time limit
 	if err != nil {
 		log.Printf("%s does not answer: %v", target, err)
 		return

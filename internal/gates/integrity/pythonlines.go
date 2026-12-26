@@ -129,7 +129,7 @@ type opened struct {
 	follows bool
 }
 
-func (r *pythonReader) line() error {
+func (r *pythonReader) line() error { //nolint:gocognit // a case for each kind of character
 	var made indented
 	for ; r.at < len(r.text); r.at++ {
 		switch r.text[r.at] {

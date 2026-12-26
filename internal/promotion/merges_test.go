@@ -28,7 +28,7 @@ func TestNothingMerges(t *testing.T) {
 				return err
 			}
 			files++
-			content, err := os.ReadFile(path) //nolint:gosec // of this repository
+			content, err := os.ReadFile(path)
 			if err != nil {
 				return err
 			}

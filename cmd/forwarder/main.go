@@ -47,7 +47,7 @@ func run(kernel bool, lifetime time.Duration, routes []string) error {
 		if _, _, err := net.SplitHostPort(target); err != nil {
 			return fmt.Errorf("%q: %w", route, err)
 		}
-		listener, err := net.Listen("tcp", ":"+port)
+		listener, err := net.Listen("tcp", ":"+port) //nolint:gosec,noctx // the sandboxes reach it on a network of their own
 		if err != nil {
 			return err
 		}

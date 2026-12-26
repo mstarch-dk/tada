@@ -93,7 +93,7 @@ func run() error {
 		address = ":8080"
 	}
 	server := &http.Server{Addr: address, Handler: handler, ReadHeaderTimeout: 10 * time.Second}
-	log.Printf("api listens on %s", server.Addr)
+	log.Printf("api listens on %s", server.Addr) //nolint:gosec // from whoever deploys tada
 	return service.Serve(ctx, server, 10*time.Second)
 }
 

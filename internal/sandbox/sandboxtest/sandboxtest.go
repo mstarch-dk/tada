@@ -436,7 +436,7 @@ func afterCrash(t *testing.T, p sandbox.Provider, target Target) {
 	name, _, _ := strings.Cut(t.Name(), "/")
 	left := 0
 	for _, delay := range []time.Duration{50, 200, 400, 700, 1100, 5000} {
-		worker := exec.Command(os.Args[0], "-test.run=^"+name+"$")
+		worker := exec.Command(os.Args[0], "-test.run=^"+name+"$") //nolint:noctx // the test ends it at a moment of its own
 		worker.Env = append(os.Environ(), crashing+"=1")
 		worker.Stderr = os.Stderr
 		stdout, err := worker.StdoutPipe()

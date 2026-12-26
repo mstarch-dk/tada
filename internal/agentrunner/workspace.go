@@ -394,7 +394,7 @@ func (w workspace) run(env []string, name string, args ...string) error {
 }
 
 func (w workspace) command(env []string, in io.Reader, out io.Writer, name string, args ...string) error {
-	cmd := exec.Command(name, args...)
+	cmd := exec.Command(name, args...) //nolint:noctx // whoever started this program ends the sandbox
 	cmd.Env = append([]string{
 		"PATH=" + os.Getenv("PATH"), "HOME=" + w.home, "LC_ALL=C", "GIT_CONFIG_NOSYSTEM=1", "GIT_TERMINAL_PROMPT=0", "GIT_LFS_SKIP_SMUDGE=1",
 	}, env...)

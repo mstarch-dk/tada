@@ -213,7 +213,7 @@ func (r Registry) address(path string) string {
 
 // do sends a request with the login. A size below zero means no body.
 func (r Registry) do(ctx context.Context, client *http.Client, method, address string, header http.Header, body io.Reader, size int64) (*http.Response, error) {
-	request, err := http.NewRequestWithContext(ctx, method, address, body)
+	request, err := http.NewRequestWithContext(ctx, method, address, body) //nolint:gosec // the registry of the deployment
 	if err != nil {
 		return nil, err
 	}
@@ -231,7 +231,7 @@ func (r Registry) do(ctx context.Context, client *http.Client, method, address s
 	if login.User != "" {
 		request.SetBasicAuth(login.User, login.Password)
 	}
-	response, err := client.Do(request)
+	response, err := client.Do(request) //nolint:gosec // as above
 	if err != nil {
 		return nil, fmt.Errorf("registry: %w", err)
 	}

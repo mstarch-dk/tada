@@ -59,7 +59,7 @@ func (a *AgentReview) Name() string { return "agent:" + a.Agent.Name }
 // SHA256 implements Reviewer. An empty task has the form of the answer. The
 // program and its version are in the manifest of each run.
 func (a *AgentReview) SHA256() string {
-	task, _ := review.Task(a.Prompt, review.Input{})        //nolint:errcheck // Check was called before
+	task, _ := review.Task(a.Prompt, review.Input{})
 	data, _ := json.Marshal([]any{a.Agent, a.Prompt, task}) //nolint:errchkjson // only texts and numbers
 	return hash(data)
 }

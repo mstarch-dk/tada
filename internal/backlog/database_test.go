@@ -67,9 +67,6 @@ func (w world) count(sql string, args ...any) (n int) {
 	return n
 }
 
-//go:fix inline
-func ptr[T any](v T) *T { return new(v) }
-
 // item adds one with a text, ready.
 func (w world) item(title string, c Change) uuid.UUID {
 	w.Helper()

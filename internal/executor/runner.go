@@ -76,7 +76,7 @@ func (r Runner) WithPatch(ctx context.Context, id string, result Result) (Result
 	case errors.Is(err, sandbox.ErrStopped), errors.Is(err, sandbox.ErrNotFound), ctx.Err() != nil:
 		return Result{}, err
 	case err != nil:
-		return Result{Reason: Failed, Detail: "the change cannot be read: " + err.Error()}, nil
+		return Result{Reason: Failed, Detail: "the change cannot be read: " + err.Error()}, nil //nolint:nilerr // the result has it
 	}
 	result.Patch, result.LeftOut = patch.Patch, patch.LeftOut
 	if len(patch.LeftOut) > 0 && result.Reason == Finished {

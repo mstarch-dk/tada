@@ -85,7 +85,7 @@ func spawn(dir string, p Process) error {
 		return err
 	}
 	defer func() { _ = output.Close() }()
-	cmd := exec.Command(p.Args[0], p.Args[1:]...)
+	cmd := exec.Command(p.Args[0], p.Args[1:]...) //nolint:noctx // it lives on after this program
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = input, output, nil
 	cmd.ExtraFiles = []*os.File{held} // the lock lives as long as the process
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}

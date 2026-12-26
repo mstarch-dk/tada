@@ -331,7 +331,7 @@ func (r round) store(ctx context.Context, places []place) error {
 		staying := make([]pgtype.UUID, len(places))
 		for i, p := range places {
 			staying[i] = pg.UUID(p.run)
-			row := db.SetRowPlaceParams{RunID: staying[i], RepositoryID: r.repository.ID, Position: int32(i + 1), State: p.state, Reason: shorten(p.reason, 2000)} //nolint:gosec // few
+			row := db.SetRowPlaceParams{RunID: staying[i], RepositoryID: r.repository.ID, Position: int32(i + 1), State: p.state, Reason: shorten(p.reason, 2000)}
 			if p.state != rowConflict {
 				text := func(s string) pgtype.Text { return pgtype.Text{String: s, Valid: true} }
 				row.BaseCommit, row.BaseTree, row.CommitHash, row.TreeHash = text(p.base.Hash), text(p.base.Tree), text(p.commit.Hash), text(p.commit.Tree)

@@ -138,5 +138,5 @@ func run(ctx context.Context, args []string) (err error) {
 		_, err = fmt.Print(report.Markdown())
 		return err
 	}
-	return os.WriteFile(*out, []byte(report.Markdown()), 0o644) //nolint:gosec // a report is for everybody
+	return os.WriteFile(*out, []byte(report.Markdown()), 0o644)
 }

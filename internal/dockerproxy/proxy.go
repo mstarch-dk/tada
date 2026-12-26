@@ -231,11 +231,11 @@ func (p *Proxy) check(ctx context.Context, method, kind, name, action string, qu
 
 // ask the daemon itself.
 func (p *Proxy) ask(ctx context.Context, path string, answer any) error {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, "http://docker"+path, nil)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, "http://docker"+path, nil) //nolint:gosec // always the daemon, whatever the path
 	if err != nil {
 		return err
 	}
-	resp, err := p.client.Do(req)
+	resp, err := p.client.Do(req) //nolint:gosec // as above
 	if err != nil {
 		return err
 	}

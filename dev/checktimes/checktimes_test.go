@@ -131,7 +131,7 @@ func project(t *testing.T) (dir string, start func(args ...string) (string, erro
 	require.NoError(t, err, string(out))
 	// Stands for go: GNUmakefile calls it as go run ./dev/checktimes run <target>.
 	fake := filepath.Join(filepath.Dir(tool), "go")
-	require.NoError(t, os.WriteFile(fake, []byte("#!/bin/sh\nshift 2\nexec "+tool+" \"$@\"\n"), 0o755)) //nolint:gosec // a program
+	require.NoError(t, os.WriteFile(fake, []byte("#!/bin/sh\nshift 2\nexec "+tool+" \"$@\"\n"), 0o755))
 	content, err := os.ReadFile("../../GNUmakefile")
 	require.NoError(t, err)
 	require.NoError(t, os.WriteFile(filepath.Join(dir, "GNUmakefile"), content, 0o600))

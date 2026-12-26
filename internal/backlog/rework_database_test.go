@@ -286,7 +286,7 @@ func TestOnlyAPersonReworksAndApproves(t *testing.T) {
 
 // tries are all ways of an agent to change a plan, aimed at one item.
 func (w world) tries(a Actor, number string) map[string]func() error {
-	version := int32(w.count("backlog_history h JOIN actors a ON a.id = h.actor_id JOIN work_items i ON i.id = h.item_id WHERE i.repository_id = $1 AND i.number = $2 AND a.kind IN ('person', 'assistant')", w.repository, number)) //nolint:gosec // small
+	version := int32(w.count("backlog_history h JOIN actors a ON a.id = h.actor_id JOIN work_items i ON i.id = h.item_id WHERE i.repository_id = $1 AND i.number = $2 AND a.kind IN ('person', 'assistant')", w.repository, number))
 	return map[string]func() error{
 		"add": func() error {
 			_, err := w.AddToPlan(w.Context(), a, w.repository, Step{Title: new("by an agent"), After: &number})
@@ -426,7 +426,7 @@ func TestTwoAtOnce(t *testing.T) {
 			_, _ = w.AddToPlan(t.Context(), Run(run), w.repository, Step{Title: new(fmt.Sprint("At once ", i%3)), After: new(First)})
 		})
 		all.Go(func() {
-			_, _ = w.ChangeInPlan(t.Context(), Run(run), w.repository, items[i%3].Number, int32(w.byPeople(items[i%3].Number)), Step{WaitsFor: new([]string{items[(i+1)%3].Number})}) //nolint:gosec // small
+			_, _ = w.ChangeInPlan(t.Context(), Run(run), w.repository, items[i%3].Number, int32(w.byPeople(items[i%3].Number)), Step{WaitsFor: new([]string{items[(i+1)%3].Number})})
 		})
 	}
 	all.Wait()

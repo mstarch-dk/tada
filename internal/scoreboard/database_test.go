@@ -112,9 +112,6 @@ func (w world) scores(days int32) *tadav1.GetScoreboardResponse {
 	return answer.Msg
 }
 
-//go:fix inline
-func yes(b bool) *bool { return new(b) }
-
 // TestWorkOfModels: criteria 1 to 5 on rows as the services write them.
 func TestWorkOfModels(t *testing.T) {
 	w := newWorld(t, "acme/work-"+uuid.NewString())
