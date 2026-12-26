@@ -2,12 +2,13 @@
 
 [Contents for administrators](../admin/README.md)
 
-For tada (Think, Architect, Develop, Assure): since 2026-12-25, each change is made on `main` of the product alone and has its own pull request ([how it works](../architecture/promotion.md#each-change-stands-alone)). This page is for the server administrator, for two occasions:
+For tada (Think, Architect, Develop, Assure): since 2026-12-25, each change is made on `main` of the product alone and has its own pull request ([how it works](../architecture/promotion.md#each-change-stands-alone)). This page is for the server administrator, for three occasions:
 
 | What you see | Go to |
 | --- | --- |
 | You update a tada from before that day, or `tada status` says `HELD … changes of … still wait in staging/main` | [Go over from `staging/main`](#go-over-from-stagingmain) |
 | The log of `integrations` says `the history of the product was rewritten` | [The product was rewritten](#the-product-was-rewritten) |
+| `tada status` has a `row` that says `conflict`, `refused` or `broken`, or one that stays at `testing` | [A change does not move on in the row](#a-change-does-not-move-on-in-the-row) |
 
 `HELD … 10 changes are open` is no fault. Somebody has to merge, close or reject some, and then the next run begins.
 
@@ -33,6 +34,19 @@ Before, changes stood on top of each other in the branch `staging/main` on Forge
 The branch `staging/main` stays on Forgejo. Nothing reads or writes it any more. Make `main` the default branch in Forgejo under **Settings → Branches**, so that people see the right one.
 
 **The way back** is the [backup](restore-pilot.md) from before the update, because the old version cannot follow several pull requests.
+
+## A change does not move on in the row
+
+tada tests the open changes together, in the order in which they will be merged ([how it works](../architecture/promotion.md#the-prepared-row)). `tada status` shows the row, with a reason for each change that is left out. The changes after it go on without it.
+
+| State | Do |
+| --- | --- |
+| `conflict` | Solve it on the branch of the pull request on GitHub, or close it. tada sees the new commit and tests it. A change without a pull request yet: `tada reject`, and start a new run |
+| `refused` | The change passed alone, and not together with the ones named. Look at the steps `row-gates` on the page of its run. Then the same as for a conflict |
+| `broken` | `main` of the product does not pass its own checks. Repair it on GitHub; the row goes on by itself |
+| `testing` for hours | A pause holds it back, or the sandbox server has no memory free: see the log of `orchestrator-worker` for `the prepared row` and `a sandbox waits for memory`. If the gates cannot work, tada tries again after an hour |
+
+**To get a change through that tada leaves out,** press *Update branch* on GitHub. Its CI then tests both together, and the merge is yours to decide.
 
 ## The product was rewritten
 

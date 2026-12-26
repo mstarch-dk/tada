@@ -43,6 +43,8 @@ func TestDeleteBranches(t *testing.T) {
 	unknown := Branch(uuid.New())
 	require.NoError(t, b.Bot.branch(t.Context(), repository, unknown, "main"))
 	keep := []string{Branch(kept.RunID), unknown, "main"}
+	// The prepared row can have commits of the deleted run.
+	require.NoError(t, b.Bot.branch(t.Context(), repository, candidate, "main"))
 
 	// tada-agent of dev/seed can write to every repository, through a team.
 	err := b.DeleteBranches(t.Context())
@@ -89,7 +91,7 @@ func TestDeleteBranches(t *testing.T) {
 	n := r.c
 	b.rules(t, everything, n.Branch)
 	b.still(t, append(keep, n.Branch)...)
-	b.absent(t, gone.branches...)
+	b.absent(t, append(gone.branches, candidate)...)
 	b.missing(t, gone.branches[0])
 	require.Equal(t, http.StatusNotFound, b.status("GET", fmt.Sprintf("/repos/%s/pulls/%d", repository, gone.pull)))
 	require.Equal(t, keptCommit, b.head(Branch(kept.RunID)))

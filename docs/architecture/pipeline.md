@@ -93,7 +93,7 @@ Yellow boxes are people, red ones are agents in a sandbox. The ways from the gat
 | Approval | Always | May be skipped for low-risk changes of a repository with a good record, with random audits |
 | PR follow-up | – | Yes |
 
-**Runs do not wait for each other.** Each change is made and judged on the product's `main` alone, and has [its own pull request](promotion.md#each-change-stands-alone). At most ten are open in a repository; then no new item begins.
+**Runs do not wait for each other.** Each change is made and judged on the product's `main` alone, and has [its own pull request](promotion.md#each-change-stands-alone). At most ten are open in a repository; then no new item begins. After its run, the gates also test each change together with those that will be merged before it, in the [prepared row](promotion.md#the-prepared-row).
 
 **The closing note of the agent** stands beside the change: what it did, what it decided and why, and what it did not check. If there is none, the page says so. The approval also shows it to later agents; a rejection does not.
 

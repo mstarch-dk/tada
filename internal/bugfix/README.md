@@ -118,6 +118,16 @@ The time and the money of a run are limits on its work. The time starts anew aft
 - **A worker without sandboxes** (no `SANDBOX_NAMESPACE`) ends a run at once with a message for a person. So does a sandbox server that must [pass its proof](../dockerproxy/README.md#the-proof-of-the-server) first, also in the middle of a run.
 - **In a cluster** the snapshot comes from a registry ([environment](../environment/README.md#where-snapshots-are)). A pod that disappears leads to a new agent in a new pod, at most `maxLost` times in a run.
 
+## The gates for the prepared row
+
+After a run has ended, its change is tested once more together with the changes that will be merged before it ([picture](../../docs/architecture/promotion.md#the-prepared-row)). `WatchRows` in [row.go](row.go) is a loop in the worker: it takes the first state of a row that nobody has tested, writes a row in `row_checks`, and starts the workflow `RowGates`.
+
+- **The gates are those of the change's pipeline in its version of today,** and which of them apply follows from the type, the criteria and the plan, as in the run. What the approver accepted counts here too. No reviewer works.
+- **The run stays as it ended.** It gets the steps `row-baseline` and `row-gates`, which the page of the run shows. No agent works, so this costs time and sandboxes and no model.
+- **One state at a time in the whole installation.** A unique index sees to it, also with two workers.
+- **The work ends as soon as the row does not need the answer any more,** or when the repository or everything is paused.
+- **A refusal counts after the second one.** If the gates could not work, the state is tried again after an hour.
+
 ## What a stop or a pause means after `deliver`
 
 The [promotion](../promotion/README.md) follows these rules, and so must everything else that acts on a run that has ended:

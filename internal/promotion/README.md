@@ -14,7 +14,8 @@ go run ./cmd/tada outcomes [owner/name]          # the revert rate within 30 day
 | --- | --- | --- |
 | [evidence.go](evidence.go) | `orchestrator-worker` | Stores what the person will see, in the step that delivers the change |
 | [api.go](api.go) | `api` | Shows it, and records the decision |
-| [keeper.go](keeper.go) | `integrations` | Copies the product's `main` to Forgejo, promotes, and follows every open pull request. Once a minute for each repository |
+| [keeper.go](keeper.go) | `integrations` | Copies the product's `main` to Forgejo, promotes, and follows every open pull request. Once a minute for each repository, and every 10 seconds or so while it has an open pull request |
+| [row.go](row.go) | `integrations` | Makes the [prepared row](../../docs/architecture/promotion.md#the-prepared-row), publishes it as `candidate`, and brings the next pull request up to date |
 | [github.go](github.go) | `integrations` | The few calls to GitHub that a promotion needs |
 | [change.go](change.go) | both | `Load` decides whether a change may be promoted |
 | [required.go](required.go) | all three | What a change of the pipeline `work` had to show, the minimum that no definition can loosen, and what a person can accept |
@@ -32,6 +33,9 @@ go run ./cmd/tada outcomes [owner/name]          # the revert rate within 30 day
 - **An approval can accept a gate that failed** ([ADR-0046](../../docs/adr/0046-a-person-can-approve-a-change-in-spite-of-four-gates.md)), if its row says `for_person`. `Load` puts it in `Open` and not in `Problems`. The approval has to name exactly these gates, with a reason, and `obstacles` compares them again at the promotion. The pull request has the names and the reason, which `harmless` makes plain text, and never the text of a gate.
 - **The tree is compared at the last moment:** that of the run's branch on Forgejo before the push, and that of the branch on GitHub before the pull request opens. The commit is always the same: the approved tree on `runs.base_commit`, where the run began.
 - **Each change stands alone** ([picture](../../docs/architecture/promotion.md#each-change-stands-alone)). A problem with one does not stop the others. `fits` tries the change on the `main` of now, and withdraws it if both changed the same place. An open pull request is left open when `main` moves.
+- **The row is made anew in each round** from `main` and the branches as they are, and nothing in it is remembered but the answers of the gates. The same input gives the same commits, so nothing is pushed or tested twice. [internal/bugfix](../bugfix/row.go) runs the gates; the two meet in the tables `row_places` and `row_checks`.
+- **An update never forces and never loses a commit.** The merge commit has the old head of the branch as its first parent. With the app, GitHub makes it, so that it is signed: tada sends the files with `refs/tada/update/<run>`, which is no branch and goes away again, and then moves the branch forward. If somebody pushed meanwhile, both ways fail, and the next round tests their commit.
+- **The commit says `Update of tada run <id> for <item>: merge main`.** Its tree is git's own merge of its two parents, so it has nothing of its own.
 - **At most ten pull requests of a repository are open.** [internal/runcontrol](../runcontrol/runcontrol.go) counts them, together with the runs and changes that can still become one, before it lets a run begin. The keeper looks again before it opens one.
 - **There is no workflow.** The state is in Postgres and on the two hosts, and every step can be repeated. A service that stops goes on with the next round. A lock in Postgres lets one process work on a repository, and a unique index allows one active promotion for each run.
 - **Nothing of a change reaches the product before the approval,** not even a branch.
@@ -81,8 +85,9 @@ The evidence has each acceptance criterion of the item with its tests and their 
 
 ## Limits
 
-- **The gates do not run again by themselves.** When the product moves, only GitHub's CI tests a change together with it, after a person pressed *Update branch*. The prepared row of TASK-30.2 [Pull requests without an approval], part 3, will test each combination.
-- **A person's push to the pull request is not noticed.** The rules on GitHub have to dismiss the approval there.
+- **A change that is left out of the row waits for a person.** Only `tada status` says why; the pull request does not. The repair by an agent comes with TASK-30.3 [Changes requested on GitHub].
+- **A person's push to the pull request is tested, and the approval in tada does not notice it.** The rules on GitHub have to dismiss the approval there.
+- **GitHub's CI does not run in advance.** It is what a person still waits for after each merge.
 - A partial revert by hand has no fixed text; a person marks it with `Caused-by`. A bad change that is quietly repaired stays invisible.
 - `main` is read only from the first promotion of a repository on. If its history is rewritten, it is read again from there.
 - The stand-in lets only its admin read the rights of other people, so the tests of outcomes and items read it as the admin; GitHub lets the app do it. In the local stack, a line about an item therefore gives an error in each round.
@@ -95,6 +100,7 @@ go test ./internal/promotion            # tokens, texts, answers of GitHub
 make promotion-test                     # some minutes: two real Forgejos, Postgres and MinIO
 make promotion-test RUN=TestStops       # one test
 make promotion-test RUN=TestSideBySide  # several pull requests, merged one after the other
+make promotion-test RUN=TestRow         # the prepared row; the answers of the gates are made up
 make promotion-test RUN=TestItems       # pull requests of people that complete items
 make promotion-test RUN=TestOutcomes    # merges in three ways, reverts and blames
 make github-contract-test               # by hand: a test repository at GitHub, with the app

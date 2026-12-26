@@ -87,6 +87,9 @@ func (a API) GetStatus(ctx context.Context, _ *connect.Request[tadav1.GetStatusR
 	for _, h := range s.Held {
 		answer.Held = append(answer.Held, &tadav1.HeldRepository{Repository: h.Repository, Reason: h.Reason})
 	}
+	for _, r := range s.Row {
+		answer.Row = append(answer.Row, &tadav1.RowPlace{Repository: r.Repository, Position: r.Position, Item: r.Item, RunId: r.Run.String(), PullRequest: r.Pull, State: r.State, Reason: r.Reason})
+	}
 	for _, r := range s.Waiting {
 		answer.Waiting = append(answer.Waiting, &tadav1.WaitingRun{RunId: r.Run.String(), Repository: r.Repository, Reason: r.Reason})
 	}

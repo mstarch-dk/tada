@@ -57,6 +57,8 @@ What Forgejo 15.0.14 does, tried on 2026-12-21 on a throwaway instance:
 - The test is `make credentials-test` (`TestDeleteBranches`, `TestDeleteBranchesAfterCrash`), on the pinned Forgejo.
 - Diagrams: [agent-run.md](../architecture/agent-run.md) and [services.md](../architecture/services.md).
 
+*Note 2026-12-26, TASK-30.2:* the branch `candidate` has the commits of every change that stood in the [prepared row](../architecture/promotion.md#the-prepared-row). So when branches of deleted runs go, it goes with them, and `integrations` makes it again within a minute, without them.
+
 ## Alternatives considered
 
 - **Take `**` away while no run is active in the database, without a lock** (the note in ADR-0016). A run that starts in the same second would get access while it is away; checking afterwards still leaves a moment.
