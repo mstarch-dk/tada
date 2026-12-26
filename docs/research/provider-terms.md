@@ -1,6 +1,6 @@
 # Provider terms and data handling
 
-Evidence for TASK-1.21 and [ADR-0004](../adr/0004-model-providers-api-keys-only-and-a-data-level-per-repository.md). All pages were read on 2026-12-18, those of Mistral on 2026-12-19, only from the providers themselves.
+Evidence for TASK-1.21 and [ADR-0004](../adr/0004-model-providers-api-keys-only-and-a-data-level-per-repository.md). All pages were read on 2026-12-18, those of Mistral on 2026-12-19 and of OpenScale on 2026-12-26, only from the providers themselves.
 
 **This is an engineer's reading, not legal advice.** Terms change; check the linked page before relying on a clause. Clauses marked **✓** were checked a second time against the page. The others were read once.
 
@@ -105,6 +105,27 @@ Approved for the levels `standard` and `eu` in [ADR-0017](../adr/0017-approve-mi
 | Spending limit | [Per key, workspace or organization](https://docs.mistral.ai/llms/admin/billing-usage/limits/llms.txt). Requests then fail with status 402 |
 
 Mistral 5 Flash does not meet the level `eu` as ADR-0004 defined it, because content may be stored. The owner accepted this and the training on 2026-12-19, in ADR-0017, which limits `eu` to the EU endpoint.
+
+## OpenScale
+
+Not approved. [ADR-0048](../adr/0048-approve-openscale-for-the-level-standard-after-its-answers.md) proposes it for `standard`, and has the questions that are open. Read on 2026-12-26: [Terms](https://openscale.so/terms) (20 December 2026), [Privacy Policy](https://openscale.so/privacy) (15 December 2026), [data retention](https://openscale.so/docs/data-retention), [models](https://openscale.so/docs/models), [limits](https://openscale.so/docs/rate-limits).
+
+| Topic | What it says |
+| --- | --- |
+| Operator | AFG Ventura Teknologi Pte Ltd. No address, governing law or court was found |
+| Agents | No clause on automated use through pay-as-you-go keys was found. Unlimited plans are "for personal agent use only" and "not for apps" (5) |
+| Own gateway for own use | No clause against it. To "resell raw access" needs written consent (7) |
+| Training ✓ | "we never use your prompts or model outputs to train models, and we never sell them" (Privacy 5) |
+| Storage by default ✓ | Requests and answers for 30 days, encrypted, for accounts created from 7 December 2026, "so we can analyze usage responsibly" |
+| Zero retention ✓ | A switch in the account, *Private + ZDR*: nothing of the content is stored. Two settings below it, both off, keep data again. The two pages do not agree on whether token counts and times are still kept |
+| Where models run | "on our own infrastructure or on a serving partner we have bound", with "no retention of request or response content where the model runs and no training on it" (Privacy 5). But also: "Their handling of that content is governed by their own policies" (Privacy 4) |
+| Serving partners | Not named. Google Cloud hosts the service, and all requests pass through Cloudflare |
+| Region | Not found |
+| Data processing agreement | Not found |
+| Outputs | No clause on who owns them was found |
+| Availability | "as is" and "as available" (9). Liability ends at what was paid in the last three months (11) |
+| Versions ✓ | A plain model name "always runs the newest version of its model and updates itself". The calls of a retired pinned version move to the plain name |
+| Price | Prepaid in US dollars. Paying by card costs a fee: $10 of credit costs $11.11 |
 
 ## Not examined
 

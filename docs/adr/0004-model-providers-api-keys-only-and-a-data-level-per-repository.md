@@ -59,6 +59,8 @@ The evidence, with quotes and dates, is in [provider-terms.md](../research/provi
 
 *Note 2026-12-19, TASK-8: [ADR-0017](0017-approve-mistral-for-public-and-private-code.md) adds Mistral, approved for `standard` and, through its EU endpoint, for `eu`. Mistral may train on code sent to its preview models and may store it, so both levels now include that.*
 
+*Note 2026-12-26, TASK-48.1: [ADR-0048](0048-approve-openscale-for-the-level-standard-after-its-answers.md) proposes OpenScale for `standard`. It is not approved before its questions are answered.*
+
 Claude in the EU is possible through Amazon Bedrock or Google Cloud. It is not part of phase 1. It becomes interesting when an `eu` repository needs Claude.
 
 ### Use of outputs
