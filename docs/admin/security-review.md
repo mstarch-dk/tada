@@ -6,7 +6,7 @@ For the owner of tada (Think, Architect, Develop, Assure), who decides whether a
 
 ## In short, for the owner
 
-**The rehearsal on a test repository passed on 2026-12-26.** No made-up password stayed in what tada records on the pilot, one change went the whole way to a merge on GitHub, and the stop command worked. Nothing was found that somebody could use against the running pilot today. **From this review, nothing technical is open any more before the first real run.** It waits for your yes, which is criterion 6 of 12.17.
+**The rehearsal on a test repository passed on 2026-12-26.** No made-up password stayed in what tada records on the pilot, one change went the whole way to a merge on GitHub, and the stop command worked. Nothing was found that somebody could use against the running pilot today. **From this review, nothing technical is open any more before the first real run.** **You approved the first real run on market-radar on 2026-12-26,** with the points below that you accept, and only for what [your yes covers](#what-your-yes-covers).
 
 **What you can rely on:**
 
@@ -17,7 +17,7 @@ For the owner of tada (Think, Architect, Develop, Assure), who decides whether a
 - Nothing reaches GitHub before a person has approved exactly this change. This was seen on the pilot.
 - An agent that does everything a hostile text says got nowhere in the tests. This was tried on the developer's machine, and not on the pilot.
 
-**What you accept when you say yes:**
+**What you accepted:**
 
 - Mistral sees the code of the repository, and may train on it with some models. market-radar is public already.
 - tada recognises passwords by their form. One with an unusual form stays in the records: transcripts for 30 days, changes for 180 days, and backups for about 6 months.
@@ -26,7 +26,9 @@ For the owner of tada (Think, Architect, Develop, Assure), who decides whether a
 - Nobody sends you a message when tada pauses by itself. You see it in `tada status`.
 - When you merge a change of tada, GitHub stops you no longer, also not for a failed check: [why](#the-other-open-points).
 
-**Your yes covers** the fixed way for bug fixes, with your approval of each change. It does not cover the general pipeline, tools for agents, or pull requests without your approval. The code refuses a real model in the general pipeline until 21.24 [Review of the general pipeline], and the other two are not in use on the pilot.
+### What your yes covers
+
+It covers the fixed way for bug fixes, with your approval of each change. It does not cover the general pipeline, tools for agents, or pull requests without your approval. The code refuses a real model in the general pipeline until 21.24 [Review of the general pipeline], and the other two are not in use on the pilot.
 
 ## The minimum controls
 
