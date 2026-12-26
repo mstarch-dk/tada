@@ -32,7 +32,7 @@ You make all of them yourself. **Never paste one into a chat, an issue or a file
 | 1 | An SSH key with a passphrase, if you have none: `ssh-keygen -t ed25519` | Your machine | Its public half: `terraform.tfvars` |
 | 2 | A project `tada-pilot` with nothing else in it, and an API token with read and write | [Hetzner Console](https://console.hetzner.com/) → Security → API tokens | `operator.sops.yaml` |
 | 3 | A second project `tada-backup`, with a private bucket with versioning and without object lock, which would keep old backups from being deleted, and S3 credentials. Take another location than that of the servers, such as `fsn1` for servers in Helsinki, and a name with a random end, because all customers share the names: `tada-backup-` and `openssl rand -hex 4`. A key opens every bucket of its project, so nothing else may be there | Hetzner Console → Object Storage | `secrets.sops.yaml`, and the address of the bucket in `pilot.env` |
-| 4 | An OAuth app "tada pilot", with the homepage `http://10.78.0.1:8080` and the callback `http://10.78.0.1:5556/dex/callback` | [GitHub](https://github.com/settings/applications/new) | `secrets.sops.yaml` |
+| 4 | An OAuth app "tada pilot", with the homepage `http://10.78.0.254` and the callback `http://10.78.0.1:5556/dex/callback` | [GitHub](https://github.com/settings/applications/new) | `secrets.sops.yaml` |
 | 5 | tada's GitHub App, with the rules on the product first, and a key only for the pilot | [github-app.md](github-app.md) | The key: `secrets.sops.yaml`. The client ID and the installation number: `pilot.env` |
 | 6 | The key of a model provider, with a spending limit. Not the key that you use elsewhere | The provider | `secrets.sops.yaml` |
 | 7 | A mail server that takes mail on port 587 with a password | Your mail provider | `secrets.sops.yaml` and `pilot.env` |
@@ -98,7 +98,7 @@ AllowedIPs = 10.78.0.0/24
 PersistentKeepalive = 25
 ```
 
-Connect, and try `ping 10.78.0.1`. **Then close the door that you came through:** empty `BOOTSTRAP_SSH_FROM` in `pilot.env` and run `setup` again; remove `bootstrap_ssh_from` from `terraform.tfvars` and run `apply` again. If you lock yourself out, Hetzner's rescue system gets you back in.
+Give each device an address of its own from `10.78.0.2` on, but not `10.78.0.254`: that one belongs to the pages. Connect, and try `ping 10.78.0.1`. **Then close the door that you came through:** empty `BOOTSTRAP_SSH_FROM` in `pilot.env` and run `setup` again; remove `bootstrap_ssh_from` from `terraform.tfvars` and run `apply` again. If you lock yourself out, Hetzner's rescue system gets you back in.
 
 ## 6. Start tada
 
@@ -122,18 +122,24 @@ PILOT_DIR=~/tada-pilot deploy/pilot/pilot ssh platform docker exec tada-integrat
 
 | Over the VPN | |
 | --- | --- |
-| tada | `http://10.78.0.1:8080` |
+| tada: the pages, and the address for the command line | `http://10.78.0.254` |
 | Forgejo | `http://10.78.0.1:3000` |
 | Grafana, user `admin`, password in `secrets.sops.yaml` | `http://10.78.0.1:3002` |
 | Temporal | `http://10.78.0.1:8233` |
 
-The pages of tada are not on the pilot yet. Build the command line with `make build`, and log in with GitHub:
+Open the pages in a browser and log in with GitHub. For the command line, build it with `make build`:
 
 ```bash
-TADA_API=http://10.78.0.1:8080 bin/tada login
+TADA_API=http://10.78.0.254 bin/tada login
 ```
 
-It is HTTP without TLS: the VPN encrypts, and there is no public name for which to get a certificate.
+It is HTTP without TLS: the VPN encrypts, and there is no public name for which to get a certificate. The browser therefore says "not secure". **Open tada only while the VPN is on, and leave it on in foreign networks:** without it, somebody there could answer at this address ([ADR-0035](../adr/0035-api-serves-the-pages-and-keeps-the-session-in-a-cookie.md)).
+
+**tada has an address of its own,** because a browser sends the cookie of a login to every port of an address. Never publish another service there.
+
+### A phone
+
+It reaches everything in the VPN, as your computer does. Install the app of [WireGuard](https://www.wireguard.com/install/), let it make a key, and enter the same configuration as above with another address, such as `10.78.0.3/24`. Put its public key in a block of its own in `vpn-peers.conf`, with `AllowedIPs = 10.78.0.3/32`, then run `pilot setup` and `pilot proof`; `setup` needs `sandbox_maintenance = true`. If you lose the phone, [lock it out](change-pilot-secrets.md#yours).
 
 ## 7. The proof, before any real repository
 

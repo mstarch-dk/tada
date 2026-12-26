@@ -4,8 +4,9 @@
 #   so a service reaches nothing else; `go test ./deploy/pilot` compares them.
 #   Networks are internal, except t-in-* (a published port) and t-out-* (a way
 #   out), which the firewall knows by name.
-# - Ports are published on the address of the VPN for people, and on that of the
-#   private network for sandboxes. Never on another one.
+# - Ports are published on the addresses of the VPN for people, and on that of the
+#   private network for sandboxes. Never on another one. api has an address of its
+#   own in the VPN, because cookies ignore ports (ADR-0035).
 # - Secrets come from /run/tada, which secrets.sh fills from the SOPS file.
 name: tada
 
@@ -249,8 +250,10 @@ services:
       S3_ENDPOINT: http://minio:9000
       S3_ACCESS_KEY: api
       FIRST_ADMIN: ${FIRST_ADMIN:?}
+      WEB_DIR: /usr/share/tada/web
+      WEB_URL: http://10.78.0.254
     volumes: ["/run/tada/secrets/temporal-certificates/api:/run/temporal-certificate:ro"]
-    ports: ["10.78.0.1:8080:8080"]
+    ports: ["10.78.0.254:80:8080"]
     networks: [api-postgres, api-temporal, api-dex, api-minio, in-api]
 
   # The only service with provider keys. Only live: no mode that needs storage.

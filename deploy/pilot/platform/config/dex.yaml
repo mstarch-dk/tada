@@ -1,5 +1,7 @@
 # Login of people with GitHub (ADR-0019). Every GitHub account gets this far;
 # the roles in tada are the barrier, and only the VPN reaches Dex.
+# Never change the issuer: tada knows people by it, and would take everybody for
+# somebody new, without a role.
 issuer: http://10.78.0.1:5556/dex
 storage:
   type: postgres
@@ -17,7 +19,9 @@ staticClients:
   - id: tada
     name: tada
     secretEnv: DEX_CLIENT_SECRET
-    redirectURIs: [/dex/device/callback]
+    redirectURIs:
+      - /dex/device/callback
+      - http://10.78.0.254/auth/callback # WEB_URL of api
 connectors:
   - type: github
     id: github

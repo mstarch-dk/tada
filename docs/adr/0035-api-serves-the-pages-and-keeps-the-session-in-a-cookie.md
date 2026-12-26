@@ -29,7 +29,18 @@ TASK-21.20 [UI v1] gives people pages with runs, evidence and approval. [ADR-001
 
 - No new service, port, image or credential.
 - The pages and the API always have the same version.
-- **Cookies ignore ports.** A browser also sends the cookie to Forgejo, Grafana and the Temporal UI when they share the host name with `api`. Whoever controls one of them could take a session. Before the pages go to the pilot, give `api` https or a host name of its own. This is a decision for criterion 5 of TASK-21.20.
+- **Cookies ignore ports.** A browser also sends the cookie to Forgejo, Grafana and the Temporal UI when they share the host name with `api`. Whoever controls one of them could take a session. So the pages go nowhere where they share an address, before that is solved.
+
+  *Decided 2026-12-26 by the owner, TASK-21.31 [Pages on the pilot]:* **on the pilot, `api` has an address of its own in the VPN, `http://10.78.0.254`, and nothing else answers there for a browser.** This text said before that a host name of its own is enough. It is not: every service on the same address answers under that name too, and a hostile page can send the browser there. Tried with Chromium:
+
+  | `api` has | Does another port get the cookie? |
+  | --- | --- |
+  | The address of the others, over http | Yes |
+  | A name of its own on that address, over http | Yes |
+  | A name of its own on that address, over https | No, over http. A hostile service with TLS needs a certificate for the name |
+  | An address of its own, over http | No |
+
+  An address needs no certificate, makes no name public, and is the same in every installation. **Left over without https:** while the VPN is off, a hostile network can answer at this address. It could take the cookie, which is of no use without the VPN, or put a false page into the browser that acts when the VPN is on again. An installation with a domain can put a proxy with https in front; `WEB_URL` then makes the cookie stricter by itself, and Dex needs the new callback. **The issuer of Dex must not change,** because tada knows people by it.
 - Without https, somebody inside the VPN who can read the traffic can take a session. The same holds for the command line today.
 - Dex must know `<address>/auth/callback` in every environment with pages.
 - The diagrams in [services.md](../architecture/services.md), `platform.svg` and `package.svg` show `web` as built.
@@ -44,4 +55,4 @@ TASK-21.20 [UI v1] gives people pages with runs, evidence and approval. [ADR-001
 
 ## Revisit trigger
 
-A second person approves changes, the pages get a public address, or a page must show Markdown, images or downloads.
+A second person approves changes, somebody often uses the pages in foreign networks (then https), the pages get a public address, or a page must show Markdown, images or downloads.

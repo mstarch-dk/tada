@@ -26,6 +26,11 @@ docker compose up --detach --wait --wait-timeout 600 --quiet-pull --remove-orpha
 # Not `docker kill`: Docker then takes them for stopped by hand, and does not start
 # them again after a reboot.
 for name in prometheus alertmanager; do docker compose exec --no-TTY "$name" kill -HUP 1; done
+# Dex has no signal for that. It also restarts once when this server is new.
+if ! sha256sum --check --status /etc/tada/dex.sum 2>/dev/null; then
+  docker compose restart dex
+  sha256sum "$PWD/config/dex.yaml" >/etc/tada/dex.sum
+fi
 # Grafana takes the password of the environment only the first time.
 sed -n 's/^GF_SECURITY_ADMIN_PASSWORD=//p' /run/tada/env/grafana.env |
   docker compose exec --no-TTY grafana grafana cli --homepath /usr/share/grafana admin reset-admin-password --password-from-stdin >/dev/null

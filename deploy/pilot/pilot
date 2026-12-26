@@ -206,6 +206,9 @@ deploy() {
     { echo "pilot.env has no GITHUB_APP_ID or GITHUB_APP_INSTALLATION: docs/runbooks/github-app.md" >&2; exit 1; }
   "$SOPS" decrypt --extract '["github_app"]["private.pem"]' "$PILOT_DIR/secrets.sops.yaml" >/dev/null 2>&1 ||
     { echo "secrets.sops.yaml has no github_app/private.pem: docs/runbooks/github-app.md" >&2; exit 1; }
+  # Docker cannot publish on an address that does not exist.
+  on platform ip -4 -oneline address show dev wg0 | grep -qF " $PAGES_IP/" ||
+    { echo "the platform server does not have the address of the pages yet: run pilot setup first. docs/runbooks/update-pilot.md" >&2; exit 1; }
   local version goose work there tada worker migrations
   version=$(git rev-parse --short=12 HEAD)
   docker build --quiet --tag "tada:$version" --file deploy/Dockerfile . >/dev/null

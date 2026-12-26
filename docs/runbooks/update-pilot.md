@@ -191,6 +191,30 @@ deploy/pilot/pilot ssh platform 'systemctl start tada-github tada-protection; jo
 
 **The way back.** `images.env.old` does not help here, because the old images have no `integrations`, and `compose.yaml` wants it. Check out the commit that ran before, and run `pilot deploy`; it removes the container of `integrations`. The key can stay in the file. To stop only the way to GitHub, suspend the app: [github-app.md](github-app.md#if-the-key-was-stolen).
 
+## The pages for the first time
+
+The pages get an address of their own in the VPN, `http://10.78.0.254` (TASK-21.31 [Pages on the pilot]). tada moves there from `http://10.78.0.1:8080`, which no longer answers. No secret and no image is new. **The order matters:** `setup` before `deploy`, because Docker cannot publish on an address that does not exist; `deploy` stops before it changes anything if you forget.
+
+1. For a phone, [prepare its block](set-up-pilot.md#a-phone) in `vpn-peers.conf`. No device may have the address `10.78.0.254`, and `AllowedIPs` on your devices must contain it, as `10.78.0.0/24` does.
+2. Do [Before](#before) and [open the sandbox server](#1-open-the-sandbox-server).
+3. The address, the rule of the firewall, and the pages with the images that run already:
+
+```bash
+deploy/pilot/pilot setup
+```
+
+4. The new version:
+
+```bash
+deploy/pilot/pilot deploy
+```
+
+5. Do [Close, and check](#5-close-and-check), with the proof.
+6. Open `http://10.78.0.254`, log in, and look at a run and the backlog. Then open Forgejo in the same browser: in its developer tools, no request may have the cookie `tada_session`.
+7. For the command line, set `TADA_API=http://10.78.0.254` and run `tada login` again. An assistant needs a new token too, because the command line keeps them for each address.
+
+**The way back.** Check out the commit that ran before, and run `pilot deploy` and `pilot proof`. Look first whether the new version had a migration of the database; then only the [backup](restore-pilot.md) leads back. The second address may stay, because nothing answers there then. **To close only the pages at once,** `pilot ssh platform docker stop tada-api-1`: the command line stops too, and runs go on.
+
 ## When something is wrong
 
 - **tada does not start:** go back to the images from before. This works only if the new version had no migration of the database; otherwise [restore](restore-pilot.md) the backup of today.

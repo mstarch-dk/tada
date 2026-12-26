@@ -12,8 +12,10 @@ From no access to your first change, in tada (Think, Architect, Develop, Assure)
 2. Set the address, for example in the profile of your shell:
 
    ```bash
-   export TADA_API=http://10.78.0.1:8080
+   export TADA_API=http://10.78.0.254
    ```
+
+   This is the pilot, once it has the pages. Until then it is `http://10.78.0.1:8080`.
 
 3. Log in with your GitHub account. The command shows an address and a code:
 
