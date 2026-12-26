@@ -15,6 +15,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -34,6 +35,8 @@ var _ = register(Provider{
 	Name: "stub",
 	Models: []Model{{Name: "stub-model", MaxTokens: 100, Effort: "some", Routes: []Route{
 		{Levels: []string{levelEU}, Endpoint: "https://eu.stub.test/talk", Price: Price{Input: 1e6, CacheRead: 1e6, CacheWrite: 1e6, Output: 1e6}},
+	}}, {Name: "stub-model-2", MaxTokens: 100, Effort: "other", Routes: []Route{
+		{Levels: []string{levelEU}, Endpoint: "https://eu.stub.test/talk", Price: Price{Input: 2e6, CacheRead: 2e6, CacheWrite: 2e6, Output: 2e6}},
 	}}},
 	Authorize: func(h http.Header, key string) { h.Set("Stub-Key", key) },
 	Encode: func(req Request, _ string) (any, error) {
@@ -143,11 +146,24 @@ func always(status int, body string) func(int, *http.Request) (*http.Response, e
 	return func(int, *http.Request) (*http.Response, error) { return respond(status, body) }
 }
 
+// open gives a model that is not approved yet the level standard for one test, so
+// that everything but the approval can be tested.
+func open(t *testing.T, model string) {
+	t.Helper()
+	before := targets[model]
+	opened := before
+	opened.model.Routes = slices.Clone(before.model.Routes)
+	opened.model.Routes[0].Levels = []string{levelStandard}
+	targets[model] = opened
+	t.Cleanup(func() { targets[model] = before })
+}
+
 // signingKey is shared, because making one is slow.
 var signingKey = sync.OnceValues(func() (*rsa.PrivateKey, error) { return rsa.GenerateKey(rand.Reader, 2048) })
 
 func newBench(t *testing.T) *bench {
 	t.Helper()
+	open(t, deepseek)
 	dir := t.TempDir()
 	key, err := signingKey()
 	if err != nil {
@@ -184,7 +200,7 @@ func newBench(t *testing.T) *bench {
 func (b *bench) call(t *testing.T, body string, header ...string) *httptest.ResponseRecorder {
 	t.Helper()
 	r := httptest.NewRequest(http.MethodPost, "/v1/messages", strings.NewReader(body))
-	r.Header.Set("X-Api-Key", b.sign(runtoken.ModelGateway, time.Hour, sonnet, glm, flash, "stub-model", "gone-model"))
+	r.Header.Set("X-Api-Key", b.sign(runtoken.ModelGateway, time.Hour, sonnet, glm, flash, deepseek, "stub-model", "stub-model-2", "gone-model"))
 	for i := 0; i < len(header); i += 2 {
 		r.Header.Set(header[i], header[i+1])
 	}
@@ -194,9 +210,10 @@ func (b *bench) call(t *testing.T, body string, header ...string) *httptest.Resp
 }
 
 const (
-	sonnet = "claude-sonnet-5-5"
-	glm    = "zai-org/GLM-5.3"
-	flash  = "mistral-5-flash"
+	sonnet   = "claude-sonnet-5-5"
+	glm      = "zai-org/GLM-5.3"
+	flash    = "mistral-5-flash"
+	deepseek = "deepseek/deepseek-v4.1-flash"
 
 	messagesAnswer = `{"id":"msg_1","type":"message","role":"assistant","model":"m","content":[{"type":"text","text":"Hi"}],
 		"stop_reason":"end_turn","stop_sequence":null,"usage":{"input_tokens":1000,"cache_read_input_tokens":2000,"cache_creation_input_tokens":400,"output_tokens":100}}`
@@ -221,7 +238,11 @@ func TestProviders(t *testing.T) {
 		// 1000*0.1785 + 2000*0.0213 + 100*0.51, and 10 % more
 		{flash, levelStandard, "https://api.mistral.ai/v1/chat/completions", "Authorization", "Bearer " + canary, chatAnswerBody, 273},
 		{flash, levelEU, "https://api.eu.mistral.ai/v1/chat/completions", "Authorization", "Bearer " + canary, chatAnswerBody, 300},
+		// 1000*0.06 + 2000*0.003 + 100*0.24 dollars per million, at 1.0704
+		{deepseek, levelStandard, "https://api.openscale.so/v1/chat/completions", "Authorization", "Bearer " + canary, chatAnswerBody, 85},
+		// Two models of one provider: the same key and address, and their own price.
 		{"stub-model", levelEU, "https://eu.stub.test/talk", "Stub-Key", canary, "Hi", 5},
+		{"stub-model-2", levelEU, "https://eu.stub.test/talk", "Stub-Key", canary, "Hi", 10},
 	} {
 		t.Run(c.model+" "+c.level, func(t *testing.T) {
 			b := newBench(t)
@@ -319,6 +340,22 @@ func TestRefusedRun(t *testing.T) {
 	}
 }
 
+// ADR-0048: until the owner approves OpenScale, no level opens it, also with a key.
+func TestNotApproved(t *testing.T) {
+	closed := targets[deepseek]
+	b := newBench(t)
+	targets[deepseek] = closed
+	for _, level := range []string{levelStandard, levelEU, "none", ""} {
+		b.store.run.Level = level
+		if w := b.call(t, ask(deepseek)); w.Code != http.StatusForbidden || len(b.sent) != 0 || b.store.last().Status != "refused" {
+			t.Errorf("level %q: status %d, sent %d: %s", level, w.Code, len(b.sent), w.Body)
+		}
+		if Allows(deepseek, level) || slices.Contains(Providers(level), "openscale") {
+			t.Errorf("level %q allows it", level)
+		}
+	}
+}
+
 // Threat T09, for every provider.
 func TestRefusedRequest(t *testing.T) {
 	const start, end = `{"model":"MODEL","max_tokens":100,`, `"messages":[{"role":"user","content":"a"}]}`
@@ -352,7 +389,7 @@ func TestRefusedRequest(t *testing.T) {
 	for _, kind := range []string{"web_search_20250305", "web_fetch_20250910", "code_execution_20250825", "mcp_toolset", "web_search", "code_interpreter", "new_tool"} {
 		requests["tool "+kind] = start + `"tools":[{"type":"` + kind + `","name":"t","input_schema":{}}],` + end
 	}
-	for _, model := range []string{sonnet, glm, flash} {
+	for _, model := range []string{sonnet, glm, flash, deepseek} {
 		for name, body := range requests {
 			b := newBench(t)
 			w := b.call(t, strings.Replace(body, "MODEL", model, 1))
@@ -391,7 +428,7 @@ func TestCanary(t *testing.T) {
 			return respond(http.StatusOK, strings.Replace(messagesAnswer, `"id"`, `"debug":"`+canary+`","id"`, 1), "X-Debug", canary)
 		},
 	}
-	for _, model := range []string{sonnet, glm, flash} {
+	for _, model := range []string{sonnet, glm, flash, deepseek} {
 		for name, answer := range leaks {
 			b := newBench(t)
 			b.answer = answer

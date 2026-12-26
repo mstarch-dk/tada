@@ -69,38 +69,6 @@ type (
 		Text     string      `json:"text,omitempty"`
 		Thinking []chatChunk `json:"thinking,omitempty"`
 	}
-	chatTool struct {
-		Type     string       `json:"type"`
-		Function chatFunction `json:"function"`
-	}
-	chatFunction struct {
-		Name        string `json:"name"`
-		Description string `json:"description,omitempty"`
-		Parameters  any    `json:"parameters,omitempty"`
-	}
-	chatCall struct {
-		ID       string `json:"id"`
-		Type     string `json:"type,omitempty"`
-		Function struct {
-			Name      string          `json:"name"`
-			Arguments json.RawMessage `json:"arguments"` // a string with JSON, or an object
-		} `json:"function"`
-	}
-	chatAnswer struct {
-		ID      string `json:"id"`
-		Model   string `json:"model"`
-		Choices []struct {
-			Message      chatMessage `json:"message"`
-			FinishReason string      `json:"finish_reason"`
-		} `json:"choices"`
-		Usage *struct {
-			PromptTokens     int64 `json:"prompt_tokens"`
-			CompletionTokens int64 `json:"completion_tokens"`
-			Details          struct {
-				CachedTokens int64 `json:"cached_tokens"`
-			} `json:"prompt_tokens_details"`
-		} `json:"usage"`
-	}
 )
 
 // chatChunks is content, which is a string unless there is thinking in it.
@@ -139,6 +107,7 @@ func toMistral(in Request, runID string) (any, error) {
 	// caches by itself, and finds cached text better with a key.
 	out := chatRequest{
 		Model: in.Model, MaxTokens: in.MaxTokens, Stop: in.StopSequences, Temperature: 1, TopP: 1, PromptCacheKey: runID,
+		Tools: toChatTools(in.Tools),
 	}
 	if in.OutputConfig != nil {
 		out.ReasoningEffort = in.OutputConfig.Effort
@@ -159,9 +128,6 @@ func toMistral(in Request, runID string) (any, error) {
 			return nil, fmt.Errorf("message %d: %w", i, err)
 		}
 		out.Messages = append(out.Messages, messages...)
-	}
-	for _, t := range in.Tools {
-		out.Tools = append(out.Tools, chatTool{Type: "function", Function: chatFunction{Name: t.Name, Description: t.Description, Parameters: t.InputSchema}})
 	}
 	if c := in.ToolChoice; c != nil {
 		switch c.Type {
@@ -192,20 +158,13 @@ func turnToMistral(turn Turn, names map[string]string) ([]chatMessage, error) {
 			message.Content = append(message.Content, chatChunk{Type: blockThinking, Thinking: []chatChunk{{Type: blockText, Text: b.Thinking}}})
 		case blockToolUse:
 			names[b.ID] = b.Name
-			call := chatCall{ID: b.ID, Type: "function"}
-			call.Function.Name = b.Name
-			arguments, err := encode(string(b.Input))
+			call, err := toChatCall(b)
 			if err != nil {
 				return nil, err
 			}
-			call.Function.Arguments = arguments
 			message.ToolCalls = append(message.ToolCalls, call)
 		case blockToolResult:
-			text := b.Content.text()
-			if b.IsError {
-				text = "Error: " + text // Mistral has no field for it
-			}
-			results = append(results, chatMessage{Role: "tool", ToolCallID: b.ToolUseID, Name: names[b.ToolUseID], Content: chatChunks{{Type: blockText, Text: text}}})
+			results = append(results, chatMessage{Role: "tool", ToolCallID: b.ToolUseID, Name: names[b.ToolUseID], Content: chatChunks{{Type: blockText, Text: chatResult(b)}}})
 		default:
 			return nil, fmt.Errorf("this model has no content of type %q", b.Type)
 		}
@@ -217,30 +176,11 @@ func turnToMistral(turn Turn, names map[string]string) ([]chatMessage, error) {
 }
 
 func fromMistral(body []byte) (Answer, error) {
-	out := Answer{Type: "message", Role: "assistant", Content: []Block{}}
-	var in chatAnswer
-	if err := json.Unmarshal(body, &in); err != nil {
-		return out, fmt.Errorf("the answer cannot be read: %w", err)
+	out, message, err := fromChat[chatMessage](body)
+	if err != nil {
+		return out, err
 	}
-	out.ID, out.Model = in.ID, in.Model
-	if u := in.Usage; u != nil {
-		out.Usage = &Usage{Input: u.PromptTokens - u.Details.CachedTokens, CacheRead: u.Details.CachedTokens, Output: u.CompletionTokens}
-	}
-	if len(in.Choices) != 1 {
-		return out, fmt.Errorf("the answer has %d choices", len(in.Choices))
-	}
-	choice := in.Choices[0]
-	switch choice.FinishReason {
-	case "stop":
-		out.StopReason = "end_turn"
-	case "tool_calls":
-		out.StopReason = "tool_use"
-	case "length", "model_length":
-		out.StopReason = StopCutOff
-	default:
-		return out, fmt.Errorf("the answer ended with %q", choice.FinishReason)
-	}
-	for _, c := range choice.Message.Content {
+	for _, c := range message.Content {
 		switch c.Type {
 		case blockText:
 			out.Content = append(out.Content, Block{Type: blockText, Text: c.Text})
@@ -258,13 +198,6 @@ func fromMistral(body []byte) (Answer, error) {
 			return out, fmt.Errorf("the answer has content of type %q", c.Type)
 		}
 	}
-	for _, c := range choice.Message.ToolCalls {
-		raw := c.Function.Arguments
-		var text string
-		if json.Unmarshal(raw, &text) == nil {
-			raw = json.RawMessage(text)
-		}
-		out.Content = append(out.Content, Block{Type: blockToolUse, ID: c.ID, Name: c.Function.Name, Input: raw})
-	}
+	out.Content = append(out.Content, fromChatCalls(message.ToolCalls)...)
 	return out, nil
 }

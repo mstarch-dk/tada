@@ -63,6 +63,13 @@ type Price struct {
 // euro converts a price in euros per million tokens.
 func euro(price float64) int64 { return int64(math.Round(price * 1e6)) }
 
+// dollar converts a price in dollars per million tokens, rounded up. The rate is
+// the reference rate of the ECB of 2026-12-18. Update it with the prices.
+func dollar(price float64) int64 {
+	const dollarsPerEuro = 1.0704
+	return int64(math.Ceil(price / dollarsPerEuro * 1e6))
+}
+
 // Usage is what an answer is paid by. Input is without the cached tokens.
 type Usage struct {
 	Input      int64 `json:"input_tokens"`

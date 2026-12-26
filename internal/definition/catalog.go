@@ -5,7 +5,8 @@ import "tada/internal/gates/rule"
 // Catalog is what tada knows about the things that definitions name. It is not
 // taken from the definitions, because these are what is checked.
 type Catalog struct {
-	// Models are the families of the models of model-gateway.
+	// Models are the families of the models of model-gateway: by who made the
+	// model, and not by the provider, which can serve models of many makers.
 	Models map[string]string
 	// Checks are the checks that a gate can use, with the type of their result,
 	// which the rule of the gate reads.
@@ -31,9 +32,10 @@ type Tool struct {
 // model-gateway, the gates and the MCP server of the backlog.
 var Known = Catalog{
 	Models: map[string]string{
-		"claude-sonnet-5-5": "claude",
-		"mistral-5-flash":   "mistral",
-		"zai-org/GLM-5.3":   "glm",
+		"claude-sonnet-5-5":            "claude",
+		"deepseek/deepseek-v4.1-flash": "deepseek", // closed until ADR-0048 is accepted
+		"mistral-5-flash":              "mistral",
+		"zai-org/GLM-5.3":              "glm",
 	},
 	Checks: rule.Results,
 	Tools: map[string]Tool{

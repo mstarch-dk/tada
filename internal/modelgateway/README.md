@@ -95,12 +95,16 @@ Write one file like [hetzner.go](hetzner.go), and change nothing else. It regist
 
 - its models: name, highest `max_tokens`, default thinking level
 - the routes of each model: address, data levels and prices, with the date of the last check
-- how the key is sent, and how requests and answers are translated; [messages.go](messages.go) is for providers with Anthropic's format
+- how the key is sent, and how requests and answers are translated; [messages.go](messages.go) is for providers with Anthropic's format, and [chat.go](chat.go) has what chat completions have in common
 - the words in its error when a conversation is too long
+
+**Another model of a provider that is there** is one more entry in its list, and its family in [internal/definition/catalog.go](../definition/catalog.go). The family is that of the maker: GLM from two providers is one family.
+
+**A route without a data level is closed:** no repository can use it, also if there is a key. OpenScale is in this state until [ADR-0048](../../docs/adr/0048-approve-openscale-for-the-level-standard-after-its-answers.md) is accepted. Its approval is `Levels: []string{levelStandard}` at the route.
 
 An approved provider needs an ADR first. Its key goes in `<provider>.key` in the directory `PROVIDER_KEYS`. Add the provider to `TestProviders`, `TestRefusedRequest`, `TestCanary` and `TestSameRun`, and to `cutOff` how it answers when a call of a tool is cut off.
 
-Prices are in euros without VAT. Anthropic's are in dollars, and [anthropic.go](anthropic.go) converts them with a fixed rate of the ECB. Update the rate with the prices.
+Prices are in euros without VAT. Those of Anthropic and OpenScale are in dollars, and [provider.go](provider.go) converts them with a fixed rate of the ECB. Update the rate with the prices.
 
 ## Tests
 

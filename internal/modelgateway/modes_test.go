@@ -77,7 +77,7 @@ func (b *bench) as(t *testing.T, c runtoken.Claims, body string) *httptest.Respo
 	}
 	c.StepID = uuid.New()
 	if c.Models == nil {
-		c.Models = []string{sonnet, glm, flash}
+		c.Models = []string{sonnet, glm, flash, deepseek}
 	}
 	key, err := signingKey()
 	if err != nil {
@@ -136,7 +136,7 @@ func TestFake(t *testing.T) {
 	b, _ := newModes(t)
 	b.offline(t)
 	fake := runtoken.Claims{Mode: runtoken.Fake, Script: "fix"}
-	for _, model := range []string{sonnet, glm, flash} {
+	for _, model := range []string{sonnet, glm, flash, deepseek} {
 		answers := b.follow(t, fake, model, func(int) string { return "ok" })
 		if len(answers) != 2 || !strings.Contains(answers[0], `"stop_reason":"tool_use"`) || !strings.Contains(answers[0], `"id":"toolu_fake_1_2"`) ||
 			!strings.Contains(answers[1], `"text":"Done."`) || !strings.Contains(answers[1], `"stop_reason":"end_turn"`) {
@@ -144,7 +144,7 @@ func TestFake(t *testing.T) {
 		}
 	}
 	got := b.store.last()
-	if got.Status != "succeeded" || got.Provider != "fake" || got.Endpoint != "fake:fix" || got.Model != flash || got.Cost <= 0 || got.Cost > got.Highest {
+	if got.Status != "succeeded" || got.Provider != "fake" || got.Endpoint != "fake:fix" || got.Model != deepseek || got.Cost <= 0 || got.Cost > got.Highest {
 		t.Errorf("recorded %+v", got)
 	}
 
@@ -254,7 +254,7 @@ func TestReplay(t *testing.T) {
 	second := func(step int) string {
 		return fmt.Sprintf("result %d of 2027-01-02T03:04:05Z in /tmp/tmp.Zz9/out, ok in 1.5s", step)
 	}
-	for _, model := range []string{sonnet, glm, flash} {
+	for _, model := range []string{sonnet, glm, flash, deepseek} {
 		b, s := newModes(t)
 		b.answer = func(n int, _ *http.Request) (*http.Response, error) {
 			if n == 2 { // a failed attempt is not part of the recording

@@ -133,12 +133,97 @@ func TestFromMistral(t *testing.T) {
 	}
 }
 
+func TestToOpenScale(t *testing.T) {
+	got, err := encodeFor(t, deepseek, conversation)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sameJSON(t, got, `{
+		"model":"deepseek/deepseek-v4.1-flash","max_completion_tokens":9,"stop":["END"],"reasoning_effort":"high",
+		"tools":[{"type":"function","function":{"name":"terminal","description":"Run","parameters":{"type":"object","properties":{"a":{"$ref":"#/x"}},"maximum":12345678901234567890}}}],
+		"tool_choice":"auto",
+		"messages":[
+			{"role":"system","content":"Be <brief>."},
+			{"role":"user","content":"Fix it"},
+			{"role":"assistant","content":"I look.","reasoning_content":"THOUGHT",
+			 "tool_calls":[
+				{"id":"a","type":"function","function":{"name":"terminal","arguments":"{\"command\":\"ls \\\"x\\\"\"}"}},
+				{"id":"b","type":"function","function":{"name":"editor","arguments":"{}"}}]},
+			{"role":"tool","tool_call_id":"a","content":"one\ntwo"},
+			{"role":"tool","tool_call_id":"b","content":"Error: bad"},
+			{"role":"user","content":"Go on."}
+		]}`)
+
+	const end = `"max_tokens":9,"messages":[{"role":"user","content":"a"}]}`
+	got, err = encodeFor(t, deepseek, `"tool_choice":{"type":"any"},"temperature":0,"top_p":0.5,`+end)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sameJSON(t, got, `{"model":"deepseek/deepseek-v4.1-flash","max_completion_tokens":9,"tool_choice":"required","temperature":0,"top_p":0.5,
+		"messages":[{"role":"user","content":"a"}]}`)
+
+	for name, body := range map[string]string{
+		"thinking":            `"thinking":{"type":"adaptive"},` + end,
+		"top_k":               `"top_k":3,` + end,
+		"unknown tool choice": `"tool_choice":{"type":"new"},` + end,
+		"one call at a time":  `"tool_choice":{"type":"auto","disable_parallel_tool_use":true},` + end,
+		"redacted thinking":   `"max_tokens":9,"messages":[{"role":"assistant","content":[{"type":"redacted_thinking","data":"a"}]}]}`,
+	} {
+		if out, err := encodeFor(t, deepseek, body); err == nil {
+			t.Errorf("%s: accepted as %s", name, out)
+		}
+	}
+}
+
+func TestFromOpenScale(t *testing.T) {
+	const tokens = `"usage":{"prompt_tokens":100,"completion_tokens":7,"total_tokens":107,"prompt_tokens_details":{"cached_tokens":64},"completion_tokens_details":{"reasoning_tokens":5}}`
+	const used = `"usage":{"input_tokens":36,"cache_read_input_tokens":64,"cache_creation_input_tokens":0,"output_tokens":7}`
+	for name, c := range map[string]struct{ message, reason, content, stop string }{
+		"thinking and two calls": {
+			`{"role":"assistant","content":"Both.","reasoning_content":"ab",
+			  "tool_calls":[{"id":"x","type":"function","function":{"name":"terminal","arguments":"{\"command\":\"ls\"}"}},{"id":"y","type":"function","function":{"name":"editor","arguments":"{}"}}]}`,
+			"tool_calls",
+			`[{"type":"thinking","thinking":"ab","signature":"openscale"},{"type":"text","text":"Both."},
+			  {"type":"tool_use","id":"x","name":"terminal","input":{"command":"ls"}},{"type":"tool_use","id":"y","name":"editor","input":{}}]`,
+			"tool_use",
+		},
+		"plain text":                   {`{"content":"Done.","reasoning_content":null}`, "stop", `[{"type":"text","text":"Done."}]`, "end_turn"},
+		"nothing":                      {`{"content":null}`, "stop", `[]`, "end_turn"},
+		"cut off while it is thinking": {`{"content":"","reasoning_content":"I"}`, "length", `[{"type":"thinking","thinking":"I","signature":"openscale"}]`, "max_tokens"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			answer, err := fromOpenScale([]byte(`{"id":"i","model":"m","service_tier":"default","choices":[{"index":0,"message":` + c.message + `,"finish_reason":"` + c.reason + `"}],` + tokens + `}`))
+			if err != nil {
+				t.Fatal(err)
+			}
+			got, err := encode(answer)
+			if err != nil {
+				t.Fatal(err)
+			}
+			sameJSON(t, got, `{"id":"i","type":"message","role":"assistant","model":"m","stop_sequence":null,"content":`+c.content+`,"stop_reason":"`+c.stop+`",`+used+`}`)
+		})
+	}
+	// Unusable, but the tokens must still be counted.
+	for name, choice := range map[string]string{
+		"filtered":         `{"message":{"content":"a"},"finish_reason":"content_filter"}`,
+		"broken arguments": `{"message":{"tool_calls":[{"id":"x","function":{"name":"t","arguments":"{"}}]},"finish_reason":"tool_calls"}`,
+	} {
+		answer, err := fromOpenScale([]byte(`{"choices":[` + choice + `],` + tokens + `}`))
+		if err == nil {
+			err = answer.checkCalls()
+		}
+		if err == nil || answer.Usage == nil || answer.Usage.Output != 7 {
+			t.Errorf("%s: %+v, %v", name, answer, err)
+		}
+	}
+}
+
 // TestSameRun lets one small agent do the same work with each provider. Only
 // the name of the model differs. The stand-ins check, in the format of their
 // provider, that the earlier thinking and the results of the tools come back.
 func TestSameRun(t *testing.T) {
 	var runs []string
-	for _, model := range []string{sonnet, glm, flash} {
+	for _, model := range []string{sonnet, glm, flash, deepseek} {
 		b := newBench(t)
 		b.answer = func(n int, _ *http.Request) (*http.Response, error) {
 			body := string(b.sent[n-1].body)
@@ -178,7 +263,7 @@ func TestSameRun(t *testing.T) {
 		}
 		runs = append(runs, strings.Join(log, "; "))
 	}
-	if want := "terminalmap[command:step 1]; tool_use; terminalmap[command:step 2]; tool_use; end_turn"; runs[0] != want || runs[1] != want || runs[2] != want {
+	if want := "terminalmap[command:step 1]; tool_use; terminalmap[command:step 2]; tool_use; end_turn"; runs[0] != want || runs[1] != want || runs[2] != want || runs[3] != want {
 		t.Errorf("the runs differ: %q", runs)
 	}
 }
@@ -192,6 +277,13 @@ func scripted(model string, n int) string {
 		}
 		return fmt.Sprintf(`{"choices":[{"message":{"content":[{"type":"thinking","thinking":[{"type":"text","text":"thought %d"}]}],
 			"tool_calls":[{"id":"call%d","function":{"name":"terminal","arguments":"{\"command\":\"step %d\"}"}}]},"finish_reason":"tool_calls"}],"usage":{"prompt_tokens":1,"completion_tokens":1}}`, n, n, n)
+	}
+	if model == deepseek {
+		if last {
+			return `{"choices":[{"message":{"content":"Done."},"finish_reason":"stop"}],"usage":{"prompt_tokens":1,"completion_tokens":1}}`
+		}
+		return fmt.Sprintf(`{"choices":[{"message":{"content":"","reasoning_content":"thought %d",
+			"tool_calls":[{"id":"call%d","type":"function","function":{"name":"terminal","arguments":"{\"command\":\"step %d\"}"}}]},"finish_reason":"tool_calls"}],"usage":{"prompt_tokens":1,"completion_tokens":1}}`, n, n, n)
 	}
 	if last {
 		return `{"content":[{"type":"text","text":"Done."}],"stop_reason":"end_turn","usage":{"input_tokens":1,"output_tokens":1}}`

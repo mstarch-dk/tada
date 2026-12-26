@@ -59,6 +59,7 @@ products:
   hetzner: {name: Hetzner Inference, checked: 2026-12-23}
   mistral: {name: Mistral, checked: 2026-12-23}
   anthropic: {name: Anthropic, checked: 2026-12-23}
+  openscale: {name: OpenScale, checked: 2026-12-26}
   pilot: {name: Pilot servers, checked: 2026-12-23}
   machine: {name: Development machine, checked: 2026-12-23}
 
@@ -104,6 +105,7 @@ limits:
       - 'internal/modelgateway/anthropic.go: MaxTokens: 32000'
       - 'internal/modelgateway/hetzner.go: MaxTokens: 32000'
       - 'internal/modelgateway/mistral.go: MaxTokens: 32000'
+      - 'internal/modelgateway/openscale.go: MaxTokens: 32000'
       - 'internal/executor/openhands/openhands.go: maxAnswer = 32000'
     per: call
     protects: money, time
@@ -256,6 +258,18 @@ limits:
     seen: 'Log of `model-gateway`, status 429'
     note: A spending limit that is reached gives 429 too, so both look the same.
     why: Chosen by Hetzner. It can be raised in its console
+  - id: openscale-rate
+    area: models
+    what: Requests to OpenScale
+    value: 100 per minute
+    by: openscale
+    set: service
+    per: account and model
+    protects: stability
+    effect: refuses
+    seen: 'Log of `model-gateway`, status 429'
+    note: Also 10 million tokens per minute, with those from the cache. No run can use OpenScale before ADR-0048 is accepted.
+    why: Chosen by OpenScale. It can be raised on request
   - id: mistral-output
     area: models
     what: Answer that Mistral 5 Flash allows
@@ -3076,7 +3090,7 @@ paths:
       - {at: OpenHands asks, limits: [condenser, model-calls]}
       - {at: '`model-gateway` takes the request', limits: [model-request-time, model-request, model-settings]}
       - {at: '`model-gateway` looks at the budget', limits: [run-cost, step-cost, model-calls-gateway]}
-      - {at: The provider answers, limits: [hetzner-rate, hetzner-time, mistral-output, anthropic-request, model-answer]}
+      - {at: The provider answers, limits: [hetzner-rate, hetzner-time, openscale-rate, mistral-output, anthropic-request, model-answer]}
       - {at: '`model-gateway` waits', limits: [model-attempt-time, model-attempts, model-late-attempt, model-provider-answer]}
       - {at: OpenHands waits, limits: [openhands-model-time, openhands-model-retries, model-answer-kept]}
     effective:

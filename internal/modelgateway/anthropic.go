@@ -1,9 +1,6 @@
 package modelgateway
 
-import (
-	"math"
-	"net/http"
-)
+import "net/http"
 
 // Anthropic, approved for the level standard: its direct API has no region in
 // the EU (ADR-0004). Terms checked on 2026-12-18, prices on 2026-12-20 at
@@ -30,10 +27,3 @@ var _ = register(Provider{
 	Decode:  decodeMessages,
 	TooLong: "prompt is too long",
 })
-
-// dollar converts a price in dollars per million tokens, rounded up. The rate is
-// the reference rate of the ECB of 2026-12-18. Update it with the prices.
-func dollar(price float64) int64 {
-	const dollarsPerEuro = 1.0704
-	return int64(math.Ceil(price / dollarsPerEuro * 1e6))
-}
