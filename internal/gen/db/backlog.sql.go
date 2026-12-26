@@ -354,7 +354,7 @@ func (q *Queries) GetActor(ctx context.Context, id pgtype.UUID) (GetActorRow, er
 }
 
 const getBacklog = `-- name: GetBacklog :one
-SELECT repository_id, item_prefix, done_defaults, version FROM backlogs WHERE repository_id = $1
+SELECT repository_id, item_prefix, done_defaults, version, default_mode FROM backlogs WHERE repository_id = $1
 `
 
 func (q *Queries) GetBacklog(ctx context.Context, repositoryID pgtype.UUID) (Backlog, error) {
@@ -365,6 +365,7 @@ func (q *Queries) GetBacklog(ctx context.Context, repositoryID pgtype.UUID) (Bac
 		&i.ItemPrefix,
 		&i.DoneDefaults,
 		&i.Version,
+		&i.DefaultMode,
 	)
 	return i, err
 }
@@ -1199,7 +1200,7 @@ func (q *Queries) ListRequests(ctx context.Context, arg ListRequestsParams) ([]L
 }
 
 const lockBacklog = `-- name: LockBacklog :one
-SELECT repository_id, item_prefix, done_defaults, version FROM backlogs WHERE repository_id = $1 FOR NO KEY UPDATE
+SELECT repository_id, item_prefix, done_defaults, version, default_mode FROM backlogs WHERE repository_id = $1 FOR NO KEY UPDATE
 `
 
 // Whoever writes in a backlog takes this first, so that nobody waits for a lock
@@ -1212,6 +1213,7 @@ func (q *Queries) LockBacklog(ctx context.Context, repositoryID pgtype.UUID) (Ba
 		&i.ItemPrefix,
 		&i.DoneDefaults,
 		&i.Version,
+		&i.DefaultMode,
 	)
 	return i, err
 }
@@ -1477,17 +1479,23 @@ func (q *Queries) TouchItem(ctx context.Context, id pgtype.UUID) error {
 }
 
 const updateBacklog = `-- name: UpdateBacklog :exec
-UPDATE backlogs SET item_prefix = $2, done_defaults = $3 WHERE repository_id = $1
+UPDATE backlogs SET item_prefix = $2, done_defaults = $3, default_mode = $4 WHERE repository_id = $1
 `
 
 type UpdateBacklogParams struct {
 	RepositoryID pgtype.UUID
 	ItemPrefix   string
 	DoneDefaults []string
+	DefaultMode  string
 }
 
 func (q *Queries) UpdateBacklog(ctx context.Context, arg UpdateBacklogParams) error {
-	_, err := q.db.Exec(ctx, updateBacklog, arg.RepositoryID, arg.ItemPrefix, arg.DoneDefaults)
+	_, err := q.db.Exec(ctx, updateBacklog,
+		arg.RepositoryID,
+		arg.ItemPrefix,
+		arg.DoneDefaults,
+		arg.DefaultMode,
+	)
 	return err
 }
 

@@ -20,10 +20,10 @@ func TestRunFlags(t *testing.T) {
 		}
 		f := newRunFlags(name, false)
 		require.NoError(t, f.parse([]string{
-			"--pipeline", "work", "--type", "refactoring", "--wait", "plan", "--script", "one", "--script", "reviewer=two",
+			"--pipeline", "work", "--type", "refactoring", "--work-mode", "plan", "--script", "one", "--script", "reviewer=two",
 			"--executor", "reviewer=fake:three", "--model", "reviewer=four", "item",
 		}, 1, ""))
-		require.Equal(t, []string{"work", "refactoring", "plan"}, []string{f.settings.Pipeline, f.work, f.waits})
+		require.Equal(t, []string{"work", "refactoring", "plan"}, []string{f.settings.Pipeline, f.work, f.mode})
 		require.Equal(t, "one", f.settings.FakeScript)
 		require.Equal(t, map[string]string{"reviewer": "two"}, f.settings.FakeScripts)
 		require.Equal(t, "openhands", f.settings.Executor)

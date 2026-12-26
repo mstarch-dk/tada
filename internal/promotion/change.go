@@ -17,6 +17,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
 
+	"tada/internal/backlog"
 	"tada/internal/gates"
 	"tada/internal/gen/db"
 	"tada/internal/pg"
@@ -36,7 +37,7 @@ type Change struct {
 	// Approval is the decision about this tree, or nil.
 	Approval *db.GetApprovalRow
 	// Permission is that of the owner for pull requests without an approval, if the
-	// run was started for that and the permission is there now.
+	// mode of the run asks for none and the permission is there now.
 	Permission pgtype.UUID
 	// NeedsPerson says why such a change needs an approval after all.
 	NeedsPerson []string
@@ -111,13 +112,13 @@ func Load(ctx context.Context, q *db.Queries, run uuid.UUID) (Change, error) {
 	case c.evidence.Type == typeEvidenceCut:
 		problem("tada stored this change before it could say which files a person does not see. Start a new run.")
 	}
-	if c.WithoutApproval {
+	if c.Mode == backlog.ModeAuto || c.Mode == backlog.ModePlan {
 		return c, c.without(ctx, q)
 	}
 	return c, nil
 }
 
-// without looks whether the change of a run that was started for it may go to
+// without looks whether the change of a run in the mode auto or plan may go to
 // GitHub without an approval now. Everything that a person would have to accept is
 // a reason to ask one.
 func (c *Change) without(ctx context.Context, q *db.Queries) error {
@@ -134,6 +135,9 @@ func (c *Change) without(ctx context.Context, q *db.Queries) error {
 	}
 	c.Permission = now.PermissionID
 	c.NeedsPerson = runcontrol.Unattended(now).MissingFor(time.Now(), c.CreatedAt.Time, c.Public)
+	if c.ReadsElsewhere {
+		c.NeedsPerson = append(c.NeedsPerson, "its agents had tools that read private data of elsewhere, which a pull request could show")
+	}
 	if len(c.Open) > 0 {
 		c.NeedsPerson = append(c.NeedsPerson, openText(c.Open))
 	}
@@ -155,7 +159,7 @@ func (c Change) byPermission() bool {
 func (c Change) obstacles(permission pgtype.UUID) []string {
 	switch {
 	case permission.Valid && !c.WithoutApproval:
-		return append(slices.Clone(c.Problems), "The run was started for a change that needs an approval.")
+		return append(slices.Clone(c.Problems), "The mode of the run asks for an approval.")
 	case permission.Valid && len(c.NeedsPerson) > 0:
 		return append(slices.Clone(c.Problems), "It needs an approval: "+strings.Join(c.NeedsPerson, "; ")+".")
 	case permission.Valid && c.Permission != permission:

@@ -220,7 +220,7 @@ How the backlog is built, and who may do what in it, is decided in [ADR-0038](ad
 - [x] A map shows epics, items and dependencies, with what works, what waits for me, and what is blocked and why
 - [x] Each item shows its runs, its pull request and its cost, also for work by people
 - [ ] One list shows what waits for me, with quick decisions apart from real work. I answer there, and my assistant can prepare the answer
-- [ ] I can change the mode of an item at any time
+- [x] I can change the mode of an item at any time
 - [ ] *Later:* I see early whether a run goes in a sound direction, or needs more of my attention (30.5)
 - [ ] I can pause a run, or take it over on my own machine and hand it back
 

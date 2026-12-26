@@ -7,7 +7,7 @@ import { connect } from "./api";
 import { SessionService } from "./gen/tada/v1/auth_pb";
 import { BacklogItemDetailsSchema, BacklogItemSchema, BacklogRequestSchema, BacklogService, type AnswerRequestRequest, type RaiseRequestRequest } from "./gen/tada/v1/backlog_pb";
 import { OverviewService } from "./gen/tada/v1/overview_pb";
-import { ReleaseService, type EndReleaseRequest, type OverruleRulesRequest, type PreviewReleaseResponseSchema, type ReleaseItemsRequest } from "./gen/tada/v1/release_pb";
+import { ReleaseService, type ChangeModeRequest, type EndReleaseRequest, type OverruleRulesRequest, type PreviewReleaseResponseSchema, type ReleaseItemsRequest } from "./gen/tada/v1/release_pb";
 
 type Details = Omit<MessageInitShape<typeof BacklogItemDetailsSchema>, "$typeName">;
 type Request = Omit<MessageInitShape<typeof BacklogRequestSchema>, "$typeName">;
@@ -17,7 +17,7 @@ const details = (number: string, more: MessageInitShape<typeof BacklogItemSchema
 let role: string;
 let preview: Omit<MessageInitShape<typeof PreviewReleaseResponseSchema>, "$typeName">;
 let requests: Request[];
-let asked: string[][], released: ReleaseItemsRequest[], ended: EndReleaseRequest[], raised: RaiseRequestRequest[], answers: AnswerRequestRequest[], overruled: OverruleRulesRequest[];
+let asked: string[][], released: ReleaseItemsRequest[], ended: EndReleaseRequest[], raised: RaiseRequestRequest[], answers: AnswerRequestRequest[], overruled: OverruleRulesRequest[], moded: ChangeModeRequest[];
 let refuse: ConnectError | undefined;
 
 function open(address: string) {
@@ -48,6 +48,12 @@ function open(address: string) {
         preview.items![0]!.refusedWork!.forEach((r) => (r.overruled = true));
         return {};
       },
+      changeMode(request) {
+        if (refuse) throw refuse;
+        moded.push(request);
+        preview.items![0]!.details!.item!.releaseMode = request.mode;
+        return {};
+      },
       endRelease: (request) => (ended.push(request), {}),
     });
   });
@@ -62,7 +68,7 @@ beforeEach(() => {
   role = "operator";
   refuse = undefined;
   requests = [];
-  [asked, released, ended, raised, answers, overruled] = [[], [], [], [], [], []];
+  [asked, released, ended, raised, answers, overruled, moded] = [[], [], [], [], [], [], []];
   preview = { types: ["bug_fix"], items: [{ type: "bug_fix", details: details("MR-1", { type: "bug" }) }] };
 });
 afterEach(cleanup);
@@ -198,4 +204,41 @@ test("the cost of the ticked items stands against the limits, and without data t
   preview.cost = { ...cost, free: true };
   open(`${page}?items=MR-1`);
   await screen.findByText(/without a paid model/);
+});
+
+test("the release sets the mode for all items and for one, and says when a person still approves", async () => {
+  preview = { types: ["bug_fix"], defaultMode: "auto", items: [{ type: "bug_fix", details: details("MR-1") }, { type: "bug_fix", details: details("MR-2") }], needsApproval: ["the owner has not allowed it"] };
+  const { container } = open(`${page}?items=MR-1,MR-2`);
+  await screen.findByText("Text of MR-1");
+  expect(container.textContent).toContain("The mode changes no check");
+  expect(container.textContent).toContain("the owner has not allowed it");
+  const chosen = (name: string) => (screen.getByLabelText(name) as HTMLSelectElement).value;
+  expect(chosen("Mode of all items")).toBe("auto");
+  fireEvent.change(screen.getByLabelText("Mode of all items"), { target: { value: "manual" } });
+  expect([chosen("Mode of MR-1"), chosen("Mode of MR-2")]).toEqual(["manual", "manual"]);
+  fireEvent.change(screen.getByLabelText("Mode of MR-2"), { target: { value: "plan" } });
+  fireEvent.click(button("Release 2 items"));
+  await waitFor(() => expect(released[0]?.items.map((i) => i.mode)).toEqual(["manual", "plan"]));
+});
+
+test("the mode of a released item changes after a second click, and a refusal is shown", async () => {
+  preview = { items: [{ details: details("MR-1", { released: true, releaseType: "bug_fix", releaseMode: "plan" }) }] };
+  open("/backlog/acme/market-radar/MR-1");
+  fireEvent.change(await screen.findByLabelText("Mode of MR-1"), { target: { value: "auto" } });
+  screen.getByText(/tada stops for you less often.*A run that waits for a yes to its plan goes on/);
+  expect(moded).toEqual([]);
+  refuse = new ConnectError("MR-1 was changed since you read it", Code.Aborted);
+  fireEvent.click(button("Change the mode to auto"));
+  await screen.findByText(/was changed since you read it/);
+  refuse = undefined;
+  fireEvent.click(button("Change the mode to auto"));
+  await waitFor(() => expect(moded).toHaveLength(1));
+  expect(moded[0]).toMatchObject({ mode: "auto", items: [{ number: "MR-1", version: 3 }] });
+  await waitFor(() => expect(screen.queryByText("Leave it")).toBeNull());
+  cleanup();
+
+  role = "viewer";
+  open("/backlog/acme/market-radar/MR-1");
+  await screen.findByText("auto: waits for nobody");
+  expect(screen.queryByLabelText("Mode of MR-1")).toBeNull();
 });

@@ -42,6 +42,9 @@ const (
 	// ReleaseServiceOverruleRulesProcedure is the fully-qualified name of the ReleaseService's
 	// OverruleRules RPC.
 	ReleaseServiceOverruleRulesProcedure = "/tada.v1.ReleaseService/OverruleRules"
+	// ReleaseServiceChangeModeProcedure is the fully-qualified name of the ReleaseService's ChangeMode
+	// RPC.
+	ReleaseServiceChangeModeProcedure = "/tada.v1.ReleaseService/ChangeMode"
 	// ReleaseServiceEndReleaseProcedure is the fully-qualified name of the ReleaseService's EndRelease
 	// RPC.
 	ReleaseServiceEndReleaseProcedure = "/tada.v1.ReleaseService/EndRelease"
@@ -58,6 +61,11 @@ type ReleaseServiceClient interface {
 	// refused work that rules found in it. It ends when the text changes, and the
 	// gate on the changed files stays as it is (ADR-0006).
 	OverruleRules(context.Context, *connect.Request[v1.OverruleRulesRequest]) (*connect.Response[v1.OverruleRulesResponse], error)
+	// ChangeMode changes the mode of released items and of items whose run works, or
+	// of none if one refuses it. It counts from the next point where tada could
+	// wait. Only a person who may release changes it towards fewer stops. With
+	// auto, a run that waits for a yes to its plan goes on.
+	ChangeMode(context.Context, *connect.Request[v1.ChangeModeRequest]) (*connect.Response[v1.ChangeModeResponse], error)
 	// EndRelease takes a release back. A run that has begun goes on.
 	EndRelease(context.Context, *connect.Request[v1.EndReleaseRequest]) (*connect.Response[v1.EndReleaseResponse], error)
 }
@@ -91,6 +99,12 @@ func NewReleaseServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 			connect.WithSchema(releaseServiceMethods.ByName("OverruleRules")),
 			connect.WithClientOptions(opts...),
 		),
+		changeMode: connect.NewClient[v1.ChangeModeRequest, v1.ChangeModeResponse](
+			httpClient,
+			baseURL+ReleaseServiceChangeModeProcedure,
+			connect.WithSchema(releaseServiceMethods.ByName("ChangeMode")),
+			connect.WithClientOptions(opts...),
+		),
 		endRelease: connect.NewClient[v1.EndReleaseRequest, v1.EndReleaseResponse](
 			httpClient,
 			baseURL+ReleaseServiceEndReleaseProcedure,
@@ -105,6 +119,7 @@ type releaseServiceClient struct {
 	previewRelease *connect.Client[v1.PreviewReleaseRequest, v1.PreviewReleaseResponse]
 	releaseItems   *connect.Client[v1.ReleaseItemsRequest, v1.ReleaseItemsResponse]
 	overruleRules  *connect.Client[v1.OverruleRulesRequest, v1.OverruleRulesResponse]
+	changeMode     *connect.Client[v1.ChangeModeRequest, v1.ChangeModeResponse]
 	endRelease     *connect.Client[v1.EndReleaseRequest, v1.EndReleaseResponse]
 }
 
@@ -123,6 +138,11 @@ func (c *releaseServiceClient) OverruleRules(ctx context.Context, req *connect.R
 	return c.overruleRules.CallUnary(ctx, req)
 }
 
+// ChangeMode calls tada.v1.ReleaseService.ChangeMode.
+func (c *releaseServiceClient) ChangeMode(ctx context.Context, req *connect.Request[v1.ChangeModeRequest]) (*connect.Response[v1.ChangeModeResponse], error) {
+	return c.changeMode.CallUnary(ctx, req)
+}
+
 // EndRelease calls tada.v1.ReleaseService.EndRelease.
 func (c *releaseServiceClient) EndRelease(ctx context.Context, req *connect.Request[v1.EndReleaseRequest]) (*connect.Response[v1.EndReleaseResponse], error) {
 	return c.endRelease.CallUnary(ctx, req)
@@ -139,6 +159,11 @@ type ReleaseServiceHandler interface {
 	// refused work that rules found in it. It ends when the text changes, and the
 	// gate on the changed files stays as it is (ADR-0006).
 	OverruleRules(context.Context, *connect.Request[v1.OverruleRulesRequest]) (*connect.Response[v1.OverruleRulesResponse], error)
+	// ChangeMode changes the mode of released items and of items whose run works, or
+	// of none if one refuses it. It counts from the next point where tada could
+	// wait. Only a person who may release changes it towards fewer stops. With
+	// auto, a run that waits for a yes to its plan goes on.
+	ChangeMode(context.Context, *connect.Request[v1.ChangeModeRequest]) (*connect.Response[v1.ChangeModeResponse], error)
 	// EndRelease takes a release back. A run that has begun goes on.
 	EndRelease(context.Context, *connect.Request[v1.EndReleaseRequest]) (*connect.Response[v1.EndReleaseResponse], error)
 }
@@ -168,6 +193,12 @@ func NewReleaseServiceHandler(svc ReleaseServiceHandler, opts ...connect.Handler
 		connect.WithSchema(releaseServiceMethods.ByName("OverruleRules")),
 		connect.WithHandlerOptions(opts...),
 	)
+	releaseServiceChangeModeHandler := connect.NewUnaryHandler(
+		ReleaseServiceChangeModeProcedure,
+		svc.ChangeMode,
+		connect.WithSchema(releaseServiceMethods.ByName("ChangeMode")),
+		connect.WithHandlerOptions(opts...),
+	)
 	releaseServiceEndReleaseHandler := connect.NewUnaryHandler(
 		ReleaseServiceEndReleaseProcedure,
 		svc.EndRelease,
@@ -182,6 +213,8 @@ func NewReleaseServiceHandler(svc ReleaseServiceHandler, opts ...connect.Handler
 			releaseServiceReleaseItemsHandler.ServeHTTP(w, r)
 		case ReleaseServiceOverruleRulesProcedure:
 			releaseServiceOverruleRulesHandler.ServeHTTP(w, r)
+		case ReleaseServiceChangeModeProcedure:
+			releaseServiceChangeModeHandler.ServeHTTP(w, r)
 		case ReleaseServiceEndReleaseProcedure:
 			releaseServiceEndReleaseHandler.ServeHTTP(w, r)
 		default:
@@ -203,6 +236,10 @@ func (UnimplementedReleaseServiceHandler) ReleaseItems(context.Context, *connect
 
 func (UnimplementedReleaseServiceHandler) OverruleRules(context.Context, *connect.Request[v1.OverruleRulesRequest]) (*connect.Response[v1.OverruleRulesResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("tada.v1.ReleaseService.OverruleRules is not implemented"))
+}
+
+func (UnimplementedReleaseServiceHandler) ChangeMode(context.Context, *connect.Request[v1.ChangeModeRequest]) (*connect.Response[v1.ChangeModeResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("tada.v1.ReleaseService.ChangeMode is not implemented"))
 }
 
 func (UnimplementedReleaseServiceHandler) EndRelease(context.Context, *connect.Request[v1.EndReleaseRequest]) (*connect.Response[v1.EndReleaseResponse], error) {

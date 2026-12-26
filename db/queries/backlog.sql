@@ -18,7 +18,7 @@ SELECT * FROM backlogs WHERE repository_id = $1 FOR NO KEY UPDATE;
 SELECT * FROM backlogs WHERE repository_id = $1;
 
 -- name: UpdateBacklog :exec
-UPDATE backlogs SET item_prefix = $2, done_defaults = $3 WHERE repository_id = $1;
+UPDATE backlogs SET item_prefix = $2, done_defaults = $3, default_mode = $4 WHERE repository_id = $1;
 
 -- name: InsertItem :one
 INSERT INTO work_items (repository_id, state, title, body, created_by) VALUES ($1, 'draft', $2, '', $3) RETURNING id;

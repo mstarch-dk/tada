@@ -67,7 +67,7 @@ type StepInput struct {
 	// Agent is the step whose agent made the change, for its explanation.
 	Agent string `json:",omitempty"`
 	// Awaits: an await_input follows this step of an agent, so the run can wait
-	// for a person. runs.waits says whether it does.
+	// for a person. runs.mode says whether it does.
 	Awaits bool `json:",omitempty"`
 	// Last: no agent works after these gates.
 	Last bool `json:",omitempty"`

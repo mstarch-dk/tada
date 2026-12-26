@@ -485,7 +485,7 @@ func (a *Activities) Implement(ctx context.Context, in StepInput) (outcome agent
 					return err
 				}
 				plan = a.planOf(in, step, only)
-				if only || in.Awaits && run.Waits == waitsQuestions {
+				if only || in.Awaits && run.Mode == backlog.ModeManual {
 					// It ends the run, and what the agent asks in its plan does not.
 					tools = without(tools, askTool)
 				}

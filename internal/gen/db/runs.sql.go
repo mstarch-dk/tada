@@ -32,22 +32,22 @@ func (q *Queries) BeginRun(ctx context.Context, arg BeginRunParams) (pgtype.Text
 }
 
 const createRun = `-- name: CreateRun :exec
-INSERT INTO runs (id, work_item_id, title, body, backlog, started_by, settings, waits, without_approval, work_type, cost_limit_microeuro, step_limit, try_seconds, quiet_seconds)
+INSERT INTO runs (id, work_item_id, title, body, backlog, started_by, settings, mode, reads_elsewhere, work_type, cost_limit_microeuro, step_limit, try_seconds, quiet_seconds)
 SELECT $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, c.run_cost_microeuro, c.step_limit, c.try_seconds, c.quiet_seconds
 FROM run_controls c
 `
 
 type CreateRunParams struct {
-	ID              pgtype.UUID
-	WorkItemID      pgtype.UUID
-	Title           string
-	Body            string
-	Backlog         string
-	StartedBy       pgtype.UUID
-	Settings        []byte
-	Waits           string
-	WithoutApproval bool
-	WorkType        pgtype.Text
+	ID             pgtype.UUID
+	WorkItemID     pgtype.UUID
+	Title          string
+	Body           string
+	Backlog        string
+	StartedBy      pgtype.UUID
+	Settings       []byte
+	Mode           pgtype.Text
+	ReadsElsewhere bool
+	WorkType       pgtype.Text
 }
 
 // With the limits of now, which the run then keeps.
@@ -60,8 +60,8 @@ func (q *Queries) CreateRun(ctx context.Context, arg CreateRunParams) error {
 		arg.Backlog,
 		arg.StartedBy,
 		arg.Settings,
-		arg.Waits,
-		arg.WithoutApproval,
+		arg.Mode,
+		arg.ReadsElsewhere,
 		arg.WorkType,
 	)
 	return err
@@ -266,8 +266,8 @@ func (q *Queries) GetRepositoryByName(ctx context.Context, stagingName string) (
 
 const getRun = `-- name: GetRun :one
 SELECT r.status, r.title, r.body, r.backlog, r.base_commit, r.settings, r.end_reason, r.created_at, r.ended_at, r.staging_commit, r.staging_tree,
-       r.step_limit, r.try_seconds, r.quiet_seconds, r.deadline, r.pull_packages, r.waits, r.without_approval, coalesce(r.work_type, '')::text AS work_type,
-       r.work_item_id, w.state AS work_item_state, w.source_url, p.staging_name, p.product_name, p.data_level,
+       r.step_limit, r.try_seconds, r.quiet_seconds, r.deadline, r.pull_packages, coalesce(r.mode, '')::text AS mode, r.without_approval, coalesce(r.work_type, '')::text AS work_type,
+       r.work_item_id, w.state AS work_item_state, w.number AS item_number, w.version AS item_version, w.source_url, p.staging_name, p.product_name, p.data_level,
        (SELECT coalesce(sum(c.cost_microeuro), 0)::bigint FROM model_calls c JOIN steps s ON s.id = c.step_id WHERE s.run_id = r.id) AS cost_microeuro
 FROM runs r
 JOIN work_items w ON w.id = r.work_item_id
@@ -292,11 +292,13 @@ type GetRunRow struct {
 	QuietSeconds    int32
 	Deadline        pgtype.Timestamptz
 	PullPackages    bool
-	Waits           string
+	Mode            string
 	WithoutApproval bool
 	WorkType        string
 	WorkItemID      pgtype.UUID
 	WorkItemState   string
+	ItemNumber      string
+	ItemVersion     int32
 	SourceUrl       pgtype.Text
 	StagingName     string
 	ProductName     string
@@ -324,11 +326,13 @@ func (q *Queries) GetRun(ctx context.Context, id pgtype.UUID) (GetRunRow, error)
 		&i.QuietSeconds,
 		&i.Deadline,
 		&i.PullPackages,
-		&i.Waits,
+		&i.Mode,
 		&i.WithoutApproval,
 		&i.WorkType,
 		&i.WorkItemID,
 		&i.WorkItemState,
+		&i.ItemNumber,
+		&i.ItemVersion,
 		&i.SourceUrl,
 		&i.StagingName,
 		&i.ProductName,

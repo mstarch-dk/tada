@@ -41,7 +41,7 @@ export function Decision({ api, run, change, roles, onDecided }: { api: Api; run
   const mayDecide = roles.includes("approver") || roles.includes("admin");
   const over = promotion?.status === "merged" || promotion?.status === "closed";
   const needsPerson = change.withoutApproval?.needsPerson ?? [];
-  // Started for a pull request without an approval, and nothing speaks against it.
+  // The mode asks for no approval, and nothing speaks against that.
   const alone = !!change.withoutApproval && needsPerson.length === 0 && !decision;
   const canApprove = mayDecide && !decision && !alone && change.problems.length === 0;
   // An approval can be taken back until the merge. A change without a decision can always be rejected.
@@ -90,13 +90,13 @@ export function Decision({ api, run, change, roles, onDecided }: { api: Api; run
       )}
       {alone && (
         <p>
-          This change needs no approval in tada, because its run was started that way. The decision is the merge on GitHub.
+          This change needs no approval in tada, because of the mode of its run. The decision is the merge on GitHub.
           {!promotion && change.problems.length === 0 && " tada opens the pull request within a minute or two, or after a pause."}
         </p>
       )}
       {!decision && !over && needsPerson.length > 0 && (
         <>
-          <p className="warning">The run was started for a pull request without an approval, but this change needs one:</p>
+          <p className="note">The mode of the run asks for no approval, but this change needs one:</p>
           <ul>
             {needsPerson.map((why) => (
               <li key={why}>

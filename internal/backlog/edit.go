@@ -37,10 +37,6 @@ var (
 	workTypes = []string{"bug_fix", "small_feature", "test_addition", "refactoring"}
 )
 
-// Manual is the mode with a person at each decision (ADR-0040). The other two,
-// auto and plan, need a permission for the repository that does not exist yet.
-const Manual = "manual"
-
 // mostDrafts is how many items one run may propose (ADR-0038).
 const mostDrafts = 5
 

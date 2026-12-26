@@ -8,7 +8,6 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
-	"github.com/jackc/pgx/v5/pgtype"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	"tada/internal/gen/db"
@@ -18,8 +17,8 @@ import (
 
 // Work without an approval in tada (ADR-0040). The owner allows it once for each
 // repository, and it counts only while GitHub meets the conditions, which
-// integrations looks at again and again (internal/promotion). Whoever starts a run
-// chooses whether its change goes without an approval; the default is no.
+// integrations looks at again and again (internal/promotion). It counts for
+// the runs whose mode asks for no approval.
 
 // lookAge is how old the last look at GitHub may be. integrations looks every
 // five minutes, so GitHub can be away for a while.
@@ -72,7 +71,7 @@ func (u Unattended) Missing(now time.Time) []string {
 // approval now. The agents of a run from before the permission could read items
 // that are not public, so it does not count for that one.
 func (u Unattended) MissingFor(now, began time.Time, public bool) []string {
-	missing := u.Missing(now)
+	missing := u.Without(now)
 	if u.AllowedAt.Valid && !began.After(u.AllowedAt.Time) {
 		missing = append(missing, "the run was started before the owner allowed it")
 	}
@@ -82,17 +81,13 @@ func (u Unattended) MissingFor(now, began time.Time, public bool) []string {
 	return missing
 }
 
-// MayStartWithout refuses a run whose change shall need no approval, while the
-// repository may not work that way.
-func MayStartWithout(ctx context.Context, q *db.Queries, repository pgtype.UUID) error {
-	now, err := q.GetUnattended(ctx, repository)
-	if err != nil {
-		return err
+// Without is what forbids now that a change goes to GitHub without an approval.
+// What GitHub lacks says nothing where the owner has not allowed it.
+func (u Unattended) Without(now time.Time) []string {
+	if !u.AllowedAt.Valid {
+		return []string{"the owner has not allowed work without an approval in this repository"}
 	}
-	if missing := Unattended(now).Missing(time.Now()); len(missing) > 0 {
-		return connect.NewError(connect.CodeFailedPrecondition, errors.New("the change of this run needs an approval: "+strings.Join(missing, "; ")))
-	}
-	return nil
+	return u.Missing(now)
 }
 
 func (u Unattended) message(now time.Time) *tadav1.Unattended {

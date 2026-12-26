@@ -30,13 +30,6 @@ import (
 // waits, only its workflow and its rows exist: no sandbox, no credentials and no
 // place among the runs. README.md has the whole way.
 
-// Where a run waits: runs.waits.
-const (
-	waitsNever     = "never"
-	waitsPlan      = "plan"
-	waitsQuestions = "questions"
-)
-
 // endPlan is how a try ends whose agent had to leave only a plan. The other ways
 // are those of artifact.Plan.
 const endPlan = "plan"
@@ -204,13 +197,13 @@ func decide(point db.GetWaitingPointRow, in WaitInput) Decision {
 	case point.Waited:
 		return stay
 	case in.Ended == endPlan:
-		if point.Waits == waitsNever || in.Last {
+		if point.Mode != backlog.ModePlan && point.Mode != backlog.ModeManual || in.Last {
 			return goOn // the interpreter counts the rounds
 		}
 		return stay
 	case in.Ended != artifact.EndQuestion || in.Last:
 		return leave
-	case point.Waits == waitsQuestions || point.Waits == waitsPlan && (point.OnlyPlan || point.Moved):
+	case point.Mode == backlog.ModeManual || point.Mode == backlog.ModePlan && (point.OnlyPlan || point.Moved):
 		return stay
 	}
 	return leave
@@ -398,19 +391,6 @@ func (a *Activities) fit(ctx context.Context, row db.GetRunRow) (pipeline defini
 		err = person("the environment %s has no snapshot; env-builder makes one", name)
 	}
 	return pipeline, snapshot, err
-}
-
-// mayWait checks runs.waits of a new run.
-func mayWait(waits string, settings Settings) (string, error) {
-	switch {
-	case waits == "" || waits == waitsNever:
-		return waitsNever, nil
-	case waits != waitsPlan && waits != waitsQuestions:
-		return "", fmt.Errorf("a run waits %s, %s or %s, and not %q", waitsNever, waitsPlan, waitsQuestions, waits)
-	case plans(settings.Pipeline):
-		return "", errors.New("a run that makes a plan of work items does not wait: a person decides about its drafts at the end")
-	}
-	return waits, nil
 }
 
 // AnswerRun implements tadav1connect.RunServiceHandler. The text gets to the agent
