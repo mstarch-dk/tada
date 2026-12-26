@@ -1,13 +1,13 @@
 ---
 id: TASK-21.25
 title: 'Scoreboard of models: accepted work and its cost'
-status: In Progress
+status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-22T07:39:44Z'
-updated_date: '2026-12-26T09:12:18Z'
+updated_date: '2026-12-26T09:22:40Z'
 field_updated_at:
-  status: '2026-12-26T08:28:23.839Z'
+  status: '2026-12-26T09:22:40.730Z'
   assignee: '2026-12-26T08:28:23.839Z'
   labels: '2026-12-23T20:38:48.814Z'
   content: '2026-12-26T09:12:18.784Z'
@@ -34,6 +34,9 @@ workflow_history:
     status: In Progress
   - at: '2026-12-26T09:12:18Z'
     checked: {ac: [1, 2, 3, 4, 5, 6, 7, 8]}
+  - at: '2026-12-26T09:22:40Z'
+    from: In Progress
+    status: Done
 ---
 
 ## Description
