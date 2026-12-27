@@ -65,7 +65,7 @@ To work on a step that does not fail, start with `KEEP=1 make pilot-test`. The s
 | `deploy` | Set-up and deployment | `private` |
 | `tokens` | Users and tokens in Forgejo, and the worker's way to the sandbox server | `deploy` |
 | `tunnel` | What the private network shows of a request of a sandbox, a restart of each end, and new keys | `tokens` |
-| `proof` | The proof of ADR-0005, about 6 minutes | `tokens` |
+| `proof` | The proof of ADR-0005, 6 to 15 minutes | `tokens` |
 | `proof-ends` | What ends the proof | `proof` |
 | `vpn` | Ports from the internet, and the VPN | `tokens` |
 | `pages` | The pages at their own address: the login up to GitHub, that no other service gets the session, and the way there from a server without them | `vpn` |

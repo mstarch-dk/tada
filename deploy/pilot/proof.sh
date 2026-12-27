@@ -95,18 +95,12 @@ after_escape() {
       if [[ $way == private ]]; then
         ip route replace "$address/32" via "$PLATFORM_PRIVATE_IP" dev "$private" onlink
       else
-        wg set wg-servers peer "$peer" allowed-ips "$PLATFORM_IP/32,$VPN_IP/32,$PAGES_IP/32" && ip route replace "$address/32" dev wg-servers
-      fi || bad "cannot try the way to $address over the $way"
-    done
-    # Both at once: a closed address takes more than a minute.
-    exec 3< <(scan "$VPN_IP" 1-65535) 4< <(scan "$PAGES_IP" 1-65535)
-    for address in "$VPN_IP 3" "$PAGES_IP 4"; do
-      open=$(cat <&"${address#* }")
-      address=${address% *}
+        wg set wg-servers peer "$peer" allowed-ips "$PLATFORM_IP/32,$address/32" && ip route replace "$address/32" dev wg-servers
+      fi || { bad "cannot try the way to $address over the $way"; continue; }
+      open=$(scan "$address" 1-65535)
       ip route del "$address/32"
       if [[ -z $open ]]; then ok "nothing on $address, an address of the VPN, over the $way"; else bad "open on $address, an address of the VPN, over the $way: $open"; fi
     done
-    exec 3<&- 4<&-
   done
   wg set wg-servers peer "$peer" allowed-ips "$PLATFORM_IP/32"
   open=$(scan "$public" 1-65535)

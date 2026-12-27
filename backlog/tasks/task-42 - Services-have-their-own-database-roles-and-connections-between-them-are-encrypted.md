@@ -7,11 +7,11 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-26T11:02:28Z'
-updated_date: '2026-12-27T18:35:08Z'
+updated_date: '2026-12-27T19:21:44Z'
 field_updated_at:
   status: '2026-12-27T13:51:49.338Z'
   assignee: '2026-12-27T13:51:49.338Z'
-  content: '2026-12-27T18:35:08.519Z'
+  content: '2026-12-27T19:21:44.704Z'
 labels:
   - security
 dependencies: []
@@ -35,6 +35,8 @@ workflow_history:
     status: In Progress
   - at: '2026-12-27T18:19:31Z'
     checked: {ac: [1]}
+  - at: '2026-12-27T19:21:44Z'
+    checked: {ac: [3]}
 ---
 
 ## Description
@@ -47,7 +49,7 @@ Threat T24. api, orchestrator-worker and model-gateway share one role in Postgre
 <!-- AC:BEGIN -->
 - [x] #1 Each service has a role in Postgres with only the rights that it needs, and a test tries for each what it must not do
 - [ ] #2 It is decided in an ADR, for the pilot and for a cluster, which connections are encrypted and whether Temporal gets an authoriser, and what was decided is built
-- [ ] #3 docs/threat-model.md, docs/architecture and the runbook for changed secrets match
+- [x] #3 docs/threat-model.md, docs/architecture and the runbook for changed secrets match
 <!-- AC:END -->
 
 ## Implementation Plan
@@ -70,9 +72,8 @@ Threat T24. api, orchestrator-worker and model-gateway share one role in Postgre
 ## Implementation Notes
 
 <!-- SECTION:NOTES:BEGIN -->
-Criterion 1, seen on 2026-12-27: 'make migrations-test' runs every query of each service with its own role, and tries what each must not do. On a compose stack and a kind cluster of their own, all end-to-end tests passed, and only the roles of the services were connected, not tada_service. The pilot rehearsal passed, on new servers.
-The rights are derived: dev/schema/reach_test.go follows the code of each service to its queries (db/queries/services.json). A new query needs a GRANT in a migration; the test names what is missing.
-Tests prepare their data as the administrator now, because no service may, for example, make a run older.
-Criterion 2: ADR-0049 is Proposed and waits for the owner. Nothing of it is built. Criterion 3: the threat model, the architecture and the runbooks match the roles; they change again with what is decided.
+Criterion 1 is on main since pull request 181: a role in the database for each service.
+Criterion 2, state on 2026-12-27: ADR-0049 is Accepted, and all three parts are built in pull request 182: a WireGuard tunnel between the servers of the pilot, WireGuard in Cilium between nodes, and no Temporal for api. Seen: two servers of the rehearsal with data moved from the version before 181 with the steps of the runbook, and then passed the steps tunnel, proof, between, database and metrics. On a kind cluster, make kind-policies passed, and its new test failed when encryption was off.
+Not seen, because the owner stopped the testing: a whole pilot-test, dev-e2e, kind-gvisor-test, the protected paths on both tiers, and the rest of kind-e2e (it ran out of time in TestFlow, on a loaded machine), kind-sandbox-test and bugfix-test. So criterion 2 is not checked yet.
 Not done: the roll-out on the pilot (docs/runbooks/update-pilot.md).
 <!-- SECTION:NOTES:END -->
