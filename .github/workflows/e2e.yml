@@ -1,20 +1,89 @@
 # Starts only by hand, because one run takes 15 to 20 minutes:
 #   gh workflow run e2e.yml --ref <branch>
+# Other slow suites, each on a machine of its own:
+#   gh workflow run e2e.yml --ref <branch> -f suites="gates-test pilot-test"
+# The logs are public. The suites need no secret; do not give them one.
 name: E2E
 
 on:
   workflow_dispatch:
+    inputs:
+      suites:
+        description: Slow suites, separated by spaces
+        default: dev-e2e kind-e2e
 
 permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ inputs.suites }}
   cancel-in-progress: true
 
 jobs:
+  # Only names from this list get into a command.
+  choose:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      all: ${{ steps.choose.outputs.all }}
+      throwaway: ${{ steps.choose.outputs.throwaway }}
+    steps:
+      - id: choose
+        env:
+          SUITES: ${{ inputs.suites }}
+        run: |
+          set -f
+          all=() throwaway=()
+          for suite in $SUITES; do
+            case $suite in
+              dev-e2e | kind-e2e) ;;
+              agentrun-test | bugfix-test | environment-test | gates-test | pilot-test | promotion-test) throwaway+=("$suite") ;;
+              *) echo "::error::this workflow has no such suite"; exit 1 ;;
+            esac
+            all+=("$suite")
+          done
+          ((${#all[@]})) || { echo "::error::no suite was given"; exit 1; }
+          list() { jq --null-input --compact-output '$ARGS.positional | unique' --args "$@"; }
+          echo "all=$(list "${all[@]}")" >>"$GITHUB_OUTPUT"
+          echo "throwaway=$(list "${throwaway[@]}")" >>"$GITHUB_OUTPUT"
+
+  # The suites on throwaway containers.
+  suite:
+    needs: choose
+    if: needs.choose.outputs.throwaway != '[]'
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: ${{ fromJSON(needs.choose.outputs.throwaway) }}
+    name: ${{ matrix.suite }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .tools
+          key: tools-${{ matrix.suite }}-${{ runner.os }}-${{ hashFiles('tools.mk', 'go.mod') }}
+      # As for kind below.
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup
+          df -h /
+      - run: make "$SUITE"
+        env:
+          SUITE: ${{ matrix.suite }}
+      - if: always()
+        run: df -h / && free -m
+
   # The end-to-end test from a clean checkout, on compose and on kind.
   e2e-compose:
+    needs: choose
+    if: contains(fromJSON(needs.choose.outputs.all), 'dev-e2e')
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -34,6 +103,8 @@ jobs:
         run: docker compose -f dev/compose/compose.yaml --profile '*' logs --no-color --tail 200
 
   e2e-kind:
+    needs: choose
+    if: contains(fromJSON(needs.choose.outputs.all), 'kind-e2e')
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
