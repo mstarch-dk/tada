@@ -18,6 +18,7 @@ import (
 	"go.temporal.io/sdk/client"
 	"go.temporal.io/sdk/workflow"
 
+	"tada/internal/agentrun"
 	"tada/internal/auth"
 	"tada/internal/gen/db"
 	tadav1 "tada/internal/gen/proto/tada/v1"
@@ -107,6 +108,19 @@ func (a *Activities) stopForHold(ctx context.Context, step uuid.UUID) (stop func
 		}
 	}()
 	return func() { cancel(); <-done }
+}
+
+// markPaused says in the outcome of an agent that was interrupted whether a pause
+// did it.
+func (a *Activities) markPaused(ctx context.Context, step uuid.UUID, outcome *agentrun.Outcome) error {
+	if outcome.Reason != agentrun.Interrupted {
+		return nil
+	}
+	row, err := db.New(a.Pool).GetPausedStep(ctx, pg.UUID(step))
+	if outcome.Paused = row.ForPause; outcome.Paused && row.OnlyPlan {
+		outcome.Patch = "" // it was told to change nothing yet
+	}
+	return err
 }
 
 // signalHolds tells the workflows of runs that a person wants to pause.

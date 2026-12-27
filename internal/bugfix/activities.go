@@ -515,14 +515,8 @@ func (a *Activities) Implement(ctx context.Context, in StepInput) (outcome agent
 		if err != nil {
 			return err
 		}
-		if outcome.Reason == agentrun.Interrupted {
-			row, err := db.New(a.Pool).GetPausedStep(ctx, pg.UUID(step))
-			if err != nil {
-				return err
-			}
-			if outcome.Paused = row.ForPause; outcome.Paused && row.OnlyPlan {
-				outcome.Patch = "" // it was told to change nothing yet
-			}
+		if err := a.markPaused(ctx, step, &outcome); err != nil {
+			return err
 		}
 		outcome.Detail = shorten(outcome.Detail, 1500)
 		if outcome.Reason != agentrun.Finished && outcome.Patch != "" && !outcome.Paused {
