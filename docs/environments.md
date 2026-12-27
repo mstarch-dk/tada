@@ -95,7 +95,7 @@ Each service has a role of its own in the database `tada`, with only the rights 
 
 **A database from before these roles needs no reset.** Run `make dev-up` (compose) or `make kind-app` (kind) once: the script gives the existing tables to `tada_migrator` and keeps their rows. Running it again changes nothing.
 
-**A database from before each service had its own role** needs the new roles, then the migration, then the new services, in one update: the migration takes the rights of `tada_service` away, so a service of the older version stops working. `make dev-app-up` and `make kind-app` do that in this order, and so does [an update of the pilot](runbooks/update-pilot.md#a-role-in-the-database-for-each-service). `goose down-to 51` gives `tada_service` its rights back, and `roles.sh` of the older version its login.
+**A database from before each service had its own role** needs the new roles, then the migration, then the new services, in one update: the migration takes the rights of `tada_service` away, so a service of the older version stops working. `make dev-app-up` and `make kind-app` do that in this order, and so does [an update of the pilot](runbooks/update-pilot.md#roles-and-the-tunnel-for-the-first-time). `goose down-to 51` gives `tada_service` its rights back, and `roles.sh` of the older version its login.
 
 How far the append-only rule can be trusted is in [check-audit-log.md](runbooks/check-audit-log.md#how-strong-this-is).
 
@@ -105,7 +105,7 @@ No two services share one, except for the token of `tada-bot`.
 
 | Service | Postgres | Temporal | Object storage | Forgejo, staging |
 | --- | --- | --- | --- | --- |
-| `api` | `tada_api` | certificate `api` | user `api`: only read what an approver sees, in `artifacts/changes/` | – |
+| `api` | `tada_api` | – | user `api`: only read what an approver sees, in `artifacts/changes/` | – |
 | `orchestrator-worker` | `tada_orchestrator_worker` | certificate `orchestrator-worker` | user `orchestrator-worker`: read and write `artifacts`, write the events of agents to `recorded-activities`, and list and delete in both | token of `tada-bot` with `write:repository`, which cannot change rules or issues; token of `tada-run-admin`, see above |
 | `model-gateway` | `tada_model_gateway` | – | user `model-gateway`: write to and read from `recorded-activities`; only with the modes record and replay | – |
 | `mcp-gateway` | `tada_mcp_gateway` | – | – | – |
@@ -157,6 +157,7 @@ kubectl --namespace <namespace> create secret generic snapshot-reader --type kub
 
 - **The registry for snapshots and toolchains.** Until there is one, `values-staging.yaml` and `values-prod.yaml` have placeholder addresses and `envBuilder` is off. It needs a robot account that may push only to the snapshots, [one that may only pull them](#the-login-for-reading-snapshots), deleting for withdrawals, and a rule for how long old snapshots stay ([ADR-0028](adr/0028-a-job-in-the-cluster-publishes-snapshots-and-alone-may-write-them.md)). Who pushes the toolchains and the agent with each release is to be decided too; in kind, `make kind-app` does.
 
+- **The network must encrypt between the nodes** ([ADR-0049](adr/0049-which-connections-between-services-are-encrypted-and-who-may-use-temporal.md)): with Cilium, `encryption.enabled: true` and `encryption.type: wireguard`, as in [cilium-values.yaml](../dev/kind/cilium-values.yaml). The firewall between the nodes must let UDP 51871 pass. What leaves the cluster, such as object storage or a database elsewhere, needs TLS with a check of the certificate.
 - How Dex is deployed: there is no chart for it yet. It needs a configuration as in [dev/auth/github.yaml](../dev/auth/github.yaml), with an OAuth app at GitHub of its own, its own address, and Postgres for its state.
 - The chart `tada` has keys for the endpoint and credentials of the object storage (`objectStorage.*`). Their values, the region and the bucket names are to be decided; the last two are constants in the code.
 - Who creates the Secrets `forgejo-bot` and `forgejo-run-admin`, and runs the migrations with the role `tada_migrator`. In kind, `make kind-app` does both from the host.

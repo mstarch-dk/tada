@@ -291,7 +291,6 @@
   <!-- Connections on the platform server -->
   <path class="line grpc" data-from="temporal-ui" data-to="temporal" d="M508 260H521" marker-end="url(#a-grpc)"/>
   <path class="line grpc" data-from="orchestrator-worker" data-to="temporal" d="M720 260H733" marker-end="url(#a-grpc)" marker-start="url(#a-grpc)"/>
-  <path class="line grpc" data-from="api" data-to="temporal" d="M407 370V353H619V340" marker-end="url(#a-grpc)"/>
   <path class="line http" data-from="api" data-to="dex" d="M508 430H521" marker-end="url(#a-http)"/>
   <path class="line git" data-from="orchestrator-worker" data-to="forgejo" d="M932 290H944V405H972" marker-end="url(#a-git)"/>
   <path class="line http" data-from="orchestrator-worker" data-to="package-mirror" d="M932 310H956V570H972" marker-end="url(#a-http)"/>
@@ -374,8 +373,8 @@
   <text class="sub" x="1310" y="886">network and forwarder. No run reaches another.</text>
 
   <!-- Between the servers -->
-  <text class="mid sub" x="1242" y="860">Private</text>
-  <text class="mid sub" x="1242" y="877">network</text>
+  <text class="mid sub" x="1242" y="860">WireGuard</text>
+  <text class="mid sub" x="1242" y="877">tunnel</text>
   <path class="line ssh" data-from="orchestrator-worker" data-to="docker-proxy" d="M831 215V182H944V150H1250V222H1307" marker-end="url(#a-ssh)"/>
   <text class="small halo mid" x="1242" y="240">SSH :22</text>
   <path class="line http" data-from="forwarder" data-to="model-gateway" d="M1322 360H1230V300H1173" marker-end="url(#a-http)"/>

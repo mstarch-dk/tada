@@ -9,7 +9,7 @@ A green local run is not proof that something works in production. This document
 | T2 | kind | `make kind-up`, `make kind-test`, `make kind-policies`, `make kind-deps`, `make kind-deps-check`, `make kind-sandbox-test`, `make kind-gvisor-test`, `make kind-e2e` | exists |
 | T3 | Hetzner staging | none | **does not exist**; nothing in the T3 column below is proven today |
 
-T1 and T2 test the hello path (one request, one workflow, one activity that uses Postgres, MinIO and Forgejo), the protected paths in Forgejo, sandboxes, and the bug-fix flow with a script in place of the model. They also test the approval and the promotion with the stand-in for GitHub. In the tables, *planned* marks a proof that the tier will give once the feature and its test exist.
+T1 and T2 test the hello path (one workflow with one activity that uses Postgres, MinIO and Forgejo), the protected paths in Forgejo, sandboxes, and the bug-fix flow with a script in place of the model. They also test the approval and the promotion with the stand-in for GitHub. In the tables, *planned* marks a proof that the tier will give once the feature and its test exist.
 
 ## Summary
 
@@ -21,6 +21,7 @@ T1 and T2 test the hello path (one request, one workflow, one activity that uses
 | tada's services work with real Postgres, Temporal, Forgejo and S3 storage | No | Yes, for the hello path | Yes, for the hello path | Planned |
 | The Helm charts install, and services find each other in a cluster | No | No | Yes | Planned |
 | Network policies are enforced | No | No | Yes | Planned |
+| Connections between nodes are encrypted | No | No | Yes | Planned |
 | Temporal refuses callers without a certificate, and each service has only its own rights in Postgres, object storage and Forgejo | No | Yes | Yes | Planned |
 | Sandbox lifecycle, limits and ways out | No | Yes, with Docker containers | Yes, with pods and the same test | Planned |
 | **gVisor** runs the workload and isolates it | No | Only by hand: `SANDBOX_RUNTIME=runsc` with `make sandbox-test` or `make agentrun-test`, on the kernel of WSL2 | Yes, for sandboxes and OpenHands in pods, in the cluster of `make kind-gvisor-test`; [what is open](#gvisor) | Planned |
@@ -45,7 +46,7 @@ T1 and T2 test the hello path (one request, one workflow, one activity that uses
 
 | Proven | Not proven |
 | --- | --- |
-| A request leads to a row, an object and a branch in real Postgres, MinIO and Forgejo, through a real Temporal server | Anything specific to Kubernetes: charts, probes, Secrets, scheduling, network policies. Compose does not use Helm |
+| A workflow leads to a row, an object and a branch in real Postgres, MinIO and Forgejo, through a real Temporal server | Anything specific to Kubernetes: charts, probes, Secrets, scheduling, network policies. Compose does not use Helm |
 | People log in through a real Dex, with the release build of `api` and the command line, and only with a role in tada | Login with GitHub itself, which only `make github-login-test` shows, by hand |
 | Migrations apply to a real database, and the seed gives working tokens | The production image. Compose compiles the mounted source with air, in a development image that runs as root |
 | `make mirror-test`: the package mirror refuses a Go module on an unknown host without contacting it, installs the dependencies of the fixtures, and cannot be changed by a run | The same on the pilot servers, and from a sandbox with its forwarder. There, only the health page of the mirror is tested |

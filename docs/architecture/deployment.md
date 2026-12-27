@@ -30,7 +30,7 @@ flowchart LR
   registries["Package registries,<br/>deps.dev"]
 
   sandbox --> forwarder
-  forwarder --> modelgw
+  forwarder -->|"tunnel"| modelgw
   forwarder -.->|"tools"| agentgw
   agentgw -.-> tools
   tools -.->|"backlog"| data
@@ -43,7 +43,7 @@ flowchart LR
   integrations -->|"pull requests"| github
   integrations -->|"synchronises"| forgejo
   integrations --> data
-  services -->|"SSH"| proxy
+  services -->|"SSH, tunnel"| proxy
   proxy -->|"starts"| sandbox
   people -->|"VPN"| services
   data -->|"every night"| backup
@@ -80,11 +80,12 @@ flowchart LR
 - **`audit-copier` copies the audit log to `minio`,** to a bucket with object lock. That is the same server, so whoever takes it over reaches the copy too; only the nightly backup is elsewhere. A locked bucket at Hetzner is still open. Copies are locked for 365 days ([ADR-0027](../adr/0027-who-may-read-recorded-data-and-how-long-it-is-kept.md)).
 - Each run has its own isolated network with its own forwarder, which leads only to fixed addresses. Both are built and tested locally ([internal/sandbox](../../internal/sandbox/README.md)).
 - **The forwarder leads to the package mirror only for runs that may pull packages** ([ADR-0021](../adr/0021-one-package-mirror-that-fetches-on-demand-from-fixed-registries.md)).
+- **Everything between the two servers goes through a tunnel of its own,** also WireGuard, because Hetzner does not encrypt its private network ([ADR-0049](../adr/0049-which-connections-between-services-are-encrypted-and-who-may-use-temporal.md)): what sandboxes send to the three services, Docker over SSH, metrics and logs. The platform server opens it, and the firewalls let nothing past it but SSH of the server administrator. An [alert](../admin/alerts.md#tunneldown) comes when it breaks. *Built, not on the servers yet.*
 - The sandbox server **never opens a connection** to the platform, except through the forwarder.
 - A sandbox has no DNS, no route to the internet and no route to another run.
 - The firewall of the platform server and Hetzner's Cloud Firewall still hold after an escape from a sandbox.
 
-- **Temporal refuses every caller without a [certificate](../runbooks/change-temporal-certificates.md)**, also on this server. There are no network policies. Instead, every [allowed connection](services.md#allowed-connections) has a Docker network of its own.
+- **Temporal refuses every caller without a [certificate](../runbooks/change-temporal-certificates.md)**, also on this server. Of tada's services only `orchestrator-worker` has one. There are no network policies. Instead, every [allowed connection](services.md#allowed-connections) has a Docker network of its own.
 
 ## Local: compose and kind
 

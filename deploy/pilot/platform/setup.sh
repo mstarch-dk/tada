@@ -211,5 +211,5 @@ finish
 systemctl enable --quiet --now tada-backup.timer tada-audit.timer tada-protection.timer tada-github.timer tada-attention.timer
 systemctl enable --quiet tada-sandbox-journal.service
 [[ ! -s /etc/tada/ssh/known_hosts ]] || systemctl start tada-sandbox-journal.service
-if [[ -s /etc/tada/images.env && -s /etc/tada/secrets.sops.yaml ]]; then tada-start; fi
+if [[ -z ${TADA_NO_START:-} && -s /etc/tada/images.env && -s /etc/tada/secrets.sops.yaml ]]; then tada-start; fi
 echo "the platform server is set up"

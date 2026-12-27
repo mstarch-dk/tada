@@ -9,18 +9,18 @@ Temporal has no logins of its own in our set-up. Instead, **every one of its por
 | Name | Used by | In a cluster |
 | --- | --- | --- |
 | `temporal` | the server, also between its own parts | Secret `temporal-certificate-temporal` |
-| `api`, `orchestrator-worker` | tada's services | Secret `temporal-certificate-<name>` |
+| `orchestrator-worker` | the only one of tada's services that uses Temporal | Secret `temporal-certificate-orchestrator-worker` |
 | `temporal-ui` | the UI, which can only show | the same |
 | `temporal-namespace` | the set-up job, and a person with the `temporal` command | the same |
 
-**A certificate gives all rights in Temporal:** which service it belongs to is not checked. So give one only to a service that needs Temporal, and never to a sandbox or `model-gateway`.
+**A certificate gives all rights in Temporal:** which service it belongs to is not checked. So give one only to a service that needs Temporal, and never to a sandbox, `api` or `model-gateway` ([ADR-0049](../adr/0049-which-connections-between-services-are-encrypted-and-who-may-use-temporal.md)).
 
 ## Make them
 
 In a directory on the machine of the server administrator:
 
 ```bash
-deploy/temporal-certs.sh temporal-certificates api orchestrator-worker temporal-namespace temporal-ui
+deploy/temporal-certs.sh temporal-certificates orchestrator-worker temporal-namespace temporal-ui
 ```
 
 Each service gets only its own directory. **`ca.key` goes to no server:** whoever has it can make a certificate. Keep the directory encrypted.
@@ -29,7 +29,7 @@ Each service gets only its own directory. **`ca.key` goes to no server:** whoeve
 
 A certificate is valid for one year, and the CA for ten. Run the same command again: it replaces what ends within 30 days and keeps the rest. Then bring the new files to the services.
 
-- Temporal reads its files again every minute, and `api` and `orchestrator-worker` at each new connection. They need no restart.
+- Temporal reads its files again every minute, and `orchestrator-worker` at each new connection. They need no restart.
 - Restart `temporal-ui`.
 
 ## Withdraw one, or replace the CA

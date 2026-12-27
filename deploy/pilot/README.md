@@ -18,7 +18,7 @@ The two servers on which tada (Think, Architect, Develop, Assure) works on a rea
 | --- | --- |
 | `pilot` | The command of the server administrator. It works over SSH from your machine |
 | `terraform/` | Servers, private network, Hetzner's Cloud Firewall. `terraform.sh` runs the pinned version in a container |
-| `common/` | Packages, SSH, and metrics of both servers. `versions.env` has the versions that Debian does not update |
+| `common/` | Packages, SSH, the tunnel, and metrics of both servers. `versions.env` has the versions that Debian does not update |
 | `platform/` | Services, firewall, secrets, backup and restore, telemetry |
 | `sandbox/` | gVisor, firewall, and `docker-proxy` |
 | `proof.sh` | Tries to get out, from a sandbox and after an escape. No sandbox starts until it has passed |
@@ -29,10 +29,11 @@ The two servers on which tada (Think, Architect, Develop, Assure) works on a rea
 ## Rules that hold it together
 
 - **The platform connects to the sandbox server, never the other way round.** It fetches metrics and logs too.
+- **Between the servers everything goes through the tunnel** `wg-servers` ([ADR-0049](../../docs/adr/0049-which-connections-between-services-are-encrypted-and-who-may-use-temporal.md)): use `PLATFORM_IP` and `SANDBOX_IP` of `common/addresses.env`. The `_PRIVATE_IP` ones are Hetzner's network, which is not encrypted; only the tunnel and SSH of the server administrator use it.
 - **The worker's SSH key opens one socket,** that of `docker-proxy`. The server administrator's key opens everything.
 - **No sandbox before the proof.** `docker-proxy` compares the server with the [record](../../internal/dockerproxy/README.md#the-proof-of-the-server) of `proof.sh`. A new command that changes a server must call `unproven` in `pilot` first, and a new file on which the isolation depends belongs in the record.
 - **A new connection between two services** needs a network in `platform/compose.yaml` and a line in [services.md](../../docs/architecture/services.md#allowed-connections). `make test` compares them.
-- **A published port** is on the address of the VPN or of the private network. Docker ignores the rules in `input`; those in `forward` count. **The address `10.78.0.254` belongs to `api` alone,** because a browser sends the cookie of a session to every port of its address.
+- **A published port** is on the address of the VPN or of the tunnel. Docker ignores the rules in `input`; those in `forward` count. **The address `10.78.0.254` belongs to `api` alone,** because a browser sends the cookie of a session to every port of its address.
 - **Only `integrations` can write to GitHub.** Only its container mounts the key of the app, and `platform/firewall.nft` lets it reach the addresses in `platform/github-addresses.txt` and nothing else on the internet but DNS. Nothing connects to it, so the timer `tada-github` runs `integrations check` in its container every 5 minutes.
 - **A new secret** needs a line in `new-secrets.sh`, one in `platform/secrets.sh`, and a row in the runbook.
 
@@ -63,6 +64,7 @@ To work on a step that does not fail, start with `KEEP=1 make pilot-test`. The s
 | `servers`, `private` | Two empty servers and new secrets. Only a full run does this | `terraform`, `rules` |
 | `deploy` | Set-up and deployment | `private` |
 | `tokens` | Users and tokens in Forgejo, and the worker's way to the sandbox server | `deploy` |
+| `tunnel` | What the private network shows of a request of a sandbox, a restart of each end, and new keys | `tokens` |
 | `proof` | The proof of ADR-0005, about 6 minutes | `tokens` |
 | `proof-ends` | What ends the proof | `proof` |
 | `vpn` | Ports from the internet, and the VPN | `tokens` |
@@ -83,11 +85,12 @@ A new step in `test/run.sh` needs its name in `steps` and what it depends on in 
 | Shown by the rehearsal | Open until the real servers |
 | --- | --- |
 | Set-up of empty servers, deployment, start after Docker restarts | Terraform creates what it plans; a reboot |
-| From a sandbox under gVisor only three services answer. After an escape, with the server's firewall off, the platform server has three open ports | Hetzner's Cloud Firewall. A rule in the container plays its part, so closing the internet after an escape is **not** shown |
+| From a sandbox under gVisor only three services answer. After an escape, with the server's firewall off, the platform server has three open ports in the tunnel, and none on its private address | Hetzner's Cloud Firewall. A rule in the container plays its part, so closing the internet after an escape is **not** shown |
 | No sandbox starts before the proof, after a change of the firewall, after a way to the internet was open, or after a new set-up and deployment. A restart of Docker changes nothing | The same after a restart with another kernel |
 | No TCP port answers from outside; the VPN leads to the services | The same from the real internet |
 | The metadata address is blocked for everybody but root | The real metadata address |
 | Services reach only what is on the list | |
+| On the private network, a request of a sandbox is not readable; the tunnel comes back after a restart of either end, and with new keys | The same on Hetzner's network, and the speed |
 | Each service has its own role in Postgres. None is a superuser, can change the audit tables, does the work of another service or reaches another database; nobody connects as the administrator | |
 | The audit log is copied, a copy cannot be deleted, and a metric shows when the copying stops | |
 | Changed passwords and keys of tada's database roles, `audit-copier` and Grafana. Those of `tada_api` and of the storage of `audit-copier` were seen to stop working | Changing each of the others |

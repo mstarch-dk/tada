@@ -42,7 +42,7 @@
   <text class="title" x="30" y="52">tada: the security</text>
   <text class="ask" x="30" y="82">What stops an agent that does what an attacker wants?</text>
   <text class="end sub" x="1670" y="52">tada (Think, Architect, Develop, Assure)</text>
-  <text class="end sub" x="1670" y="74">As of 2026-12-23. T06 and so on: the threat model</text>
+  <text class="end sub" x="1670" y="74">As of 2026-12-27. T06 and so on: the threat model</text>
   <rect class="person" x="30" y="102" width="1640" height="48" rx="12"/>
   <use href="#shield" x="46" y="115" width="22" height="22"/>
   <text x="78" y="132" style="font-size:16px"><tspan class="strong">Assume that prompt injection succeeds.</tspan> No filter stops it reliably. So the controls are what an agent can reach, and what happens to its output.</text>
@@ -336,8 +336,8 @@
     <use href="#link" x="10" y="9" width="22" height="22"/>
     <text class="name" x="36" y="25">Between services</text>
     <text class="small" x="12" y="46">a Docker network for each allowed</text>
-    <text class="small" x="12" y="62">connection; Temporal wants a</text>
-    <text class="small" x="12" y="78">certificate; own database roles</text>
+    <text class="small" x="12" y="62">connection; own database roles;</text>
+    <text class="small" x="12" y="78">a tunnel between the servers</text>
   </g>
   <rect x="799" y="1094" width="35" height="18" rx="9" fill="#33415a"/><text class="mid chip" x="816" y="1107">T24</text>
   <g class="box" transform="translate(856 1082)">

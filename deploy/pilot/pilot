@@ -161,7 +161,8 @@ setup() {
   echo "== platform server"
   copy platform
   send_settings
-  on platform /opt/tada/deploy/pilot/platform/setup.sh
+  # TADA_NO_START: when only the images of the next deploy fit the new files.
+  on platform "TADA_NO_START=${TADA_NO_START:-} /opt/tada/deploy/pilot/platform/setup.sh"
   echo "== sandbox server"
   copy sandbox
   local name
@@ -186,7 +187,7 @@ secrets() {
   recipients
   send_settings
   on platform 'umask 077; cat >/etc/tada/secrets.sops.yaml.new && mv /etc/tada/secrets.sops.yaml.new /etc/tada/secrets.sops.yaml' <"$PILOT_DIR/secrets.sops.yaml"
-  if on platform test -s /etc/tada/images.env; then on platform tada-start; else on platform tada-secrets; fi
+  if [[ -z ${TADA_NO_START:-} ]] && on platform test -s /etc/tada/images.env; then on platform tada-start; else on platform tada-secrets; fi
 }
 
 # The tokens go from Forgejo into the SOPS file, and are shown nowhere.

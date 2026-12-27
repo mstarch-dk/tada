@@ -84,6 +84,7 @@ PILOT_DIR=~/tada-pilot deploy/pilot/pilot setup
 ```
 
 - **Compare the fingerprint** that `ssh` shows for each server with the one in the Console of Hetzner (server → Console → the text while it started). Only then answer `yes`. If the text has scrolled away, reset the root password under Rescue, log in on the Console and run `ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub`. The server hangs up after two minutes without an answer (`Broken pipe`); then run `setup` again.
+- It also connects the two servers with an encrypted tunnel, and stops if that does not work.
 - At the end it prints the public key of the VPN. Your WireGuard configuration is:
 
 ```text
