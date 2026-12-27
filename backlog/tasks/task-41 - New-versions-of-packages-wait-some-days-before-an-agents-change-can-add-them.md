@@ -5,11 +5,11 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-26T11:02:28Z'
-updated_date: '2026-12-27T13:37:52Z'
+updated_date: '2026-12-27T15:17:07Z'
 field_updated_at:
   status: '2026-12-27T08:41:22.659Z'
   assignee: '2026-12-27T08:41:22.659Z'
-  content: '2026-12-27T13:37:52.664Z'
+  content: '2026-12-27T15:17:07.431Z'
 labels:
   - security
   - supply-chain
@@ -26,6 +26,8 @@ workflow_history:
   - at: '2026-12-27T08:41:22Z'
     from: To Do
     status: In Progress
+  - at: '2026-12-27T15:17:07Z'
+    checked: {ac: [1, 2, 3, 4]}
 ---
 
 ## Description
@@ -36,10 +38,10 @@ Threat T15. A malicious version of a package is often found within days. The gat
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 The gate stops a version that is younger than a number of days set for the repository, and says when it will pass
-- [ ] #2 A version that fixes a known vulnerability of the version on main can pass earlier, and the approver sees why
-- [ ] #3 It is decided and written down whether the approver also sees how much a package is used
-- [ ] #4 Tests cover both sides of the limit, a missing date and the exception
+- [x] #1 The gate stops a version that is younger than a number of days set for the repository, and says when it will pass
+- [x] #2 A version that fixes a known vulnerability of the version on main can pass earlier, and the approver sees why
+- [x] #3 It is decided and written down whether the approver also sees how much a package is used
+- [x] #4 Tests cover both sides of the limit, a missing date and the exception
 <!-- AC:END -->
 
 ## Implementation Plan
@@ -53,6 +55,12 @@ Threat T15. A malicious version of a package is often found within days. The gat
 6. ADR-0044, threat model, internal/gates, definitions, guide, admin pages, limits, diagrams.
 7. Ask the owner for the default and for criterion 3 in one go; make check once.
 <!-- SECTION:PLAN:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Draft pull request 177. make check passed on f13e12b with web-test, dev-e2e, promotion-test, mirror-test and gates-test. Recommended and not run: kind-e2e, pilot-test, environment-test; the change of the mirror is one more address, which mirror-test covers. Evidence: TestAge has a version old enough to the second and one a second too young, one without a date, the repair and its abuse; TestDaysFor the number per repository; TestPullRequestText, TestAge in the gates and the tests of the page and of tada review what the approver sees. The status becomes Done after the merge.
+<!-- SECTION:NOTES:END -->
 
 ## Questions & answers
 
