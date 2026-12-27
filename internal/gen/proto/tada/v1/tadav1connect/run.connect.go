@@ -46,6 +46,10 @@ const (
 	RunServiceInterruptRunProcedure = "/tada.v1.RunService/InterruptRun"
 	// RunServiceAnswerRunProcedure is the fully-qualified name of the RunService's AnswerRun RPC.
 	RunServiceAnswerRunProcedure = "/tada.v1.RunService/AnswerRun"
+	// RunServicePauseRunProcedure is the fully-qualified name of the RunService's PauseRun RPC.
+	RunServicePauseRunProcedure = "/tada.v1.RunService/PauseRun"
+	// RunServiceResumeRunProcedure is the fully-qualified name of the RunService's ResumeRun RPC.
+	RunServiceResumeRunProcedure = "/tada.v1.RunService/ResumeRun"
 )
 
 // RunServiceClient is a client for the tada.v1.RunService service.
@@ -69,6 +73,15 @@ type RunServiceClient interface {
 	// place like a new one. An assistant cannot do this. Whoever gives an answer or
 	// a comment has steered the run, and a plain yes to a plan has not.
 	AnswerRun(context.Context, *connect.Request[v1.AnswerRunRequest]) (*connect.Response[v1.AnswerRunResponse], error)
+	// PauseRun lets a run stop as soon as its work is safe. An agent that changes
+	// code is told to stop, and its work is kept on the branch of the run. Gates and
+	// a reviewer finish their step first. A paused run holds no sandbox and no place
+	// among the runs. Nobody can pause a run that waits already, or that only plans.
+	PauseRun(context.Context, *connect.Request[v1.PauseRunRequest]) (*connect.Response[v1.PauseRunResponse], error)
+	// ResumeRun lets a paused run go on: it waits for its place like a new one, and
+	// a new agent goes on with the work. A pause that is not in effect yet is taken
+	// back. Whoever gives a message has steered the run.
+	ResumeRun(context.Context, *connect.Request[v1.ResumeRunRequest]) (*connect.Response[v1.ResumeRunResponse], error)
 }
 
 // NewRunServiceClient constructs a client for the tada.v1.RunService service. By default, it uses
@@ -118,6 +131,18 @@ func NewRunServiceClient(httpClient connect.HTTPClient, baseURL string, opts ...
 			connect.WithSchema(runServiceMethods.ByName("AnswerRun")),
 			connect.WithClientOptions(opts...),
 		),
+		pauseRun: connect.NewClient[v1.PauseRunRequest, v1.PauseRunResponse](
+			httpClient,
+			baseURL+RunServicePauseRunProcedure,
+			connect.WithSchema(runServiceMethods.ByName("PauseRun")),
+			connect.WithClientOptions(opts...),
+		),
+		resumeRun: connect.NewClient[v1.ResumeRunRequest, v1.ResumeRunResponse](
+			httpClient,
+			baseURL+RunServiceResumeRunProcedure,
+			connect.WithSchema(runServiceMethods.ByName("ResumeRun")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -129,6 +154,8 @@ type runServiceClient struct {
 	sendMessage    *connect.Client[v1.SendMessageRequest, v1.SendMessageResponse]
 	interruptRun   *connect.Client[v1.InterruptRunRequest, v1.InterruptRunResponse]
 	answerRun      *connect.Client[v1.AnswerRunRequest, v1.AnswerRunResponse]
+	pauseRun       *connect.Client[v1.PauseRunRequest, v1.PauseRunResponse]
+	resumeRun      *connect.Client[v1.ResumeRunRequest, v1.ResumeRunResponse]
 }
 
 // CreateWorkItem calls tada.v1.RunService.CreateWorkItem.
@@ -161,6 +188,16 @@ func (c *runServiceClient) AnswerRun(ctx context.Context, req *connect.Request[v
 	return c.answerRun.CallUnary(ctx, req)
 }
 
+// PauseRun calls tada.v1.RunService.PauseRun.
+func (c *runServiceClient) PauseRun(ctx context.Context, req *connect.Request[v1.PauseRunRequest]) (*connect.Response[v1.PauseRunResponse], error) {
+	return c.pauseRun.CallUnary(ctx, req)
+}
+
+// ResumeRun calls tada.v1.RunService.ResumeRun.
+func (c *runServiceClient) ResumeRun(ctx context.Context, req *connect.Request[v1.ResumeRunRequest]) (*connect.Response[v1.ResumeRunResponse], error) {
+	return c.resumeRun.CallUnary(ctx, req)
+}
+
 // RunServiceHandler is an implementation of the tada.v1.RunService service.
 type RunServiceHandler interface {
 	// CreateWorkItem stores what somebody asked for. Nothing starts.
@@ -182,6 +219,15 @@ type RunServiceHandler interface {
 	// place like a new one. An assistant cannot do this. Whoever gives an answer or
 	// a comment has steered the run, and a plain yes to a plan has not.
 	AnswerRun(context.Context, *connect.Request[v1.AnswerRunRequest]) (*connect.Response[v1.AnswerRunResponse], error)
+	// PauseRun lets a run stop as soon as its work is safe. An agent that changes
+	// code is told to stop, and its work is kept on the branch of the run. Gates and
+	// a reviewer finish their step first. A paused run holds no sandbox and no place
+	// among the runs. Nobody can pause a run that waits already, or that only plans.
+	PauseRun(context.Context, *connect.Request[v1.PauseRunRequest]) (*connect.Response[v1.PauseRunResponse], error)
+	// ResumeRun lets a paused run go on: it waits for its place like a new one, and
+	// a new agent goes on with the work. A pause that is not in effect yet is taken
+	// back. Whoever gives a message has steered the run.
+	ResumeRun(context.Context, *connect.Request[v1.ResumeRunRequest]) (*connect.Response[v1.ResumeRunResponse], error)
 }
 
 // NewRunServiceHandler builds an HTTP handler from the service implementation. It returns the path
@@ -227,6 +273,18 @@ func NewRunServiceHandler(svc RunServiceHandler, opts ...connect.HandlerOption) 
 		connect.WithSchema(runServiceMethods.ByName("AnswerRun")),
 		connect.WithHandlerOptions(opts...),
 	)
+	runServicePauseRunHandler := connect.NewUnaryHandler(
+		RunServicePauseRunProcedure,
+		svc.PauseRun,
+		connect.WithSchema(runServiceMethods.ByName("PauseRun")),
+		connect.WithHandlerOptions(opts...),
+	)
+	runServiceResumeRunHandler := connect.NewUnaryHandler(
+		RunServiceResumeRunProcedure,
+		svc.ResumeRun,
+		connect.WithSchema(runServiceMethods.ByName("ResumeRun")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/tada.v1.RunService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case RunServiceCreateWorkItemProcedure:
@@ -241,6 +299,10 @@ func NewRunServiceHandler(svc RunServiceHandler, opts ...connect.HandlerOption) 
 			runServiceInterruptRunHandler.ServeHTTP(w, r)
 		case RunServiceAnswerRunProcedure:
 			runServiceAnswerRunHandler.ServeHTTP(w, r)
+		case RunServicePauseRunProcedure:
+			runServicePauseRunHandler.ServeHTTP(w, r)
+		case RunServiceResumeRunProcedure:
+			runServiceResumeRunHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -272,4 +334,12 @@ func (UnimplementedRunServiceHandler) InterruptRun(context.Context, *connect.Req
 
 func (UnimplementedRunServiceHandler) AnswerRun(context.Context, *connect.Request[v1.AnswerRunRequest]) (*connect.Response[v1.AnswerRunResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("tada.v1.RunService.AnswerRun is not implemented"))
+}
+
+func (UnimplementedRunServiceHandler) PauseRun(context.Context, *connect.Request[v1.PauseRunRequest]) (*connect.Response[v1.PauseRunResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("tada.v1.RunService.PauseRun is not implemented"))
+}
+
+func (UnimplementedRunServiceHandler) ResumeRun(context.Context, *connect.Request[v1.ResumeRunRequest]) (*connect.Response[v1.ResumeRunResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("tada.v1.RunService.ResumeRun is not implemented"))
 }

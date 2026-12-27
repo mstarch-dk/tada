@@ -34,7 +34,8 @@ export function Waiting({ api, roles }: { api: Api; roles: string[] }) {
     }
   };
   const plans = data.runs.filter((run) => run.kind === "plan");
-  const questions = data.runs.filter((run) => run.kind !== "plan");
+  const questions = data.runs.filter((run) => run.kind === "question");
+  const paused = data.runs.filter((run) => run.kind === "pause");
   const quick = data.runs.length + data.requests.length + data.changes.length;
   return (
     <>
@@ -58,6 +59,22 @@ export function Waiting({ api, roles }: { api: Api; roles: string[] }) {
         <Section title={`Plans: ${plans.length}`} note="No code changes before your yes.">
           {mayChange(roles) && <AllGo plans={plans} busy={busy} onGo={(repository, runs) => write(() => api.release.changeMode({ repository, mode: "auto", items: runs.map((r) => ({ number: r.item, version: r.itemVersion })) }))} />}
           <Runs api={api} runs={plans} roles={roles} busy={busy} onDone={reload} />
+        </Section>
+      )}
+      {paused.length > 0 && (
+        <Section title={`Paused runs: ${paused.length}`} note="Somebody paused them. Each goes on when a person says so, on its page.">
+          <ul className="rows">
+            {paused.map((run) => (
+              <li key={run.runId}>
+                <Link to={`/runs/${run.runId}`}>
+                  <Text>{run.title}</Text>
+                </Link>
+                <span className="under">
+                  <Text>{`${run.repository}, ${run.item}`}</Text>, since <Time at={run.since} />
+                </span>
+              </li>
+            ))}
+          </ul>
         </Section>
       )}
       {data.requests.length > 0 && (

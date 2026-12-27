@@ -450,6 +450,9 @@ func (a *Activities) Implement(ctx context.Context, in StepInput) (outcome agent
 				return person("%v", err)
 			}
 			text += guidesText(guides)
+			if in.Unfinished {
+				text += unfinishedText
+			}
 		}
 		limits, err := a.limits(ctx, in, step, run, agent)
 		if err != nil {
@@ -492,6 +495,8 @@ func (a *Activities) Implement(ctx context.Context, in StepInput) (outcome agent
 			}
 		}
 		runner.Issuer = issuer{a.Keeper, settings, in.Run, limits.time + 10*time.Minute, tools}
+		stop := a.stopForHold(ctx, step)
+		defer stop()
 		outcome, err = runner.Run(ctx, agentrun.Attempt{
 			Step: step, Executor: settings.Executor, Model: settings.Model, GatewayMode: settings.GatewayMode, DataLevel: run.DataLevel, Definitions: used,
 			Environment: agentrun.Environment{
@@ -507,11 +512,17 @@ func (a *Activities) Implement(ctx context.Context, in StepInput) (outcome agent
 			Context: instructions, Task: text, Tools: tools, Keep: keep, Plan: plan, OutputTool: outputTool,
 			MaxSteps: limits.calls, MaxTime: limits.time, MaxQuiet: limits.quiet, Until: run.Deadline.Time,
 		})
+		if err != nil {
+			return err
+		}
+		if err := a.markPaused(ctx, step, &outcome); err != nil {
+			return err
+		}
 		outcome.Detail = shorten(outcome.Detail, 1500)
-		if outcome.Reason != agentrun.Finished && outcome.Patch != "" {
+		if outcome.Reason != agentrun.Finished && outcome.Patch != "" && !outcome.Paused {
 			outcome.Detail += "; what it changed is kept: `orchestrator-worker patch " + in.Run.String() + "` shows it"
 		}
-		return err
+		return nil
 	})
 	return outcome, err
 }
@@ -610,6 +621,14 @@ func (a *Activities) Commit(ctx context.Context, in StepInput) (committed Commit
 			committed.Refused = shorten("Your last change was not taken, so make it again without this problem: "+strings.Join(large.Problems, " ")+
 				" Leave out what can be built or downloaded again. If such a file has to be there, say so at the end, and a person adds it.", 3000)
 			if err := a.keepRefusal(ctx, in, step, commit.Tree, changeSize, committed.Refused); err != nil {
+				return err
+			}
+			return a.endStep(ctx, step, "failed", committed.Refused)
+		}
+		if errors.Is(err, gitclone.ErrRefused) && in.Unfinished {
+			// A pause stopped the agent at any moment, so nobody has to look.
+			committed.Refused = shorten(fmt.Sprintf("The work so far could not be kept when the run was paused, so begin again. The reason: %v", err), 3000)
+			if err := a.keepRefusal(ctx, in, step, in.Head.Tree, unusablePatch, committed.Refused); err != nil {
 				return err
 			}
 			return a.endStep(ctx, step, "failed", committed.Refused)

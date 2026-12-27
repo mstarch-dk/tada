@@ -29,7 +29,7 @@ sequenceDiagram
     W->>R: read the plan now and then
     W->>S: each new version of the plan
   end
-  opt a person steers with tada message or tada interrupt
+  opt a person sends a message, interrupts or pauses
     A->>S: message, or a request to stop
     S-->>W: read at each round of the loop
     W->>R: message or interrupt
@@ -43,7 +43,7 @@ sequenceDiagram
   W->>F: push the patch to the run's branch
 ```
 
-Inside the sandbox, `agent-runner` is the main process. It starts the server of OpenHands and prepares the workspace: the commit, and the context files from `main` of the product instead of those of the branch. "Stores" are Postgres and object storage; events and the new position are stored in one transaction. The loop ends when the agent is finished, interrupted, over a limit or has failed. `api` cannot reach a sandbox, so it only stores what a person tells an agent (`run_messages`) and the request to stop. The worker gives the agent the messages in their order and marks them delivered; an agent that has ended or was told to stop gets none. A message counts as steering, so its sender may not approve the change while somebody else could ([ADR-0019](../adr/0019-dex-for-people-and-own-credentials-for-each-run.md)).
+Inside the sandbox, `agent-runner` is the main process. It starts the server of OpenHands and prepares the workspace: the commit, and the context files from `main` of the product instead of those of the branch. "Stores" are Postgres and object storage; events and the new position are stored in one transaction. The loop ends when the agent is finished, interrupted, over a limit or has failed. `api` cannot reach a sandbox, so it only stores what a person tells an agent (`run_messages`) and the request to stop. The worker gives the agent the messages in their order and marks them delivered; an agent that has ended or was told to stop gets none. **After a pause the same happens, and the run does not end:** the worker pushes the patch so far to the branch of the run, and a later agent goes on with it ([pipeline.md](pipeline.md#when-a-person-pauses-a-run)). A message counts as steering, so its sender may not approve the change while somebody else could ([ADR-0019](../adr/0019-dex-for-people-and-own-credentials-for-each-run.md)).
 
 **What an agent knows at the start.** When a run begins, `api` or, for a released item, `orchestrator-worker` stores a text with the item, its criteria, its parent, the results of the items that blocked it and the answers to its requests and questions. Every step of every try gets this same text, inside one mark that says it is data; later changes of the backlog do not reach it. Only what a person answers to [a run that waits](pipeline.md#when-a-run-waits-for-a-person) comes later, as an input of its own with its own mark. A closing note of an earlier agent is part of the results only after a person approved it with its change ([what agents may write](../../internal/backlog/README.md#what-agents-may-write)).
 

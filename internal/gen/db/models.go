@@ -62,6 +62,8 @@ type AgentRun struct {
 	OutputTool pgtype.Text
 	// How the plan of the agent ends the run without a change. NULL for a change
 	EndedWith pgtype.Text
+	// The interrupt belongs to a pause of the run, so the run goes on later. Otherwise an interrupt ends it
+	ForPause bool
 }
 
 // A person's decision about one tree of a run
@@ -711,6 +713,15 @@ type RunEnd struct {
 	RunUntil        interface{}
 }
 
+// A pause that a person asked for and that is not in effect yet: the run still does its step. Then it becomes a row of run_waits
+type RunHold struct {
+	RunID       pgtype.UUID
+	AskedBy     pgtype.UUID
+	Reason      pgtype.Text
+	AskedAt     pgtype.Timestamptz
+	SignalledAt pgtype.Timestamptz
+}
+
 // Everything that decided how an agent step behaved: versions, model, hashes
 type RunManifest struct {
 	StepID            pgtype.UUID
@@ -760,7 +771,7 @@ type RunResult struct {
 	Result       string
 }
 
-// Each time that a run waited for a person: for a yes to its plan or for answers, and what the person said. The answer is not trusted
+// Each time that a run waited for a person: for a yes to its plan, for answers, or because somebody paused it, and what the person said. The answer is not trusted
 type RunWait struct {
 	RunID      pgtype.UUID
 	Number     int32
@@ -773,6 +784,9 @@ type RunWait struct {
 	AnsweredAt pgtype.Timestamptz
 	ResumedAt  pgtype.Timestamptz
 	Moved      pgtype.Text
+	// Who paused the run. Only for a pause, like reason
+	AskedBy pgtype.UUID
+	Reason  pgtype.Text
 }
 
 // Who is logged in. Ends 12 hours after the login or 1 hour after the last use

@@ -68,6 +68,7 @@ erDiagram
   unattended_permissions
   row_places
   row_checks
+  run_holds
   people ||--o{ role_bindings : "person_id, granted_by"
   people |o--o{ work_items : "created_by, released_by"
   people ||--o{ runs : "started_by"
@@ -85,8 +86,9 @@ erDiagram
   people ||--o{ plan_rounds : "started_by"
   people |o--o{ role_models : "set_by"
   people |o--o{ run_classifications : "person_id"
-  people |o--o{ run_waits : "answered_by"
+  people |o--o{ run_waits : "answered_by, asked_by"
   people ||--o{ unattended_permissions : "allowed_by"
+  people ||--o{ run_holds : "asked_by"
   repositories ||--o{ work_items : "repository_id"
   repositories ||--o{ promotions : "repository_id"
   repositories |o--o{ events : "repository_id"
@@ -127,6 +129,7 @@ erDiagram
   runs ||--o{ run_waits : "run_id"
   runs ||--o| row_places : "run_id"
   runs ||--o{ row_checks : "run_id"
+  runs ||--o| run_holds : "run_id"
   steps ||--o| run_manifests : "step_id"
   steps ||--o{ model_calls : "step_id"
   steps ||--o{ recorded_activities : "step_id"
@@ -190,7 +193,7 @@ erDiagram
 | `events` | The audit log. Services can only add to it, and audit-copier copies it to write-once storage | **id**, occurred_at, type, service, person_id → people, repository_id → repositories, work_item_id, run_id, data |
 | `outcome_metrics` | What became of a merged change. Only certain links count (ADR-0018) | **promotion_id** → promotions, reverted_at, revert_event_id → events, blamed_at, blame_event_id → events, released_in, code_edited, owner_minutes, updated_at |
 | `sessions` | Who is logged in. Ends 12 hours after the login or 1 hour after the last use | **token_sha256**, person_id → people, logged_in_at, last_used_at |
-| `agent_runs` | How far the agent of a step was followed, and why it stopped | **step_id** → steps, executor, position, event_count, sandbox_created_at, interrupt_requested_at, reason, detail, patch_artifact_id → artifacts, ended_at, progress_at, output_file, output_tool, ended_with |
+| `agent_runs` | How far the agent of a step was followed, and why it stopped | **step_id** → steps, executor, position, event_count, sandbox_created_at, interrupt_requested_at, reason, detail, patch_artifact_id → artifacts, ended_at, progress_at, output_file, output_tool, ended_with, for_pause |
 | `agent_events` | What an agent said and did, shortened. Claims of the agent, not evidence | **step_id** → agent_runs, **number**, type, occurred_at, data |
 | `run_controls` | One row with the limits for runs, and the pause of everything. Whoever lets a run begin locks it | **one**, run_cost_microeuro, unusual_cost_microeuro, day_cost_microeuro, runs_at_once, step_limit, try_seconds, quiet_seconds, run_seconds, lost_seconds, failures_in_a_row, paused_at, paused_reason |
 | `data_rules` | Who may read the transcripts of a repository, and after how many days transcripts and runs are deleted | repository_id → repositories, transcript_role, transcript_days, run_days |
@@ -229,11 +232,12 @@ erDiagram
 | `run_classifications` | The class of a failed run: from a rule, proposed by a model, or said by a person | **id**, run_id → runs, class → failure_classes, source, step_id → steps, rule, model, person_id → people, reason, to_check, created_at |
 | `failure_checks` | Failed runs for which no rule had a class, and whether a model was asked | **run_id** → runs, rules_sha256, checked_at, asked_at, question_run_id → runs, problem |
 | `plan_versions` | Each version of the plan of an agent that tada saw while the agent worked. The last one is also the artifact plan. The text is from the agent and not trusted | **step_id** → steps, **number**, seen_at, sha256, content, problem |
-| `run_waits` | Each time that a run waited for a person: for a yes to its plan or for answers, and what the person said. The answer is not trusted | **run_id** → runs, **number**, step_id → steps, kind, questions, since, answer, answered_by → people, answered_at, resumed_at, moved |
+| `run_waits` | Each time that a run waited for a person: for a yes to its plan, for answers, or because somebody paused it, and what the person said. The answer is not trusted | **run_id** → runs, **number**, step_id → steps, kind, questions, since, answer, answered_by → people, answered_at, resumed_at, moved, asked_by → people, reason |
 | `product_looks` | Whether a repository on GitHub meets the conditions for unattended work, as integrations saw it last | **repository_id** → repositories, looked_at, private, rules_changed_at, obstacles, failure, failed_at |
 | `unattended_permissions` | The repositories in which the owner allows work without an approval in tada (ADR-0040) | repository_id → repositories, allowed_at, allowed_by → people, reason, private, **id**, ended_at |
 | `row_places` | The row of the open changes of a repository as it is now: each on the main that is foreseen after the merges before it. integrations writes it anew in each round | **run_id** → runs, repository_id → repositories, position, state, reason, base_commit, base_tree, commit_hash, tree_hash, changed_at |
 | `row_checks` | What the gates said about a change on a foreseen main | **id**, run_id → runs, number, base_commit, base_tree, commit_hash, tree_hash, image, environment, status, reason, started_at, ended_at |
+| `run_holds` | A pause that a person asked for and that is not in effect yet: the run still does its step. Then it becomes a row of run_waits | **run_id** → runs, asked_by → people, reason, asked_at, signalled_at |
 
 **Bold** columns are the primary key, and an arrow names the table that a column points to. Types, limits and rules are in [db/migrations/](../../db/migrations/README.md).
 

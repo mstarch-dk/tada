@@ -8,6 +8,7 @@ import { Evidence } from "./evidence";
 import type { ChangedFile, ChangedTests, Criteria, Dependencies, GetChangeResponse, Review } from "./gen/tada/v1/change_pb";
 import type { GetRunResponse, Step } from "./gen/tada/v1/run_pb";
 import { ModeControl } from "./mode";
+import { Interventions, ResumeRun, Steer } from "./steer";
 import { Block, Note, Source, Text } from "./text";
 import { Badge, duration, euro, ItemLink, Problem, Section, Time } from "./ui";
 
@@ -59,13 +60,18 @@ export function RunPage({ api, id, roles }: { api: Api; id: string; roles: strin
       </dl>
       {run.endReason && <Block>{run.endReason}</Block>}
       {run.wait && (
-        <Section title={run.wait.kind === "plan" ? "The run waits for your yes to its plan" : "The run waits for your answer"}>
+        <Section title={run.wait.kind === "pause" ? "The run is paused" : run.wait.kind === "plan" ? "The run waits for your yes to its plan" : "The run waits for your answer"}>
           <p>
             The item: <ItemLink repository={run.repository} number={run.item} title={run.title} />
           </p>
-          <AnswerRun key={run.wait.itemVersion} api={api} run={id} wait={run.wait} roles={roles} busy={loading} onAnswered={reload} />
+          {run.wait.kind === "pause" ? (
+            <ResumeRun api={api} id={id} wait={run.wait} roles={roles} busy={loading} onDone={reload} />
+          ) : (
+            <AnswerRun key={run.wait.itemVersion} api={api} run={id} wait={run.wait} roles={roles} busy={loading} onAnswered={reload} />
+          )}
         </Section>
       )}
+      <Steer api={api} id={id} run={run} roles={roles} busy={loading} onDone={reload} />
       {change.problems.length > 0 && change.promotion?.status !== "merged" && (
         <div className="warning">
           <h2>Cannot be approved</h2>
@@ -83,6 +89,7 @@ export function RunPage({ api, id, roles }: { api: Api; id: string; roles: strin
       <Skipped change={change} />
       <Findings run={run} reviewed={!!change.review} />
       <NotChecked run={run} change={change} />
+      <Interventions run={run} />
       <Steps run={run} />
       {change.tree && (
         <>

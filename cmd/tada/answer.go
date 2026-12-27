@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"flag"
@@ -64,6 +65,15 @@ func answerRun(ctx context.Context, args []string) error {
 func printWait(to io.Writer, id string, wait *tadav1.RunWait) {
 	line := func(format string, args ...any) { _, _ = fmt.Fprintf(to, format+"\n", args...) }
 	since := wait.Since.AsTime().Local().Format(time.DateTime)
+	if wait.Kind == "pause" {
+		pause := cmp.Or(wait.Pause, &tadav1.RunPause{})
+		line("== %s paused the run at %s, for %s", oneLine(pause.AskedBy), since, oneLine(wait.Item))
+		if pause.Reason != "" {
+			line("%s", indent(revealed(pause.Reason)))
+		}
+		line("\nTo let it go on, with a message for the agent if it needs one:\n  tada resume run %s\nTo end the run instead: tada stop run %s <reason>", id, id)
+		return
+	}
 	if wait.Kind == "plan" {
 		line("== The run waits since %s for a yes to the plan of its agent, for %s", since, oneLine(wait.Item))
 	} else {
