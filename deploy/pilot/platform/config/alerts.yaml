@@ -79,3 +79,24 @@ groups:
         expr: absent(tada_github_usable) or time() - node_textfile_mtime_seconds{file=~".*/tada-github.prom"} > 1200
         for: 15m
         annotations: {summary: "Nobody knows whether integrations can use GitHub. docs/runbooks/github-app.md"}
+      # What tada did itself and a person has to end; attention.sh writes the
+      # metrics every 2 minutes. A mail has only sentences from here, the name of
+      # a repository or an MCP server, and a number: no reason of a pause and no
+      # name of a tool, which can be text of an agent or a stranger (T05, T29).
+      - alert: RepositoryPaused
+        expr: tada_repository_paused == 1
+        annotations:
+          summary: >-
+            tada paused {{ $labels.repository }}{{ if eq $labels.kind "failures" }}, because several runs in a row failed{{ else if eq $labels.kind "cost" }}, because one run had an unusual cost{{ end }}.
+            No run begins there and no pull request opens. tada status shows the reason. When it is gone, an administrator ends the pause with:
+            tada resume repository {{ $labels.repository }} "why". docs/admin/alerts.md#repositorypaused
+      - alert: ToolBlocked
+        expr: tada_tools_changed > 0
+        annotations:
+          summary: >-
+            The MCP server {{ $labels.mcp_server }} changed or withdrew approved tools, so no run can use them: {{ $value }}.
+            tada tools shows which. An administrator approves the new text or blocks the tool. docs/admin/alerts.md#toolblocked
+      - alert: AttentionUnknown
+        expr: time() - tada_attention_checked_seconds > 900 or absent(tada_attention_checked_seconds)
+        for: 15m
+        annotations: {summary: "Nobody knows whether tada paused a repository or blocked a tool. docs/admin/alerts.md#attentionunknown"}

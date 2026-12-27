@@ -40,7 +40,7 @@ In the local stack:
 docker compose --file dev/compose/compose.yaml --profile core --profile app exec orchestrator-worker /tmp/air/service stop all "your name, and why"
 ```
 
-The other commands are `stop run <id>`, `stop repository <owner/name>`, `resume`, `status`, `limits`, `auto-start` and `patch <run id>`. The name in the older instructions, `stop-all-runs`, does the same as `stop all`.
+The other commands are `stop run <id>`, `stop repository <owner/name>`, `resume`, `status`, `limits`, `auto-start`, `patch <run id>` and `attention`, from which the alerts on the pilot are made. The name in the older instructions, `stop-all-runs`, does the same as `stop all`.
 
 **If the container of `orchestrator-worker` does not run,** start the same command in a new container of the same image, with the same network, environment and volumes. In the local stack:
 
@@ -100,7 +100,7 @@ While a repository or everything is paused, tada opens no pull request on GitHub
 
 ## When tada paused a repository itself
 
-`tada status`, `tada whoami` and `tada run` show it, with the reason. **Nobody gets a message:** look there when a run waits. tada pauses a repository when several runs in a row failed, or one run had an unusual cost.
+`tada status`, `tada whoami` and `tada run` show it, with the reason. On the pilot, [a mail](../admin/alerts.md#repositorypaused) tells of it, without the reason in full: that can quote an agent. Elsewhere nobody gets a message, so look there when a run waits. tada pauses a repository when several runs in a row failed, or one run had an unusual cost.
 
 1. Read the reason, and the end of the runs that it names.
 2. Look at what the last agent left: `orchestrator-worker patch <run id>` on the server prints it.

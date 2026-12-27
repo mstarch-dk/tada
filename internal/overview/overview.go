@@ -1,6 +1,6 @@
 // Package overview answers the questions of the pages in web/ that no other
 // service answers: which work items and runs there are, and what a gate stored
-// about its result. It changes nothing. See README.md.
+// about its result. It changes only what a person has seen. See README.md.
 package overview
 
 import (
@@ -21,6 +21,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
+	"tada/internal/auth"
 	"tada/internal/backlog"
 	"tada/internal/gen/db"
 	tadav1 "tada/internal/gen/proto/tada/v1"
@@ -136,7 +137,7 @@ func (a API) ListRuns(ctx context.Context, req *connect.Request[tadav1.ListRunsR
 // ListWaiting implements tadav1connect.OverviewServiceHandler.
 func (a API) ListWaiting(ctx context.Context, _ *connect.Request[tadav1.ListWaitingRequest]) (*connect.Response[tadav1.ListWaitingResponse], error) {
 	answer := &tadav1.ListWaitingResponse{}
-	for _, list := range []func(context.Context, *db.Queries, *tadav1.ListWaitingResponse) error{waitingRuns, a.waitingRequests, waitingChanges, waitingItems} {
+	for _, list := range []func(context.Context, *db.Queries, *tadav1.ListWaitingResponse) error{waitingRuns, a.waitingRequests, waitingChanges, waitingItems, closedItems} {
 		if err := list(ctx, db.New(a.Pool), answer); err != nil {
 			return nil, internal(err)
 		}
@@ -218,6 +219,39 @@ func waitingItems(ctx context.Context, q *db.Queries, answer *tadav1.ListWaiting
 		answer.Drafts = append(answer.Drafts, &tadav1.WaitingDrafts{Repository: r.StagingName, Drafts: r.Drafts})
 	}
 	return err
+}
+
+func closedItems(ctx context.Context, q *db.Queries, answer *tadav1.ListWaitingResponse) error {
+	caller, ok := auth.CallerFrom(ctx)
+	if !ok {
+		return errors.New("nobody is logged in")
+	}
+	rows, err := q.ListClosedItems(ctx, db.ListClosedItemsParams{PersonID: pg.UUID(caller.ID), Count: mostWaiting + 1})
+	answer.More = answer.More || len(rows) > mostWaiting
+	for _, r := range rows[:min(len(rows), mostWaiting)] {
+		answer.Closed = append(answer.Closed, &tadav1.ClosedItem{RunId: text(r.ID), Repository: r.StagingName, Number: r.Number, Title: r.Title, Reason: r.Reason, ClosedAt: at(r.EndedAt)})
+	}
+	return err
+}
+
+// AgreeNothingToDo implements tadav1connect.OverviewServiceHandler.
+func (a API) AgreeNothingToDo(ctx context.Context, req *connect.Request[tadav1.AgreeNothingToDoRequest]) (*connect.Response[tadav1.AgreeNothingToDoResponse], error) {
+	caller, ok := auth.CallerFrom(ctx)
+	if !ok {
+		return nil, connect.NewError(connect.CodeUnauthenticated, errors.New("who are you?"))
+	}
+	run, err := required(req.Msg.RunId)
+	if err != nil {
+		return nil, err
+	}
+	count, err := db.New(a.Pool).AgreeNothingToDo(ctx, db.AgreeNothingToDoParams{RunID: run, PersonID: pg.UUID(caller.ID)})
+	if err != nil {
+		return nil, internal(err)
+	}
+	if count == 0 {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("this item does not wait for your word: you have agreed already, somebody has opened it again, or somebody else started its run"))
+	}
+	return connect.NewResponse(&tadav1.AgreeNothingToDoResponse{}), nil
 }
 
 // GetGateEvidence implements tadav1connect.OverviewServiceHandler.

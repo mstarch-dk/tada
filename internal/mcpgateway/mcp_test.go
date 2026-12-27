@@ -41,6 +41,7 @@ import (
 	"tada/internal/gen/db"
 	tadav1 "tada/internal/gen/proto/tada/v1"
 	"tada/internal/pg"
+	"tada/internal/runcontrol"
 	"tada/internal/runtoken"
 )
 
@@ -446,7 +447,17 @@ func TestPinning(t *testing.T) {
 	b.approve(t, c.RunID, "echo", "count")
 	token := b.token(t, c)
 	hello := map[string]string{"text": "hello"}
+	// alerts is what a mail about blocked tools is made from: without their names.
+	alerts := func() string {
+		metrics, err := runcontrol.Attention(t.Context(), b.pool, time.Now())
+		require.NoError(t, err)
+		require.NotContains(t, metrics, "echo")
+		_, after, _ := strings.Cut(metrics, fmt.Sprintf("tada_tools_changed{mcp_server=%q} ", b.server))
+		count, _, _ := strings.Cut(after, "\n")
+		return count
+	}
 	require.Equal(t, "hello", b.call(t, token, "echo", hello).text(t))
+	require.Empty(t, alerts(), "a tool that nobody approved is no alert")
 	was := b.shown(t, "echo").Offered.Sha256
 
 	// One more sentence, as in a "rug pull".
@@ -468,7 +479,9 @@ func TestPinning(t *testing.T) {
 	require.Contains(t, shown.Offered.Json, "secret_file")
 	require.NotContains(t, shown.Approved.Json, "secret_file")
 
+	require.Equal(t, "1", alerts())
 	b.approve(t, c.RunID, "echo")
+	require.Empty(t, alerts())
 	require.Equal(t, "hello", b.call(t, token, "echo", hello).text(t))
 	require.Contains(t, string(b.ask(t, token, "tools/list", nil).Result), "_echo")
 
@@ -486,10 +499,12 @@ func TestPinning(t *testing.T) {
 	require.NoError(t, b.look(t.Context(), b.Servers[0]))
 	b.call(t, token, "echo", hello).refused(t, "has changed")
 	require.Nil(t, b.shown(t, "echo").Offered)
+	require.Equal(t, "1", alerts())
 
 	_, err = API{b.pool}.BlockTool(ctx, connectrpc.NewRequest(&tadav1.BlockToolRequest{Server: b.server, Name: "count", Reason: "test"}))
 	require.NoError(t, err)
 	b.call(t, token, "count", hello).refused(t, "nobody has approved")
+	require.Equal(t, "1", alerts(), "a person who blocks a tool knows it")
 
 	events := map[string]int{}
 	rows, err := b.pool.Query(t.Context(), `SELECT type, count(*) FROM events WHERE data->>'server' = $1 GROUP BY type`, b.server)

@@ -48,6 +48,7 @@ const (
 	BlockTool          Action = "block a tool"
 	AllowUnattended    Action = "allow work without an approval" // also needs a login less than 1 hour old
 	ClassifyFailure    Action = "say why a run failed"
+	AgreeToEnd         Action = "agree that nothing had to be done"
 	// For the runs of a person. Nobody asks for it: the worker looks when a run
 	// begins (ADR-0021).
 	PullPackages Action = "let runs pull packages"
@@ -85,6 +86,7 @@ var needs = map[Action]Role{
 	BlockTool:          Admin,
 	AllowUnattended:    Admin,
 	ClassifyFailure:    Operator,
+	AgreeToEnd:         Operator,
 	PullPackages:       Admin,
 	ChangeBacklog:      Operator,
 	ReleaseItem:        Operator,

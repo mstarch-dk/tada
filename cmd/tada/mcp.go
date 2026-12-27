@@ -720,7 +720,7 @@ var mcpTools = []mcpTool{
 	{
 		pages: func(mcpCall, proto.Message) []mcpPage { return []mcpPage{{"All that waits", "/waiting"}} },
 		name:  "list_waiting", title: "List what waits for a person", reads: true,
-		about: "What waits for a person in all repositories. Quick decisions: runs that wait for answers or for a yes to their plan (runs), requests, and changes that need an approval. Apart from them: items that are work for a person, and how many drafts there are. more: a list was cut.",
+		about: "What waits for a person in all repositories. Quick decisions: runs that wait for answers or for a yes to their plan, or that somebody paused (runs), requests, and changes that need an approval. Apart from them: items that are work for a person, and how many drafts there are. closed: items of your person that an agent closed because nothing has to be done, with its reason; only your person can agree, on the page. more: a list was cut.",
 		call: func(c mcpCall) (proto.Message, error) {
 			return unpack(c.overview().ListWaiting(c, connect.NewRequest(&tadav1.ListWaitingRequest{})))
 		},

@@ -56,7 +56,7 @@ func TestAssistantMay(t *testing.T) {
 	require.Equal(t, StartRun, rules[tadav1connect.RunServiceStartRunProcedure], "a rework is a run")
 
 	// Without an RPC today, and an action that nobody knows yet.
-	for _, action := range []Action{PullPackages, TakeOverRun, AnswerGate, WidenRights, ChangeBudgets, ChangeModels, ClassifyFailure, "something new"} {
+	for _, action := range []Action{PullPackages, TakeOverRun, AnswerGate, WidenRights, ChangeBudgets, ChangeModels, ClassifyFailure, AgreeToEnd, "something new"} {
 		require.ErrorContains(t, assistant.May(action), "an assistant may not", action)
 	}
 	// Never more than the person.
