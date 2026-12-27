@@ -98,6 +98,7 @@ With `on_failure: person`, a gate sends the agent back like one that blocks. Aft
 | Put a pipe or an endless file in the place of the report | `tests`: it is read with a limit on time and size |
 | Hide a file with `.gitattributes` | It is protected, and the files are read without it |
 | Add a package with a known vulnerability, a refused licence, a made-up name or another source | `dependencies` |
+| Add a version of today, or call it a repair when an older version has the repair too | `dependencies` |
 | Write a lock file that tada reads in another way than the package manager, such as with a name twice | `dependencies`: it does not pass what it cannot read |
 | Allow a secret with a comment or a list of exceptions | `secrets` reads neither |
 
@@ -110,7 +111,7 @@ Not caught, but in the diff that a person reads:
 - A test that passed and has nothing to do with the criterion that the plan names it for. The reviewer judges that, and the approver sees the test.
 - A change of a helper for tests that is outside of the test files. `existing_tests` runs with it too.
 - A lie about a failed test in a repository with known failures, or while a test in quarantine fails, because the exit code then says nothing. The approver is told.
-- A malicious package that nobody has reported. The approver gets every new package with its date and licence.
+- A malicious package that nobody has reported by the time it is [old enough](#the-age-of-a-version). The approver gets every new package with its date and licence.
 - `CREATE TABLE` or cryptography in a file among the tests, which the lists of lines skip.
 
 **An outage of the package mirror looks like a failed build** and costs a try, but only for a change of dependencies in a run that may pull.
@@ -217,6 +218,26 @@ REPLAY_SUITE=<suite> REPLAY_REPOSITORY=<clone> go test ./internal/gates -run Tes
 - **A changed file of another tool fails the gate,** such as `yarn.lock`, `Cargo.lock` or `pom.xml`. To support one, add a reader and, if needed, its registry.
 - **An advisory or a licence that `main` has already for a package does not count.** So an update that repairs one of two vulnerabilities passes.
 - **An outage of the mirror or of deps.dev is an error,** and costs no try.
+
+### The age of a version
+
+**A new version must be some days old,** because a malicious one is often found within days ([ADR-0044](../../docs/adr/0044-a-gate-for-new-packages-asks-deps-dev-through-the-mirror.md)). [definitions/package-age/common.yaml](../../definitions/package-age/common.yaml) has the number of days. A file named after an environment replaces it for one repository, and `days: 0` switches the wait off:
+
+```yaml
+days: 3
+```
+
+- **It counts to the second,** from the date that deps.dev has, and also for packages that only other packages need.
+- **The result says from when the version passes.** The agent can take an older one. Later, a new run passes with the same version.
+- **Without a date, a version does not pass.** On 2026-12-27 this was only so for some very old versions on PyPI, and for ones without a file.
+
+**A repair of a known vulnerability need not wait,** if all of this is true:
+
+- The change replaces a version of `main` that has the vulnerability, and that version is gone everywhere.
+- The new version does not have it.
+- No version that is old enough is free of it. tada looks at the ten newest ones with the same first number as the old or the new version, and skips those that its makers withdrew or that the gate would refuse for another vulnerability.
+
+The approver sees such a version first in the pull request, and with the reason on the page and in `tada review`. **Only the package with the vulnerability is excused.** If its repair needs another new version of today, the gate stops the change, and a person takes over or waits.
 
 ### Licences
 

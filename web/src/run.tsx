@@ -171,6 +171,11 @@ function Packages({ dependencies }: { dependencies?: Dependencies }) {
             </td>
             <td>
               <Text>{p.published || "unknown"}</Text>
+              {p.repairs.length > 0 && (
+                <strong className="under">
+                  <Text>{`Newer than this repository wants. Let through because no older version repairs ${p.repairs.join(", ")}`}</Text>
+                </strong>
+              )}
             </td>
           </tr>
         ))}

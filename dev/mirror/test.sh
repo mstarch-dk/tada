@@ -102,9 +102,13 @@ check 'go: vulnerabilities' known go/golang.org%2Fx%2Ftext/v0.3.0 GO-2021-0113
 check 'go: a version with a plus' known go/github.com%2Fdocker%2Fdocker/v27.0.0%2Bincompatible Apache-2.0
 check 'npm: vulnerabilities, in a scope' known npm/%40babel%2Ftraverse/7.20.0 GHSA-67hx-6x53-jw92
 check 'pypi: vulnerabilities' known pypi/requests/2.19.0 GHSA-x84v-xcm2-53pg
+check 'go: the versions with their dates' known go/github.com%2Fgoogle%2Fuuid '"version":"v1.6.0"},"publishedAt":"2024-01-23'
+check 'npm: the versions, in a scope' known npm/%40babel%2Ftraverse '"version":"7.20.0"},"publishedAt":"2022-10-27'
+check 'pypi: the versions' known pypi/requests '"version":"2.19.0"},"publishedAt":"2018-06-12'
 check 'an unknown version is not found' refused 404 /deps/npm/lodash/99.0.0
 check 'an unknown Go host is not found' refused 404 "/deps/go/$host%2Fdata/v1.0.0"
-for path in npm/x%3Fy/1.0.0 npm/x/1.0.0?a=b npm/%2E%2E%2Fx/1.0.0 npm/x/y/1.0.0 cargo/serde/1.0.0 go/github.com%2F..%2Fx/v1.0.0 pypi/x%2Fy/1 npm/x/1.0.0/dependencies; do
+check 'an unknown Go host has no versions' refused 404 "/deps/go/$host%2Fdata"
+for path in npm/x%3Fy/1.0.0 npm/x/1.0.0?a=b npm/%2E%2E%2Fx/1.0.0 npm/x/y/1.0.0 cargo/serde/1.0.0 go/github.com%2F..%2Fx/v1.0.0 pypi/x%2Fy/1 npm/x/1.0.0/dependencies npm/x?a=b npm/x%3Fy npm/%2E%2E%2Fx npm/ cargo/serde go/github.com%2F..%2Fx pypi/x%2Fy; do
   check "refused: /deps/$path" refused 403 "/deps/$path"
 done
 check 'nothing was sent on for a refused address' test -z "$(mirror_log | grep '^{' | jq -r 'select((.path | startswith("/deps/")) and (.status == 403)) | .upstream')"

@@ -102,6 +102,7 @@ Run it only after the proof has passed. **Tried with `tada-rehearsal` on 2026-12
 - [ ] **What a run may cost:** [the limits](../runbooks/stop-runs.md#change-a-limit).
 - [ ] **Whether released items begin by themselves:** [switch it on](../runbooks/stop-runs.md#let-tada-start-released-items). Leave it off until the first runs went well. The same command chooses the pipeline, and with it the types of work that people can release.
 - [ ] **Whether it may work without an approval in tada:** [the permission](unattended.md).
+- [ ] **How old a new version of a package must be:** 7 days, or [another number for this repository](../../internal/gates/README.md#the-age-of-a-version). It is part of tada, like the environment of step 7.
 - [ ] **The numbers of its items:** `tada item settings --prefix <letters> --repo <owner/name>`.
 
 ## 9. Try it

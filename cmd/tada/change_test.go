@@ -34,7 +34,7 @@ func TestPrintChange(t *testing.T) {
 		}, Renames: []*tadav1.Rename{{Old: "Pages", New: "PageCount\x1b", File: "pages.go"}}},
 		Dependencies: &tadav1.Dependencies{Packages: []*tadav1.Dependency{
 			{System: "npm", Name: "left-pad", Version: "1.3.0", Direct: true, Licence: "WTFPL", Published: "2018-04-09"},
-			{System: "npm", Name: "lodash\x1b", Version: "4.17.21", Before: []string{"4.17.20"}, Licence: "MIT", Vulnerabilities: []string{"GHSA-1"}},
+			{System: "npm", Name: "lodash\x1b", Version: "4.17.21", Before: []string{"4.17.20"}, Licence: "MIT", Vulnerabilities: []string{"GHSA-1"}, Repairs: []string{"GHSA-2\x1b"}},
 		}},
 	}
 	show := func() string {
@@ -46,7 +46,7 @@ func TestPrintChange(t *testing.T) {
 	for _, want := range []string{
 		"Before: 2 pages. After: 3 pages.<U+001B>[2J", "Nobody has checked", "+new<U+202E>", "a.go (+1 -1)", "logo.png (image/png, 512 bytes, before 0, CAN RUN AS A PROGRAM): the difference does NOT show it", "tada file run-1 2 <new file>",
 		"passed: 12 tests", "quarantined: Failed, but on the quarantine list (1): TestClock.", "What TestClock covers", "slow tests", "Not in the caller<U+202E>", "Large reports", "1.2300 EUR", "opens a pull request on acme/product", "tada approve --unseen 1 run-1 abc", "npm left-pad 1.3.0: NEW, licence WTFPL, published 2018-04-09",
-		"npm lodash<U+001B> 4.17.21: before 4.17.20, needed by another package, licence MIT, KNOWN VULNERABILITIES, as before: GHSA-1", "tada reject run-1 abc",
+		"npm lodash<U+001B> 4.17.21: before 4.17.20, needed by another package, licence MIT, NEWER THAN THIS REPOSITORY WANTS, let through because only it repairs GHSA-2<U+001B>, KNOWN VULNERABILITIES, as before: GHSA-1", "tada reject run-1 abc",
 	} {
 		assert.Contains(t, text, want)
 	}
