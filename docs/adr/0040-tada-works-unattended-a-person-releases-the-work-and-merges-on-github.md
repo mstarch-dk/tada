@@ -219,3 +219,5 @@ The owner allows `auto` and `plan` **once for each repository**. Until then ever
 - Pull requests wait longer than three days. Then tada makes more than anybody can read.
 
 *Note 2026-12-27, TASK-21.18 [Live steering], part 1 of 2: an operator can pause a run and let it go on, in every mode ([how it works](../architecture/pipeline.md#when-a-person-pauses-a-run)). It is a third kind of wait, next to a plan and a question. An agent stops at once and its work is kept, gates and a reviewer finish their step. The run goes on with the `main` that it had, because a pause asks for nothing new. A pause alone does not count as steering, and a message at its end does. The takeover follows in part 2.*
+
+*Note 2026-12-27, TASK-21.18 [Live steering], part 2 of 2: an operator can also take a run over, in every mode ([how it works](../architecture/pipeline.md#when-a-person-takes-a-run-over)). They get the change through the command `tada`, and no access to a sandbox or to Forgejo. What they hand back passes the same gates and the reviewer. An agent repairs what these find, and the run returns to the person when no try is left.*

@@ -326,6 +326,41 @@ sequenceDiagram
 
 From then on, a paused run is one that waits: it holds as little, and survives as much. Its item stays `in_progress`. The gates and the reviewer judge the work of all agents together, as always. A new agent that finds nothing missing leaves the work as it is, and that is a change too.
 
+### When a person takes a run over
+
+```mermaid
+%%{init: {"theme":"base","look":"classic","themeVariables":{"fontFamily":"arial","fontSize":"15px","primaryColor":"#e3edfb","primaryTextColor":"#1f2a3a","primaryBorderColor":"#4a7fc1","lineColor":"#7a8699","textColor":"#1f2a3a","titleColor":"#1f2a3a","clusterBkg":"#f6f8fb","clusterBorder":"#c3ccd8","edgeLabelBackground":"#eef1f5","signalColor":"#7a8699","signalTextColor":"#738298","loopTextColor":"#738298","actorLineColor":"#a9b3c1","labelBoxBkgColor":"#eef1f5","labelBoxBorderColor":"#c3ccd8","labelTextColor":"#1f2a3a","sequenceNumberColor":"#ffffff","noteBkgColor":"#fff3d6","noteBorderColor":"#d19a1d","noteTextColor":"#1f2a3a"},"flowchart":{"curve":"basis","nodeSpacing":40,"rankSpacing":50}}}%%
+sequenceDiagram
+  autonumber
+  participant P as Person
+  participant G as Clone of the person
+  participant A as api
+  participant S as Postgres
+  participant W as orchestrator-worker
+  participant F as forgejo
+
+  P->>A: tada takeover
+  A->>S: a takeover is wanted, and an entry in the audit log
+  Note over S,W: the run stops as for a pause, or waits already
+  W->>S: run waiting, the item belongs to the person
+  W->>F: read the branch of the run
+  W->>S: the change so far, as a patch
+  A-->>G: patch and base commit
+  G->>G: a branch with one commit of tada
+  P->>G: commits
+  P->>A: tada hand-back
+  A->>S: patch of the person, item back to tada,<br/>run queued again
+  S-->>W: a place is free
+  W->>F: push the patch to the run's branch
+  alt tada cannot take it
+    W->>S: waiting for the person again, with the reason
+  else
+    W->>W: the gates and the reviewer
+  end
+```
+
+**The person gets the change, and no access to `forgejo` or a sandbox.** What they hand back is a patch, like that of an agent: only the worker writes to the branch, with the same limits on size and protected files, and it compares the files with those in the clone. The gates run again from the first one, without an agent before them. If they find something, an agent repairs it with the tries that are left. When none is left, the run goes back to the person instead of ending. A takeover while a plan waits for a yes is no yes: a run that comes back without a change asks again.
+
 ## Work item states
 
 ```mermaid

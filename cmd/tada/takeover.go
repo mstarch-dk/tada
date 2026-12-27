@@ -48,7 +48,7 @@ func (r repo) git(ctx context.Context, args ...string) (string, error) {
 }
 
 func (r repo) gitWith(ctx context.Context, env []string, stdin io.Reader, args ...string) (string, error) {
-	command := exec.CommandContext(ctx, "git", append([]string{"--no-pager", "-C", r.dir}, args...)...) //nolint:gosec // no shell, and values from the server are checked
+	command := exec.CommandContext(ctx, "git", append([]string{"--no-pager", "-C", r.dir}, args...)...)
 	command.Env = append(os.Environ(), env...)
 	var out, problem bytes.Buffer
 	command.Stdin, command.Stdout, command.Stderr = stdin, &out, &problem
@@ -288,7 +288,7 @@ func (r repo) change(ctx context.Context, id string) (*tadav1.HandBackRunRequest
 		return nil, err
 	}
 	// Whatever the settings of the person say, tada has to understand it.
-	command := exec.CommandContext(ctx, "git", "--no-pager", "-C", r.dir, "diff", "--binary", "--full-index", "--unified=3", "--no-renames", "--no-ext-diff", "--no-textconv", //nolint:gosec // as above
+	command := exec.CommandContext(ctx, "git", "--no-pager", "-C", r.dir, "diff", "--binary", "--full-index", "--unified=3", "--no-renames", "--no-ext-diff", "--no-textconv",
 		"--no-color", "--no-relative", "--submodule=short", "--ignore-submodules=none", "--src-prefix=a/", "--dst-prefix=b/", start, "HEAD", "--")
 	var packed, problem bytes.Buffer
 	writer := gzip.NewWriter(&packed)

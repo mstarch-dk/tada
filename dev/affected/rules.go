@@ -81,7 +81,7 @@ var checks = []check{
 	{
 		name: "scoreboard-test", run: []string{"scoreboard-test"},
 		// The views of the classes, and what the reasons of a withdrawal are.
-		paths: []string{"internal/scoreboard/", "db/queries/scoreboard.sql", "cmd/tada/scoreboard*.go", "db/migrations/*_failure_classes.sql", "internal/promotion/keeper.go"},
+		paths: []string{"internal/scoreboard/", "db/queries/scoreboard.sql", "cmd/tada/scoreboard*.go", "db/migrations/*_failure_classes.sql", "db/migrations/*_take_a_run_over.sql", "internal/promotion/keeper.go"},
 	},
 	{
 		// Its triggers and view are in the migration. It also runs the commands and
@@ -96,7 +96,7 @@ var checks = []check{
 			// Plans, their rounds, and how a run of them starts and ends.
 			"db/queries/plans.sql", "db/migrations/*_rework_plans.sql", "internal/bugfix/planner*.go",
 			// The release, and the start of what is released.
-			"db/queries/release.sql", "db/queries/release_check.sql", "db/migrations/*_release_backlog.sql", "db/migrations/*_check_before_release.sql", "internal/bugfix/released*.go", "internal/bugfix/models*.go", "internal/bugfix/steer*.go", "db/queries/role_models.sql", "db/migrations/*_role_models.sql", "cmd/tada/models*.go", "internal/repositories/", "db/queries/repositories.sql", "cmd/tada/repositories*.go", "internal/runcontrol/", "db/queries/run_controls.sql",
+			"db/queries/release.sql", "db/queries/release_check.sql", "db/migrations/*_release_backlog.sql", "db/migrations/*_check_before_release.sql", "internal/bugfix/released*.go", "internal/bugfix/models*.go", "internal/bugfix/steer*.go", "internal/bugfix/pause*.go", "internal/bugfix/takeover*.go", "db/queries/run_waits.sql", "cmd/tada/takeover*.go", "db/queries/role_models.sql", "db/migrations/*_role_models.sql", "cmd/tada/models*.go", "internal/repositories/", "db/queries/repositories.sql", "cmd/tada/repositories*.go", "internal/runcontrol/", "db/queries/run_controls.sql",
 			// Which items agents get where tada works without an approval.
 			"db/queries/unattended.sql", "db/migrations/*_unattended_work.sql", "db/migrations/*_without_approval.sql", "db/migrations/*_modes.sql",
 		},
@@ -299,7 +299,8 @@ var checks = []check{
 // bugfixFlow are the worker and the bug-fix flow.
 var bugfixFlow = []string{
 	"internal/bugfix/", "internal/interpreter/", "definitions/pipelines/", "internal/gitclone/", "cmd/orchestrator-worker/", "dev/bugfix/", "dev/fakes/agent/",
-	"internal/runcontrol/", "db/queries/runs.sql", "db/queries/run_controls.sql", "db/queries/row.sql", "db/migrations/*_prepared_row.sql",
+	"cmd/tada/takeover.go", // TestTakeover calls the client
+	"internal/runcontrol/", "db/queries/runs.sql", "db/queries/run_waits.sql", "db/queries/run_controls.sql", "db/queries/row.sql", "db/migrations/*_prepared_row.sql",
 }
 
 // services are the programs in the image of the services, which the local

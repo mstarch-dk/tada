@@ -60,7 +60,7 @@ func agentWork(t *testing.T) (product gitDir, taken *tadav1.GetTakeoverResponse)
 	require.NoError(t, os.Remove(filepath.Join(product.dir, "old.txt")))
 	product.do("add", "-A")
 	tree := product.do("write-tree")
-	patch, err := exec.CommandContext(t.Context(), "git", "-C", product.dir, "diff", "--cached", "--binary", "--full-index").Output() //nolint:gosec // a test
+	patch, err := exec.CommandContext(t.Context(), "git", "-C", product.dir, "diff", "--cached", "--binary", "--full-index").Output()
 	require.NoError(t, err)
 	product.do("reset", "--quiet", "--hard")
 	var packed bytes.Buffer

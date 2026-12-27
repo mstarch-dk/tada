@@ -223,9 +223,9 @@ How the backlog is built, and who may do what in it, is decided in [ADR-0038](ad
 - [x] I can change the mode of an item at any time
 - [ ] *Later:* I see early whether a run goes in a sound direction, or needs more of my attention (30.5)
 - [x] I can pause a run and let it go on, on its page too
-- [ ] I can take a run over on my own machine, and hand it back
+- [x] I can take a run over on my own machine, and hand it back
 
-**Today:** a map shows the epics with their items, what is done, in progress and blocked, and by what. Above it is what waits for a person, with the reason, and which items free the most. The page of an item has everything about it, also the pull requests of people, and there it can be changed. Items are released on a page, and requests answered there. A run is steered on its page, and cannot be started there. Nobody can take a run over yet: 21.18 [Live steering]. tada does not know what the time of people costs.
+**Today:** a map shows the epics with their items, what is done, in progress and blocked, and by what. Above it is what waits for a person, with the reason, and which items free the most. The page of an item has everything about it, also the pull requests of people, and there it can be changed. Items are released on a page, and requests answered there. A run is steered on its page, and cannot be started there. A person who takes a run over goes on in their own clone, with the command `tada`. tada does not know what the time of people costs.
 
 ### 11. Decide about a change
 
