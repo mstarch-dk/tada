@@ -10,6 +10,7 @@ import (
 
 	"tada/internal/artifact"
 	"tada/internal/gen/db"
+	"tada/internal/pg"
 	"tada/internal/runcontrol"
 )
 
@@ -66,7 +67,21 @@ func TestSettle(t *testing.T) {
 	w.settle(run, artifact.Plan{End: artifact.EndNothingToDo, Reason: "It works already."})
 	item = w.get(id)
 	require.Equal(t, []string{Declined, "the agent found nothing to do: It works already."}, []string{item.State, item.DeclineReason})
+	// The person who started the run finds it on the page, until somebody opens it.
+	closed := func(person uuid.UUID) (runs []uuid.UUID) {
+		rows, err := db.New(w.Pool).ListClosedItems(t.Context(), db.ListClosedItemsParams{PersonID: pg.UUID(person), Count: 9})
+		require.NoError(t, err)
+		for _, r := range rows {
+			runs = append(runs, r.ID.Bytes)
+		}
+		return runs
+	}
+	var starter uuid.UUID
+	require.NoError(t, w.Pool.QueryRow(t.Context(), "SELECT started_by FROM runs WHERE id = $1", run).Scan(&starter))
+	require.Equal(t, []uuid.UUID{run}, closed(starter))
+	require.Empty(t, closed(uuid.New()))
 	require.NoError(t, w.edit(w.operator, id, Change{State: new(Ready)}), "a person can open it again")
+	require.Empty(t, closed(starter))
 
 	run = w.run(id)
 	w.settle(run, artifact.Plan{End: artifact.EndSplit, Reason: "Too large.", Drafts: []string{"MR-8", "MR-9"}})

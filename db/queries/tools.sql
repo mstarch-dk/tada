@@ -75,6 +75,13 @@ LEFT JOIN tool_definitions approved ON approved.id = t.approved_id
 LEFT JOIN people p ON p.id = t.approved_by
 ORDER BY t.server, t.tool;
 
+-- name: CountChangedTools :many
+-- Approved tools that no run can use, because the server offers another
+-- definition now, or none. One that a person blocked is not approved any more.
+SELECT server, count(*) AS tools FROM tools
+WHERE approved_id IS NOT NULL AND offered_id IS DISTINCT FROM approved_id
+GROUP BY server ORDER BY server;
+
 -- name: ApproveTool :execrows
 -- Only what the server offers now, and only what the person has seen.
 UPDATE tools t SET approved_id = d.id, approved_by = @person_id, approved_at = now()

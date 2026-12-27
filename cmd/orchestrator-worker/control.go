@@ -37,7 +37,8 @@ const usage = `usage, for an administrator on the server:
   orchestrator-worker limits [<name>=<number>... "who you are, and why"]
   orchestrator-worker auto-start <owner/name in staging> on [pipeline=bugfix|work] [mode=live|record] "who you are, and why"
   orchestrator-worker auto-start <owner/name in staging> off "who you are, and why"
-  orchestrator-worker patch <run id>`
+  orchestrator-worker patch <run id>
+  orchestrator-worker attention`
 
 // stopTime is how long a stop may take in total (ADR-0026).
 const stopTime = 30 * time.Second
@@ -84,7 +85,7 @@ func (c console) run(args []string) error {
 		if rest == 2 {
 			return errors.New(usage)
 		}
-	case at(0) == "patch" && len(args) == 2, at(0) == "status" && len(args) == 1, at(0) == "limits":
+	case at(0) == "patch" && len(args) == 2, (at(0) == "status" || at(0) == "attention") && len(args) == 1, at(0) == "limits":
 	default:
 		return errors.New(usage)
 	}
@@ -154,6 +155,10 @@ func (c console) run(args []string) error {
 		return nil
 	case "patch":
 		return c.patch(ctx, at(1))
+	case "attention": // for the timer that raises alerts: deploy/pilot/platform/attention.sh
+		metrics, err := runcontrol.Attention(ctx, c.pool, time.Now())
+		_, _ = io.WriteString(c.out, metrics)
+		return err
 	}
 	return c.status(ctx)
 }

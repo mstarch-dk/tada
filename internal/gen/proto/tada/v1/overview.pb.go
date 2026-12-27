@@ -613,7 +613,10 @@ type ListWaitingResponse struct {
 	// Drafts, for which a person says whether they are wanted.
 	Drafts []*WaitingDrafts `protobuf:"bytes,5,rep,name=drafts,proto3" json:"drafts,omitempty"`
 	// There is more than one of the lists shows.
-	More          bool `protobuf:"varint,6,opt,name=more,proto3" json:"more,omitempty"`
+	More bool `protobuf:"varint,6,opt,name=more,proto3" json:"more,omitempty"`
+	// Items that the caller released or started a run for, and that an agent closed
+	// because nothing has to be done. The newest comes first.
+	Closed        []*ClosedItem `protobuf:"bytes,7,rep,name=closed,proto3" json:"closed,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -690,6 +693,178 @@ func (x *ListWaitingResponse) GetMore() bool {
 	return false
 }
 
+func (x *ListWaitingResponse) GetClosed() []*ClosedItem {
+	if x != nil {
+		return x.Closed
+	}
+	return nil
+}
+
+type ClosedItem struct {
+	state      protoimpl.MessageState `protogen:"open.v1"`
+	RunId      string                 `protobuf:"bytes,1,opt,name=run_id,json=runId,proto3" json:"run_id,omitempty"`
+	Repository string                 `protobuf:"bytes,2,opt,name=repository,proto3" json:"repository,omitempty"`
+	Number     string                 `protobuf:"bytes,3,opt,name=number,proto3" json:"number,omitempty"`
+	Title      string                 `protobuf:"bytes,4,opt,name=title,proto3" json:"title,omitempty"`
+	// Text of the agent.
+	Reason        string                 `protobuf:"bytes,5,opt,name=reason,proto3" json:"reason,omitempty"`
+	ClosedAt      *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=closed_at,json=closedAt,proto3" json:"closed_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ClosedItem) Reset() {
+	*x = ClosedItem{}
+	mi := &file_tada_v1_overview_proto_msgTypes[9]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ClosedItem) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ClosedItem) ProtoMessage() {}
+
+func (x *ClosedItem) ProtoReflect() protoreflect.Message {
+	mi := &file_tada_v1_overview_proto_msgTypes[9]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ClosedItem.ProtoReflect.Descriptor instead.
+func (*ClosedItem) Descriptor() ([]byte, []int) {
+	return file_tada_v1_overview_proto_rawDescGZIP(), []int{9}
+}
+
+func (x *ClosedItem) GetRunId() string {
+	if x != nil {
+		return x.RunId
+	}
+	return ""
+}
+
+func (x *ClosedItem) GetRepository() string {
+	if x != nil {
+		return x.Repository
+	}
+	return ""
+}
+
+func (x *ClosedItem) GetNumber() string {
+	if x != nil {
+		return x.Number
+	}
+	return ""
+}
+
+func (x *ClosedItem) GetTitle() string {
+	if x != nil {
+		return x.Title
+	}
+	return ""
+}
+
+func (x *ClosedItem) GetReason() string {
+	if x != nil {
+		return x.Reason
+	}
+	return ""
+}
+
+func (x *ClosedItem) GetClosedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.ClosedAt
+	}
+	return nil
+}
+
+type AgreeNothingToDoRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	RunId         string                 `protobuf:"bytes,1,opt,name=run_id,json=runId,proto3" json:"run_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AgreeNothingToDoRequest) Reset() {
+	*x = AgreeNothingToDoRequest{}
+	mi := &file_tada_v1_overview_proto_msgTypes[10]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AgreeNothingToDoRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AgreeNothingToDoRequest) ProtoMessage() {}
+
+func (x *AgreeNothingToDoRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_tada_v1_overview_proto_msgTypes[10]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AgreeNothingToDoRequest.ProtoReflect.Descriptor instead.
+func (*AgreeNothingToDoRequest) Descriptor() ([]byte, []int) {
+	return file_tada_v1_overview_proto_rawDescGZIP(), []int{10}
+}
+
+func (x *AgreeNothingToDoRequest) GetRunId() string {
+	if x != nil {
+		return x.RunId
+	}
+	return ""
+}
+
+type AgreeNothingToDoResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AgreeNothingToDoResponse) Reset() {
+	*x = AgreeNothingToDoResponse{}
+	mi := &file_tada_v1_overview_proto_msgTypes[11]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AgreeNothingToDoResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AgreeNothingToDoResponse) ProtoMessage() {}
+
+func (x *AgreeNothingToDoResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_tada_v1_overview_proto_msgTypes[11]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AgreeNothingToDoResponse.ProtoReflect.Descriptor instead.
+func (*AgreeNothingToDoResponse) Descriptor() ([]byte, []int) {
+	return file_tada_v1_overview_proto_rawDescGZIP(), []int{11}
+}
+
 type RunToAnswer struct {
 	state      protoimpl.MessageState `protogen:"open.v1"`
 	RunId      string                 `protobuf:"bytes,1,opt,name=run_id,json=runId,proto3" json:"run_id,omitempty"`
@@ -709,7 +884,7 @@ type RunToAnswer struct {
 
 func (x *RunToAnswer) Reset() {
 	*x = RunToAnswer{}
-	mi := &file_tada_v1_overview_proto_msgTypes[9]
+	mi := &file_tada_v1_overview_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -721,7 +896,7 @@ func (x *RunToAnswer) String() string {
 func (*RunToAnswer) ProtoMessage() {}
 
 func (x *RunToAnswer) ProtoReflect() protoreflect.Message {
-	mi := &file_tada_v1_overview_proto_msgTypes[9]
+	mi := &file_tada_v1_overview_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -734,7 +909,7 @@ func (x *RunToAnswer) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RunToAnswer.ProtoReflect.Descriptor instead.
 func (*RunToAnswer) Descriptor() ([]byte, []int) {
-	return file_tada_v1_overview_proto_rawDescGZIP(), []int{9}
+	return file_tada_v1_overview_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *RunToAnswer) GetRunId() string {
@@ -803,7 +978,7 @@ type WaitingRequest struct {
 
 func (x *WaitingRequest) Reset() {
 	*x = WaitingRequest{}
-	mi := &file_tada_v1_overview_proto_msgTypes[10]
+	mi := &file_tada_v1_overview_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -815,7 +990,7 @@ func (x *WaitingRequest) String() string {
 func (*WaitingRequest) ProtoMessage() {}
 
 func (x *WaitingRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_tada_v1_overview_proto_msgTypes[10]
+	mi := &file_tada_v1_overview_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -828,7 +1003,7 @@ func (x *WaitingRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WaitingRequest.ProtoReflect.Descriptor instead.
 func (*WaitingRequest) Descriptor() ([]byte, []int) {
-	return file_tada_v1_overview_proto_rawDescGZIP(), []int{10}
+	return file_tada_v1_overview_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *WaitingRequest) GetRepository() string {
@@ -861,7 +1036,7 @@ type WaitingChange struct {
 
 func (x *WaitingChange) Reset() {
 	*x = WaitingChange{}
-	mi := &file_tada_v1_overview_proto_msgTypes[11]
+	mi := &file_tada_v1_overview_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -873,7 +1048,7 @@ func (x *WaitingChange) String() string {
 func (*WaitingChange) ProtoMessage() {}
 
 func (x *WaitingChange) ProtoReflect() protoreflect.Message {
-	mi := &file_tada_v1_overview_proto_msgTypes[11]
+	mi := &file_tada_v1_overview_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -886,7 +1061,7 @@ func (x *WaitingChange) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WaitingChange.ProtoReflect.Descriptor instead.
 func (*WaitingChange) Descriptor() ([]byte, []int) {
-	return file_tada_v1_overview_proto_rawDescGZIP(), []int{11}
+	return file_tada_v1_overview_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *WaitingChange) GetRunId() string {
@@ -945,7 +1120,7 @@ type WaitingItem struct {
 
 func (x *WaitingItem) Reset() {
 	*x = WaitingItem{}
-	mi := &file_tada_v1_overview_proto_msgTypes[12]
+	mi := &file_tada_v1_overview_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -957,7 +1132,7 @@ func (x *WaitingItem) String() string {
 func (*WaitingItem) ProtoMessage() {}
 
 func (x *WaitingItem) ProtoReflect() protoreflect.Message {
-	mi := &file_tada_v1_overview_proto_msgTypes[12]
+	mi := &file_tada_v1_overview_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -970,7 +1145,7 @@ func (x *WaitingItem) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WaitingItem.ProtoReflect.Descriptor instead.
 func (*WaitingItem) Descriptor() ([]byte, []int) {
-	return file_tada_v1_overview_proto_rawDescGZIP(), []int{12}
+	return file_tada_v1_overview_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *WaitingItem) GetRepository() string {
@@ -1025,7 +1200,7 @@ type WaitingDrafts struct {
 
 func (x *WaitingDrafts) Reset() {
 	*x = WaitingDrafts{}
-	mi := &file_tada_v1_overview_proto_msgTypes[13]
+	mi := &file_tada_v1_overview_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1037,7 +1212,7 @@ func (x *WaitingDrafts) String() string {
 func (*WaitingDrafts) ProtoMessage() {}
 
 func (x *WaitingDrafts) ProtoReflect() protoreflect.Message {
-	mi := &file_tada_v1_overview_proto_msgTypes[13]
+	mi := &file_tada_v1_overview_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1050,7 +1225,7 @@ func (x *WaitingDrafts) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WaitingDrafts.ProtoReflect.Descriptor instead.
 func (*WaitingDrafts) Descriptor() ([]byte, []int) {
-	return file_tada_v1_overview_proto_rawDescGZIP(), []int{13}
+	return file_tada_v1_overview_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *WaitingDrafts) GetRepository() string {
@@ -1077,7 +1252,7 @@ type GetGateEvidenceRequest struct {
 
 func (x *GetGateEvidenceRequest) Reset() {
 	*x = GetGateEvidenceRequest{}
-	mi := &file_tada_v1_overview_proto_msgTypes[14]
+	mi := &file_tada_v1_overview_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1089,7 +1264,7 @@ func (x *GetGateEvidenceRequest) String() string {
 func (*GetGateEvidenceRequest) ProtoMessage() {}
 
 func (x *GetGateEvidenceRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_tada_v1_overview_proto_msgTypes[14]
+	mi := &file_tada_v1_overview_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1102,7 +1277,7 @@ func (x *GetGateEvidenceRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetGateEvidenceRequest.ProtoReflect.Descriptor instead.
 func (*GetGateEvidenceRequest) Descriptor() ([]byte, []int) {
-	return file_tada_v1_overview_proto_rawDescGZIP(), []int{14}
+	return file_tada_v1_overview_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *GetGateEvidenceRequest) GetStepId() string {
@@ -1133,7 +1308,7 @@ type GetGateEvidenceResponse struct {
 
 func (x *GetGateEvidenceResponse) Reset() {
 	*x = GetGateEvidenceResponse{}
-	mi := &file_tada_v1_overview_proto_msgTypes[15]
+	mi := &file_tada_v1_overview_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1145,7 +1320,7 @@ func (x *GetGateEvidenceResponse) String() string {
 func (*GetGateEvidenceResponse) ProtoMessage() {}
 
 func (x *GetGateEvidenceResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_tada_v1_overview_proto_msgTypes[15]
+	mi := &file_tada_v1_overview_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1158,7 +1333,7 @@ func (x *GetGateEvidenceResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetGateEvidenceResponse.ProtoReflect.Descriptor instead.
 func (*GetGateEvidenceResponse) Descriptor() ([]byte, []int) {
-	return file_tada_v1_overview_proto_rawDescGZIP(), []int{15}
+	return file_tada_v1_overview_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *GetGateEvidenceResponse) GetResultJson() string {
@@ -1237,14 +1412,28 @@ const file_tada_v1_overview_proto_rawDesc = "" +
 	"\x06change\x18\n" +
 	" \x01(\tR\x06change\x12\x17\n" +
 	"\amade_up\x18\v \x01(\bR\x06madeUp\"\x14\n" +
-	"\x12ListWaitingRequest\"\x96\x02\n" +
+	"\x12ListWaitingRequest\"\xc3\x02\n" +
 	"\x13ListWaitingResponse\x12(\n" +
 	"\x04runs\x18\x01 \x03(\v2\x14.tada.v1.RunToAnswerR\x04runs\x123\n" +
 	"\brequests\x18\x02 \x03(\v2\x17.tada.v1.WaitingRequestR\brequests\x120\n" +
 	"\achanges\x18\x03 \x03(\v2\x16.tada.v1.WaitingChangeR\achanges\x12*\n" +
 	"\x05items\x18\x04 \x03(\v2\x14.tada.v1.WaitingItemR\x05items\x12.\n" +
 	"\x06drafts\x18\x05 \x03(\v2\x16.tada.v1.WaitingDraftsR\x06drafts\x12\x12\n" +
-	"\x04more\x18\x06 \x01(\bR\x04more\"\xeb\x01\n" +
+	"\x04more\x18\x06 \x01(\bR\x04more\x12+\n" +
+	"\x06closed\x18\a \x03(\v2\x13.tada.v1.ClosedItemR\x06closed\"\xc2\x01\n" +
+	"\n" +
+	"ClosedItem\x12\x15\n" +
+	"\x06run_id\x18\x01 \x01(\tR\x05runId\x12\x1e\n" +
+	"\n" +
+	"repository\x18\x02 \x01(\tR\n" +
+	"repository\x12\x16\n" +
+	"\x06number\x18\x03 \x01(\tR\x06number\x12\x14\n" +
+	"\x05title\x18\x04 \x01(\tR\x05title\x12\x16\n" +
+	"\x06reason\x18\x05 \x01(\tR\x06reason\x127\n" +
+	"\tclosed_at\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\bclosedAt\"0\n" +
+	"\x17AgreeNothingToDoRequest\x12\x15\n" +
+	"\x06run_id\x18\x01 \x01(\tR\x05runId\"\x1a\n" +
+	"\x18AgreeNothingToDoResponse\"\xeb\x01\n" +
 	"\vRunToAnswer\x12\x15\n" +
 	"\x06run_id\x18\x01 \x01(\tR\x05runId\x12\x1e\n" +
 	"\n" +
@@ -1291,11 +1480,12 @@ const file_tada_v1_overview_proto_rawDesc = "" +
 	"\x17GetGateEvidenceResponse\x12\x1f\n" +
 	"\vresult_json\x18\x01 \x01(\tR\n" +
 	"resultJson\x12\x10\n" +
-	"\x03cut\x18\x02 \x01(\bR\x03cut2\xca\x02\n" +
+	"\x03cut\x18\x02 \x01(\bR\x03cut2\xa5\x03\n" +
 	"\x0fOverviewService\x12P\n" +
 	"\rListWorkItems\x12\x1d.tada.v1.ListWorkItemsRequest\x1a\x1e.tada.v1.ListWorkItemsResponse\"\x00\x12A\n" +
 	"\bListRuns\x12\x18.tada.v1.ListRunsRequest\x1a\x19.tada.v1.ListRunsResponse\"\x00\x12J\n" +
-	"\vListWaiting\x12\x1b.tada.v1.ListWaitingRequest\x1a\x1c.tada.v1.ListWaitingResponse\"\x00\x12V\n" +
+	"\vListWaiting\x12\x1b.tada.v1.ListWaitingRequest\x1a\x1c.tada.v1.ListWaitingResponse\"\x00\x12Y\n" +
+	"\x10AgreeNothingToDo\x12 .tada.v1.AgreeNothingToDoRequest\x1a!.tada.v1.AgreeNothingToDoResponse\"\x00\x12V\n" +
 	"\x0fGetGateEvidence\x12\x1f.tada.v1.GetGateEvidenceRequest\x1a .tada.v1.GetGateEvidenceResponse\"\x00B\x81\x01\n" +
 	"\vcom.tada.v1B\rOverviewProtoP\x01Z&tada/internal/gen/proto/tada/v1;tadav1\xa2\x02\x03TXX\xaa\x02\aTada.V1\xca\x02\aTada\\V1\xe2\x02\x13Tada\\V1\\GPBMetadata\xea\x02\bTada::V1b\x06proto3"
 
@@ -1311,55 +1501,62 @@ func file_tada_v1_overview_proto_rawDescGZIP() []byte {
 	return file_tada_v1_overview_proto_rawDescData
 }
 
-var file_tada_v1_overview_proto_msgTypes = make([]protoimpl.MessageInfo, 16)
+var file_tada_v1_overview_proto_msgTypes = make([]protoimpl.MessageInfo, 19)
 var file_tada_v1_overview_proto_goTypes = []any{
-	(*ListWorkItemsRequest)(nil),    // 0: tada.v1.ListWorkItemsRequest
-	(*ListWorkItemsResponse)(nil),   // 1: tada.v1.ListWorkItemsResponse
-	(*RepositorySummary)(nil),       // 2: tada.v1.RepositorySummary
-	(*WorkItemSummary)(nil),         // 3: tada.v1.WorkItemSummary
-	(*ListRunsRequest)(nil),         // 4: tada.v1.ListRunsRequest
-	(*ListRunsResponse)(nil),        // 5: tada.v1.ListRunsResponse
-	(*RunSummary)(nil),              // 6: tada.v1.RunSummary
-	(*ListWaitingRequest)(nil),      // 7: tada.v1.ListWaitingRequest
-	(*ListWaitingResponse)(nil),     // 8: tada.v1.ListWaitingResponse
-	(*RunToAnswer)(nil),             // 9: tada.v1.RunToAnswer
-	(*WaitingRequest)(nil),          // 10: tada.v1.WaitingRequest
-	(*WaitingChange)(nil),           // 11: tada.v1.WaitingChange
-	(*WaitingItem)(nil),             // 12: tada.v1.WaitingItem
-	(*WaitingDrafts)(nil),           // 13: tada.v1.WaitingDrafts
-	(*GetGateEvidenceRequest)(nil),  // 14: tada.v1.GetGateEvidenceRequest
-	(*GetGateEvidenceResponse)(nil), // 15: tada.v1.GetGateEvidenceResponse
-	(*timestamppb.Timestamp)(nil),   // 16: google.protobuf.Timestamp
-	(*BacklogRequest)(nil),          // 17: tada.v1.BacklogRequest
+	(*ListWorkItemsRequest)(nil),     // 0: tada.v1.ListWorkItemsRequest
+	(*ListWorkItemsResponse)(nil),    // 1: tada.v1.ListWorkItemsResponse
+	(*RepositorySummary)(nil),        // 2: tada.v1.RepositorySummary
+	(*WorkItemSummary)(nil),          // 3: tada.v1.WorkItemSummary
+	(*ListRunsRequest)(nil),          // 4: tada.v1.ListRunsRequest
+	(*ListRunsResponse)(nil),         // 5: tada.v1.ListRunsResponse
+	(*RunSummary)(nil),               // 6: tada.v1.RunSummary
+	(*ListWaitingRequest)(nil),       // 7: tada.v1.ListWaitingRequest
+	(*ListWaitingResponse)(nil),      // 8: tada.v1.ListWaitingResponse
+	(*ClosedItem)(nil),               // 9: tada.v1.ClosedItem
+	(*AgreeNothingToDoRequest)(nil),  // 10: tada.v1.AgreeNothingToDoRequest
+	(*AgreeNothingToDoResponse)(nil), // 11: tada.v1.AgreeNothingToDoResponse
+	(*RunToAnswer)(nil),              // 12: tada.v1.RunToAnswer
+	(*WaitingRequest)(nil),           // 13: tada.v1.WaitingRequest
+	(*WaitingChange)(nil),            // 14: tada.v1.WaitingChange
+	(*WaitingItem)(nil),              // 15: tada.v1.WaitingItem
+	(*WaitingDrafts)(nil),            // 16: tada.v1.WaitingDrafts
+	(*GetGateEvidenceRequest)(nil),   // 17: tada.v1.GetGateEvidenceRequest
+	(*GetGateEvidenceResponse)(nil),  // 18: tada.v1.GetGateEvidenceResponse
+	(*timestamppb.Timestamp)(nil),    // 19: google.protobuf.Timestamp
+	(*BacklogRequest)(nil),           // 20: tada.v1.BacklogRequest
 }
 var file_tada_v1_overview_proto_depIdxs = []int32{
 	3,  // 0: tada.v1.ListWorkItemsResponse.work_items:type_name -> tada.v1.WorkItemSummary
 	2,  // 1: tada.v1.ListWorkItemsResponse.repositories:type_name -> tada.v1.RepositorySummary
-	16, // 2: tada.v1.WorkItemSummary.created_at:type_name -> google.protobuf.Timestamp
+	19, // 2: tada.v1.WorkItemSummary.created_at:type_name -> google.protobuf.Timestamp
 	6,  // 3: tada.v1.ListRunsResponse.runs:type_name -> tada.v1.RunSummary
-	16, // 4: tada.v1.RunSummary.created_at:type_name -> google.protobuf.Timestamp
-	16, // 5: tada.v1.RunSummary.ended_at:type_name -> google.protobuf.Timestamp
-	9,  // 6: tada.v1.ListWaitingResponse.runs:type_name -> tada.v1.RunToAnswer
-	10, // 7: tada.v1.ListWaitingResponse.requests:type_name -> tada.v1.WaitingRequest
-	11, // 8: tada.v1.ListWaitingResponse.changes:type_name -> tada.v1.WaitingChange
-	12, // 9: tada.v1.ListWaitingResponse.items:type_name -> tada.v1.WaitingItem
-	13, // 10: tada.v1.ListWaitingResponse.drafts:type_name -> tada.v1.WaitingDrafts
-	16, // 11: tada.v1.RunToAnswer.since:type_name -> google.protobuf.Timestamp
-	17, // 12: tada.v1.WaitingRequest.request:type_name -> tada.v1.BacklogRequest
-	16, // 13: tada.v1.WaitingChange.since:type_name -> google.protobuf.Timestamp
-	0,  // 14: tada.v1.OverviewService.ListWorkItems:input_type -> tada.v1.ListWorkItemsRequest
-	4,  // 15: tada.v1.OverviewService.ListRuns:input_type -> tada.v1.ListRunsRequest
-	7,  // 16: tada.v1.OverviewService.ListWaiting:input_type -> tada.v1.ListWaitingRequest
-	14, // 17: tada.v1.OverviewService.GetGateEvidence:input_type -> tada.v1.GetGateEvidenceRequest
-	1,  // 18: tada.v1.OverviewService.ListWorkItems:output_type -> tada.v1.ListWorkItemsResponse
-	5,  // 19: tada.v1.OverviewService.ListRuns:output_type -> tada.v1.ListRunsResponse
-	8,  // 20: tada.v1.OverviewService.ListWaiting:output_type -> tada.v1.ListWaitingResponse
-	15, // 21: tada.v1.OverviewService.GetGateEvidence:output_type -> tada.v1.GetGateEvidenceResponse
-	18, // [18:22] is the sub-list for method output_type
-	14, // [14:18] is the sub-list for method input_type
-	14, // [14:14] is the sub-list for extension type_name
-	14, // [14:14] is the sub-list for extension extendee
-	0,  // [0:14] is the sub-list for field type_name
+	19, // 4: tada.v1.RunSummary.created_at:type_name -> google.protobuf.Timestamp
+	19, // 5: tada.v1.RunSummary.ended_at:type_name -> google.protobuf.Timestamp
+	12, // 6: tada.v1.ListWaitingResponse.runs:type_name -> tada.v1.RunToAnswer
+	13, // 7: tada.v1.ListWaitingResponse.requests:type_name -> tada.v1.WaitingRequest
+	14, // 8: tada.v1.ListWaitingResponse.changes:type_name -> tada.v1.WaitingChange
+	15, // 9: tada.v1.ListWaitingResponse.items:type_name -> tada.v1.WaitingItem
+	16, // 10: tada.v1.ListWaitingResponse.drafts:type_name -> tada.v1.WaitingDrafts
+	9,  // 11: tada.v1.ListWaitingResponse.closed:type_name -> tada.v1.ClosedItem
+	19, // 12: tada.v1.ClosedItem.closed_at:type_name -> google.protobuf.Timestamp
+	19, // 13: tada.v1.RunToAnswer.since:type_name -> google.protobuf.Timestamp
+	20, // 14: tada.v1.WaitingRequest.request:type_name -> tada.v1.BacklogRequest
+	19, // 15: tada.v1.WaitingChange.since:type_name -> google.protobuf.Timestamp
+	0,  // 16: tada.v1.OverviewService.ListWorkItems:input_type -> tada.v1.ListWorkItemsRequest
+	4,  // 17: tada.v1.OverviewService.ListRuns:input_type -> tada.v1.ListRunsRequest
+	7,  // 18: tada.v1.OverviewService.ListWaiting:input_type -> tada.v1.ListWaitingRequest
+	10, // 19: tada.v1.OverviewService.AgreeNothingToDo:input_type -> tada.v1.AgreeNothingToDoRequest
+	17, // 20: tada.v1.OverviewService.GetGateEvidence:input_type -> tada.v1.GetGateEvidenceRequest
+	1,  // 21: tada.v1.OverviewService.ListWorkItems:output_type -> tada.v1.ListWorkItemsResponse
+	5,  // 22: tada.v1.OverviewService.ListRuns:output_type -> tada.v1.ListRunsResponse
+	8,  // 23: tada.v1.OverviewService.ListWaiting:output_type -> tada.v1.ListWaitingResponse
+	11, // 24: tada.v1.OverviewService.AgreeNothingToDo:output_type -> tada.v1.AgreeNothingToDoResponse
+	18, // 25: tada.v1.OverviewService.GetGateEvidence:output_type -> tada.v1.GetGateEvidenceResponse
+	21, // [21:26] is the sub-list for method output_type
+	16, // [16:21] is the sub-list for method input_type
+	16, // [16:16] is the sub-list for extension type_name
+	16, // [16:16] is the sub-list for extension extendee
+	0,  // [0:16] is the sub-list for field type_name
 }
 
 func init() { file_tada_v1_overview_proto_init() }
@@ -1374,7 +1571,7 @@ func file_tada_v1_overview_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_tada_v1_overview_proto_rawDesc), len(file_tada_v1_overview_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   16,
+			NumMessages:   19,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
