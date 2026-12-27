@@ -158,13 +158,31 @@ func TestObjectStorageRights(t *testing.T) {
 	}
 }
 
-// TestDatabaseRights connects with the role of the services. make migrations-test
+// TestDatabaseRights connects with the role of each service. make migrations-test
 // tries much more, on a database of its own; this shows that the environment has
-// the same roles.
+// the same roles. That each service can do its work with its role is shown by
+// the other tests, because the running services use them.
 func TestDatabaseRights(t *testing.T) {
-	service, err := pgx.Connect(t.Context(), env(t, "DATABASE_URL"))
+	for role, more := range map[string][]string{
+		"API":                 {"INSERT INTO gate_results DEFAULT VALUES", "INSERT INTO promotions DEFAULT VALUES"},
+		"ORCHESTRATOR_WORKER": {"INSERT INTO approvals DEFAULT VALUES", "SELECT FROM sessions"},
+		"INTEGRATIONS":        {"INSERT INTO approvals DEFAULT VALUES", "INSERT INTO gate_results DEFAULT VALUES", "SELECT FROM sessions"},
+		"BACKLOG_TOOLS":       {"INSERT INTO approvals DEFAULT VALUES", "SELECT FROM sessions", "SELECT FROM agent_events"},
+		"MCP_GATEWAY":         {"UPDATE tools SET approved_by = NULL", "SELECT FROM people", "SELECT FROM agent_events"},
+		"MODEL_GATEWAY":       {"INSERT INTO approvals DEFAULT VALUES", "SELECT FROM people", "SELECT FROM events"},
+	} {
+		t.Run(role, func(t *testing.T) { testRights(t, env(t, role+"_DATABASE_URL"), more) })
+	}
+}
+
+func testRights(t *testing.T, address string, more []string) {
+	t.Helper()
+	service, err := pgx.Connect(t.Context(), address)
 	require.NoError(t, err)
 	defer func() { _ = service.Close(context.Background()) }()
+	var role string
+	require.NoError(t, service.QueryRow(t.Context(), "SELECT current_user").Scan(&role))
+	require.NotEqual(t, "tada_service", role)
 	var super bool
 	require.NoError(t, service.QueryRow(t.Context(), "SELECT rolsuper FROM pg_roles WHERE rolname = current_user").Scan(&super))
 	require.False(t, super)
@@ -183,6 +201,10 @@ func TestDatabaseRights(t *testing.T) {
 	}
 	_, err = service.Exec(t.Context(), "UPDATE events SET data = '{}' WHERE false")
 	denied("UPDATE events", err)
+	for _, sql := range more {
+		_, err := service.Exec(t.Context(), sql)
+		denied(sql, err)
+	}
 	for _, database := range []string{"temporal", "temporal_visibility", "forgejo", "github_standin", "postgres"} {
 		config := service.Config().Copy()
 		config.Database = database

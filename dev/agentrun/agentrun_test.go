@@ -151,7 +151,7 @@ func newLab(t *testing.T) *lab {
 	})
 
 	var err error
-	if l.db, err = pgx.Connect(t.Context(), os.Getenv("DATABASE_URL")); err != nil {
+	if l.db, err = pgx.Connect(t.Context(), os.Getenv("ADMIN_DATABASE_URL")); err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = l.db.Close(context.Background()) })
@@ -237,7 +237,7 @@ func (l *lab) startGateway(name, modes string, provider bool) {
 		keys = "keys"
 	}
 	l.docker("create", "--name", l.name+"-gateway", "--network", l.name+"-data", "--read-only", "--cap-drop", "ALL",
-		"--env", "DATABASE_URL=postgres://tada:tada@postgres:5432/tada?sslmode=disable",
+		"--env", "DATABASE_URL=postgres://tada_model_gateway:tada-model-gateway@postgres:5432/tada?sslmode=disable",
 		"--env", "RUN_TOKEN_KEYS=/tokens/public.pem", "--env", "PROVIDER_KEYS=/keys", "--env", "GATEWAY_MODES="+modes, "--env", "FAKE_SCRIPTS=/scripts",
 		"--env", "S3_ENDPOINT=http://minio:9000", "--env", "S3_ACCESS_KEY=tada", "--env", "S3_SECRET_KEY="+minioSecret,
 		"--env", "SSL_CERT_FILE=/tls/cert.pem",

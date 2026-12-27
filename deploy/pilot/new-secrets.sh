@@ -18,8 +18,11 @@ cat <<EOF
 postgres:
   superuser: $(password)
   tada_migrator: $(password)
-  tada_service: $(password)
   tada_audit: $(password)
+  tada_api: $(password)
+  tada_orchestrator_worker: $(password)
+  tada_model_gateway: $(password)
+  tada_integrations: $(password)
   temporal: $(password)
   forgejo: $(password)
   dex: $(password)

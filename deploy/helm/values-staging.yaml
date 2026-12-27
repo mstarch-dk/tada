@@ -3,7 +3,9 @@
 #
 # Create these Secrets before installing; the charts only refer to them:
 #   postgres-credentials  one key per role: tada, which is the administrator,
-#                         tada_migrator, tada_service, tada_audit, temporal, forgejo
+#                         tada_migrator, tada_audit, tada_api, tada_orchestrator_worker,
+#                         tada_model_gateway, tada_integrations, temporal, forgejo; with
+#                         tools also tada_mcp_gateway and tada_backlog_tools. No tada_service
 #   model-provider-keys   <provider>.key for each provider, with keys of this environment only
 #   forgejo-bot           token, of tada-bot, with only write:repository
 #   forgejo-run-admin     token, of an administrator with only write:admin, write:repository and write:issue

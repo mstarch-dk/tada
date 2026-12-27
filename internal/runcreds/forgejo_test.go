@@ -42,11 +42,12 @@ const (
 
 type bench struct {
 	*Keeper
-	t       *testing.T
-	pool    *pgxpool.Pool
-	keys    string // directory with private.pem and public.pem
-	gateway *httptest.Server
-	owner   Forgejo // tada-admin, for what is not part of the Keeper
+	t        *testing.T
+	pool     *pgxpool.Pool
+	fixtures *pgxpool.Pool // the administrator, who prepares what no service may do
+	keys     string        // directory with private.pem and public.pem
+	gateway  *httptest.Server
+	owner    Forgejo // tada-admin, for what is not part of the Keeper
 }
 
 func newBench(t *testing.T) *bench {
@@ -55,10 +56,13 @@ func newBench(t *testing.T) *bench {
 		require.NotEmpty(t, os.Getenv(name), "%s; run this with `make credentials-test`", name)
 		return os.Getenv(name)
 	}
+	fixtures, err := pgxpool.New(t.Context(), env("ADMIN_DATABASE_URL"))
+	require.NoError(t, err)
+	t.Cleanup(fixtures.Close)
 	pool, err := pgxpool.New(t.Context(), env("DATABASE_URL"))
 	require.NoError(t, err)
 	t.Cleanup(pool.Close)
-	b := &bench{t: t, pool: pool, keys: t.TempDir(), owner: Forgejo{URL: env("FORGEJO_URL"), Token: env("FORGEJO_ADMIN_TOKEN")}}
+	b := &bench{t: t, pool: pool, fixtures: fixtures, keys: t.TempDir(), owner: Forgejo{URL: env("FORGEJO_URL"), Token: env("FORGEJO_ADMIN_TOKEN")}}
 	b.shell("openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out private.pem && openssl pkey -in private.pem -pubout > public.pem")
 	b.Keeper = &Keeper{
 		Queries:    db.New(pool),
@@ -86,7 +90,7 @@ func (b *bench) shell(script string) {
 
 func (b *bench) sql(statement string, args ...any) {
 	b.t.Helper()
-	_, err := b.pool.Exec(b.t.Context(), statement, args...)
+	_, err := b.fixtures.Exec(b.t.Context(), statement, args...)
 	require.NoError(b.t, err, statement)
 }
 

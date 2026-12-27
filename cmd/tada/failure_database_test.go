@@ -20,7 +20,7 @@ func TestFailures(t *testing.T) {
 
 	run := uuid.New()
 	exec := func(sql string, args ...any) {
-		_, err := c.pool.Exec(t.Context(), sql, args...)
+		_, err := c.fixtures.Exec(t.Context(), sql, args...)
 		require.NoError(t, err)
 	}
 	exec(`INSERT INTO work_items (id, repository_id, type, title, body, state) SELECT $1, id, 'bug', E'A title\x1b[2J', 'b', 'needs_person' FROM repositories WHERE staging_name = $2`, run, c.repository)

@@ -98,8 +98,14 @@ services:
           PGUSER: tada
           PGDATABASE: tada
           TADA_MIGRATOR_PASSWORD: tada-migrator
-          TADA_SERVICE_PASSWORD: tada-service
           TADA_AUDIT_PASSWORD: tada-audit
+          TADA_API_PASSWORD: tada-api
+          TADA_ORCHESTRATOR_WORKER_PASSWORD: tada-orchestrator-worker
+          TADA_MODEL_GATEWAY_PASSWORD: tada-model-gateway
+          TADA_MCP_GATEWAY_PASSWORD: tada-mcp-gateway
+          TADA_BACKLOG_TOOLS_PASSWORD: tada-backlog-tools
+          TADA_INTEGRATIONS_PASSWORD: tada-integrations
+          TADA_SERVICE_PASSWORD: tada-service # only for tests, and for branches from before the others
     healthcheck:
       <<: *healthcheck
       # Over TCP, because the init phase only listens on the Unix socket.
@@ -284,7 +290,7 @@ services:
       PACKAGE: ./cmd/api
       TEMPORAL_ADDRESS: temporal:7233
       TEMPORAL_TLS: /src/dev/.temporal-tls/api
-      DATABASE_URL: postgres://tada_service:tada-service@postgres:5432/tada?sslmode=disable
+      DATABASE_URL: postgres://tada_api:tada-api@postgres:5432/tada?sslmode=disable
       ENVIRONMENT: dev
       GOFLAGS: -buildvcs=false -tags=devauth # contains the development login
       AUTH: ${TADA_AUTH:-dev} # oidc: log in through dex, see `make dev-auth-up`
@@ -316,7 +322,7 @@ services:
     environment:
       <<: *traces
       PACKAGE: ./cmd/model-gateway
-      DATABASE_URL: postgres://tada_service:tada-service@postgres:5432/tada?sslmode=disable
+      DATABASE_URL: postgres://tada_model_gateway:tada-model-gateway@postgres:5432/tada?sslmode=disable
       RUN_TOKEN_KEYS: /src/dev/.run-token/public.pem # from dev/run-token-keys.sh
       PROVIDER_KEYS: /run/provider-keys
       GATEWAY_MODES: live,record,fake,replay
@@ -368,7 +374,7 @@ services:
     environment:
       <<: [*traces, *mcp-targets]
       PACKAGE: ./cmd/mcp-gateway
-      DATABASE_URL: postgres://tada_service:tada-service@postgres:5432/tada?sslmode=disable
+      DATABASE_URL: postgres://tada_mcp_gateway:tada-mcp-gateway@postgres:5432/tada?sslmode=disable
       RUN_TOKEN_KEYS: /src/dev/.run-token/public.pem # from dev/run-token-keys.sh
       HOOK_KEY: /run/keys/hook.key
       LOOK_INTERVAL: 5s # a minute elsewhere
@@ -393,7 +399,7 @@ services:
     environment:
       <<: *traces
       PACKAGE: ./cmd/backlog-tools
-      DATABASE_URL: postgres://tada_service:tada-service@postgres:5432/tada?sslmode=disable
+      DATABASE_URL: postgres://tada_backlog_tools:tada-backlog-tools@postgres:5432/tada?sslmode=disable
       KEY_FILE: /src/dev/.mcp-keys/backlog.key
     healthcheck:
       <<: *healthcheck
@@ -448,7 +454,7 @@ services:
       PACKAGE: ./cmd/orchestrator-worker
       TEMPORAL_ADDRESS: temporal:7233
       TEMPORAL_TLS: /src/dev/.temporal-tls/orchestrator-worker
-      DATABASE_URL: postgres://tada_service:tada-service@postgres:5432/tada?sslmode=disable
+      DATABASE_URL: postgres://tada_orchestrator_worker:tada-orchestrator-worker@postgres:5432/tada?sslmode=disable
       S3_ENDPOINT: http://minio:9000
       S3_ACCESS_KEY: orchestrator-worker
       S3_SECRET_KEY: orchestrator-worker-minio
@@ -473,7 +479,7 @@ services:
         condition: service_healthy
     environment:
       PACKAGE: ./cmd/integrations
-      DATABASE_URL: postgres://tada_service:tada-service@postgres:5432/tada?sslmode=disable
+      DATABASE_URL: postgres://tada_integrations:tada-integrations@postgres:5432/tada?sslmode=disable
       FORGEJO_URL: http://forgejo:3000
       # Both from dev/.env.forgejo, which `make dev-app-up` passes to compose.
       FORGEJO_TOKEN: ${FORGEJO_BOT_TOKEN:-}

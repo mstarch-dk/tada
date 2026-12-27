@@ -464,11 +464,13 @@ Whoever may use Temporal can start workflows, send an approval signal and read t
   - Network policies deny everything in the namespace of tada, except the [list of connections](architecture/services.md#allowed-connections). The pilot has Docker and no network policies; there, sandboxes are on another server and reach only what their forwarder leads to.
   - Every port of Temporal refuses a caller without a certificate of our own CA, in every environment. Only the services that need Temporal have one. Its UI can only show.
   - Object storage has a user for each service, with rights on its own bucket. On staging, only `orchestrator-worker` and `integrations` have Forgejo tokens.
-- **Remaining (TASK-42 [Roles and encryption between services]):**
+- **Built (TASK-42 [Database roles and encryption]):** each service has [a role of its own in Postgres](environments.md#roles-in-postgres), with only the rights that its queries need. So who takes over `model-gateway` cannot read about people or change a run, the worker cannot approve or see a session, and `api` cannot pass a gate or promote. No role is a superuser or connects to the databases of Temporal and Forgejo (TASK-5). It is not on the pilot yet.
+- **Remaining (TASK-42):**
   - There is no authoriser: each certificate gives all rights in Temporal, so a flaw in `api` still lets an attacker send any signal. Approvals are not signals: they are in Postgres, and `integrations`, which acts on them, does not use Temporal.
-  - `api`, `orchestrator-worker` and `model-gateway` share one role in Postgres. It is not a superuser and cannot connect to the databases of Temporal and Forgejo (TASK-5), but a flaw in one service reaches all of tada's own tables.
+  - `api` can add an approval in the name of any person, and give roles, because that is its work. A flaw there still leads to a promotion, if the gates passed.
+  - Four services can write in the backlog, and all but `model-gateway` can add an event with the name of another service.
   - Connections to Postgres, MinIO and Forgejo are not encrypted.
-- **Test:** From a sandbox and from each service, try every port that it does not need: `make kind-policies`. With the credentials of each service, try what it does not need: `make dev-e2e` and `make kind-e2e`.
+- **Test:** From a sandbox and from each service, try every port that it does not need: `make kind-policies`. With the credentials of each service, try what it does not need: `make dev-e2e` and `make kind-e2e`, and with each role in Postgres `make migrations-test` ([test](../dev/schema/roles_test.go)), which also finds a right that no query needs.
 
 ### People and persistence
 
@@ -504,7 +506,7 @@ After an incident the log is wrong or incomplete, because a compromised service 
 
 - **Mitigation:** An ordinary role that may insert into audit tables but not change or delete rows; migrations use another role. Entries are copied regularly to object storage with a write-once setting and a separate credential. Actions that matter write their entry first, and do not happen when that fails.
 - **Built (TASK-5):**
-  - The services use the role `tada_service`. On `events`, `approvals`, `gate_results`, `run_manifests`, `artifacts` and `step_inputs` it may only read and insert, and the database sets the time and number of an event.
+  - No role of a service can change or delete anything in `events`, `approvals`, `gate_results`, `run_manifests`, `artifacts` and `step_inputs`, and the database sets the time and number of an event.
   - `audit-copier` copies `events` every 10 seconds to a bucket with object lock. Only this service has credentials for it, and these cannot delete either. Its command `verify` finds entries that differ from their copy.
 - **Fixed with TASK-22 [Object store image]:** the image of the object storage had the flaw [SN-2026-020](https://silo.pgsty.com/blog/security/20261110-bulk-delete-path-traversal/). With the credentials of `orchestrator-worker`, which may only use `s3:DeleteObject`, a request to delete several objects in `artifacts` or `recorded-activities` destroyed a locked copy in `audit-log`: the contents of copies of 20 KB and more (10 KB survived), and copies of any size that had a second version. The request had to name the version ID, which this user cannot list. Without it nothing was lost, and the settings of the bucket survived. Tried on throwaway containers on 2026-12-22; the new image refuses every variant.
 - **Remaining:** Whoever has the role for migrations, `tada_migrator`, can still change the log in the database. The copy shows that, except for entries that were not copied yet. A compromised service can add false entries and leave out its own. On the pilot's servers, two alerts tell when the copying stops; elsewhere nothing does. There, the copy is on the same server as the database, and only the nightly backup is elsewhere (TASK-43 [Copy of the audit log elsewhere]). [Who can do what](runbooks/check-audit-log.md#how-strong-this-is).
@@ -632,7 +634,7 @@ Everything that is undecided, with the task that settles it.
 | O13 | **Done 2026-12-26:** the leak test, an approved change and the stop command on the pilot (T07, T11, T13, T20, T29) | First real run | TASK-12.22 |
 | O14 | **Built 2026-12-27,** open is the roll-out on the pilot: someone gets a message about a pause, a blocked tool or an item closed without a change (T05, T19, T29) | Work without a person nearby | TASK-40 |
 | O15 | **Done 2026-12-27:** a waiting time for new versions of packages, in [ADR-0044](adr/0044-a-gate-for-new-packages-asks-deps-dev-through-the-mirror.md) (T15) | Work without an approval | TASK-41 |
-| O16 | A role in the database for each service, encrypted connections, and rights in Temporal (T24) | Staging | TASK-42 |
+| O16 | Encrypted connections, and rights in Temporal (T24). A role in the database for each service is built, and not on the pilot yet | Staging | TASK-42 |
 | O17 | A write-once copy of the audit log outside the platform server, and no promotion without the log (T28) | Staging | TASK-43 |
 | O18 | **Done 2026-12-26:** errors, notifications and requests of a tool server do not reach an agent ([T04](#t04-prompt-injection-through-tool-output)) | The first tool server of somebody else | TASK-44 |
 | O19 | A warning about secrets that a person types (T13, T30) | Phase 2 | TASK-45 |

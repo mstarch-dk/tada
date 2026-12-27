@@ -92,7 +92,7 @@ func TestRepositories(t *testing.T) {
 	_, err = c.as("admin", "repositories", "level", "acme/gone-"+id, "eu", "why")
 	require.ErrorContains(t, err, "does not know this repository")
 
-	_, err = c.pool.Exec(t.Context(), "INSERT INTO repositories (staging_name, product_name) VALUES ('failures:none', 'failures:none') ON CONFLICT DO NOTHING")
+	_, err = c.fixtures.Exec(t.Context(), "INSERT INTO repositories (staging_name, product_name) VALUES ('failures:none', 'failures:none') ON CONFLICT DO NOTHING")
 	require.NoError(t, err)
 	out, err = c.as("viewer", "repositories")
 	require.NoError(t, err)
@@ -164,7 +164,7 @@ func TestStricterLevelInAnActiveRun(t *testing.T) {
 		"INSERT INTO runs (id, work_item_id, title, body, started_by, base_commit, cost_limit_microeuro, status) SELECT $1, $1, 't', 'b', id, repeat('a', 40), 1000000, 'running' FROM people LIMIT 1",
 		"INSERT INTO steps (id, run_id, name) VALUES ($1, $1, 'implement')",
 	} {
-		_, err := c.pool.Exec(t.Context(), sql, run)
+		_, err := c.fixtures.Exec(t.Context(), sql, run)
 		require.NoError(t, err)
 	}
 	key, err := rsa.GenerateKey(rand.Reader, 2048)

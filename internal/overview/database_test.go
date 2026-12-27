@@ -50,7 +50,7 @@ func newWorld(t *testing.T) *world {
 		return p
 	}
 	w := &world{T: t, admin: pool("ADMIN_DATABASE_URL"), worker: storage("orchestrator-worker", "orchestrator-worker-minio"), person: uuid.New()}
-	w.api = API{Pool: pool("DATABASE_URL"), Objects: storage("api", "api-minio"), Bucket: agentrun.Bucket}
+	w.api = API{Pool: pool("API_DATABASE_URL"), Objects: storage("api", "api-minio"), Bucket: agentrun.Bucket}
 	w.repository = "acme/" + w.person.String()
 	w.exec("TRUNCATE people, repositories CASCADE")
 	w.exec("INSERT INTO people (id, issuer, subject, login) VALUES ($1, 'test', 'a', 'somebody')", w.person)

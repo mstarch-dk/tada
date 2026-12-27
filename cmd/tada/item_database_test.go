@@ -42,21 +42,25 @@ import (
 type cli struct {
 	*testing.T
 	pool       *pgxpool.Pool
-	repository string // on staging
-	product    string // on GitHub
+	fixtures   *pgxpool.Pool // the administrator, who prepares what no service may do
+	repository string        // on staging
+	product    string        // on GitHub
 	tokens     map[string]string
 }
 
 func newCLI(t *testing.T) *cli {
 	t.Helper()
+	fixtures, err := pgxpool.New(t.Context(), os.Getenv("ADMIN_DATABASE_URL"))
+	require.NoError(t, err)
+	t.Cleanup(fixtures.Close)
 	pool, err := pgxpool.New(t.Context(), os.Getenv("DATABASE_URL"))
 	require.NoError(t, err)
 	t.Cleanup(pool.Close)
 	id := uuid.New()
-	c := &cli{T: t, pool: pool, repository: "acme/cli-" + id.String(), product: "Acme/CLI-" + id.String(), tokens: map[string]string{}}
+	c := &cli{T: t, pool: pool, fixtures: fixtures, repository: "acme/cli-" + id.String(), product: "Acme/CLI-" + id.String(), tokens: map[string]string{}}
 	exec := func(sql string, args ...any) {
 		t.Helper()
-		_, err := pool.Exec(t.Context(), sql, args...)
+		_, err := fixtures.Exec(t.Context(), sql, args...)
 		require.NoError(t, err)
 	}
 	exec("INSERT INTO repositories (id, staging_name, product_name) VALUES ($1, $2, $3 || '-product')", id, c.repository, c.product)

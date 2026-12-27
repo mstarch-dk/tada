@@ -98,6 +98,7 @@ func TestExecutors(t *testing.T) {
 type contract struct {
 	*lab
 	pool      *pgxpool.Pool
+	fixtures  *pgxpool.Pool // the administrator, who prepares what no service may do
 	objects   *s3.Client
 	sandboxes *docker.Provider
 	runtime   string
@@ -112,6 +113,9 @@ func newContract(t *testing.T) *contract {
 	c.startGateway("fake", "fake", false)
 	c.agent = c.docker("build", "--quiet", "--file", root+"/images/agent/Dockerfile", root)
 	var err error
+	c.fixtures, err = pgxpool.New(t.Context(), os.Getenv("ADMIN_DATABASE_URL"))
+	require.NoError(t, err)
+	t.Cleanup(c.fixtures.Close)
 	c.pool, err = pgxpool.New(t.Context(), os.Getenv("DATABASE_URL"))
 	require.NoError(t, err)
 	t.Cleanup(c.pool.Close)
@@ -251,7 +255,7 @@ func (c *contract) start(t *testing.T, e executor.Executor, script string, chang
 	for _, f := range change {
 		f(j)
 	}
-	_, err = c.pool.Exec(t.Context(), "UPDATE runs SET cost_limit_microeuro = $2 WHERE id = $1", step, j.budget)
+	_, err = c.fixtures.Exec(t.Context(), "UPDATE runs SET cost_limit_microeuro = $2 WHERE id = $1", step, j.budget)
 	require.NoError(t, err)
 	t.Cleanup(func() {
 		if t.Failed() {

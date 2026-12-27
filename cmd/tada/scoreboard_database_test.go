@@ -15,7 +15,7 @@ func TestScoreboard(t *testing.T) {
 	require.Contains(t, c.do("scoreboard", c.repository), "No model has worked on an item in the last 180 days.")
 	run := uuid.New()
 	exec := func(sql string, args ...any) {
-		_, err := c.pool.Exec(t.Context(), sql, args...)
+		_, err := c.fixtures.Exec(t.Context(), sql, args...)
 		require.NoError(t, err)
 	}
 	exec(`INSERT INTO work_items (id, repository_id, type, title, body, state) SELECT $1, id, 'bug', 't', 'b', 'needs_person' FROM repositories WHERE staging_name = $2`, run, c.repository)

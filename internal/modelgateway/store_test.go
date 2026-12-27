@@ -24,9 +24,18 @@ import (
 	"tada/internal/runtoken"
 )
 
-func connect(t *testing.T) *pgxpool.Pool {
+// connect gives the administrator, who prepares what no service may do.
+func connect(t *testing.T) *pgxpool.Pool { t.Helper(); return connectAs(t, "ADMIN_DATABASE_URL") }
+
+// gateway connects with the role that model-gateway has.
+func gateway(t *testing.T) *pgxpool.Pool {
 	t.Helper()
-	pool, err := pgxpool.New(t.Context(), os.Getenv("DATABASE_URL"))
+	return connectAs(t, "MODEL_GATEWAY_DATABASE_URL")
+}
+
+func connectAs(t *testing.T, address string) *pgxpool.Pool {
+	t.Helper()
+	pool, err := pgxpool.New(t.Context(), os.Getenv(address))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -59,7 +68,8 @@ func TestPostgresFlow(t *testing.T) {
 	run, ended, step := newRun(t, pool, levelStandard, 20_000)
 	otherRun, _, _ := newRun(t, pool, levelStandard, 20_000)
 	b := newBench(t)
-	b.Store = Postgres{pool}
+	own := gateway(t)
+	b.Store = Postgres{own}
 	key, err := signingKey()
 	if err != nil {
 		t.Fatal(err)
@@ -150,7 +160,7 @@ func TestPostgresFlow(t *testing.T) {
 		t.Errorf("%d calls, %d of them refused, %d for the budget, %d for that of the step, %d for the steps", calls, free, budget, ofStep, steps)
 	}
 
-	pool.Close()
+	own.Close()
 	if code := ask(run, step, body); code != http.StatusServiceUnavailable || len(b.sent) != sent {
 		t.Errorf("without a database: status %d, sent %d", code, len(b.sent)-sent)
 	}
@@ -160,7 +170,7 @@ func TestPostgresFlow(t *testing.T) {
 func TestPostgresVersion(t *testing.T) {
 	pool := connect(t)
 	run, _, step := newRun(t, pool, levelStandard, 20_000)
-	store := Postgres{pool}
+	store := Postgres{gateway(t)}
 	call := Call{Provider: "openscale", Endpoint: "e", Model: deepseek, Version: "deepseek-ai/V-1"}
 	id, err := store.Begin(t.Context(), run, step, func(Run) (Call, error) { return call, nil })
 	if err != nil {
@@ -193,7 +203,7 @@ func TestPostgresLevelOfAQuestion(t *testing.T) {
 	}
 	level := func() (level string) {
 		t.Helper()
-		if _, err := (Postgres{pool}).Begin(t.Context(), question, step, func(r Run) (Call, error) {
+		if _, err := (Postgres{gateway(t)}).Begin(t.Context(), question, step, func(r Run) (Call, error) {
 			level = r.Level
 			return Call{}, nil
 		}); err != nil {
@@ -215,7 +225,7 @@ func TestPostgresLevelOfAQuestion(t *testing.T) {
 func TestPostgresBudgetAtTheSameTime(t *testing.T) {
 	pool := connect(t)
 	run, _, step := newRun(t, pool, levelStandard, 350)
-	store := Postgres{pool}
+	store := Postgres{gateway(t)}
 	var wg sync.WaitGroup
 	allowed := make(chan uuid.UUID, 20)
 	for range 20 {
@@ -252,7 +262,7 @@ func TestPostgresBudgetAtTheSameTime(t *testing.T) {
 func TestPostgresRepeatedRequest(t *testing.T) {
 	pool := connect(t)
 	run, _, step := newRun(t, pool, levelStandard, 20_000)
-	store := Postgres{pool}
+	store := Postgres{gateway(t)}
 	id, err := store.Begin(t.Context(), run, step, func(Run) (Call, error) { return Call{Highest: 100}, nil })
 	if err != nil {
 		t.Fatal(err)
@@ -295,7 +305,7 @@ func TestPostgresRecording(t *testing.T) {
 		t.Fatal(err)
 	}
 	otherRepository, _, _ := newRun(t, pool, levelStandard, 20_000)
-	store := Postgres{pool}
+	store := Postgres{gateway(t)}
 	match := hash([]byte("question"))
 	record := func(name, failure string) {
 		t.Helper()

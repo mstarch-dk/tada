@@ -15,7 +15,7 @@ func TestShowSaysWhatBecameOfTheChange(t *testing.T) {
 	c := newCLI(t)
 	exec := func(sql string, args ...any) {
 		t.Helper()
-		_, err := c.pool.Exec(t.Context(), sql, args...)
+		_, err := c.fixtures.Exec(t.Context(), sql, args...)
 		require.NoError(t, err)
 	}
 	item := c.create("Totals are wrong")

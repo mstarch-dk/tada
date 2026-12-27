@@ -5,8 +5,14 @@ devSecrets:
   postgres-credentials: # role: password
     tada: tada # the administrator
     tada_migrator: tada-migrator
-    tada_service: tada-service
     tada_audit: tada-audit
+    tada_api: tada-api
+    tada_orchestrator_worker: tada-orchestrator-worker
+    tada_model_gateway: tada-model-gateway
+    tada_mcp_gateway: tada-mcp-gateway
+    tada_backlog_tools: tada-backlog-tools
+    tada_integrations: tada-integrations
+    tada_service: tada-service # only for the tests
     temporal: temporal
     forgejo: forgejo
     github_standin: github_standin

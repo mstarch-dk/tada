@@ -10,7 +10,7 @@ auth:
   user: tada
   database: tada
   # Secret with one key per role: the name of the role, with its password. Also
-  # for tada_migrator, tada_service and tada_audit.
+  # for tada_migrator, tada_audit and the role of each service, such as tada_api.
   secretName: postgres-credentials
 
 # More databases, as {name, owner}. Missing ones are created on every install

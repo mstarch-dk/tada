@@ -32,6 +32,7 @@ import (
 type released struct {
 	*testing.T
 	backlog.Backlog
+	fixtures        *pgxpool.Pool // the administrator, who prepares what no service may do
 	repository      uuid.UUID
 	name            string
 	operator, admin auth.Caller
@@ -45,7 +46,7 @@ func newReleased(t *testing.T) released {
 	t.Helper()
 	admin, err := pgxpool.New(t.Context(), os.Getenv("ADMIN_DATABASE_URL"))
 	require.NoError(t, err)
-	defer admin.Close()
+	t.Cleanup(admin.Close)
 	// What a worker looks at is the whole database.
 	_, err = admin.Exec(t.Context(), "TRUNCATE people CASCADE; TRUNCATE repositories CASCADE; DELETE FROM run_controls; INSERT INTO run_controls DEFAULT VALUES")
 	require.NoError(t, err)
@@ -54,7 +55,7 @@ func newReleased(t *testing.T) released {
 	t.Cleanup(pool.Close)
 	_, err = pool.Exec(t.Context(), "INSERT INTO role_models (role, model) VALUES ('implementer', 'claude-sonnet-5-5'), ('planner', 'claude-sonnet-5-5')")
 	require.NoError(t, err)
-	w := released{T: t, Pool: pool, Service: "test", name: "acme/market-radar"}
+	w := released{T: t, Pool: pool, fixtures: admin, Service: "test", name: "acme/market-radar"}
 	require.NoError(t, pool.QueryRow(t.Context(), "INSERT INTO repositories (staging_name, product_name) VALUES ($1, $1) RETURNING id", w.name).Scan(&w.repository))
 	require.NoError(t, autoStart(t.Context(), pool, shipped(t), w.name, &made, by, "test"))
 	w.operator, w.admin = w.person(auth.Operator), w.person(auth.Admin)
@@ -77,7 +78,7 @@ func (w released) person(role auth.Role) auth.Caller {
 
 func (w released) exec(sql string, args ...any) {
 	w.Helper()
-	_, err := w.Pool.Exec(w.Context(), sql, args...)
+	_, err := w.fixtures.Exec(w.Context(), sql, args...)
 	require.NoError(w, err, sql)
 }
 

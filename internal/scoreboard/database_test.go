@@ -27,7 +27,7 @@ type world struct {
 
 func newWorld(t *testing.T, repository string) world {
 	t.Helper()
-	pool, err := pgxpool.New(t.Context(), os.Getenv("DATABASE_URL"))
+	pool, err := pgxpool.New(t.Context(), os.Getenv("ADMIN_DATABASE_URL")) // prepares what no service may do
 	require.NoError(t, err)
 	t.Cleanup(pool.Close)
 	w := world{t, pool, uuid.New(), repository}
@@ -107,7 +107,10 @@ func (w world) class(run uuid.UUID, class, step any) {
 
 func (w world) scores(days int32) *tadav1.GetScoreboardResponse {
 	w.Helper()
-	answer, err := API{Pool: w.pool}.GetScoreboard(w.Context(), connect.NewRequest(&tadav1.GetScoreboardRequest{Repository: w.repository, Days: days}))
+	api, err := pgxpool.New(w.Context(), os.Getenv("API_DATABASE_URL"))
+	require.NoError(w, err)
+	defer api.Close()
+	answer, err := API{Pool: api}.GetScoreboard(w.Context(), connect.NewRequest(&tadav1.GetScoreboardRequest{Repository: w.repository, Days: days}))
 	require.NoError(w, err)
 	return answer.Msg
 }
