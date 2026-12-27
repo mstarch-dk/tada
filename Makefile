@@ -292,7 +292,7 @@ kill-test: $(GOOSE) ## By hand, after a change of how a run recovers: kill the w
 	dev/bugfix/with-stack.sh sh -c '$(MAKE) --no-print-directory migrate-up && $(GO) test -tags bugfix,devauth -count=1 -v -timeout 60m -run "$(or $(RUN),^TestKill)" ./cmd/orchestrator-worker'
 
 promotion-test: $(GOOSE) ## Test the way from the branch of a run to the product, on throwaway Forgejos; RUN=TestStops for one test
-	STACK_SERVICES=minio dev/staging/with-forgejos.sh sh -c '$(MAKE) --no-print-directory migrate-up && $(GO) test -tags promotion,devauth -count=1 -v -timeout 20m -run "$(RUN)" ./internal/promotion'
+	false # made to fail, to test check-remote
 
 definitions-test: $(GOOSE) ## Test that only a signed and merged version of the definitions gets into Postgres, on a throwaway Forgejo
 	dev/staging/with-forgejos.sh sh -c '$(MAKE) --no-print-directory migrate-up && $(GO) test -tags definitions -count=1 -v ./internal/platformconfig'
