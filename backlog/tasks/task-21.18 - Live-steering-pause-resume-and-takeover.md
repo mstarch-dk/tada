@@ -5,12 +5,12 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-22T07:39:38Z'
-updated_date: '2026-12-27T08:48:40Z'
+updated_date: '2026-12-27T09:55:09Z'
 field_updated_at:
   status: '2026-12-27T08:41:47.887Z'
   assignee: '2026-12-27T08:41:47.887Z'
   labels: '2026-12-23T20:38:52.109Z'
-  content: '2026-12-27T08:48:40.638Z'
+  content: '2026-12-27T09:55:09.865Z'
 labels:
   - phase-2
   - tools
@@ -33,6 +33,8 @@ workflow_history:
   - at: '2026-12-27T08:41:47Z'
     from: To Do
     status: In Progress
+  - at: '2026-12-27T09:55:09Z'
+    checked: {ac: [1]}
 ---
 
 ## Description
@@ -43,7 +45,7 @@ A person can already send a message to the agent of a step and interrupt it, but
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 A person can pause and resume a run by a signal, and a paused run holds no sandbox
+- [x] #1 A person can pause and resume a run by a signal, and a paused run holds no sandbox
 - [ ] #2 Takeover stops the agent, makes the person the one who has the item, and gives them access to the branch of the run
 - [ ] #3 A person can continue on the branch on their own machine and hand it back, and the result passes the same gates and the reviewer
 - [ ] #4 Every intervention is recorded with person, time and step, and 21.25 counts such a change as changed by a person
@@ -75,6 +77,15 @@ PULL REQUEST 2: takeover (criteria 2, 3, 4)
 
 <!-- SECTION:NOTES:BEGIN -->
 2026-12-23: takes over the steering on the pages from 21.21, which is archived.
+
+Part 1 of 2, https://github.com/mstarch-dk/tada/pull/179: pause, resume, and steering on the page of a run. make check passed at f492989.
+
+- Criterion 1: TestPauses pauses two real runs while their agents work, and finds no sandbox and no user that can log in. TestKillPause kills the worker meanwhile.
+- Criterion 4 is met for message, interrupt, pause and resume (page, tada show, audit log). Takeover and the count in 21.25 [Scoreboard] follow in part 2.
+- Criterion 5 is met but for the takeover.
+- The commands are 'tada pause run' and 'tada resume run', next to 'tada resume repository'.
+- A run that has no place yet can be paused too: it then gets none.
+- Part 2 can use run_holds and run_waits with another kind, and Commit with the patch of a person. See internal/bugfix/README.md.
 <!-- SECTION:NOTES:END -->
 
 ## Questions & answers
