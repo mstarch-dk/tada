@@ -214,10 +214,14 @@ func pullRequest(c Change) (title, body string) {
 		title = string(runes[:199]) + "…"
 	}
 	var b strings.Builder
+	made, nobody := "An agent of tada made this change", "Nobody has looked at it in tada:"
+	if c.ByPersonToo {
+		made, nobody = "An agent of tada and a person, who took the work over, made this change", "Nobody has approved it in tada:"
+	}
 	if c.byPermission() {
-		b.WriteString("An agent of tada made this change. **Nobody has looked at it in tada:** its gates let it pass, and the owner of tada allowed pull requests without an approval for this repository. Whoever merges it is the first person to decide about it.\n\n")
+		b.WriteString(made + ". **" + nobody + "** its gates let it pass, and the owner of tada allowed pull requests without an approval for this repository. Whoever merges it is the first person to decide about it.\n\n")
 	} else {
-		b.WriteString("An agent of tada made this change, and a person approved exactly this tree in tada.\n\n")
+		b.WriteString(made + ", and a person approved exactly this tree in tada.\n\n")
 	}
 	var withTest string
 	for _, result := range c.Results {

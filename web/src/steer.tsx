@@ -44,7 +44,7 @@ export function Steer({ api, id, run, roles, busy, onDone }: { api: Api; id: str
     <Section title="Steer the run">
       {run.pause && (
         <p className="warning">
-          <Text>{run.pause.askedBy}</Text> {run.pause.takeover ? "takes the run over" : "wants the run to pause"}. It stops as soon as its work is safe: an agent at once, gates and a reviewer after their step.
+          <Text>{run.pause.askedBy}</Text> {run.pause.takeover ? "takes the run over" : "wants the run to pause"}. It stops as soon as its work is safe: an agent at once, gates and a reviewer after their step. Refresh the page to see when it has.
           {run.pause.reason && <Block>{run.pause.reason}</Block>}
         </p>
       )}
@@ -74,7 +74,7 @@ export function Steer({ api, id, run, roles, busy, onDone }: { api: Api; id: str
           )}
           <div className="actions">
             {run.canPause && (
-              <button type="button" disabled={off} onClick={() => void send(() => api.runs.pauseRun({ runId: id, reason }))}>
+              <button type="button" disabled={off} onClick={() => void send(() => api.runs.pauseRun({ runId: id, reason })).then((done) => done && setReason(""))}>
                 Pause the run
               </button>
             )}
@@ -99,7 +99,12 @@ export function Steer({ api, id, run, roles, busy, onDone }: { api: Api; id: str
             <>
               <p>The run stops, and you have its item. You go on with its change in your own clone, and hand it back to the gates and the reviewer. {steering}</p>
               <div className="actions">
-                <button type="button" className="primary" disabled={off} onClick={() => void send(() => api.runs.takeOverRun({ runId: id, reason })).then((done) => done && setTaking(false))}>
+                <button type="button" className="primary" disabled={off} onClick={() => void send(() => api.runs.takeOverRun({ runId: id, reason })).then((done) => {
+                  if (done) {
+                    setTaking(false);
+                    setReason("");
+                  }
+                })}>
                   Yes, take it over
                 </button>
                 <button type="button" disabled={sending} onClick={() => setTaking(false)}>
@@ -143,9 +148,9 @@ export function ResumeRun({ api, id, wait, roles, busy, onDone }: { api: Api; id
       {taken && (
         <>
           <p>To get the change so far, call this in your own clone of the product. It makes a branch, and changes none of your files:</p>
-          <pre>tada takeover {id}</pre>
+          <pre className="block">tada takeover {id}</pre>
           <p>Commit your work on that branch. Then hand it back, and the gates and the reviewer judge it. Only the person who has the run can do that:</p>
-          <pre>tada hand-back {id}</pre>
+          <pre className="block">tada hand-back {id}</pre>
           <h3>Or give it back without a change</h3>
           <p>An agent then goes on with the work as it was. Nobody gets commits that were not handed back.</p>
         </>

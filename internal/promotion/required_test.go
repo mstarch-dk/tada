@@ -148,6 +148,13 @@ func TestPullTexts(t *testing.T) {
 	require.Contains(t, pullInSpiteOf([]string{inSpiteOfFinding}, "x"), "still has findings that block")
 	require.Contains(t, pullInSpiteOf([]string{"lint", inSpiteOfNoReview}, "x"), "`lint`. **No reviewer has looked at this change")
 
+	var c Change
+	_, body := pullRequest(c)
+	require.Contains(t, body, "An agent of tada made this change, and a person approved")
+	c.ByPersonToo = true
+	_, body = pullRequest(c)
+	require.Contains(t, body, "An agent of tada and a person, who took the work over, made this change, and a person approved")
+
 	require.Empty(t, pullDoubts(nil))
 	require.Contains(t, pullDoubts(&Requirements{Doubted: []int{2, 11}}), "of the item: 2, 11.**")
 

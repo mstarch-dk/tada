@@ -79,6 +79,8 @@ test("a run is paused and goes on, and a pause can be taken back", async () => {
   fireEvent.change(await screen.findByLabelText("Reason"), { target: { value: "Another way?" } });
   fireEvent.click(button("Pause the run"));
   await screen.findByText(/wants the run to pause/);
+  // It was for the pause, and not for what the person does next.
+  expect((screen.getByLabelText("Reason") as HTMLInputElement).value).toBe("");
   fireEvent.click(button("Do not pause it"));
   await screen.findByRole("button", { name: "Pause the run" });
   expect(calls).toEqual([["pause", id, "Another way?"], ["resume", id, ""]]);

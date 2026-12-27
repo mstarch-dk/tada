@@ -172,6 +172,7 @@ tada hand-back <run id> "The last page counts too"
 - **Do not merge or rebase the branch.** tada compares the change with a newer `main` itself. The command refuses a merge, a rebase and changes that are not committed.
 - **To give it back without a change,** use the page of the run or `tada resume run`. Any operator can do that, or stop the run, for example if you are ill. What you did not hand back stays in your clone.
 - **It counts as steering:** somebody else has to approve the change then, if there is somebody with that role. The [scoreboard](../../internal/scoreboard/README.md) counts it as changed by a person.
+- **The pull request says** that an agent and a person made the change, without your name.
 - **What cannot be taken over:** a run that has not begun or has ended, and one that only makes or changes a plan. Take the item instead. Only a person with the role operator can take a run over, and no assistant. Your assistant can work on the branch in your clone.
 
 ## Stop
