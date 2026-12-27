@@ -5,7 +5,7 @@
 # about work by hand on a running stack.
 # "suite" is for the tests on throwaway containers. They do not disturb each
 # other, but too many at once overload the machine, so only TADA_SUITES of them
-# (2 if not set) run at the same time, over all worktrees. "quick" is for those
+# (3 if not set) run at the same time, over all worktrees. "quick" is for those
 # that need only a Postgres and take seconds. They have TADA_QUICK places (2 if
 # not set) of their own, so that they do not wait behind a suite of half an hour.
 # Usage: dev/lock.sh compose|kind|suite|quick command...   (the make targets do this)
@@ -27,7 +27,7 @@ dir=$HOME/.cache/tada
 mkdir -p "$dir"
 file=$dir/$stack.lock
 if [[ $stack == suite || $stack == quick ]]; then
-  places=${TADA_SUITES:-2} setting=TADA_SUITES what="test suite" late="no place for a test suite after 60 minutes"
+  places=${TADA_SUITES:-3} setting=TADA_SUITES what="test suite" late="no place for a test suite after 60 minutes"
   [[ $stack == suite ]] || places=${TADA_QUICK:-2} setting=TADA_QUICK what="quick check" late="no place for a quick check after 60 minutes"
   [[ $places =~ ^[1-9][0-9]*$ ]] || { echo "$0: $setting must be a number from 1, not '$places'" >&2; exit 2; }
   # take_place sets lock and file to the first free place.
