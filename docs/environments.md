@@ -66,16 +66,24 @@ forgejo admin user generate-access-token --username tada-run-admin --token-name 
 
 ## Roles in Postgres
 
-The database `tada` has four roles. Temporal and each Forgejo have their own role and database, which the first three below cannot connect to.
+Each service has a role of its own in the database `tada`, with only the rights that it needs. Temporal and each Forgejo have their own role and database, which no role below but the last can connect to.
 
-| Role | Who uses it | What it may do |
+| Role | Who uses it | What it may do, and what not |
 | --- | --- | --- |
-| `tada_service` | tada's services | Read and change rows, but not of `eval_*`. Only add to `events`, `approvals`, `gate_results`, `run_manifests`, `artifacts`, `step_inputs` and `tool_definitions`. No tables of its own |
+| `tada_api` | `api` | Logins, roles, the backlog, starting and stopping runs, approvals, the approval of tools. It cannot add the result of a gate, a promotion or the cost of a call |
+| `tada_orchestrator_worker` | `orchestrator-worker` | Runs, their steps, gates and evidence, the versions of the definitions, and the clean-up. It cannot approve, see sessions, give a role or approve a tool |
+| `tada_integrations` | `integrations` | Promotions, the prepared row, and what became of a change. It reads approvals and results of gates, and cannot add either. It sees no transcripts |
+| `tada_backlog_tools` | `backlog-tools` | What an agent may do in the backlog. It sees no sessions, transcripts or events |
+| `tada_mcp_gateway` | `mcp-gateway` | Tools and their calls. It cannot approve a tool, and reads nothing about people |
+| `tada_model_gateway` | `model-gateway` | Calls to models, their cost and their recordings. It reads nothing about people, and cannot change a run |
 | `tada_audit` | `audit-copier` | Read `events` |
 | `tada_migrator` | `make migrate-up`, and who installs | Owns the database `tada` and its tables, so everything in there. Not a superuser. `tada eval` connects as it on a development machine, because no service may read the tables `eval_*` (ADR-0031) |
+| `tada_service` | Nobody, except the tests of a local stack | All services shared it before 2026-12-27. It has no rights of its own and cannot log in. A local stack gives it a password and the rights of all services together, for tests that play several of them |
 | `tada` | The script below, and the local tests. **No service** | The administrator of the server, a superuser |
 
-[roles.sh](../deploy/helm/tada-deps/charts/postgres/files/roles.sh) makes the first three and the extension `vector`, which only a superuser may create. The rights on tables are in [a migration](../db/migrations/README.md#rights); a later table gets those of `tada_service` by itself.
+**No service can change or delete** what is in `events`, `approvals`, `gate_results`, `run_manifests`, `artifacts`, `step_inputs` and [the other append-only tables](../dev/schema/rights_test.go), or read `eval_*`. The exact rights are in [a migration](../db/migrations/00053_a_role_for_each_service.sql), and `make migrations-test` shows that each service has all that its queries need, and nothing else.
+
+[roles.sh](../deploy/helm/tada-deps/charts/postgres/files/roles.sh) makes all but the last one, and the extension `vector`, which only a superuser may create. A role without a password exists, but cannot log in: that is how the role of a service stays closed where the service is not installed. A new table gives [no right by itself](../db/migrations/README.md#rights).
 
 | Environment | What runs the script | What migrates |
 | --- | --- | --- |
@@ -83,26 +91,28 @@ The database `tada` has four roles. Temporal and each Forgejo have their own rol
 | kind | The job `postgres-databases`, with `make kind-deps` | `make kind-app`, from the host |
 | The pilot's servers | The job `postgres-databases` in [deploy/pilot](../deploy/pilot/README.md), at every deployment. The administrator is `postgres` there, and there is no role `tada` | The job `migrations`, as `tada_migrator` |
 | Staging and prod | The same job as in kind, with the passwords from `postgres-credentials` | To be decided; as `tada_migrator` |
-| A Postgres outside the chart | A person, once, as a superuser: `PGHOST=… PGUSER=… PGDATABASE=tada TADA_MIGRATOR_PASSWORD=… TADA_SERVICE_PASSWORD=… TADA_AUDIT_PASSWORD=… bash roles.sh` | As staging |
+| A Postgres outside the chart | A person, once, as a superuser: `PGHOST=… PGUSER=… PGDATABASE=tada TADA_MIGRATOR_PASSWORD=… TADA_AUDIT_PASSWORD=… TADA_API_PASSWORD=… TADA_ORCHESTRATOR_WORKER_PASSWORD=… TADA_MODEL_GATEWAY_PASSWORD=… TADA_INTEGRATIONS_PASSWORD=… bash roles.sh`, and with tools for agents also `TADA_MCP_GATEWAY_PASSWORD` and `TADA_BACKLOG_TOOLS_PASSWORD` | As staging |
 
 **A database from before these roles needs no reset.** Run `make dev-up` (compose) or `make kind-app` (kind) once: the script gives the existing tables to `tada_migrator` and keeps their rows. Running it again changes nothing.
+
+**A database from before each service had its own role** needs the new roles, then the migration, then the new services, in one update: the migration takes the rights of `tada_service` away, so a service of the older version stops working. `make dev-app-up` and `make kind-app` do that in this order, and so does [an update of the pilot](runbooks/update-pilot.md#a-role-in-the-database-for-each-service). `goose down-to 51` gives `tada_service` its rights back, and `roles.sh` of the older version its login.
 
 How far the append-only rule can be trusted is in [check-audit-log.md](runbooks/check-audit-log.md#how-strong-this-is).
 
 ## Credentials of each service
 
-No two services share one, except for the role `tada_service` in Postgres and the token of `tada-bot`.
+No two services share one, except for the token of `tada-bot`.
 
 | Service | Postgres | Temporal | Object storage | Forgejo, staging |
 | --- | --- | --- | --- | --- |
-| `api` | `tada_service` | certificate `api` | user `api`: only read what an approver sees, in `artifacts/changes/` | – |
-| `orchestrator-worker` | `tada_service` | certificate `orchestrator-worker` | user `orchestrator-worker`: read and write `artifacts`, write the events of agents to `recorded-activities`, and list and delete in both | token of `tada-bot` with `write:repository`, which cannot change rules or issues; token of `tada-run-admin`, see above |
-| `model-gateway` | `tada_service` | – | user `model-gateway`: write to and read from `recorded-activities`; only with the modes record and replay | – |
-| `mcp-gateway` | `tada_service` | – | – | – |
-| `backlog-tools` | `tada_service` | – | – | – |
+| `api` | `tada_api` | certificate `api` | user `api`: only read what an approver sees, in `artifacts/changes/` | – |
+| `orchestrator-worker` | `tada_orchestrator_worker` | certificate `orchestrator-worker` | user `orchestrator-worker`: read and write `artifacts`, write the events of agents to `recorded-activities`, and list and delete in both | token of `tada-bot` with `write:repository`, which cannot change rules or issues; token of `tada-run-admin`, see above |
+| `model-gateway` | `tada_model_gateway` | – | user `model-gateway`: write to and read from `recorded-activities`; only with the modes record and replay | – |
+| `mcp-gateway` | `tada_mcp_gateway` | – | – | – |
+| `backlog-tools` | `tada_backlog_tools` | – | – | – |
 | agentgateway | – | – | – | – |
 | `audit-copier` | `tada_audit` | – | user `audit-copier`: write to and read from `audit-log`, and list it | – |
-| `integrations` | `tada_service` | – | – | the same token of `tada-bot` as `orchestrator-worker` |
+| `integrations` | `tada_integrations` | – | – | the same token of `tada-bot` as `orchestrator-worker` |
 | `env-builder` | – | – | – | – |
 
 **For tools,** agentgateway and `mcp-gateway` share the key of the hook, and both have the key of each MCP server: one to pass calls on, the other to read definitions. An MCP server has only its own. agentgateway reads its configuration from the ConfigMap `agentgateway`. After a new version of tada, make it again from `deploy/agentgateway/config.yaml`: it decides what of a tool server reaches an agent.

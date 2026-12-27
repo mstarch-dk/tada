@@ -20,6 +20,7 @@ deploy/pilot/pilot ssh sandbox "docker ps --filter label=tada.sandbox.id --forma
 - [ ] **From a version before 2026-12-26:** nothing to prepare for the [prepared row](../architecture/promotion.md#the-prepared-row). It begins by itself after the update, and `tada status` shows it. For its first merge, watch that tada updates the next pull request. On the test repository it worked on 2026-12-26 (`make github-contract-test`).
 - [ ] **From a version before part 4 of TASK-30.2 [Pull requests without an approval]:** nothing to prepare, and nothing changes by itself: every change needs an approval as before. To use it, do this after the update, in this order: the rule for tags on the product, then [the permission](../admin/unattended.md#allow-it), then a run in the mode `auto` or `plan`. The way back to the older version works only until the first pull request without an approval.
 - [ ] **From a version before the modes of TASK-30.4 [Modes]:** nothing to prepare. Items that are released already get the mode `manual`, so their runs also wait after the plan and at each question. Change the mode on the page of the item if you do not want that. New releases and starts get `auto`, so **in a repository with [the permission](../admin/unattended.md), their changes go to GitHub without an approval.** Set [another default](../admin/unattended.md) right after the update if you do not want that. `tada start` has `--work-mode` instead of `--wait` and `--without-approval`, so everybody needs the new client.
+- [ ] **From a version before 2026-12-27:** the new version needs four new passwords for the database: [a role for each service](#a-role-in-the-database-for-each-service). The way back needs the backup, because of a migration.
 - [ ] There is a fresh backup. This makes one now; the services stop for a minute or so:
 
 ```bash
@@ -42,6 +43,7 @@ deploy/pilot/pilot secrets
 | --- | --- |
 | 2026-12-21 | `minio/api`: `api` reads what an approver sees of a change |
 | 2026-12-22 | `protection/github_token` and `protection/forgejo_token`, for the check of the protected paths: [change-pilot-secrets.md](change-pilot-secrets.md#the-tokens-of-the-check). `deploy` does not stop without them; the check fails and `ProtectionUnknown` fires. `pilot forgejo-tokens` makes the second one, and new tokens for the other two |
+| 2026-12-27 | `postgres/tada_api`, `postgres/tada_orchestrator_worker`, `postgres/tada_model_gateway` and `postgres/tada_integrations`: [a role for each service](#a-role-in-the-database-for-each-service) |
 | 2026-12-22 | `github_app/private.pem`, and in `pilot.env` the settings `GITHUB_APP_ID` and `GITHUB_APP_INSTALLATION`, for `integrations`: [below](#integrations-for-the-first-time). `deploy` stops without them, before it changes a server |
 
 ## 1. Open the sandbox server
@@ -191,6 +193,37 @@ deploy/pilot/pilot ssh platform 'systemctl start tada-github tada-protection; jo
 **Done on the real servers on 2026-12-24:** the internet access of the sandbox server was open for 4 minutes, `deploy` took 62 s, `setup` 44 s, and the proof passed.
 
 **The way back.** `images.env.old` does not help here, because the old images have no `integrations`, and `compose.yaml` wants it. Check out the commit that ran before, and run `pilot deploy`; it removes the container of `integrations`. The key can stay in the file. To stop only the way to GitHub, suspend the app: [github-app.md](github-app.md#if-the-key-was-stolen).
+
+## A role in the database for each service
+
+Since TASK-42 [Database roles and encryption], each service has its own login in Postgres, and the shared one, `tada_service`, is closed. *Tried only in the rehearsal, not on the real servers.*
+
+1. **Before** the update, add the four new passwords. Nobody sees them. Leave `tada_service` where it is: the version that runs now needs it.
+
+```bash
+source dev/bind-tools.sh && for role in tada_api tada_orchestrator_worker tada_model_gateway tada_integrations; do openssl rand -hex 24 | sed 's/.*/"&"/' | SOPS_AGE_KEY_FILE=$PILOT_DIR/operator.age.key sops set --value-stdin $PILOT_DIR/secrets.sops.yaml "[\"postgres\"][\"$role\"]"; done
+```
+
+```bash
+deploy/pilot/pilot secrets
+```
+
+2. Do the normal update, with a [fresh backup](#before) and no active run. `deploy` makes the roles, migrates and starts the services with their new logins. In between, for some seconds, the old services get errors from the database.
+3. Look at who is connected. The answer must have the role of each service, and no `tada_service`:
+
+```bash
+deploy/pilot/pilot ssh platform "docker exec tada-postgres-1 psql -U postgres -d tada -tAc 'SELECT DISTINCT usename FROM pg_stat_activity WHERE client_addr IS NOT NULL ORDER BY 1'"
+```
+
+4. After a week, when you do not want to go back any more, remove the old password, and commit the file:
+
+```bash
+source dev/bind-tools.sh && SOPS_AGE_KEY_FILE=$PILOT_DIR/operator.age.key sops unset $PILOT_DIR/secrets.sops.yaml '["postgres"]["tada_service"]'
+```
+
+**If a service says `permission denied for table …`,** it lacks a right that its code needs: a mistake in tada, and not of yours. Go back, and report the line.
+
+**The way back** is [the backup](restore-pilot.md) from before the update, with the commit that ran then. The old images alone do not work: the migration took the rights of `tada_service` away.
 
 ## Mails about pauses and blocked tools for the first time
 

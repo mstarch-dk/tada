@@ -60,7 +60,10 @@ func newWorld(t *testing.T) *world {
 
 	login, err := NewMethod(settings(map[string]string{"AUTH": "dev", "ENVIRONMENT": "dev"}))
 	require.NoError(t, err)
-	w.sessions = &Sessions{Pool: pool, Issuer: login.Issuer()}
+	api, err := pgxpool.New(t.Context(), os.Getenv("API_DATABASE_URL"))
+	require.NoError(t, err)
+	t.Cleanup(api.Close)
+	w.sessions = &Sessions{Pool: api, Issuer: login.Issuer()}
 	check := connect.WithInterceptors(w.sessions.Check())
 	mux := http.NewServeMux()
 	mux.Handle(login.Handler(w.sessions, check))

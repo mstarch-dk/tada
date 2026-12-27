@@ -107,7 +107,10 @@ func (w world) class(run uuid.UUID, class, step any) {
 
 func (w world) scores(days int32) *tadav1.GetScoreboardResponse {
 	w.Helper()
-	answer, err := API{Pool: w.pool}.GetScoreboard(w.Context(), connect.NewRequest(&tadav1.GetScoreboardRequest{Repository: w.repository, Days: days}))
+	api, err := pgxpool.New(w.Context(), os.Getenv("API_DATABASE_URL"))
+	require.NoError(w, err)
+	defer api.Close()
+	answer, err := API{Pool: api}.GetScoreboard(w.Context(), connect.NewRequest(&tadav1.GetScoreboardRequest{Repository: w.repository, Days: days}))
 	require.NoError(w, err)
 	return answer.Msg
 }

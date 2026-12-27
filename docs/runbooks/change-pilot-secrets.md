@@ -18,7 +18,7 @@ PILOT_DIR=~/tada-pilot deploy/pilot/pilot secrets
 
 For a password that you choose freely, take `openssl rand -hex 24`. **Commit the encrypted file** in your private repository, so that a restore finds the right one.
 
-`make pilot-test` changes these this way: the database passwords of `tada_service`, `tada_migrator` and `tada_audit`, the storage key of `audit-copier`, the password of Grafana, and the key of the GitHub App.
+`make pilot-test` changes these this way: the database passwords of `tada_migrator`, `tada_audit` and the role of each service, the storage key of `audit-copier`, the password of Grafana, and the key of the GitHub App.
 
 **Tried on the real server on 2026-12-21,** each with a test that the new value works and the old one is refused: all of `postgres/*` except `superuser`, `minio/*`, `dex_client`, `grafana_admin`, `forgejo/*`, `run_token/*`, `temporal_certificates/*` and `backup/password`, and both SSH keys to the sandbox server. Not tried yet: what somebody else gives out (`github/*`, `github_app/*`, `provider_keys/*`, `alerts/*`, `backup/s3_*`), and `protection/*`.
 
@@ -26,7 +26,7 @@ For a password that you choose freely, take `openssl rand -hex 24`. **Commit the
 
 | Secret | Where a new one comes from | What else to do |
 | --- | --- | --- |
-| `postgres/*` except `superuser` | Choose it; only letters and digits | Nothing. The role gets it in the same step. All services share `tada_service`; `tada_migrator` is only for migrations, and `tada_audit` only for `audit-copier` |
+| `postgres/*` except `superuser` | Choose it; only letters and digits | Nothing. The role gets it in the same step. Each belongs to one service, which restarts: `tada_api`, `tada_orchestrator_worker`, `tada_model_gateway`, `tada_integrations`, and `tada_audit` to `audit-copier`. `tada_migrator` is only for migrations. After a leak, change only that one: [what it could do](../environments.md#roles-in-postgres) |
 | `postgres/superuser` | – | Never used: the superuser works only on the server itself, without a password |
 | `minio/*`, `dex_client` | Choose it | Nothing |
 | `grafana_admin` | Choose it | Nothing |

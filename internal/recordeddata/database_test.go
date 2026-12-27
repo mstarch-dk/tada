@@ -30,10 +30,10 @@ import (
 
 type world struct {
 	*testing.T
-	service, admin *pgxpool.Pool
-	objects        *s3.Client // of the administrator
-	keeper         *Keeper
-	repository     uuid.UUID
+	service, api, admin *pgxpool.Pool
+	objects             *s3.Client // of the administrator
+	keeper              *Keeper
+	repository          uuid.UUID
 }
 
 func storage(user, secret string) *s3.Client {
@@ -51,7 +51,7 @@ func newWorld(t *testing.T) *world {
 		t.Cleanup(p.Close)
 		return p
 	}
-	w := &world{T: t, service: pool("DATABASE_URL"), admin: pool("ADMIN_DATABASE_URL"), objects: storage("tada", "tada-minio")}
+	w := &world{T: t, service: pool("ORCHESTRATOR_WORKER_DATABASE_URL"), api: pool("API_DATABASE_URL"), admin: pool("ADMIN_DATABASE_URL"), objects: storage("tada", "tada-minio")}
 	w.keeper = &Keeper{Pool: w.service, Objects: storage("orchestrator-worker", "orchestrator-worker-minio")}
 	w.exec("DELETE FROM data_rules WHERE repository_id IS NOT NULL")
 	w.repository = w.newRepository()
@@ -308,11 +308,11 @@ func TestTranscript(t *testing.T) {
 	w := newWorld(t)
 	method, err := auth.NewMethod(func(name string) string { return map[string]string{"AUTH": "dev", "ENVIRONMENT": "dev"}[name] })
 	require.NoError(t, err)
-	sessions := &auth.Sessions{Pool: w.service, Issuer: method.Issuer()}
+	sessions := &auth.Sessions{Pool: w.api, Issuer: method.Issuer()}
 	options := connect.WithInterceptors(sessions.Check())
 	mux := http.NewServeMux()
 	mux.Handle(method.Handler(sessions, options))
-	mux.Handle(tadav1connect.NewTranscriptServiceHandler(API{Pool: w.service}, options))
+	mux.Handle(tadav1connect.NewTranscriptServiceHandler(API{Pool: w.api}, options))
 	server := httptest.NewServer(mux)
 	defer server.Close()
 	client := tadav1connect.NewTranscriptServiceClient(http.DefaultClient, server.URL)
@@ -362,9 +362,9 @@ func TestTranscript(t *testing.T) {
 	require.Equal(t, []uuid.UUID{w.repository, run}, []uuid.UUID{repository, item})
 
 	// Without the entry, nobody gets the text.
-	w.exec("REVOKE INSERT (type) ON events FROM tada_service")
+	w.exec("REVOKE INSERT (type) ON events FROM tada_api")
 	_, err = read("operator", run)
-	w.exec("GRANT INSERT (type) ON events TO tada_service")
+	w.exec("GRANT INSERT (type) ON events TO tada_api")
 	require.Equal(t, connect.CodeInternal, connect.CodeOf(err))
 
 	// The rule of this repository, and not of another one.

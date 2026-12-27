@@ -73,7 +73,7 @@ if [[ ${AGENT:-} == 1 ]]; then
   source ../schema/database-urls.sh
   database_urls "$(docker port "$database" 5432/tcp | head -n 1)"
   address=$(docker container inspect --format '{{.NetworkSettings.Networks.kind.IPAddress}}' "$database")
-  export SANDBOX_TEST_GATEWAY_DATABASE="postgres://tada_service:tada-service@$address:5432/tada?sslmode=disable"
+  export SANDBOX_TEST_GATEWAY_DATABASE="postgres://tada_model_gateway:tada-model-gateway@$address:5432/tada?sslmode=disable"
   SANDBOX_TEST_REPO=$(../fixtures/build.sh "$work/fixtures" go-stockroom)
   agent=localhost:$REGISTRY_PORT/tada-sandbox-agent
   docker build --quiet --file ../baseline/images/stockroom.Dockerfile --tag "$agent:latest" "$SANDBOX_TEST_REPO" >/dev/null

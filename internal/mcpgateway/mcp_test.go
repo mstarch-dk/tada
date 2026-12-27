@@ -47,7 +47,8 @@ import (
 
 type bench struct {
 	*Gateway
-	pool   *pgxpool.Pool
+	pool   *pgxpool.Pool // the rights of all services, for what the test itself does
+	api    *pgxpool.Pool
 	url    string // of agentgateway
 	server string // the name of the fixture, another one in each test
 	mcp    *mcp.Server
@@ -69,7 +70,16 @@ func newBenchFor(t *testing.T, name string, server func(pool *pgxpool.Pool, keyF
 	host := docker(t, "network", "inspect", "bridge", "--format", "{{(index .IPAM.Config 0).Gateway}}")
 	random := make([]byte, 4)
 	_, _ = rand.Read(random)
-	b := &bench{pool: pool, server: "fixture-" + hex.EncodeToString(random)}
+	gateway, err := pgxpool.New(t.Context(), os.Getenv("MCP_GATEWAY_DATABASE_URL"))
+	require.NoError(t, err)
+	t.Cleanup(gateway.Close)
+	api, err := pgxpool.New(t.Context(), os.Getenv("API_DATABASE_URL"))
+	require.NoError(t, err)
+	t.Cleanup(api.Close)
+	tools, err := pgxpool.New(t.Context(), os.Getenv("BACKLOG_TOOLS_DATABASE_URL"))
+	require.NoError(t, err)
+	t.Cleanup(tools.Close)
+	b := &bench{pool: pool, api: api, server: "fixture-" + hex.EncodeToString(random)}
 
 	keys := t.TempDir()
 	require.NoError(t, os.Chmod(keys, 0o755)) // the container has another user
@@ -107,7 +117,7 @@ func newBenchFor(t *testing.T, name string, server func(pool *pgxpool.Pool, keyF
 	b.mcp = mcp.New(serverKey)
 	var served http.Handler = b.mcp
 	if server != nil {
-		b.server, served = name, server(pool, filepath.Join(keys, "server.key"))
+		b.server, served = name, server(tools, filepath.Join(keys, "server.key"))
 	}
 	fixture := serve(served)
 
@@ -115,7 +125,7 @@ func newBenchFor(t *testing.T, name string, server func(pool *pgxpool.Pool, keyF
 	servers, err := ParseServers(targets)
 	require.NoError(t, err)
 	servers[0].KeyFile = filepath.Join(keys, "server.key") // the same file, outside the container
-	b.Gateway = &Gateway{Pool: pool, Servers: servers, Tools: map[string]definition.Tool{
+	b.Gateway = &Gateway{Pool: gateway, Servers: servers, Tools: map[string]definition.Tool{
 		b.server + "/echo": {}, b.server + "/count": {}, b.server + "/who_am_i": {}, b.server + "/injected": {UntrustedContent: true},
 	}}
 	if server != nil {
@@ -205,7 +215,7 @@ func (b *bench) approve(t *testing.T, person uuid.UUID, tools ...string) {
 	require.NoError(t, b.look(t.Context(), b.Servers[0]))
 	ctx := auth.WithCaller(t.Context(), auth.Caller{ID: person, Roles: []auth.Role{auth.Admin}, Fresh: true})
 	for _, name := range tools {
-		_, err := API{b.pool}.ApproveTool(ctx, connectrpc.NewRequest(&tadav1.ApproveToolRequest{Server: b.server, Name: name, Sha256: b.shown(t, name).Offered.Sha256}))
+		_, err := API{b.api}.ApproveTool(ctx, connectrpc.NewRequest(&tadav1.ApproveToolRequest{Server: b.server, Name: name, Sha256: b.shown(t, name).Offered.Sha256}))
 		require.NoError(t, err)
 	}
 }
@@ -213,7 +223,7 @@ func (b *bench) approve(t *testing.T, person uuid.UUID, tools ...string) {
 // shown is what a person sees of a tool.
 func (b *bench) shown(t *testing.T, name string) *tadav1.Tool {
 	t.Helper()
-	list, err := API{b.pool}.ListTools(t.Context(), nil)
+	list, err := API{b.api}.ListTools(t.Context(), nil)
 	require.NoError(t, err)
 	for _, tool := range list.Msg.Tools {
 		if tool.Server == b.server && tool.Name == name {
@@ -472,7 +482,7 @@ func TestPinning(t *testing.T) {
 
 	// The person has seen the old one, and approves that: refused.
 	ctx := auth.WithCaller(t.Context(), auth.Caller{ID: c.RunID})
-	_, err := API{b.pool}.ApproveTool(ctx, connectrpc.NewRequest(&tadav1.ApproveToolRequest{Server: b.server, Name: "echo", Sha256: was}))
+	_, err := API{b.api}.ApproveTool(ctx, connectrpc.NewRequest(&tadav1.ApproveToolRequest{Server: b.server, Name: "echo", Sha256: was}))
 	require.Equal(t, connectrpc.CodeFailedPrecondition, connectrpc.CodeOf(err))
 	b.call(t, token, "echo", hello).refused(t, "has changed")
 	shown := b.shown(t, "echo")
@@ -501,7 +511,7 @@ func TestPinning(t *testing.T) {
 	require.Nil(t, b.shown(t, "echo").Offered)
 	require.Equal(t, "1", alerts())
 
-	_, err = API{b.pool}.BlockTool(ctx, connectrpc.NewRequest(&tadav1.BlockToolRequest{Server: b.server, Name: "count", Reason: "test"}))
+	_, err = API{b.api}.BlockTool(ctx, connectrpc.NewRequest(&tadav1.BlockToolRequest{Server: b.server, Name: "count", Reason: "test"}))
 	require.NoError(t, err)
 	b.call(t, token, "count", hello).refused(t, "nobody has approved")
 	require.Equal(t, "1", alerts(), "a person who blocks a tool knows it")
