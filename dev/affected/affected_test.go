@@ -450,7 +450,7 @@ func TestLanes(t *testing.T) {
 	names := []string{"pilot-test", "dev-e2e", "kind-e2e", "gates-test", "scan"}
 	var steps []step
 	for _, name := range names {
-		steps = append(steps, step{check: check{name: name, run: []string{name}}})
+		steps = append(steps, step{name: name, run: []string{name}})
 	}
 	require.NoError(t, run(w.repository, steps))
 	for _, name := range names {
