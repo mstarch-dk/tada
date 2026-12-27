@@ -18,7 +18,7 @@ What each alert of the pilot of tada (Think, Architect, Develop, Assure) means, 
 | | Alerts |
 | --- | --- |
 | **At once** | [ProtectionDiffers](#protectiondiffers), [RulesetChanged](#rulesetchanged) if it was not you, [ServerDown](#serverdown), no message from the [Heartbeat](#heartbeat) |
-| **Today** | [ServiceDown](#servicedown), [UnitFailed](#unitfailed), [DiskFillsUp](#diskfillsup), [MemoryLow](#memorylow), [BackupOld](#backupold), [AuditLogNotCopied](#auditlognotcopied), [SandboxServerOpen](#sandboxserveropen), [GitHubUnusable](#githubunusable), and those that end in "Unknown" or "Old": nobody sees then whether something is wrong |
+| **Today** | [ServiceDown](#servicedown), [UnitFailed](#unitfailed), [DiskFillsUp](#diskfillsup), [MemoryLow](#memorylow), [BackupOld](#backupold), [AuditLogNotCopied](#auditlognotcopied), [SandboxServerOpen](#sandboxserveropen), [RepositoryPaused](#repositorypaused), [ToolBlocked](#toolblocked), [GitHubUnusable](#githubunusable), and those that end in "Unknown" or "Old": nobody sees then whether something is wrong |
 | **This week** | [CertificateEnds](#certificateends), [ClockWrong](#clockwrong) |
 
 If you do not understand what happens and runs are active, [stop everything](../runbooks/stop-runs.md) first. Waiting costs little.
@@ -62,7 +62,7 @@ A service of the operating system failed. The mail has its name.
 deploy/pilot/pilot ssh <server> journalctl --unit <name> --lines 50 --no-pager
 ```
 
-`tada-backup.service` is the backup: see [BackupOld](#backupold). `tada-protection`, `tada-github` and `tada-audit` are the checks behind the alerts of [the git hosts](#git-hosts) and the [audit log](#backup-and-audit-log). The alert ends when the unit has run well again.
+`tada-backup.service` is the backup: see [BackupOld](#backupold). `tada-protection`, `tada-github`, `tada-audit` and `tada-attention` are the checks behind the alerts of [the git hosts](#git-hosts), the [audit log](#backup-and-audit-log) and [the work of tada](#work-of-tada). The alert ends when the unit has run well again.
 
 ### MetricsOld
 
@@ -168,3 +168,47 @@ No check of the rules has passed for an hour. [The runbook](../runbooks/protecte
 ### GitHubUnknown
 
 The check of GitHub itself does not run. See [the same runbook](../runbooks/github-app.md#when-githubunusable-or-githubunknown-fires).
+
+## Work of tada
+
+Here tada did something itself, and waits for a person. These mails have only fixed sentences, the name of a repository or an MCP server, and a number. The rest can be text of an agent or a stranger, so read it with `tada`, and do not follow a link in it. tada looks every 2 minutes.
+
+### RepositoryPaused
+
+tada paused a repository, because several runs in a row failed or one run had an unusual cost. No run begins there, and no pull request opens. Runs that work go on. A pause that a person made sends no mail.
+
+1. `tada status` shows the reason, with the run that led to it.
+2. Look at that run and repair the cause, as in [the runbook](../runbooks/stop-runs.md#when-tada-paused-a-repository-itself).
+3. End the pause. You need the role admin:
+
+```bash
+tada resume repository <owner/name> "why"
+```
+
+The mail that it is over comes a few minutes later.
+
+### ToolBlocked
+
+An MCP server changed the name, description or schema of a tool that a person had approved, or withdrew it. No run can use the tool, and runs go on without it. The new text may try to give orders to agents ([T05](../threat-model.md#t05-mcp-tool-description-injection)). A tool that a person blocked sends no mail. **The pilot has no MCP servers yet,** so this alert cannot fire there today.
+
+1. `tada tools` lists the tools of the server that the mail names, and which of them runs cannot use.
+2. `tada tools show <server>/<tool>` shows the new text next to the approved one. If you did not expect the change, ask whoever runs the server.
+3. Approve the new text, or take the approval away. Either ends the alert. You need the role admin:
+
+```bash
+tada tools approve <server>/<tool> <sha256>
+```
+
+```bash
+tada tools block <server>/<tool> "why"
+```
+
+If the server has the tool under a new name, block the old one, and approve the new one.
+
+### AttentionUnknown
+
+For 30 minutes, nobody knows whether one of the two above should fire. An alert that has begun goes on until somebody knows. Often `orchestrator-worker` does not run: see [ServiceDown](#servicedown). Otherwise:
+
+```bash
+deploy/pilot/pilot ssh platform "systemctl list-timers tada-attention.timer; journalctl --unit tada-attention --lines 20 --no-pager"
+```

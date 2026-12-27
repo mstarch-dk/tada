@@ -192,6 +192,23 @@ deploy/pilot/pilot ssh platform 'systemctl start tada-github tada-protection; jo
 
 **The way back.** `images.env.old` does not help here, because the old images have no `integrations`, and `compose.yaml` wants it. Check out the commit that ran before, and run `pilot deploy`; it removes the container of `integrations`. The key can stay in the file. To stop only the way to GitHub, suspend the app: [github-app.md](github-app.md#if-the-key-was-stolen).
 
+## Mails about pauses and blocked tools for the first time
+
+A timer looks every 2 minutes for what needs a person (TASK-40 [Messages to a person]). *Tried only in the rehearsal, not on the real servers.*
+
+1. Do a normal update: [Before](#before), then `deploy`, then `setup`, which installs the timer. The old images do not have the command, so `setup` comes after `deploy`.
+2. The first prints when the timer last looked, and the second what it saw. Without a pause, that is one line with a number:
+
+```bash
+deploy/pilot/pilot ssh platform systemctl list-timers tada-attention.timer
+```
+
+```bash
+deploy/pilot/pilot ssh platform "grep -v '^#' /var/lib/prometheus/node-exporter/tada-attention.prom"
+```
+
+**A repository that tada has already paused** sends a mail at once, without why.
+
 ## The pages for the first time
 
 The pages get an address of their own in the VPN, `http://10.78.0.254` (TASK-21.31 [Pages on the pilot]). tada moves there from `http://10.78.0.1:8080`, which no longer answers. No secret and no image is new. **The order matters:** `setup` before `deploy`, because Docker cannot publish on an address that does not exist; `deploy` stops before it changes anything if you forget.
