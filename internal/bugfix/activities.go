@@ -619,7 +619,7 @@ func (a *Activities) Commit(ctx context.Context, in StepInput) (committed Commit
 		if large, ok := errors.AsType[*gitclone.TooLargeError](err); ok {
 			if in.Handed {
 				committed.Refused = shorten("The change is too large: "+strings.Join(large.Problems, " "), 1900)
-				return a.endStep(ctx, step, "failed", committed.Refused)
+				return a.refuseHanded(ctx, in, step, run, committed.Refused)
 			}
 			// Like the gate for changed files, which looks at all tries together.
 			committed.Refused = shorten("Your last change was not taken, so make it again without this problem: "+strings.Join(large.Problems, " ")+
@@ -631,7 +631,7 @@ func (a *Activities) Commit(ctx context.Context, in StepInput) (committed Commit
 		}
 		if errors.Is(err, gitclone.ErrRefused) && in.Handed {
 			committed.Refused = shorten(fmt.Sprintf("tada cannot take the change: %v", err), 1900)
-			return a.endStep(ctx, step, "failed", committed.Refused)
+			return a.refuseHanded(ctx, in, step, run, committed.Refused)
 		}
 		if errors.Is(err, gitclone.ErrRefused) && in.Unfinished {
 			// A pause stopped the agent at any moment, so nobody has to look.
@@ -658,7 +658,7 @@ func (a *Activities) Commit(ctx context.Context, in StepInput) (committed Commit
 			if failed, ok := errors.AsType[*gitclone.Error](err); ok {
 				if found := protectedFile.FindStringSubmatch(failed.Stderr); found != nil && in.Handed {
 					committed.Refused = shorten("No run may change the file "+strings.TrimSpace(found[1])+". Undo the change to it, or make it in a pull request of your own.", 500)
-					return a.endStep(ctx, step, "failed", committed.Refused)
+					return a.refuseHanded(ctx, in, step, run, committed.Refused)
 				} else if found != nil {
 					committed.Refused = shorten("No agent may change the file "+strings.TrimSpace(found[1])+". Undo the change to it.", 500)
 					if err := a.keepRefusal(ctx, in, step, commit.Tree, protectedFiles, committed.Refused); err != nil {

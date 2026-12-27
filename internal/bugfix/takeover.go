@@ -178,6 +178,21 @@ func (a *Activities) sameTree(ctx context.Context, in StepInput, run db.GetRunRo
 	return "", err
 }
 
+// refuseHanded ends a commit whose change the person gets back. The run can go on
+// without that change, so the change that stands is the newest one again for the
+// gates and the reviewer.
+func (a *Activities) refuseHanded(ctx context.Context, in StepInput, step uuid.UUID, run db.GetRunRow, reason string) error {
+	if in.Plan.Typed && in.Head.Tree != in.Plan.Base.Tree {
+		if _, ended, err := a.begin(ctx, step, definition.Inputs{}, true); err != nil || ended {
+			return err
+		}
+		if problem, err := a.keepDiff(ctx, in, step, run.StagingName, nil, ""); err != nil || problem != "" {
+			return errors.Join(err, errors.New(problem))
+		}
+	}
+	return a.endStep(ctx, step, "failed", reason)
+}
+
 // handedPatch returns what a person handed back last.
 func (a *Activities) handedPatch(ctx context.Context, run uuid.UUID) (db.GetHandedBackRow, []byte, error) {
 	row, err := db.New(a.Pool).GetHandedBack(ctx, pg.UUID(run))
@@ -192,7 +207,8 @@ func compress(data []byte) ([]byte, error) {
 	var b bytes.Buffer
 	w := gzip.NewWriter(&b)
 	_, err := w.Write(data)
-	return b.Bytes(), errors.Join(err, w.Close())
+	err = errors.Join(err, w.Close()) // it writes the end
+	return b.Bytes(), err
 }
 
 func decompress(data []byte) ([]byte, error) {

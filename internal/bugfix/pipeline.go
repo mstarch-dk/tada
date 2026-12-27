@@ -205,6 +205,7 @@ func (r *pipelineRun) agent(ctx workflow.Context, step definition.Step, round in
 		}
 		in = AgentInput{Step: r.Next, Commit: r.Count[stepCommit] + 1, Lost: r.Lost, Drafts: plans(r.Pipeline.Name)}
 		in.Step.Name, in.Step.Attempt, in.Step.Definition = step.ID, r.Count[step.ID]+1, step.Agent
+		in.Step.Handed = false // what this agent leaves is its own work
 		in.Step.Awaits = awaited(r.Pipeline.Steps, step.ID)
 		child := workflow.WithChildOptions(ctx, workflow.ChildWorkflowOptions{
 			WorkflowID: fmt.Sprintf("%s-%s-%d", WorkflowID(r.Next.Run), step.ID, in.Step.Attempt),
