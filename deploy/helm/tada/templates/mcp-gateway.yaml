@@ -79,10 +79,10 @@ spec:
             - {name: OTEL_EXPORTER_OTLP_ENDPOINT, value: {{ . | quote }}}
             {{- end }}
             - name: POSTGRES_PASSWORD
-              valueFrom: {secretKeyRef: {name: postgres-credentials, key: {{ .Values.database.user }}}}
+              valueFrom: {secretKeyRef: {name: postgres-credentials, key: tada_mcp_gateway}}
             # A password with characters that are special in a URL does not work.
             - name: DATABASE_URL
-              value: "postgres://{{ .Values.database.user }}:$(POSTGRES_PASSWORD)@{{ .Values.database.host }}:5432/{{ .Values.database.name }}"
+              value: "postgres://tada_mcp_gateway:$(POSTGRES_PASSWORD)@{{ .Values.database.host }}:5432/{{ .Values.database.name }}"
             - {name: RUN_TOKEN_KEYS, value: /etc/run-token-keys/public.pem}
             - {name: HOOK_KEY, value: /run/keys/hook.key}
             - {name: MCP_TARGETS, value: {{ .Values.mcpGateway.targets | toJson | quote }}}
@@ -146,10 +146,10 @@ spec:
             - {name: OTEL_EXPORTER_OTLP_ENDPOINT, value: {{ . | quote }}}
             {{- end }}
             - name: POSTGRES_PASSWORD
-              valueFrom: {secretKeyRef: {name: postgres-credentials, key: {{ .Values.database.user }}}}
+              valueFrom: {secretKeyRef: {name: postgres-credentials, key: tada_backlog_tools}}
             # A password with characters that are special in a URL does not work.
             - name: DATABASE_URL
-              value: "postgres://{{ .Values.database.user }}:$(POSTGRES_PASSWORD)@{{ .Values.database.host }}:5432/{{ .Values.database.name }}"
+              value: "postgres://tada_backlog_tools:$(POSTGRES_PASSWORD)@{{ .Values.database.host }}:5432/{{ .Values.database.name }}"
             - {name: KEY_FILE, value: /run/keys/backlog.key}
           ports:
             - {name: http, containerPort: 8080}

@@ -35,33 +35,40 @@ env_file() {
   mv "/run/tada/env/$name.env.new" "/run/tada/env/$name.env"
 }
 
-# Each role of tada has its own; no service gets that of the superuser.
-for role in tada_migrator tada_service tada_audit temporal forgejo dex; do
+# Each role has its own; no service gets that of the superuser.
+declare -A postgres
+for role in tada_migrator tada_audit tada_api tada_orchestrator_worker tada_model_gateway tada_integrations temporal forgejo dex; do
   value=$(get "postgres/$role")
   # It becomes part of an address.
   [[ $value =~ ^[A-Za-z0-9]+$ ]] || { echo "postgres/$role: only letters and digits" >&2; exit 1; }
   file "postgres/$role" "$value"
+  postgres[$role]=$value
 done
-migrator=$(get postgres/tada_migrator); service=$(get postgres/tada_service); audit=$(get postgres/tada_audit)
-database() { echo "DATABASE_URL=postgres://$1:$2@postgres:5432/tada?sslmode=disable"; }
-env_file postgres-databases "TADA_MIGRATOR_PASSWORD=$migrator" "TADA_SERVICE_PASSWORD=$service" "TADA_AUDIT_PASSWORD=$audit"
+database() { echo "DATABASE_URL=postgres://$1:${postgres[$1]}@postgres:5432/tada?sslmode=disable"; }
+# A role that is missing here cannot log in, such as that of a service which the pilot does not have.
+passwords=()
+for role in "${!postgres[@]}"; do
+  [[ $role != tada_* ]] || passwords+=("${role^^}_PASSWORD=${postgres[$role]}")
+done
+mapfile -t passwords < <(printf '%s\n' "${passwords[@]}" | sort) # always the same file, or start.sh sees a change
+env_file postgres-databases "${passwords[@]}"
 value=$(get postgres/superuser); env_file postgres "POSTGRES_PASSWORD=$value"
-env_file migrations "GOOSE_DBSTRING=postgres://tada_migrator:$migrator@postgres:5432/tada?sslmode=disable"
-value=$(get postgres/temporal)
+env_file migrations "GOOSE_DBSTRING=postgres://tada_migrator:${postgres[tada_migrator]}@postgres:5432/tada?sslmode=disable"
+value=${postgres[temporal]}
 env_file temporal "POSTGRES_PWD=$value"
 env_file temporal-schema "SQL_PASSWORD=$value"
-value=$(get postgres/forgejo); env_file forgejo "FORGEJO__database__PASSWD=$value"
+value=${postgres[forgejo]}; env_file forgejo "FORGEJO__database__PASSWD=$value"
 root=$(get minio/root); worker=$(get minio/orchestrator-worker); copier=$(get minio/audit-copier); reader=$(get minio/api)
 env_file minio "MINIO_ROOT_USER=tada" "MINIO_ROOT_PASSWORD=$root" "MC_HOST_local=http://tada:$root@127.0.0.1:9000" \
   "ORCHESTRATOR_WORKER_SECRET_KEY=$worker" "AUDIT_COPIER_SECRET_KEY=$copier" "API_SECRET_KEY=$reader"
-env_file audit-copier "$(database tada_audit "$audit")" "S3_SECRET_KEY=$copier"
-client=$(get dex_client); id=$(get github/client_id); secret=$(get github/client_secret); password=$(get postgres/dex)
+env_file audit-copier "$(database tada_audit)" "S3_SECRET_KEY=$copier"
+client=$(get dex_client); id=$(get github/client_id); secret=$(get github/client_secret); password=${postgres[dex]}
 env_file dex "DEX_DATABASE_PASSWORD=$password" "DEX_CLIENT_SECRET=$client" "GITHUB_CLIENT_ID=$id" "GITHUB_CLIENT_SECRET=$secret"
-env_file api "$(database tada_service "$service")" "OIDC_CLIENT_SECRET=$client" "S3_SECRET_KEY=$reader"
-env_file model-gateway "$(database tada_service "$service")"
+env_file api "$(database tada_api)" "OIDC_CLIENT_SECRET=$client" "S3_SECRET_KEY=$reader"
+env_file model-gateway "$(database tada_model_gateway)"
 bot=$(get forgejo/bot_token); admin=$(get forgejo/run_admin_token)
-env_file orchestrator-worker "$(database tada_service "$service")" "S3_SECRET_KEY=$worker" "FORGEJO_TOKEN=$bot" "FORGEJO_RUN_ADMIN_TOKEN=$admin"
-env_file integrations "$(database tada_service "$service")" "FORGEJO_TOKEN=$bot"
+env_file orchestrator-worker "$(database tada_orchestrator_worker)" "S3_SECRET_KEY=$worker" "FORGEJO_TOKEN=$bot" "FORGEJO_RUN_ADMIN_TOKEN=$admin"
+env_file integrations "$(database tada_integrations)" "FORGEJO_TOKEN=$bot"
 value=$(get grafana_admin); env_file grafana "GF_SECURITY_ADMIN_PASSWORD=$value"
 value=$(get backup/password)
 key=$(get backup/s3_access_key); secret=$(get backup/s3_secret_key)

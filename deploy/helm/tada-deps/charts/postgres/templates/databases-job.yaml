@@ -25,13 +25,12 @@ template:
           - name: PGPASSWORD
             valueFrom:
               secretKeyRef: {name: {{ .Values.auth.secretName }}, key: {{ .Values.auth.user }}}
-          # For roles.sh.
-          - name: TADA_MIGRATOR_PASSWORD
-            valueFrom: {secretKeyRef: {name: {{ .Values.auth.secretName }}, key: tada_migrator}}
-          - name: TADA_SERVICE_PASSWORD
-            valueFrom: {secretKeyRef: {name: {{ .Values.auth.secretName }}, key: tada_service}}
-          - name: TADA_AUDIT_PASSWORD
-            valueFrom: {secretKeyRef: {name: {{ .Values.auth.secretName }}, key: tada_audit}}
+          # For roles.sh. A role without a password cannot log in: that of a service
+          # which is not installed, and tada_service outside development.
+          {{- range list "migrator" "audit" "api" "orchestrator_worker" "model_gateway" "mcp_gateway" "backlog_tools" "integrations" "service" }}
+          - name: TADA_{{ upper . }}_PASSWORD
+            valueFrom: {secretKeyRef: {name: {{ $.Values.auth.secretName }}, key: tada_{{ . }}, optional: {{ ne . "migrator" }}}}
+          {{- end }}
         securityContext:
           allowPrivilegeEscalation: false
           capabilities: {drop: [ALL]}

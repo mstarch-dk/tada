@@ -36,10 +36,10 @@ func refused(t *testing.T, conn *pgx.Conn, sql string) {
 // TestServiceRole shows what a compromised service can do to the database, and
 // that this is enough for its work (threat T28).
 func TestServiceRole(t *testing.T) {
-	reset(t)
+	admin := reset(t)
 	goose(t, "up")
-	service := connect(t, "DATABASE_URL")
-	exec1(t, service, fill)
+	service := connect(t, "DATABASE_URL") // the rights of all services together
+	exec1(t, admin, fill)
 	exec1(t, service, "INSERT INTO step_inputs (step_id, type, artifact_id) VALUES (id(1), 'plan', id(1))")
 	exec1(t, service, "INSERT INTO plan_versions (step_id, number, sha256, content) VALUES (id(1), 1, repeat('a', 64), '{}')")
 
@@ -104,7 +104,7 @@ func TestOtherDatabases(t *testing.T) {
 	if err != nil || len(databases) < 6 {
 		t.Fatalf("databases: %v, %v", databases, err)
 	}
-	for _, role := range []string{"DATABASE_URL", "MIGRATE_DATABASE_URL", "AUDIT_DATABASE_URL"} {
+	for _, role := range append([]string{"DATABASE_URL", "MIGRATE_DATABASE_URL", "AUDIT_DATABASE_URL"}, addresses...) {
 		for _, database := range databases {
 			config, err := pgx.ParseConfig(os.Getenv(role))
 			if err != nil {
@@ -137,18 +137,17 @@ func TestAuditRole(t *testing.T) {
 	}
 }
 
-// TestLaterTables: a migration that knows nothing of the roles still works.
+// TestLaterTables: a migration that forgets the roles gives nobody a right, and
+// TestRolesFitTheQueries then names who needs one.
 func TestLaterTables(t *testing.T) {
 	admin := reset(t)
 	goose(t, "up")
 	exec1(t, connect(t, "MIGRATE_DATABASE_URL"), "CREATE TABLE later (id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, v text)")
-	// A branch from before the roles migrates as the administrator.
 	exec1(t, admin, "CREATE TABLE elsewhere (id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, v text)")
-	service := connect(t, "DATABASE_URL")
-	for _, table := range []string{"later", "elsewhere"} {
-		exec1(t, service, strings.ReplaceAll("INSERT INTO $t (v) VALUES ('a'); UPDATE $t SET v = 'b'; SELECT * FROM $t; DELETE FROM $t", "$t", table))
-		refused(t, service, "TRUNCATE "+table)
-		refused(t, connect(t, "AUDIT_DATABASE_URL"), "SELECT * FROM "+table)
+	for _, role := range append([]string{"DATABASE_URL", "AUDIT_DATABASE_URL"}, addresses...) {
+		for _, table := range []string{"later", "elsewhere"} {
+			refused(t, connect(t, role), "SELECT * FROM "+table)
+		}
 	}
 }
 
@@ -186,4 +185,5 @@ func TestExistingDatabase(t *testing.T) {
 	refused(t, service, "SELECT * FROM public.runs")
 	gooseAs(t, "ADMIN_DATABASE_URL", "up") // also when somebody uses the old address
 	exec1(t, service, "SELECT * FROM runs")
+	exec1(t, connect(t, "MODEL_GATEWAY_DATABASE_URL"), "SELECT * FROM model_calls")
 }

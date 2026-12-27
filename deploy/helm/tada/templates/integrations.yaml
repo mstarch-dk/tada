@@ -23,10 +23,10 @@ spec:
           command: [integrations]
           env:
             - name: POSTGRES_PASSWORD
-              valueFrom: {secretKeyRef: {name: postgres-credentials, key: {{ .Values.database.user }}}}
+              valueFrom: {secretKeyRef: {name: postgres-credentials, key: tada_integrations}}
             # A password with characters that are special in a URL does not work.
             - name: DATABASE_URL
-              value: "postgres://{{ .Values.database.user }}:$(POSTGRES_PASSWORD)@{{ .Values.database.host }}:5432/{{ .Values.database.name }}"
+              value: "postgres://tada_integrations:$(POSTGRES_PASSWORD)@{{ .Values.database.host }}:5432/{{ .Values.database.name }}"
             - {name: FORGEJO_URL, value: {{ .Values.forgejo.url | quote }}}
             - name: FORGEJO_TOKEN
               valueFrom: {secretKeyRef: {name: {{ .Values.forgejo.tokenSecret }}, key: token}}

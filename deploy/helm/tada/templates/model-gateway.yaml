@@ -25,10 +25,10 @@ spec:
             - {name: OTEL_EXPORTER_OTLP_ENDPOINT, value: {{ . | quote }}}
             {{- end }}
             - name: POSTGRES_PASSWORD
-              valueFrom: {secretKeyRef: {name: postgres-credentials, key: {{ .Values.database.user }}}}
+              valueFrom: {secretKeyRef: {name: postgres-credentials, key: tada_model_gateway}}
             # A password with characters that are special in a URL does not work.
             - name: DATABASE_URL
-              value: "postgres://{{ .Values.database.user }}:$(POSTGRES_PASSWORD)@{{ .Values.database.host }}:5432/{{ .Values.database.name }}"
+              value: "postgres://tada_model_gateway:$(POSTGRES_PASSWORD)@{{ .Values.database.host }}:5432/{{ .Values.database.name }}"
             - {name: RUN_TOKEN_KEYS, value: /etc/run-token-keys/public.pem}
             - {name: PROVIDER_KEYS, value: /run/provider-keys}
             - {name: GATEWAY_MODES, value: {{ .Values.modelGateway.modes | quote }}}

@@ -4,7 +4,7 @@
 # to run.
 # Usage: dev/schema/with-postgres.sh command...
 # Sets for the command: what database-urls.sh exports. $DATABASE_URL has the
-# rights of a service, so what works there works in production. $SET_UP_ROLES
+# rights of all services together; each one has an address of its own too. $SET_UP_ROLES
 # runs roles.sh again.
 set -euo pipefail
 # Takes one of the places for test suites on this machine; a script inside another one shares its place.
@@ -27,7 +27,7 @@ for ((i = 0; ; i++)); do
   ((i < 120)) || { docker logs "$container" >&2; echo "$0: Postgres did not start" >&2; exit 1; }
   sleep 0.5
 done
-export SET_UP_ROLES="docker exec --env PGHOST=127.0.0.1 --env PGUSER=tada --env PGDATABASE=tada --env TADA_MIGRATOR_PASSWORD=tada-migrator --env TADA_SERVICE_PASSWORD=tada-service --env TADA_AUDIT_PASSWORD=tada-audit $container bash /roles.sh"
+export SET_UP_ROLES="docker exec --env PGHOST=127.0.0.1 --env PGUSER=tada --env PGDATABASE=tada --env-file $PWD/dev/schema/roles.env $container bash /roles.sh"
 $SET_UP_ROLES >/dev/null
 
 database_urls "$(docker port "$container" 5432/tcp | head -n 1)"
