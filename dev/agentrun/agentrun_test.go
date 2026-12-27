@@ -151,7 +151,7 @@ func newLab(t *testing.T) *lab {
 	})
 
 	var err error
-	if l.db, err = pgx.Connect(t.Context(), os.Getenv("DATABASE_URL")); err != nil {
+	if l.db, err = pgx.Connect(t.Context(), os.Getenv("ADMIN_DATABASE_URL")); err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = l.db.Close(context.Background()) })

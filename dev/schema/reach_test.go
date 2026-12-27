@@ -44,7 +44,7 @@ func TestQueriesOfServices(t *testing.T) {
 	}
 	got = append(got, '\n')
 	if os.Getenv("UPDATE") != "" {
-		if err := os.WriteFile(queriesFile, got, 0o644); err != nil { //nolint:gosec // everybody may read it
+		if err := os.WriteFile(queriesFile, got, 0o644); err != nil {
 			t.Fatal(err)
 		}
 		return
@@ -182,121 +182,152 @@ func (c *code) index(info *types.Info, files []*ast.File) {
 	}
 }
 
+// search follows a program from its start to all that it can reach.
+type search struct {
+	*code
+	reached map[types.Object]bool
+	todo    []types.Object
+	calls   map[call]bool // of methods of interfaces
+	types   map[*types.TypeName]bool
+}
+
+type call struct {
+	of   *types.Interface
+	name string
+}
+
 // queriesOf returns the names of the queries that a program can reach.
 func (c *code) queriesOf(service string) []string {
-	type call struct {
-		of   *types.Interface
-		name string
-	}
-	reached, todo := map[types.Object]bool{}, []types.Object{}
-	calls, reachedTypes := map[call]bool{}, map[*types.TypeName]bool{}
-	reach := func(object types.Object) {
-		if f, ok := object.(*types.Func); ok {
-			object = f.Origin()
-		}
-		if object != nil && object.Pkg() != nil && strings.HasPrefix(object.Pkg().Path(), module) && !reached[object] {
-			reached[object] = true
-			todo = append(todo, object)
-		}
-	}
-	method := func(t types.Type, name string) {
-		if found, _, _ := types.LookupFieldOrMethod(types.NewPointer(t), true, nil, name); found != nil {
-			reach(found)
-		}
-	}
-	walk := func(b body) {
-		skipped := map[ast.Node]bool{}
-		ast.Inspect(b.node, func(n ast.Node) bool {
-			if skipped[n] {
-				return false
-			}
-			switch n := n.(type) {
-			case *ast.Ident:
-				used := b.info.Uses[n]
-				if f, ok := used.(*types.Func); ok {
-					if receiver := f.Signature().Recv(); receiver != nil {
-						if i, ok := receiver.Type().Underlying().(*types.Interface); ok {
-							calls[call{i, f.Name()}] = true
-							return true
-						}
-					}
-				}
-				reach(used)
-			case *ast.CallExpr:
-				for _, t := range registered(b.info, n) {
-					for m := range types.NewMethodSet(t).Methods() {
-						if m.Obj().Exported() {
-							reach(m.Obj())
-						}
-					}
-				}
-				if startsWorkflow(n) {
-					for _, argument := range n.Args {
-						if _, isFunction := b.info.TypeOf(argument).Underlying().(*types.Signature); isFunction {
-							skipped[argument] = true
-						}
-					}
-				}
-			}
-			return true
-		})
-	}
+	s := &search{code: c, reached: map[types.Object]bool{}, calls: map[call]bool{}, types: map[*types.TypeName]bool{}}
 	for _, path := range append(c.deps[module+"cmd/"+service], module+"cmd/"+service) {
-		info := c.infos[path]
-		for _, file := range c.files[path] {
-			for _, decl := range file.Decls {
-				switch decl := decl.(type) {
-				case *ast.FuncDecl:
-					if decl.Recv == nil && (decl.Name.Name == "init" || decl.Name.Name == "main") {
-						walk(body{info, decl})
-					}
-				case *ast.GenDecl:
-					if decl.Tok == token.VAR {
-						walk(body{info, decl})
-					}
-				}
-			}
-		}
+		s.start(path)
 	}
-	for before := -1; before != len(reached); {
-		before = len(reached)
-		for len(todo) > 0 {
-			next := todo[len(todo)-1]
-			todo = todo[:len(todo)-1]
-			if name, ok := next.(*types.TypeName); ok {
-				reachedTypes[name] = true
-			}
-			if b, ok := c.bodies[next]; ok {
-				walk(b)
-			}
-		}
-		for name := range reachedTypes {
-			t := name.Type()
-			if named, ok := t.(*types.Named); !ok || named.TypeParams().Len() > 0 || types.IsInterface(t) {
-				continue
-			}
-			for one := range calls {
-				if types.Implements(types.NewPointer(t), one.of) {
-					method(t, one.name)
-				}
-			}
-			for _, library := range c.outside {
-				if types.Implements(types.NewPointer(t), library) {
-					for m := range library.Methods() {
-						method(t, m.Name())
-					}
-				}
-			}
+	for before := -1; before != len(s.reached); {
+		before = len(s.reached)
+		s.follow()
+		for name := range s.types {
+			s.implement(name.Type())
 		}
 	}
 	var queries []string
-	for object := range reached {
+	for object := range s.reached {
 		if f, ok := object.(*types.Func); ok && f.Pkg().Path() == queriesOf && isQuery(f) {
 			queries = append(queries, f.Name())
 		}
 	}
 	slices.Sort(queries)
 	return queries
+}
+
+// start begins with what Go runs by itself in a package.
+func (s *search) start(path string) {
+	info := s.infos[path]
+	for _, file := range s.files[path] {
+		for _, decl := range file.Decls {
+			switch decl := decl.(type) {
+			case *ast.FuncDecl:
+				if decl.Recv == nil && (decl.Name.Name == "init" || decl.Name.Name == "main") {
+					s.walk(body{info, decl})
+				}
+			case *ast.GenDecl:
+				if decl.Tok == token.VAR {
+					s.walk(body{info, decl})
+				}
+			}
+		}
+	}
+}
+
+func (s *search) follow() {
+	for len(s.todo) > 0 {
+		next := s.todo[len(s.todo)-1]
+		s.todo = s.todo[:len(s.todo)-1]
+		if name, ok := next.(*types.TypeName); ok {
+			s.types[name] = true
+		}
+		if b, ok := s.bodies[next]; ok {
+			s.walk(b)
+		}
+	}
+}
+
+// implement reaches the methods of a type that somebody calls through an interface.
+func (s *search) implement(t types.Type) {
+	if named, ok := t.(*types.Named); !ok || named.TypeParams().Len() > 0 || types.IsInterface(t) {
+		return
+	}
+	for one := range s.calls {
+		if types.Implements(types.NewPointer(t), one.of) {
+			s.method(t, one.name)
+		}
+	}
+	for _, library := range s.outside {
+		if types.Implements(types.NewPointer(t), library) {
+			for m := range library.Methods() {
+				s.method(t, m.Name())
+			}
+		}
+	}
+}
+
+func (s *search) reach(object types.Object) {
+	if f, ok := object.(*types.Func); ok {
+		object = f.Origin()
+	}
+	if object != nil && object.Pkg() != nil && strings.HasPrefix(object.Pkg().Path(), module) && !s.reached[object] {
+		s.reached[object] = true
+		s.todo = append(s.todo, object)
+	}
+}
+
+func (s *search) method(t types.Type, name string) {
+	if found, _, _ := types.LookupFieldOrMethod(types.NewPointer(t), true, nil, name); found != nil {
+		s.reach(found)
+	}
+}
+
+// walk reaches all that a piece of code names.
+func (s *search) walk(b body) {
+	skipped := map[ast.Node]bool{}
+	ast.Inspect(b.node, func(n ast.Node) bool {
+		if skipped[n] {
+			return false
+		}
+		switch n := n.(type) {
+		case *ast.Ident:
+			if i := throughInterface(b.info.Uses[n]); i != nil {
+				s.calls[call{i, n.Name}] = true
+			} else {
+				s.reach(b.info.Uses[n])
+			}
+		case *ast.CallExpr:
+			for _, t := range registered(b.info, n) {
+				for m := range types.NewMethodSet(t).Methods() {
+					if m.Obj().Exported() {
+						s.reach(m.Obj())
+					}
+				}
+			}
+			if startsWorkflow(n) {
+				for _, argument := range n.Args {
+					if _, isFunction := b.info.TypeOf(argument).Underlying().(*types.Signature); isFunction {
+						skipped[argument] = true
+					}
+				}
+			}
+		}
+		return true
+	})
+}
+
+// throughInterface returns the interface that a method belongs to, or nil.
+func throughInterface(used types.Object) *types.Interface {
+	f, ok := used.(*types.Func)
+	if !ok || f.Signature().Recv() == nil {
+		return nil
+	}
+	i, _ := f.Signature().Recv().Type().Underlying().(*types.Interface)
+	return i
 }
 
 func isQuery(f *types.Func) bool {

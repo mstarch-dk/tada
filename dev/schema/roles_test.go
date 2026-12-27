@@ -305,7 +305,7 @@ func TestNoPasswordNoLogin(t *testing.T) {
 	admin := reset(t)
 	t.Cleanup(func() { setUpRoles(t) })
 	command := strings.Replace(os.Getenv("SET_UP_ROLES"), " bash ", " env -u TADA_SERVICE_PASSWORD -u TADA_MCP_GATEWAY_PASSWORD bash ", 1)
-	if out, err := exec.Command("sh", "-c", command).CombinedOutput(); err != nil { //nolint:gosec // from with-postgres.sh
+	if out, err := exec.Command("sh", "-c", command).CombinedOutput(); err != nil {
 		t.Fatalf("%v\n%s", err, out)
 	}
 	var open, member int

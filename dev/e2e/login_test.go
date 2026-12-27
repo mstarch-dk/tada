@@ -50,7 +50,7 @@ func TestLogin(t *testing.T) {
 	require.NoError(t, err, string(out))
 
 	// Nobody has a role from an earlier test.
-	conn, err := pgx.Connect(t.Context(), env(t, "DATABASE_URL"))
+	conn, err := pgx.Connect(t.Context(), env(t, "ADMIN_DATABASE_URL"))
 	require.NoError(t, err)
 	defer func() { _ = conn.Close(context.Background()) }()
 	_, err = conn.Exec(t.Context(), "DELETE FROM role_bindings USING people WHERE id = person_id AND issuer = $1", dex)
@@ -59,7 +59,7 @@ func TestLogin(t *testing.T) {
 	const address = "localhost:8087" // Dex sends a browser only to addresses that it knows
 	api := exec.Command(filepath.Join(bin, "api"))
 	api.Env = []string{
-		"LISTEN=" + address, "DATABASE_URL=" + env(t, "DATABASE_URL"), "TEMPORAL_ADDRESS=127.0.0.1:1", "TEMPORAL_TLS=" + filepath.Join(env(t, "TEMPORAL_CERTIFICATES"), "api"),
+		"LISTEN=" + address, "DATABASE_URL=" + env(t, "API_DATABASE_URL"), "TEMPORAL_ADDRESS=127.0.0.1:1", "TEMPORAL_TLS=" + filepath.Join(env(t, "TEMPORAL_CERTIFICATES"), "api"),
 		"S3_ENDPOINT=" + env(t, "S3_ENDPOINT"), "S3_ACCESS_KEY=api", "S3_SECRET_KEY=api-minio",
 		"AUTH=oidc", "OIDC_ISSUER=" + dex, "OIDC_URL=" + dex, "OIDC_CLIENT_ID=tada", "OIDC_CLIENT_SECRET=tada-dev", "FIRST_ADMIN=local:admin",
 		"WEB_DIR=../../web/dist", "WEB_URL=http://" + address,

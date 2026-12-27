@@ -27,23 +27,24 @@ import (
 const euro = 1_000_000
 
 type world struct {
-	t    *testing.T
-	pool *pgxpool.Pool
+	t     *testing.T
+	pool  *pgxpool.Pool // with the rights of the services
+	admin *pgxpool.Pool // prepares what no service may do
 }
 
 var tester = By{Service: "test", Command: "test"}
 
 func newWorld(t *testing.T) world {
 	t.Helper()
-	admin, err := pgxpool.New(t.Context(), os.Getenv("ADMIN_DATABASE_URL")) // a service cannot empty the audit log
+	admin, err := pgxpool.New(t.Context(), os.Getenv("ADMIN_DATABASE_URL"))
 	require.NoError(t, err)
-	defer admin.Close()
+	t.Cleanup(admin.Close)
 	_, err = admin.Exec(t.Context(), "TRUNCATE people CASCADE; TRUNCATE repositories CASCADE; DELETE FROM run_controls; INSERT INTO run_controls DEFAULT VALUES")
 	require.NoError(t, err)
 	pool, err := pgxpool.New(t.Context(), os.Getenv("DATABASE_URL"))
 	require.NoError(t, err)
 	t.Cleanup(pool.Close)
-	w := world{t, pool}
+	w := world{t, pool, admin}
 	w.exec("INSERT INTO people (id, issuer, subject, login) VALUES ($1, 'test', 'owner', 'owner')", owner)
 	return w
 }
@@ -52,7 +53,7 @@ var owner = uuid.New()
 
 func (w world) exec(sql string, args ...any) {
 	w.t.Helper()
-	_, err := w.pool.Exec(w.t.Context(), sql, args...)
+	_, err := w.admin.Exec(w.t.Context(), sql, args...)
 	require.NoError(w.t, err, sql)
 }
 

@@ -24,7 +24,8 @@ import (
 	"tada/internal/runtoken"
 )
 
-func connect(t *testing.T) *pgxpool.Pool { t.Helper(); return connectAs(t, "DATABASE_URL") }
+// connect gives the administrator, who prepares what no service may do.
+func connect(t *testing.T) *pgxpool.Pool { t.Helper(); return connectAs(t, "ADMIN_DATABASE_URL") }
 
 // gateway connects with the role that model-gateway has.
 func gateway(t *testing.T) *pgxpool.Pool {

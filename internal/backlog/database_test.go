@@ -30,6 +30,7 @@ import (
 type world struct {
 	*testing.T
 	Backlog
+	fixtures                       *pgxpool.Pool // the administrator, who prepares what no service may do
 	repository, other              uuid.UUID
 	viewer, operator, admin, robot Actor
 }
@@ -37,11 +38,14 @@ type world struct {
 func newWorld(t *testing.T) world {
 	t.Helper()
 	t.Parallel()
+	fixtures, err := pgxpool.New(t.Context(), os.Getenv("ADMIN_DATABASE_URL"))
+	require.NoError(t, err)
+	t.Cleanup(fixtures.Close)
 	pool, err := pgxpool.New(t.Context(), os.Getenv("DATABASE_URL"))
 	require.NoError(t, err)
 	t.Cleanup(pool.Close)
 	// People and repositories of its own, so that no test needs an empty database.
-	w := world{T: t, Pool: pool, Service: "test", repository: uuid.New(), other: uuid.New()}
+	w := world{T: t, Pool: pool, fixtures: fixtures, Service: "test", repository: uuid.New(), other: uuid.New()}
 	for _, id := range []uuid.UUID{w.repository, w.other} {
 		w.exec("INSERT INTO repositories (id, staging_name, product_name) VALUES ($1, 'acme/market-radar-' || $1::uuid::text, $1::uuid::text || '/market-radar')", id)
 	}
@@ -57,7 +61,7 @@ func newWorld(t *testing.T) world {
 
 func (w world) exec(sql string, args ...any) {
 	w.Helper()
-	_, err := w.Pool.Exec(w.Context(), sql, args...)
+	_, err := w.fixtures.Exec(w.Context(), sql, args...)
 	require.NoError(w, err, sql)
 }
 
@@ -251,7 +255,7 @@ func TestNumbers(t *testing.T) {
 		_, err := w.Pool.Exec(t.Context(), "INSERT INTO work_items (repository_id, number, title, body) VALUES ($1, $2, 't', 'b')", w.repository, number)
 		require.ErrorContains(t, explain(err), "is or was used", number)
 	}
-	_, err := w.Pool.Exec(t.Context(), "UPDATE work_items SET number = 'MR-9' WHERE id = $1", first)
+	_, err := w.fixtures.Exec(t.Context(), "UPDATE work_items SET number = 'MR-9' WHERE id = $1", first)
 	require.ErrorContains(t, err, "keeps its number")
 
 	// Many at once get different ones, and another repository has its own.
@@ -279,10 +283,10 @@ func TestOtherRepository(t *testing.T) {
 		"INSERT INTO item_relations (repository_id, item_id, kind, other_id) SELECT repository_id, $1, 'blocked_by', $2 FROM work_items WHERE id = $1",
 		"INSERT INTO item_relations (repository_id, item_id, kind, other_id) SELECT repository_id, $1, 'related', $2 FROM work_items WHERE id = $2",
 	} {
-		_, err := w.Pool.Exec(t.Context(), sql, here, foreign)
+		_, err := w.fixtures.Exec(t.Context(), sql, here, foreign)
 		require.ErrorContains(t, err, "in_the_repository", sql)
 	}
-	_, err = w.Pool.Exec(t.Context(), "UPDATE work_items SET milestone_id = (SELECT id FROM milestones WHERE repository_id = $2) WHERE id = $1", here, w.other)
+	_, err = w.fixtures.Exec(t.Context(), "UPDATE work_items SET milestone_id = (SELECT id FROM milestones WHERE repository_id = $2) WHERE id = $1", here, w.other)
 	require.ErrorContains(t, err, "milestone_in_the_repository")
 }
 
@@ -647,7 +651,7 @@ func TestForPerson(t *testing.T) {
 	w := newWorld(t)
 	id := w.item("Make an account", Change{ForPerson: new(true)})
 	require.ErrorContains(t, w.release(id), "for a person")
-	_, err := w.Pool.Exec(t.Context(), "UPDATE work_items SET released_at = now(), released_by = $2, release_type = 'bug_fix', release_mode = 'manual' WHERE id = $1", id, w.operator.caller.ID)
+	_, err := w.fixtures.Exec(t.Context(), "UPDATE work_items SET released_at = now(), released_by = $2, release_type = 'bug_fix', release_mode = 'manual' WHERE id = $1", id, w.operator.caller.ID)
 	require.ErrorContains(t, err, "not_released_for_a_person", "nor by a caller that knows no rules")
 
 	other := w.item("other", Change{})

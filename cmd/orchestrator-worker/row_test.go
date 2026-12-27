@@ -50,12 +50,12 @@ func (w *world) foresees(t *testing.T, runs ...uuid.UUID) state {
 	next, err := clone.Write(ctx, base.Tree, "Candidate", base.Date, base.Date, parents...)
 	require.NoError(t, err)
 	require.NoError(t, clone.Push(ctx, onForgejo("candidate"), next))
-	_, err = w.pool.Exec(ctx, `INSERT INTO row_places (run_id, repository_id, position, state, base_commit, base_tree, commit_hash, tree_hash)
+	_, err = w.fixtures.Exec(ctx, `INSERT INTO row_places (run_id, repository_id, position, state, base_commit, base_tree, commit_hash, tree_hash)
 		SELECT r.id, i.repository_id, 1, 'testing', $2, $3, $4, $5 FROM runs r JOIN work_items i ON i.id = r.work_item_id WHERE r.id = $1
 		ON CONFLICT (run_id) DO UPDATE SET base_commit = excluded.base_commit, base_tree = excluded.base_tree, commit_hash = excluded.commit_hash, tree_hash = excluded.tree_hash`,
 		runs[len(runs)-1], s.base.Hash, s.base.Tree, s.commit.Hash, s.commit.Tree)
 	require.NoError(t, err)
-	t.Cleanup(func() { _, _ = w.pool.Exec(context.Background(), "DELETE FROM row_places") })
+	t.Cleanup(func() { _, _ = w.fixtures.Exec(context.Background(), "DELETE FROM row_places") })
 	return s
 }
 
@@ -132,7 +132,7 @@ func TestRowRefuses(t *testing.T) {
 	require.NoError(t, err)
 	w.setMain(t, clone, tree)
 
-	_, err = w.pool.Exec(t.Context(), "UPDATE repositories SET paused_at = now(), paused_reason = 'test' WHERE staging_name = $1", repository)
+	_, err = w.fixtures.Exec(t.Context(), "UPDATE repositories SET paused_at = now(), paused_reason = 'test' WHERE staging_name = $1", repository)
 	require.NoError(t, err)
 	s := w.foresees(t, run)
 	time.Sleep(5 * time.Second)
@@ -146,9 +146,9 @@ func TestRowRefuses(t *testing.T) {
 	next, err := clone.Write(t.Context(), s.base.Tree, "Candidate", s.base.Date, s.base.Date, old, bare)
 	require.NoError(t, err)
 	require.NoError(t, clone.Push(t.Context(), onForgejo("candidate"), next))
-	_, err = w.pool.Exec(t.Context(), "UPDATE row_places SET commit_hash = $2, tree_hash = $3 WHERE run_id = $1", run, bare, s.base.Tree)
+	_, err = w.fixtures.Exec(t.Context(), "UPDATE row_places SET commit_hash = $2, tree_hash = $3 WHERE run_id = $1", run, bare, s.base.Tree)
 	require.NoError(t, err)
-	_, err = w.pool.Exec(t.Context(), "UPDATE repositories SET paused_at = NULL, paused_reason = NULL WHERE staging_name = $1", repository)
+	_, err = w.fixtures.Exec(t.Context(), "UPDATE repositories SET paused_at = NULL, paused_reason = NULL WHERE staging_name = $1", repository)
 	require.NoError(t, err)
 	refusal := "refused " + missing
 	assert.Equal(t, []string{refusal, refusal}, w.checked(t, run, 2))
@@ -165,7 +165,7 @@ func TestRowRealGates(t *testing.T) {
 	w := newWorld(t)
 	w.reset(t)
 	// TestRow makes the same tree, and a tree that passed is not tested again.
-	_, err := w.pool.Exec(t.Context(), "DELETE FROM row_checks")
+	_, err := w.fixtures.Exec(t.Context(), "DELETE FROM row_checks")
 	require.NoError(t, err)
 	w.worker(t)
 	run := w.start(t, "fix", issue)
@@ -187,7 +187,7 @@ func TestRowHistory(t *testing.T) {
 	}
 	w := newWorld(t)
 	w.reset(t)
-	_, err := w.pool.Exec(t.Context(), "DELETE FROM row_checks")
+	_, err := w.fixtures.Exec(t.Context(), "DELETE FROM row_checks")
 	require.NoError(t, err)
 	w.worker(t, "TEST_GATES=quick")
 	run := w.start(t, "adds-a-file", issue)
@@ -204,7 +204,7 @@ func TestRowHistory(t *testing.T) {
 func TestRowAfterCrash(t *testing.T) {
 	w := newWorld(t)
 	w.reset(t)
-	_, err := w.pool.Exec(t.Context(), "DELETE FROM row_checks")
+	_, err := w.fixtures.Exec(t.Context(), "DELETE FROM row_checks")
 	require.NoError(t, err)
 	restarts := w.worker(t, "TEST_GATES=quick", "KILL_ACTIVITY=RowJudge", "KILL_WHEN=after", "KILL_MARK="+filepath.Join(t.TempDir(), "killed"))
 	run := w.start(t, "adds-a-file", issue)

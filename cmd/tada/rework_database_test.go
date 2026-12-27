@@ -24,7 +24,7 @@ func TestReworkCommand(t *testing.T) {
 	var repository uuid.UUID
 	require.NoError(t, c.pool.QueryRow(t.Context(), "SELECT id FROM repositories WHERE staging_name = $1", c.repository).Scan(&repository))
 	run := uuid.New()
-	_, err = c.pool.Exec(t.Context(), `INSERT INTO runs (id, work_item_id, title, body, base_commit, cost_limit_microeuro, started_by, settings)
+	_, err = c.fixtures.Exec(t.Context(), `INSERT INTO runs (id, work_item_id, title, body, base_commit, cost_limit_microeuro, started_by, settings)
 		SELECT $1, id, title, body, repeat('a', 40), 1, created_by, '{"pipeline": "planner"}' FROM work_items WHERE repository_id = $2 AND number = $3`, run, repository, specification)
 	require.NoError(t, err)
 	plan, err := backlog.Backlog{Pool: c.pool, Service: "test"}.PlanAsAgent(t.Context(), backlog.Run(run), repository, backlog.Plan{
@@ -33,9 +33,9 @@ func TestReworkCommand(t *testing.T) {
 	require.NoError(t, err)
 	end := func() {
 		t.Helper()
-		_, err := c.pool.Exec(t.Context(), "UPDATE runs SET status = 'succeeded', base_commit = coalesce(base_commit, repeat('a', 40)), ended_at = now() WHERE ended_at IS NULL AND work_item_id IN (SELECT id FROM work_items WHERE repository_id = $1)", repository)
+		_, err := c.fixtures.Exec(t.Context(), "UPDATE runs SET status = 'succeeded', base_commit = coalesce(base_commit, repeat('a', 40)), ended_at = now() WHERE ended_at IS NULL AND work_item_id IN (SELECT id FROM work_items WHERE repository_id = $1)", repository)
 		require.NoError(t, err)
-		_, err = c.pool.Exec(t.Context(), "UPDATE work_items SET state = 'needs_person' WHERE repository_id = $1 AND number = $2", repository, specification)
+		_, err = c.fixtures.Exec(t.Context(), "UPDATE work_items SET state = 'needs_person' WHERE repository_id = $1 AND number = $2", repository, specification)
 		require.NoError(t, err)
 	}
 	end()

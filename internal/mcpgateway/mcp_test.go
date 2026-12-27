@@ -64,7 +64,7 @@ func newBench(t *testing.T) *bench { return newBenchFor(t, "", nil) }
 // newBenchFor puts another server in the place of the fixture.
 func newBenchFor(t *testing.T, name string, server func(pool *pgxpool.Pool, keyFile string) http.Handler) *bench {
 	t.Helper()
-	pool, err := pgxpool.New(t.Context(), os.Getenv("DATABASE_URL"))
+	pool, err := pgxpool.New(t.Context(), os.Getenv("ADMIN_DATABASE_URL")) // prepares what no service may do
 	require.NoError(t, err)
 	t.Cleanup(pool.Close)
 	host := docker(t, "network", "inspect", "bridge", "--format", "{{(index .IPAM.Config 0).Gateway}}")

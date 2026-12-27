@@ -27,7 +27,7 @@ type world struct {
 
 func newWorld(t *testing.T, repository string) world {
 	t.Helper()
-	pool, err := pgxpool.New(t.Context(), os.Getenv("DATABASE_URL"))
+	pool, err := pgxpool.New(t.Context(), os.Getenv("ADMIN_DATABASE_URL")) // prepares what no service may do
 	require.NoError(t, err)
 	t.Cleanup(pool.Close)
 	w := world{t, pool, uuid.New(), repository}
