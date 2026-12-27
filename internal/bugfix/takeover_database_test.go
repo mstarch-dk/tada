@@ -177,6 +177,7 @@ func TestSteerTakeover(t *testing.T) {
 	require.Equal(t, "queued", w.run_().Status)
 	require.Contains(t, w.holder(), "tada")
 	w.refused(failed, w.back(w.operator, one, two, "p", ""), "nobody has taken")
+	w.refused(failed, w.take(w.other, ""), "just handed a change back")
 	handed, stored, err := (&Activities{Pool: w.Pool}).handedPatch(t.Context(), w.run)
 	require.NoError(t, err)
 	require.Equal(t, []string{"the patch", two, "Rounds up now"}, []string{string(stored), handed.HandedTree, handed.Message})

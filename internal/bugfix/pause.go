@@ -196,7 +196,7 @@ func aboutPause(err error) error {
 		return connect.NewError(connect.CodeNotFound, err)
 	}
 	for _, known := range []error{runcontrol.ErrEnded, runcontrol.ErrWaits, runcontrol.ErrOnlyPlans, runcontrol.ErrNotHeld, runcontrol.ErrNoWaitYet,
-		runcontrol.ErrNotBegun, runcontrol.ErrJustBegan, runcontrol.ErrNotTakenOver, runcontrol.ErrOtherHolder, runcontrol.ErrNotReady, runcontrol.ErrOtherTree} {
+		runcontrol.ErrNotBegun, runcontrol.ErrJustBegan, runcontrol.ErrJustHanded, runcontrol.ErrNotTakenOver, runcontrol.ErrOtherHolder, runcontrol.ErrNotReady, runcontrol.ErrOtherTree} {
 		if errors.Is(err, known) {
 			return connect.NewError(connect.CodeFailedPrecondition, err)
 		}

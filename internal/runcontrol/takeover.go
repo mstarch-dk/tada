@@ -29,6 +29,7 @@ const HandBackCommand = "hand back"
 var (
 	ErrNotBegun     = errors.New("the run has not begun, so there is nothing to take over; stop it, and take its item")
 	ErrJustBegan    = errors.New("the run goes on just now; try again")
+	ErrJustHanded   = errors.New("a person has just handed a change back, and tada has not put it on the branch yet; try again when the run works")
 	ErrNotTakenOver = errors.New("nobody has taken this run over")
 	ErrOtherHolder  = errors.New("another person has this run")
 	ErrNotReady     = errors.New("tada still prepares the change of this run; try again in a moment")
@@ -78,6 +79,16 @@ func takeNow(ctx context.Context, q *db.Queries, run uuid.UUID, row db.GetRunToH
 	if row.Status == "queued" {
 		if !row.StepID.Valid {
 			return false, ErrNotBegun
+		}
+		// Otherwise nobody would get the change that waits here.
+		last, err := q.GetNewestWait(ctx, pg.UUID(run))
+		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+			return false, err
+		}
+		if err == nil && last.Kind == ForTakeover && !last.ResumedAt.Valid {
+			if back, err := q.GetHandedBack(ctx, pg.UUID(run)); err != nil || back.Handed != nil {
+				return false, errors.Join(err, ErrJustHanded)
+			}
 		}
 		count, err := q.LetQueuedRunWait(ctx, pg.UUID(run))
 		if err == nil && count == 0 {
