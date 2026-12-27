@@ -20,6 +20,7 @@ const usage = `usage: affected <command>, from the root of the repository
 
   plan       show which slow checks the branch needs or would profit from, and why
   run        run the required ones, and record those that pass
+  remote     run on GitHub those of them that fit there, and record those that pass
   full       run both complete end-to-end suites, and record that
 
   WITH="a,b"  runs those checks too, and WITH=all every recommended one`
@@ -36,7 +37,7 @@ func main() {
 func command(name string) error {
 	r := repository{"."}
 	switch name {
-	case "plan", "run":
+	case "plan", "run", "remote":
 		s, err := newSelector(r.dir)
 		if err != nil {
 			return err
@@ -49,8 +50,11 @@ func command(name string) error {
 		if err != nil {
 			return err
 		}
-		if name == "run" {
+		switch name {
+		case "run":
 			err = run(r, chosen)
+		case "remote":
+			err = remote(r, newGitHub(r.dir), chosen)
 		}
 		recommend(steps, chosen)
 		return errors.Join(err, remind(r, s))

@@ -1,7 +1,10 @@
-# Starts only by hand, because one run takes 15 to 20 minutes:
-#   gh workflow run e2e.yml --ref <branch>
-# Other slow suites, each on a machine of its own:
+# Slow suites, each on a machine of its own. `make check-remote` starts those
+# that a branch needs, and records them for `make check` by the names of the
+# jobs. By hand:
 #   gh workflow run e2e.yml --ref <branch> -f suites="gates-test pilot-test"
+# kind-e2e does not pass here, because its sandboxes need more than 4 CPUs
+# (TASK-53). It stays to try it again. Keep the list equal to onGitHub in
+# dev/affected/remote.go.
 # The logs are public. The suites need no secret; do not give them one.
 name: E2E
 
@@ -10,7 +13,7 @@ on:
     inputs:
       suites:
         description: Slow suites, separated by spaces
-        default: dev-e2e kind-e2e
+        default: dev-e2e
 
 permissions:
   contents: read
@@ -84,6 +87,7 @@ jobs:
   e2e-compose:
     needs: choose
     if: contains(fromJSON(needs.choose.outputs.all), 'dev-e2e')
+    name: dev-e2e
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -105,6 +109,7 @@ jobs:
   e2e-kind:
     needs: choose
     if: contains(fromJSON(needs.choose.outputs.all), 'kind-e2e')
+    name: kind-e2e
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:

@@ -12,7 +12,7 @@ MIGRATE_DATABASE_URL ?= postgres://tada_migrator:tada-migrator@localhost:5432/ta
 
 include tools.mk
 
-.PHONY: bugfix-test kill-test dev-snapshot help check check-plan check-times e2e-full doctor dev-up dev-obs-up dev-obs-smoke dev-down dev-reset dev-seed dev-seed-check dev-protected-paths dev-logs dev-sample dev-app-up dev-auth-up github-login-test app-up-locked dev-e2e dev-e2e-locked kind-up kind-down kind-test kind-policies kind-sandbox-test kind-gvisor-test kind-snapshots kind-deps kind-deps-check kind-app kind-e2e kind-e2e-locked kind-dev kind-dev-down tools web-build web-test web-dev generate generate-check lint lint-proto helm-lint sbom scan scan-test updates supply-chain supply-chain-due secrets build test diagrams-check docs-site limits limits-check fixtures-check baseline-test mirror-test sandbox-test environment environment-test gates-test migrations-test gateway-test mcp-test auth-test runcontrol-test failures-test scoreboard-test backlog-test audit-test recorded-data-test overview-test artifacts-test release-check agentrun-test promotion-test definitions-test protection-test protection-check github-contract-test github-product-test credentials-test pilot-test pilot-tool backlog-map codeowners vet fmt tidy adr clean \
+.PHONY: bugfix-test kill-test dev-snapshot help check check-plan check-remote check-times e2e-full doctor dev-up dev-obs-up dev-obs-smoke dev-down dev-reset dev-seed dev-seed-check dev-protected-paths dev-logs dev-sample dev-app-up dev-auth-up github-login-test app-up-locked dev-e2e dev-e2e-locked kind-up kind-down kind-test kind-policies kind-sandbox-test kind-gvisor-test kind-snapshots kind-deps kind-deps-check kind-app kind-e2e kind-e2e-locked kind-dev kind-dev-down tools web-build web-test web-dev generate generate-check lint lint-proto helm-lint sbom scan scan-test updates supply-chain supply-chain-due secrets build test diagrams-check docs-site limits limits-check fixtures-check baseline-test mirror-test sandbox-test environment environment-test gates-test migrations-test gateway-test mcp-test auth-test runcontrol-test failures-test scoreboard-test backlog-test audit-test recorded-data-test overview-test artifacts-test release-check agentrun-test promotion-test definitions-test protection-test protection-check github-contract-test github-product-test credentials-test pilot-test pilot-tool backlog-map codeowners vet fmt tidy adr clean \
 	migrate-up migrate-down migrate-status migrate-new
 
 help: ## List the documented targets
@@ -94,6 +94,9 @@ check: ## Before a push: the quick checks, then the slow ones that this branch r
 
 check-plan: ## Show which slow checks this branch requires or recommends, and why
 	@WITH="$(WITH)" GO="$(GO)" $(GO) run ./dev/affected plan
+
+check-remote: ## Run the slow checks that this branch requires on GitHub, where they fit, for make check to skip; push first; WITH= as for check
+	@WITH="$(WITH)" GO="$(GO)" $(GO) run ./dev/affected remote
 
 check-times: ## Show how long the checks took, by Backlog task, by check and by test; TASK=21.7 or SINCE=2026-12-20 for a part
 	@TASK="$(TASK)" SINCE="$(SINCE)" $(GO) run ./dev/checktimes report
