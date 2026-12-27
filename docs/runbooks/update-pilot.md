@@ -196,7 +196,7 @@ deploy/pilot/pilot ssh platform 'systemctl start tada-github tada-protection; jo
 
 ## A role in the database for each service
 
-Since TASK-42 [Database roles and encryption], each service has its own login in Postgres, and the shared one, `tada_service`, is closed. *Tried only in the rehearsal, not on the real servers.*
+Since TASK-42 [Database roles and encryption], each service has its own login in Postgres, and the shared one, `tada_service`, is closed. *The rehearsal has tried these logins on new servers. The move of a server that has data was tried only in parts: the commands for the passwords, and the migration.*
 
 1. **Before** the update, add the four new passwords. Nobody sees them. Leave `tada_service` where it is: the version that runs now needs it.
 
