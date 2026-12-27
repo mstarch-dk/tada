@@ -273,8 +273,9 @@ environment-test: $(GITLEAKS) $(GOOSE) ## Test snapshots, read-only caches and r
 	GITLEAKS="$(GITLEAKS)" dev/environment/with-mirror.sh $(GO) test -tags environment -count=1 -timeout 30m -v ./internal/environment
 	dev/environment/with-mirror.sh dev/schema/with-postgres.sh sh -c '$(MAKE) --no-print-directory migrate-up && $(GO) test -tags agentrun -count=1 -v -timeout 20m -run "^TestEnvironment$$" ./dev/agentrun'
 
-gates-test: $(GOOSE) ## Test the gates on the fixtures, also with changes that try to cheat; about 5 minutes
-	dev/environment/with-mirror.sh dev/environment/with-minio.sh dev/schema/with-postgres.sh sh -c '$(MAKE) --no-print-directory migrate-up && $(GO) test -tags gates -count=1 -timeout 45m -v $(if $(RUN),-run "$(RUN)") ./internal/gates'
+gates-test: $(GOOSE) ## Test the gates on the fixtures, also with changes that try to cheat, in two parts at once
+	$(if $(RUN),,$(GO) run ./dev/parts 2 $@ gates "" ./internal/gates) \
+		dev/environment/with-mirror.sh dev/environment/with-minio.sh dev/schema/with-postgres.sh sh -c '$(MAKE) --no-print-directory migrate-up && $(GO) test -tags gates -count=1 -timeout 45m -v -run "$${TEST_RUN-$(RUN)}" ./internal/gates'
 
 migrations-test: $(GOOSE) ## Test the migrations, up and down, on a throwaway Postgres
 	GOOSE="$(GOOSE)" dev/schema/with-postgres.sh $(GO) test -tags migrations -count=1 -v ./dev/schema
@@ -282,8 +283,9 @@ migrations-test: $(GOOSE) ## Test the migrations, up and down, on a throwaway Po
 credentials-test: $(GOOSE) ## Test that the credentials of a run end with it, on a throwaway Forgejo
 	dev/staging/with-forgejos.sh sh -c '$(MAKE) --no-print-directory migrate-up && $(GO) test -tags credentials -count=1 -v ./internal/runcreds'
 
-bugfix-test: $(GOOSE) ## Lead runs to their end with fake agents in sandboxes, on a throwaway stack; RUN=TestStart for one test; without kill-test
-	dev/bugfix/with-stack.sh sh -c '$(MAKE) --no-print-directory migrate-up && $(GO) test -tags bugfix,devauth -count=1 -v -timeout 60m -run "$(RUN)" -skip "^TestKill" ./cmd/orchestrator-worker'
+bugfix-test: $(GOOSE) ## Lead runs to their end with fake agents in sandboxes, on a throwaway stack; in three parts at once; RUN=TestStart for one test; without kill-test
+	$(if $(RUN),,$(GO) run ./dev/parts 3 $@ bugfix,devauth "^TestKill" ./cmd/orchestrator-worker) \
+		dev/bugfix/with-stack.sh sh -c '$(MAKE) --no-print-directory migrate-up && $(GO) test -tags bugfix,devauth -count=1 -v -timeout 60m -run "$${TEST_RUN-$(RUN)}" -skip "^TestKill" ./cmd/orchestrator-worker'
 
 kill-test: $(GOOSE) ## By hand, after a change of how a run recovers: kill the worker during and after each step; RUN=TestKill/Commit for one step
 	dev/bugfix/with-stack.sh sh -c '$(MAKE) --no-print-directory migrate-up && $(GO) test -tags bugfix,devauth -count=1 -v -timeout 60m -run "$(or $(RUN),^TestKill)" ./cmd/orchestrator-worker'

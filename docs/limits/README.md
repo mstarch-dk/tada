@@ -361,7 +361,7 @@ In the order of the alphabet. … stands for what differs.
 | `` looks like work that tada does not do `` | [Text that looks like refused work is held back](#refused-text) |
 | `` more than … pull requests changed since … `` | [Pull requests that changed since the last look: 1000](#pulls-in-a-look) |
 | `` no place for a quick check after 60 minutes `` | [Checks that need only a throwaway Postgres: 2, others wait up to 60 min](#quick-checks-at-once) |
-| `` no place for a test suite after 60 minutes `` | [Test suites on throwaway containers: 2, others wait up to 60 min](#suites-at-once) |
+| `` no place for a test suite after 60 minutes `` | [Test suites on throwaway containers: 3, others wait up to 60 min](#suites-at-once) |
 | `` no progress for … `` | [Time without an event of the agent: 20 min](#quiet-time) |
 | `` no sign of life for … `` | [Time without a sign of life of a run: 90 min](#lost-time) |
 | `` nobody can log in now, because the login service does not work `` | [Answer of the login service: 10 s, 1 MiB](#login-service) |
@@ -765,7 +765,7 @@ Nothing here is decided: each change is a decision of its own.
 
 | Limit | Value, for each | Applied by, set | When it is reached | Where to look | Protects, and why this value | Paths |
 | --- | --- | --- | --- | --- | --- | --- |
-| <a id="suites-at-once"></a>Test suites on throwaway containers | **2, others wait up to 60 min**, machine | Development machine, setting: [lock.sh](../../dev/lock.sh) | waits: `` no place for a test suite after 60 minutes `` | The console<br/>Value in force: `TADA_SUITES` | stability. Each one starts databases and compiles tests |  |
+| <a id="suites-at-once"></a>Test suites on throwaway containers | **3, others wait up to 60 min**, machine | Development machine, setting: [lock.sh](../../dev/lock.sh) | waits: `` no place for a test suite after 60 minutes `` | The console<br/>Value in force: `TADA_SUITES` | stability. Each one starts databases and compiles tests |  |
 | <a id="quick-checks-at-once"></a>Checks that need only a throwaway Postgres | **2, others wait up to 60 min**, machine | Development machine, setting: [lock.sh](../../dev/lock.sh) | waits: `` no place for a quick check after 60 minutes `` | The console<br/>Value in force: `TADA_QUICK` | stability. They take seconds and do not wait behind the suites |  |
 | <a id="stack-lock"></a>Wait for the compose stack or the kind cluster | **30 min**, machine | Development machine, constant: [lock.sh](../../dev/lock.sh) | waits: `` the … stack is still in use after 30 minutes `` | The console | stability. No reason is written down |  |
 | <a id="eval-patch"></a>Case of an evaluation | **patch 1 MiB, title 500 and text 65,536 characters**, case | `tada`, constant: [suite.go](../../internal/evals/suite.go) | refuses: `` is empty or larger than 1 MB `` | The console | stability. The limits of the tables |  |
@@ -785,7 +785,7 @@ Their limits were read at this version. For a hosted service, the day counts.
 | Forgejo | 15.0.14 | [Time of git gc for a repository: 60 s](#forgejo-gc) |
 | GitHub | 2026-12-23 | [Calls of GitHub: 5000 per hour, 80 new contents per minute](#github-rate)<br/>[Token of the GitHub App: 1 h, renewed when 10 min are left](#github-token) |
 | Hetzner Inference | 2026-12-23 | [Time of a request to Hetzner: 300 s](#hetzner-time)<br/>[Requests to Hetzner: 100 per minute](#hetzner-rate) |
-| Development machine | 2026-12-23 | [Test suites on throwaway containers: 2, others wait up to 60 min](#suites-at-once)<br/>[Checks that need only a throwaway Postgres: 2, others wait up to 60 min](#quick-checks-at-once)<br/>[Wait for the compose stack or the kind cluster: 30 min](#stack-lock) |
+| Development machine | 2026-12-23 | [Test suites on throwaway containers: 3, others wait up to 60 min](#suites-at-once)<br/>[Checks that need only a throwaway Postgres: 2, others wait up to 60 min](#quick-checks-at-once)<br/>[Wait for the compose stack or the kind cluster: 30 min](#stack-lock) |
 | Mistral | 2026-12-23 | [Answer that Mistral 5 Flash allows: 256,000 tokens](#mistral-output) |
 | nginx in the package mirror | 1.31.7 | [Connections to the package mirror: 512, so about 250 downloads](#mirror-connections)<br/>[Time without an answer of a package registry: 60 s](#mirror-time)<br/>[Cache of the package mirror: 20 GB, or 90 days without use](#mirror-cache) |
 | OpenHands | 1.73.1 | [Time that OpenHands waits for an answer: 12 min](#openhands-model-time)<br/>[Attempts of OpenHands: 5, with 8 to 64 s between them](#openhands-model-retries)<br/>[Calls of a model in one try: 150, planner 100, reviewer 60](#model-calls)<br/>[Output of a command that the agent sees: 30,000 characters](#terminal-output)<br/>[Lines of a command that are kept at all: 10,000, with 256 characters each](#terminal-lines)<br/>[Time without new output of a command: 30 s](#terminal-quiet)<br/>[Part of a file that the agent sees at once: 16,000 characters](#file-view)<br/>[File that the agent can edit: 10 MB](#file-edit)<br/>[Events in the memory of the agent: 240](#condenser)<br/>[Times that the agent repeats itself: 4, with an error 3](#stuck)<br/>[Answer of a tool that the model sees: 50,000 characters](#openhands-tool-answer)<br/>[Time that OpenHands waits for a tool: 300 s](#openhands-tool-time) |
