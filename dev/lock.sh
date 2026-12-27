@@ -27,9 +27,8 @@ dir=$HOME/.cache/tada
 mkdir -p "$dir"
 file=$dir/$stack.lock
 if [[ $stack == suite || $stack == quick ]]; then
-  setting=TADA_SUITES what="test suite"
-  [[ $stack == suite ]] || setting=TADA_QUICK what="quick check"
-  places=${!setting:-2}
+  places=${TADA_SUITES:-2} setting=TADA_SUITES what="test suite" late="no place for a test suite after 60 minutes"
+  [[ $stack == suite ]] || places=${TADA_QUICK:-2} setting=TADA_QUICK what="quick check" late="no place for a quick check after 60 minutes"
   [[ $places =~ ^[1-9][0-9]*$ ]] || { echo "$0: $setting must be a number from 1, not '$places'" >&2; exit 2; }
   # take_place sets lock and file to the first free place.
   take_place() {
@@ -52,7 +51,7 @@ if [[ $stack == suite || $stack == quick ]]; then
       sleep 1
     done
     echo "Waited $((SECONDS - since)) s for a place for a $what" >&2 # dev/checktimes reads this
-    [[ $got == yes ]] || { echo "$0: no place for a $what after 60 minutes" >&2; exit 1; }
+    [[ $got == yes ]] || { echo "$0: $late" >&2; exit 1; }
   fi
 elif exec {lock}>>"$file" && ! flock --nonblock "$lock"; then
   echo "Waiting for the $stack stack, in use by $(<"$dir/$stack.lock")" >&2
