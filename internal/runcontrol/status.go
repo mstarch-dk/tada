@@ -69,11 +69,11 @@ type Waiting struct {
 	Reason     string
 }
 
-// Asking is a run that waits for an answer of a person. It takes no place.
+// Asking is a run that waits for a person. It takes no place.
 type Asking struct {
 	Run              uuid.UUID
 	Repository, Item string
-	Kind             string // plan or question
+	Kind             string // plan, question or pause
 	Since            time.Time
 }
 

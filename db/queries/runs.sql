@@ -102,7 +102,7 @@ WHERE r.id = $1 AND w.id = r.work_item_id AND w.state = 'in_progress' AND (r.sta
 -- name: FindWorkingAgent :one
 -- The newest step of the run whose agent has not ended. Its run has not ended
 -- either, because the end of a run stops its steps.
-SELECT s.id, a.position, (a.interrupt_requested_at IS NOT NULL)::boolean AS interrupt_requested,
+SELECT s.id, a.position, (a.interrupt_requested_at IS NOT NULL)::boolean AS interrupt_requested, a.for_pause,
        w.repository_id, r.work_item_id
 FROM steps s
 JOIN agent_runs a ON a.step_id = s.id

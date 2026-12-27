@@ -61,6 +61,8 @@ var commands = append([]command{
 	{"stop run", "<run id> <reason>", "end a run at once, with its agent and its gates", 2, stopRun},
 	{"stop repository", "<owner/name> <reason>", "end the runs of a repository, and pause it", 2, stopRepository},
 	{"stop all", "<reason>", "end every run, and pause everything", 1, stopAll},
+	{"pause run", "<run id> [reason]", "let a run stop as soon as its work is safe, and wait without a sandbox until somebody lets it go on", 1, pauseRun},
+	{"resume run", "<run id> [<message>|-]", "let a paused run go on; its next agent gets the message, which counts as steering the run", 1, resumeRun},
 	{"resume repository", "<owner/name> <reason>", "let runs of a repository begin again", 2, resumeRepository},
 	{"resume all", "<reason>", "end the pause of everything", 1, resumeAll},
 	{"unattended allow", "[flags] <owner/name> <reason>", "let a repository work without an approval in tada, while GitHub meets the conditions; needs the role admin. It then counts for runs in the modes auto and plan. tada unattended allow -h shows what you confirm", ownHelp, allowUnattended},
