@@ -5,12 +5,12 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-22T07:39:38Z'
-updated_date: '2026-12-27T13:46:10Z'
+updated_date: '2026-12-27T19:16:55Z'
 field_updated_at:
   status: '2026-12-27T08:41:47.887Z'
   assignee: '2026-12-27T08:41:47.887Z'
   labels: '2026-12-23T20:38:52.109Z'
-  content: '2026-12-27T13:46:10.878Z'
+  content: '2026-12-27T19:16:55.189Z'
 labels:
   - phase-2
   - tools
@@ -35,6 +35,8 @@ workflow_history:
     status: In Progress
   - at: '2026-12-27T09:55:09Z'
     checked: {ac: [1]}
+  - at: '2026-12-27T19:16:55Z'
+    checked: {ac: [2, 3, 4, 5]}
 ---
 
 ## Description
@@ -46,10 +48,10 @@ A person can already send a message to the agent of a step and interrupt it, but
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
 - [x] #1 A person can pause and resume a run by a signal, and a paused run holds no sandbox
-- [ ] #2 Takeover stops the agent, makes the person the one who has the item, and gives them access to the branch of the run
-- [ ] #3 A person can continue on the branch on their own machine and hand it back, and the result passes the same gates and the reviewer
-- [ ] #4 Every intervention is recorded with person, time and step, and 21.25 counts such a change as changed by a person
-- [ ] #5 A message, an interruption, a pause, a resume and a takeover are possible on the page of a run too
+- [x] #2 Takeover stops the agent, makes the person the one who has the item, and gives them access to the branch of the run
+- [x] #3 A person can continue on the branch on their own machine and hand it back, and the result passes the same gates and the reviewer
+- [x] #4 Every intervention is recorded with person, time and step, and 21.25 counts such a change as changed by a person
+- [x] #5 A message, an interruption, a pause, a resume and a takeover are possible on the page of a run too
 <!-- AC:END -->
 
 ## Implementation Plan
@@ -73,7 +75,7 @@ PULL REQUEST 2: takeover (criteria 2, 3, 4)
 4. The scoreboard counts a merged change with a hand-back as changed by a person. Nobody approves what they took over, while somebody else can.
 
 PULL REQUEST 2, in detail (2026-12-27)
-1. Migration 00052: run_waits takes the kind takeover, run_holds says whether it is one, and takeovers has the change for the person and the one that comes back. Both are deleted with the run.
+1. Migration 00054: run_waits takes the kind takeover, run_holds says whether it is one, and takeovers has the change for the person and the one that comes back. Both are deleted with the run.
 2. A run that works is taken over like it is paused: the agent stops at once, gates and a reviewer finish their step. A run that waits, or has no place again yet, is taken over at once. The item goes to the person in the same transaction and keeps its release.
 3. The worker prepares the change, because api cannot reach Forgejo. 'tada takeover' makes a branch with one commit of tada from the same main in the person's own clone, and compares the tree. It never touches files that are checked out.
 4. 'tada hand-back' sends the difference between that commit and the person's last one. The worker commits it like the patch of an agent and compares the tree. The round of the loop begins again without its agent, so the gates and the reviewer judge the change. That is not a try.
@@ -95,6 +97,15 @@ Part 1 of 2, https://github.com/mstarch-dk/tada/pull/179: pause, resume, and ste
 - The commands are 'tada pause run' and 'tada resume run', next to 'tada resume repository'.
 - A run that has no place yet can be paused too: it then gets none.
 - Part 2 can use run_holds and run_waits with another kind, and Commit with the patch of a person. See internal/bugfix/README.md.
+
+Part 2 of 2, https://github.com/mstarch-dk/tada/pull/180: takeover and hand-back.
+
+- Criterion 2: TestTakeover takes over a real run while its agent works; the person has the item, and gets the change as a branch in their own clone. TestKillTakeover kills the worker meanwhile.
+- Criterion 3: in TestTakeover the change goes back through the real gates and the reviewer, one with a protected file is refused, and an agent repairs what a gate found.
+- Criterion 4: page, tada show and audit log have person, time and step. The database test of the scoreboard counts such a change as changed by a person.
+- Criterion 5: tests of the pages, and a look in a browser at pause and takeover on 2026-12-27.
+- Migration 00054 stands behind that of TASK-42 and gives the roles of the services their rights.
+- make check did not pass as a whole, and the owner decided on 2026-12-27 to mark the pull request ready without it. dev-e2e failed twice in TestEval, because Docker had no free network addresses; its other tests passed. bugfix-test passed at 9095eee, before the roles of TASK-42, and was stopped on f2e48d3 before TestTakeover. So the takeover has not run from end to end with these roles; make migrations-test compares their rights with the queries.
 <!-- SECTION:NOTES:END -->
 
 ## Questions & answers
