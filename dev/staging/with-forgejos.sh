@@ -12,6 +12,7 @@ set -euo pipefail
 # Takes one of the places for test suites on this machine; a script inside another one shares its place.
 [[ " ${TADA_LOCKS-} " == *" suite "* ]] || exec "$(dirname "${BASH_SOURCE[0]}")/../lock.sh" suite "$0" "$@"
 cd "$(dirname "${BASH_SOURCE[0]}")/../.."
+dev/staging/remove-dead.sh || echo "$0: could not look for the stacks of killed suites" >&2
 
 # Every command below must name this project. Without it, compose would take the
 # name in compose.yaml, which is the local stack.
