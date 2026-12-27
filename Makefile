@@ -12,7 +12,7 @@ MIGRATE_DATABASE_URL ?= postgres://tada_migrator:tada-migrator@localhost:5432/ta
 
 include tools.mk
 
-.PHONY: bugfix-test kill-test dev-snapshot help check check-plan check-times e2e-full doctor dev-up dev-obs-up dev-obs-smoke dev-down dev-reset dev-seed dev-seed-check dev-protected-paths dev-logs dev-sample dev-app-up dev-auth-up github-login-test app-up-locked dev-e2e dev-e2e-locked kind-up kind-down kind-test kind-policies kind-sandbox-test kind-gvisor-test kind-snapshots kind-deps kind-deps-check kind-app kind-e2e kind-e2e-locked kind-dev kind-dev-down tools web-build web-test web-dev generate generate-check lint lint-proto helm-lint sbom scan scan-test updates supply-chain supply-chain-due secrets build test diagrams-check docs-site limits limits-check fixtures-check baseline-test mirror-test sandbox-test environment environment-test gates-test migrations-test gateway-test mcp-test auth-test runcontrol-test failures-test scoreboard-test backlog-test audit-test recorded-data-test overview-test artifacts-test release-check agentrun-test promotion-test definitions-test protection-test protection-check github-contract-test github-product-test credentials-test pilot-test pilot-tool backlog-map codeowners vet fmt tidy adr clean \
+.PHONY: bugfix-test kill-test dev-snapshot help check check-plan check-times e2e-full doctor dev-up dev-obs-up dev-obs-smoke dev-down dev-reset dev-seed dev-seed-check dev-protected-paths dev-logs dev-sample dev-app-up dev-auth-up github-login-test app-up-locked dev-e2e dev-e2e-locked kind-up kind-down kind-stop kind-test kind-policies kind-sandbox-test kind-gvisor-test kind-snapshots kind-deps kind-deps-check kind-app kind-e2e kind-e2e-locked kind-dev kind-dev-down tools web-build web-test web-dev generate generate-check lint lint-proto helm-lint sbom scan scan-test updates supply-chain supply-chain-due secrets build test diagrams-check docs-site limits limits-check fixtures-check baseline-test mirror-test sandbox-test environment environment-test gates-test migrations-test gateway-test mcp-test auth-test runcontrol-test failures-test scoreboard-test backlog-test audit-test recorded-data-test overview-test artifacts-test release-check agentrun-test promotion-test definitions-test protection-test protection-check github-contract-test github-product-test credentials-test pilot-test pilot-tool backlog-map codeowners vet fmt tidy adr clean \
 	migrate-up migrate-down migrate-status migrate-new
 
 help: ## List the documented targets
@@ -30,6 +30,8 @@ COMPOSE = docker compose -f dev/compose/compose.yaml
 # them waits until no other worktree does.
 COMPOSE_LOCK = dev/lock.sh compose
 KIND_LOCK = dev/lock.sh kind
+# For suites: a cluster that was stopped is stopped again after them.
+KIND_AWAKE = dev/kind/awake.sh
 # Only a few suites on throwaway containers run at the same time on this machine.
 # The scripts dev/*/with-*.sh do this themselves.
 SUITE_LOCK = dev/lock.sh suite
@@ -122,18 +124,20 @@ kind-up: $(KIND) $(HELM) $(KUBECTL) ## Create the local Kubernetes cluster with 
 kind-down: $(KIND) ## Delete the cluster and its registry
 	@$(KIND_ENV) $(KIND_LOCK) dev/kind/down.sh
 
-kind-snapshots: $(KUBECTL) ## Start the job that publishes the snapshots of environments in the cluster now, and wait for it
+kind-stop: $(KIND) ## Stop the cluster and keep its data; the targets that need it start it again
+	@$(KIND_ENV) $(KIND_LOCK) dev/kind/stop.sh
+
+kind-snapshots: $(KIND) $(KUBECTL) ## Start the job that publishes the snapshots of environments in the cluster now, and wait for it
 	@$(KIND_ENV) $(KIND_LOCK) dev/kind/snapshots.sh
 
 kind-policies: $(KIND) $(KUBECTL) ## Check what a sandbox and each service can reach in the cluster, and that the nodes encrypt it
-	@$(KIND_ENV) $(KIND_LOCK) dev/kind/policies-test.sh
-	@$(KIND_ENV) $(KIND_LOCK) dev/kind/encryption-test.sh
+	@$(KIND_ENV) $(KIND_LOCK) $(KIND_AWAKE) sh -c 'dev/kind/policies-test.sh && dev/kind/encryption-test.sh'
 
 kind-test: $(KIND) $(KUBECTL) ## Check that the cluster enforces an egress NetworkPolicy
-	@$(KIND_ENV) dev/kind/netpol-test.sh
+	@$(KIND_ENV) $(KIND_AWAKE) dev/kind/netpol-test.sh
 
 kind-sandbox-test: $(KIND) $(HELM) $(KUBECTL) ## Test the Kubernetes sandboxes in the cluster, in throwaway namespaces
-	@$(KIND_ENV) GO="$(GO)" dev/kind/sandbox-test.sh $(if $(RUN),-run "$(RUN)")
+	@$(KIND_ENV) GO="$(GO)" $(KIND_AWAKE) dev/kind/sandbox-test.sh $(if $(RUN),-run "$(RUN)")
 
 kind-gvisor-test: $(KIND) $(HELM) $(KUBECTL) $(GOOSE) ## The same, and a run of OpenHands, under gVisor in a cluster of its own that is deleted afterwards; needs gVisor in /opt/gvisor
 	@$(KIND_ENV) GO="$(GO)" GOOSE="$(GOOSE)" dev/kind/gvisor.sh $(if $(RUN),-run "$(RUN)")
@@ -142,13 +146,13 @@ kind-deps: $(KIND) $(HELM) $(KUBECTL) ## Install the backing services in the clu
 	@$(KIND_ENV) $(KIND_LOCK) dev/kind/deps.sh
 
 kind-deps-check: $(KIND) $(KUBECTL) ## Check that a pod can use every backing service in the cluster
-	@$(KIND_ENV) dev/kind/deps-check.sh
+	@$(KIND_ENV) $(KIND_AWAKE) dev/kind/deps-check.sh
 
 kind-app: $(KIND) $(HELM) $(KUBECTL) $(GOOSE) ## Build tada's own services and install them in the cluster; updates the backing services, seeds and migrates first
 	@$(KIND_ENV) GOOSE="$(GOOSE)" $(KIND_LOCK) dev/kind/app.sh
 
-kind-e2e: ## Run the end-to-end test against the cluster
-	@$(KIND_LOCK) $(MAKE) --no-print-directory kind-e2e-locked
+kind-e2e: $(KIND) $(KUBECTL) ## Run the end-to-end test against the cluster
+	@$(KIND_ENV) $(KIND_LOCK) $(KIND_AWAKE) $(MAKE) --no-print-directory kind-e2e-locked
 
 kind-e2e-locked: kind-app
 	$(if $(filter no,$(TESTS)),,@$(KIND_ENV) dev/kind/policies-test.sh)

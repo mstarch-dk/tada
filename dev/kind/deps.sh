@@ -5,8 +5,9 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 source ./lib.sh
+source ./power.sh
 
-cluster_exists || die "there is no cluster; run 'make kind-up' first"
+use_cluster
 # Also for a cluster that is older than this registry.
 ./snapshots-registry.sh
 

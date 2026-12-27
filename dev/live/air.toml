@@ -13,6 +13,6 @@ delay = 100 # ms
 # Look at the files instead of using inotify: kind next to compose leaves too few
 # instances of it for all services.
 poll = true
-poll_interval = 1000 # ms
+poll_interval = 5000 # ms; every second took 1% of a core for each service
 send_interrupt = true
 kill_delay = "2s"

@@ -5,7 +5,8 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 source ./lib.sh
+source ./power.sh
 
-cluster_exists || die "there is no cluster; run 'make kind-up' first"
+use_cluster
 cd ../..
 exec "${TILT:-tilt}" "$1" --context "$CONTEXT"

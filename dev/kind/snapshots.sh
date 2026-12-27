@@ -6,6 +6,9 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 source ./lib.sh
+source ./power.sh
+
+use_cluster
 
 in_namespace() { kubectl --namespace "$DEPS_NAMESPACE" "$@"; }
 in_namespace get cronjob env-builder >/dev/null 2>&1 || die "env-builder is not installed; run 'make kind-app' first"

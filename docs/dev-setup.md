@@ -167,7 +167,7 @@ It shows that the token of `tada-agent` can push ordinary files to the branch of
 make dev-sample  # run it and follow its log; Ctrl-C stops it
 ```
 
-It answers on <http://localhost:8084>. Change `greeting` in `dev/sample/main.go`, save, and reload the page. [air](https://github.com/air-verse/air) compiles in the container from the mounted source and restarts the service, which takes about 0.7 s. After a compile error the old version keeps running, and the error is in the log. The first start took 20 s, including the build of the image.
+It answers on <http://localhost:8084>. Change `greeting` in `dev/sample/main.go`, save, and reload the page. [air](https://github.com/air-verse/air) compiles in the container from the mounted source and restarts the service, which takes about 0.7 s. It looks for changes every 5 seconds, because looking more often costs too much for eight services. After a compile error the old version keeps running, and the error is in the log. The first start took 20 s, including the build of the image.
 
 air only watches the directories listed in `dev/live/air.toml`.
 
@@ -267,7 +267,16 @@ The test in [dev/e2e/](../dev/e2e/hello_test.go) starts a Temporal workflow, wit
 
 The slow tests run side by side. TestFlow has one of the two places for runs, and TestStopWorkingAgent and TestSteerAgent take turns in the other one. A new test that starts a run needs a source of its own and must take its turn too; see `besideFlow` in [flow_test.go](../dev/e2e/flow_test.go). Tests without `t.Parallel()` take less than a second each and run first, because TestHelloPath compares a branch that TestFlow can move, or, as TestSnapshotLogin, change something that others need. To run one test on a compose stack that is up: `dev/lock.sh compose dev/e2e/run.sh -run TestFlow`.
 
-In both stacks, `orchestrator-worker` looks every 2 seconds for what runs left behind, instead of every 15 (`CLEAN_UP_INTERVAL`), so that the tests do not wait for it. Expired data and the branches of deleted runs go once an hour, as everywhere.
+**The services look for work as often as in production, and more often only while the end-to-end tests run.** Otherwise the two stacks keep the machine busy all day. [run.sh](../dev/e2e/run.sh) for compose and [e2e.sh](../dev/kind/e2e.sh) for the cluster start the three services again with short intervals, and set them back at the end, also after a failure or Ctrl-C.
+
+| What | Normally | While the tests run |
+| --- | --- | --- |
+| `orchestrator-worker` looks for what runs left behind (`CLEAN_UP_INTERVAL`) | 15 s | 2 s |
+| `integrations` looks at the repositories (`INTERVAL`); while a pull request is open, at most every 10 s | 1 min | 5 s |
+| `mcp-gateway` reads the definitions of the tools (`LOOK_INTERVAL`) | 1 min | 5 s |
+| `orchestrator-worker` copies the definitions, only in compose (`DEFINITION_INTERVAL`) | 1 min | 5 s |
+
+To try something by hand without waiting, use `TADA_SHORT_INTERVALS=1 make dev-app-up`; the next `make dev-app-up` without it sets them back. Expired data and the branches of deleted runs go once an hour, as everywhere.
 
 `make kind-e2e` also runs `make kind-policies`. It builds an image from the source, like production would use, and reaches the cluster through temporary port forwards. The tokens of the Forgejos in the cluster are in `dev/.env.forgejo-kind`.
 
@@ -406,8 +415,11 @@ Some behaviour exists only on Kubernetes: sandbox pods, network policies and the
 ```bash
 make kind-up    # create the cluster, or update Cilium in an existing one
 make kind-test  # check that a pod can only reach what a network policy allows
+make kind-stop  # stop the cluster and keep its data
 make kind-down  # delete the cluster and the registry, including pushed images
 ```
+
+**Stop the cluster when you do not need it.** Kubernetes alone takes about half a core, also when nothing happens. Every target that needs the cluster starts it again, with its registries. After `make kind-up`, `make kind-deps`, `make kind-app`, `make kind-snapshots` and `make kind-dev` it stays on. The suites `kind-e2e`, `kind-policies`, `kind-test`, `kind-sandbox-test` and `kind-deps-check` stop it again if they had to start it, unless another suite still uses it ([power.sh](../dev/kind/power.sh)). A cluster that ran when the machine went down starts with Docker again; one that was stopped does not.
 
 `make` installs kind, helm and kubectl at the versions pinned in `tools.mk` into `.tools/`. To use them by hand, run `source dev/bind-tools.sh`: it puts all pinned tools on the `PATH` of that shell only. The context is `kind-tada`, and `make kind-up` makes it the current one.
 
@@ -516,7 +528,7 @@ Start with `make doctor`, then `docker compose -f dev/compose/compose.yaml --pro
 | `port is already allocated` or `address already in use` | another program uses the port | `make doctor` names the port and the service that needs it. In WSL2 it can also be a Windows program, which `make doctor` may not see |
 | A second cluster does not start, or `make sandbox-test` finds "exited" instead of "out of memory" | the limit on inotify instances, 128 per user by default and shared by all containers. One kind cluster takes most of them; the services in compose take none | stop the cluster, or `sudo sysctl fs.inotify.max_user_instances=512`; to keep it, put the setting in a file in `/etc/sysctl.d/` |
 | The end-to-end test says `the repository is not seeded`, or Forgejo answers 401 | the data was deleted or the tokens in `dev/.env.forgejo` are old | `make dev-e2e`, which seeds again; if that does not help, start from the beginning as below |
-| `kind-up` says `the cluster does not answer` | Docker or WSL was restarted | `make kind-down`, then `make kind-up` and `make kind-deps` |
+| A kind target says `the cluster does not answer` | the cluster did not survive a restart of Docker or WSL | `make kind-down`, then `make kind-up` and `make kind-deps` |
 | The disk is full | old images and build cache | `docker system df` shows what uses it; `docker builder prune` deletes only build cache, of all projects |
 
 To start from the beginning, `make dev-reset` deletes all data of the compose stack after asking, and `make kind-down` deletes the cluster.

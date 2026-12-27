@@ -47,4 +47,17 @@ if [[ -n $SANDBOX_NETWORK ]]; then
   deploy/release-check.sh "$SANDBOX_IMAGE"
 fi
 
-exec "$GO" test -tags e2e -count 1 -v ./dev/e2e "$@"
+# The tests do not wait as long as production looks for something. In kind,
+# e2e.sh does this.
+if [[ -n $SANDBOX_NETWORK ]]; then
+  # intervals <yes or empty> : start the services that look for something again
+  intervals() {
+    TADA_SHORT_INTERVALS=$1 docker compose --file dev/compose/compose.yaml --env-file "$env_file" --profile core --profile app \
+      up --detach --no-deps --wait --wait-timeout 300 orchestrator-worker mcp-gateway integrations
+  }
+  before=${TADA_SHORT_INTERVALS-}
+  trap 'intervals "$before" || echo "$0: the short intervals are still on; make dev-app-up sets them back" >&2' EXIT
+  intervals yes
+fi
+
+"$GO" test -tags e2e -count 1 -v ./dev/e2e "$@"
