@@ -12,8 +12,9 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// TestPlacesForSuites shows that dev/lock.sh lets two suites run and a third
-// one wait, that quick checks have places of their own, that a script inside a suite needs no second place, that a killed
+// TestPlacesForSuites shows that dev/lock.sh lets as many suites run as
+// TADA_SUITES says and makes the next one wait, that quick checks have places of
+// their own, that a script inside a suite needs no second place, that a killed
 // suite gives its place back, and that the time recorder reads the wait.
 func TestPlacesForSuites(t *testing.T) {
 	home := t.TempDir()
@@ -26,7 +27,7 @@ func TestPlacesForSuites(t *testing.T) {
 				cmd.Env = append(cmd.Env, one)
 			}
 		}
-		cmd.Env = append(cmd.Env, "HOME="+home)
+		cmd.Env = append(cmd.Env, "HOME="+home, "TADA_SUITES=2")
 		return cmd
 	}
 	// hold starts a suite that runs until its input closes.

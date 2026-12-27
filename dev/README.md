@@ -5,6 +5,7 @@ Local development environment (plan v3 section 15):
 - `compose/`: Docker Compose stack (profiles core, app, obs, auth, ci). Core has the backing services, app tada's own services, obs the telemetry and auth the login with fixed users; ci does not exist yet. Start core with `make dev-up`, and core with obs with `make dev-obs-up`; see [docs/dev-setup.md](../docs/dev-setup.md).
 - `auth/`: logs you in with your real GitHub account, behind `make github-login-test`; see [auth/README.md](auth/README.md).
 - `affected/`: the tool behind `make check`, `make check-plan` and `make e2e-full`. `rules.go` says which files each slow check depends on; add a rule there with every new service, slow test or directory.
+- `parts/`: runs the tests of a slow suite in parts at the same time; see [Suites in parts](#suites-in-parts).
 - `checktimes/`: records how long each check took, and shows the totals with `make check-times`. `GNUmakefile` in the root sends every check through it; add a new check to `TIMED` there. See [Time of the checks](#time-of-the-checks).
 - `docs/`: the tool behind `make docs-site`, which writes the documentation as a site, also for <https://mstarch-dk.github.io/tada/>, and the tests that every link leads somewhere and that every page can be reached from [docs/README.md](../docs/README.md).
 - `doctor/`: the check behind `make doctor`. `ports.go` is the list of host ports the stack uses; take the port for a new service from there.
@@ -20,7 +21,7 @@ Local development environment (plan v3 section 15):
 - `seed/`: the scripts behind `make dev-seed` and `make dev-seed-check`, which fill both Forgejos, and behind `make dev-protected-paths`; see [docs/dev-setup.md](../docs/dev-setup.md#seed-the-forgejos).
 - `schema/`: writes the diagram of the database for `make generate`, and tests the migrations and the rights of the roles for `make migrations-test`, both on a throwaway Postgres. `database-urls.sh` has the local address for each role.
 - `staging/`: starts two throwaway Forgejos and a Postgres for `make promotion-test` and `make credentials-test`, from the same compose file and seed as the local stack, which is not touched. `remove-dead.sh` removes the stacks of suites that were killed.
-- `lock.sh`: makes a target wait while another worktree uses the shared compose stack or cluster, and lets only two suites on throwaway containers, and two quick checks, run at the same time; see [docs/dev-setup.md](../docs/dev-setup.md#end-to-end-test).
+- `lock.sh`: makes a target wait while another worktree uses the shared compose stack or cluster, and lets only three suites on throwaway containers, and two quick checks, run at the same time; see [docs/dev-setup.md](../docs/dev-setup.md#end-to-end-test).
 - `bind-tools.sh`: puts the pinned tools, such as `kubectl` and `helm`, on the `PATH` of one shell; run it with `source dev/bind-tools.sh`.
 - `run-token-keys.sh`: makes the key pair for run tokens in the local stack, in `.run-token/`, and the keys for tools, in `.mcp-keys/`. Git ignores both.
 - `temporal-certs.sh`: makes the certificates for Temporal in the local stack, in `.temporal-tls/`, which git ignores; see [the runbook](../docs/runbooks/change-temporal-certificates.md).
@@ -30,6 +31,16 @@ Local development environment (plan v3 section 15):
 - `agentrun/`: the test behind `make agentrun-test`, which runs OpenHands without a provider; see [docs/dev-setup.md](../docs/dev-setup.md#agent-runs-without-a-provider).
 - `backlogmap/`: the tool behind `make backlog-map`, which draws the backlog by phase with its dependencies, an estimate of how much of plan v3 is done, and the next phase, in `dist/backlog-map.svg`. Graphviz lays out the graph in a container without network. `phases.yaml` holds the phases of the plan; the skill `summarize-backlog` in `.claude/skills/` runs it.
 - `supplychain/`: the tool behind `make scan`, `make sbom`, `make updates` and `make supply-chain`, and the test that every image is pinned; see [docs/supply-chain.md](../docs/supply-chain.md).
+
+## Suites in parts
+
+`make bugfix-test` runs in three parts at the same time and `make gates-test` in two, with `dev/parts`. Each part has a throwaway stack of its own, because the tests of one stack change the same repository, pauses and limits.
+
+- **Which test is in which part** can change from run to run: `dev/parts` divides them by the time that each took last, from the [records](#time-of-the-checks). You do not assign a new test. So a test must not need another one before it.
+- **A test that did not run is a failure.** `dev/parts` compares the tests that ended with those that `go test -list` names.
+- **Output:** one line when a test ends, and the whole output of a part when the part ends.
+- **Places:** each part takes [one of the places for suites](../docs/dev-setup.md#end-to-end-test), so with other suites on the machine the parts run after one another.
+- **One test:** `RUN=TestStart` runs without parts.
 
 ## Time of the checks
 

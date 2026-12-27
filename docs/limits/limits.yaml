@@ -2442,11 +2442,11 @@ limits:
   - id: suites-at-once
     area: development
     what: Test suites on throwaway containers
-    value: 2, others wait up to 60 min
+    value: 3, others wait up to 60 min
     by: machine
     set: setting
     show: '`TADA_SUITES`'
-    at: ['dev/lock.sh: places=${TADA_SUITES:-2}']
+    at: ['dev/lock.sh: places=${TADA_SUITES:-3}']
     per: machine
     protects: stability
     effect: waits
