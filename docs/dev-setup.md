@@ -273,7 +273,13 @@ In both stacks, `orchestrator-worker` looks every 2 seconds for what runs left b
 
 **Worktrees share one compose stack and one cluster.** A target that starts, changes or stops one of them waits while another worktree does the same, and says which one; after 30 minutes it gives up. The lock is in [dev/lock.sh](../dev/lock.sh). It ends with the command, so it does not protect a stack that you use by hand, and checkouts from before 2026-12-20 do not know it. The two suites have a lock each, so one worktree can use compose while another uses kind.
 
-**Only two suites on throwaway containers run at the same time on this machine,** over all worktrees, because each starts databases and compiles tests of its own. This covers the targets that use `dev/*/with-*.sh`, and `make baseline-test`, `make mirror-test` and `make sandbox-test`. A third one waits for a free place, says who has the places, and gives up after 60 minutes. `TADA_SUITES=1` or another number in the environment changes the limit for that command. Checkouts from before 2026-12-22 do not know it.
+**Only three suites on throwaway containers run at the same time on this machine,** over all worktrees, because each starts databases and compiles tests of its own. This covers the targets that use `dev/*/with-*.sh`, and `make baseline-test`, `make mirror-test` and `make sandbox-test`. A [part of a suite](../dev/README.md#suites-in-parts) counts as a suite. A fourth one waits for a free place, says who has the places, and gives up after 60 minutes. `TADA_SUITES=1` or another number in the environment changes the limit for that command. Checkouts from before 2026-12-22 do not know it.
+
+**Quick checks have two places of their own.** The targets that need only a Postgres, such as `make generate-check` and `make backlog-test`, take seconds and do not wait behind a slow suite. `TADA_QUICK` changes the number. `make agentrun-test` needs only a Postgres too, but it is slow and takes a place for a suite.
+
+**A suite removes what killed suites left behind** before it starts: throwaway stacks and sandboxes whose process is gone. Otherwise their networks stay, until Docker has no addresses left and says `all predefined address pools have been fully subnetted`. By hand: `dev/staging/remove-dead.sh`. It does not touch the local stack, the cluster or the rehearsal of the pilot. After `kill -9` of a suite, its tests may still run; the next suite then takes their stack away.
+
+**`make dev-e2e` and `make kind-e2e` remove old users first:** the blocked logins, in the local Forgejo, of runs that ended more than a day ago. Without this, `orchestrator-worker` reads more of them every 2 seconds, for as long as the stack lives.
 
 Measured on the reference machine, 2026-12-18. The hello path itself takes about 0.5 s on both tiers.
 
@@ -328,7 +334,7 @@ Snapshots are images with the name `tada-environment`, on top of `tada-toolchain
 
 ### Gates
 
-`make gates-test` runs the gates on fixtures, with good fixes and with changes that try to cheat, in about 5 minutes. It has a database, object storage and a package mirror of its own, and needs the internet. `RUN=TestNode` runs only one test, and `SANDBOX_RUNTIME=runsc` uses gVisor. How the gates work is in [internal/gates](../internal/gates/README.md).
+`make gates-test` runs the gates on fixtures, with good fixes and with changes that try to cheat, in [two parts at once](../dev/README.md#suites-in-parts). It has a database, object storage and a package mirror of its own, and needs the internet. `RUN=TestNode` runs only one test, and `SANDBOX_RUNTIME=runsc` uses gVisor. How the gates work is in [internal/gates](../internal/gates/README.md).
 
 ### Telemetry
 

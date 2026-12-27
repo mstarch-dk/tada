@@ -14,4 +14,4 @@ make check
 - When you add a file, a service or a slow test, the unit tests of `dev/affected` fail until it has a rule.
 - When a dependency changed (an image, a Go module or a tool), [docs/supply-chain.md](../docs/supply-chain.md) says what else to test. Write images as `name:tag@sha256:digest`.
 - Start a suite with its make target, also for a single test (`make promotion-test RUN=TestStops`), so that [its time is recorded](../dev/README.md#time-of-the-checks).
-- Worktrees share one compose stack and one kind cluster. The make targets wait for each other, up to 30 minutes. Of the suites on throwaway containers, two run at the same time on this machine and the others wait, up to 60 minutes, so starting more of them at once saves no time. Do not ask other sessions whether the stack is free.
+- Worktrees share one compose stack and one kind cluster. The make targets wait for each other, up to 30 minutes. Of the suites on throwaway containers, three run at the same time on this machine and the others wait, up to 60 minutes, so starting more of them at once saves no time. Do not ask other sessions whether the stack is free.

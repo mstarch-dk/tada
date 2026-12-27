@@ -12,26 +12,28 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// TestPlacesForSuites shows that dev/lock.sh lets two suites run and a third
-// one wait, that a script inside a suite needs no second place, that a killed
+// TestPlacesForSuites shows that dev/lock.sh lets as many suites run as
+// TADA_SUITES says and makes the next one wait, that quick checks have places of
+// their own, that a script inside a suite needs no second place, that a killed
 // suite gives its place back, and that the time recorder reads the wait.
 func TestPlacesForSuites(t *testing.T) {
 	home := t.TempDir()
+	kind := "suite"
 	lock := func(args ...string) *exec.Cmd {
-		cmd := exec.Command("../lock.sh", append([]string{"suite"}, args...)...)
+		cmd := exec.Command("../lock.sh", append([]string{kind}, args...)...)
 		for _, one := range os.Environ() {
 			// The test itself can run inside a suite.
 			if !strings.HasPrefix(one, "TADA_") && !strings.HasPrefix(one, "HOME=") {
 				cmd.Env = append(cmd.Env, one)
 			}
 		}
-		cmd.Env = append(cmd.Env, "HOME="+home)
+		cmd.Env = append(cmd.Env, "HOME="+home, "TADA_SUITES=2")
 		return cmd
 	}
 	// hold starts a suite that runs until its input closes.
 	hold := func(name string) (*exec.Cmd, func()) {
 		started := filepath.Join(home, name)
-		cmd := lock("sh", "-c", `../lock.sh suite touch "$0" && read -r _`, started)
+		cmd := lock("sh", "-c", `../lock.sh "$1" touch "$0" && read -r _`, started, kind)
 		in, err := cmd.StdinPipe()
 		require.NoError(t, err)
 		require.NoError(t, cmd.Start())
@@ -41,6 +43,14 @@ func TestPlacesForSuites(t *testing.T) {
 	}
 	first, _ := hold("first")
 	_, endSecond := hold("second")
+
+	// A quick check does not wait for the suites, and has places of its own.
+	kind = "quick"
+	out, err := lock("true").CombinedOutput()
+	require.NoError(t, err, string(out))
+	require.Empty(t, string(out))
+	_, endQuick := hold("quick")
+	hold("quick too")
 
 	waits := func(release func()) {
 		t.Helper()
@@ -67,6 +77,8 @@ func TestPlacesForSuites(t *testing.T) {
 		require.Contains(t, said.String(), "2 in use")
 		require.GreaterOrEqual(t, p.result(100).WaitSeconds, 1.0)
 	}
+	waits(endQuick)
+	kind = "suite"
 	waits(endSecond)
 
 	hold("again")

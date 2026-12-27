@@ -7,8 +7,9 @@
 # rights of all services together; each one has an address of its own too. $SET_UP_ROLES
 # runs roles.sh again.
 set -euo pipefail
-# Takes one of the places for test suites on this machine; a script inside another one shares its place.
-[[ " ${TADA_LOCKS-} " == *" suite "* ]] || exec "$(dirname "${BASH_SOURCE[0]}")/../lock.sh" suite "$0" "$@"
+# Takes one of the places for quick checks on this machine; inside a suite it shares the place of the suite.
+# A slow suite that needs only Postgres starts with $(SUITE_LOCK) in the Makefile.
+[[ " ${TADA_LOCKS-} " =~ " "(suite|quick)" " ]] || exec "$(dirname "${BASH_SOURCE[0]}")/../lock.sh" quick "$0" "$@"
 cd "$(dirname "${BASH_SOURCE[0]}")/../.."
 source dev/schema/database-urls.sh
 
