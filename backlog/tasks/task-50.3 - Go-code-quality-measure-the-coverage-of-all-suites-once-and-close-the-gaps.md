@@ -1,15 +1,15 @@
 ---
 id: TASK-50.3
 title: 'Go code quality: measure the coverage of all suites once, and close the gaps'
-status: In Progress
+status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-26T17:52:37Z'
-updated_date: '2026-12-26T22:20:15Z'
+updated_date: '2026-12-27T08:04:00Z'
 field_updated_at:
-  status: '2026-12-26T19:18:29.904Z'
+  status: '2026-12-27T08:04:00.565Z'
   assignee: '2026-12-26T19:18:29.904Z'
-  content: '2026-12-26T22:20:15.771Z'
+  content: '2026-12-27T08:04:00.565Z'
 labels:
   - go
 dependencies:
@@ -26,6 +26,9 @@ workflow_history:
     status: In Progress
   - at: '2026-12-26T22:19:21Z'
     checked: {ac: [1, 2]}
+  - at: '2026-12-27T08:04:00Z'
+    from: In Progress
+    status: Done
 ---
 
 ## Description
@@ -53,3 +56,9 @@ Not measured: dev-e2e, kind-e2e and pilot-test, whose services run in containers
 
 Second review (promotion, sandboxes, messages to an agent) found three bugs, each with a test that failed before: a Caused-by that somebody adds to a revert later never counted; one pull request whose branch was replaced by another history stopped the whole row of its repository; an interrupt just after the end of an agent was confirmed and logged as if it had worked. No bug in the sandboxes. New tests for them: a daemon without limits or without gVisor is refused, and what Exec says when the connection breaks or the pod is gone. What is still uncovered are mostly errors that are passed on.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Coverage is measured and noted: 82 % over the unit tests and the 21 suites that can be measured. Two reviews of what no test reached found six bugs, all fixed with a test (pull requests 168 and 176), and the safety checks around them have tests now.
+<!-- SECTION:FINAL_SUMMARY:END -->

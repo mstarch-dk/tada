@@ -1,12 +1,13 @@
 ---
 id: TASK-50
 title: Go code quality (epic)
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-26T17:52:19Z'
-updated_date: '2026-12-26T22:19:24Z'
+updated_date: '2026-12-27T08:04:01Z'
 field_updated_at:
-  content: '2026-12-26T22:19:24.035Z'
+  content: '2026-12-27T08:04:01.685Z'
+  status: '2026-12-27T08:04:01.685Z'
 labels:
   - go
   - epic
@@ -17,6 +18,10 @@ ordinal: 136000
 workflow_history:
   - at: '2026-12-26T17:52:19Z'
     status: To Do
+  - at: '2026-12-27T08:04:01Z'
+    from: To Do
+    status: In Progress
+    checked: {ac: [1, 2]}
 ---
 
 ## Description
@@ -27,8 +32,8 @@ An assessment of the Go code on 2026-12-26 found good code without a need for a 
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Every sub-task is done, or the owner has decided to drop it
-- [ ] #2 One consolidated test on main after the last sub-task that changes code has passed: make check with every suite that the pull requests skipped
+- [x] #1 Every sub-task is done, or the owner has decided to drop it
+- [x] #2 One consolidated test on main after the last sub-task that changes code has passed: make check with every suite that the pull requests skipped
 <!-- AC:END -->
 
 ## Implementation Notes
