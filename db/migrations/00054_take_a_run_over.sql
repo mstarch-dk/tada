@@ -35,7 +35,23 @@ CREATE TABLE takeovers (
 );
 COMMENT ON TABLE takeovers IS 'The change of a run that a person has taken over (run_waits), and the one that they handed back. Neither is trusted';
 
+-- A person takes over through api, or the worker does it for them later: when a
+-- run had begun to wait for something else. The worker prepares and commits.
+GRANT SELECT, INSERT ON takeovers TO tada_api, tada_orchestrator_worker;
+GRANT UPDATE (handed, handed_tree) ON takeovers TO tada_api;
+GRANT UPDATE (signalled_at, ready_at, base_commit, tree, change, landed_at) ON takeovers TO tada_orchestrator_worker;
+GRANT INSERT ON run_waits TO tada_api;
+GRANT UPDATE (kind, questions, asked_by, reason, since) ON run_waits TO tada_api, tada_orchestrator_worker;
+GRANT UPDATE (asked_by, reason, takeover, asked_at) ON run_holds TO tada_api;
+GRANT UPDATE (admitted_at, deadline) ON runs TO tada_api;
+-- The pull request says that a person made a part of the change.
+GRANT SELECT ON takeovers TO tada_integrations;
+
 -- +goose Down
+REVOKE UPDATE (admitted_at, deadline) ON runs FROM tada_api;
+REVOKE UPDATE (asked_by, reason, takeover, asked_at) ON run_holds FROM tada_api;
+REVOKE UPDATE (kind, questions, asked_by, reason, since) ON run_waits FROM tada_api, tada_orchestrator_worker;
+REVOKE INSERT ON run_waits FROM tada_api;
 UPDATE runs SET status = 'stopped', ended_at = now(), end_reason = 'a person had taken it over, which this version of the database does not know'
 WHERE status = 'waiting' AND id IN (SELECT run_id FROM run_waits WHERE kind = 'takeover' AND answered_at IS NULL);
 DROP TABLE takeovers;
