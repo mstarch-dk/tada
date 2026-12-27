@@ -1,0 +1,7 @@
+# How many days old a new version of a package must be before a change of an
+# agent can bring it, in every repository. The owner decides this. A file named
+# after an environment, such as market-radar.yaml, replaces it there.
+#
+# days: 0 to 365. 0: no wait.
+
+days: 7

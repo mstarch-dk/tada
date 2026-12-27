@@ -4,12 +4,14 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"regexp"
 	"slices"
 	"strings"
 	"sync"
 	"time"
 
 	"tada/definitions/licences"
+	packageage "tada/definitions/package-age"
 	"tada/internal/gates/packages"
 	"tada/internal/gates/rule"
 )
@@ -38,8 +40,12 @@ func (j *job) dependencies(ctx context.Context) (Result, error) {
 	if err != nil {
 		return Result{}, err
 	}
-	found := rule.Dependencies{Unreadable: changes.Unreadable, Unclear: changes.Unclear}
-	if found.Changed, err = j.lookUp(ctx, changes.Changes, allowed); err != nil {
+	days, err := packages.DaysFor(packageage.Files, j.spec.Name)
+	if err != nil {
+		return Result{}, err
+	}
+	found := rule.Dependencies{WaitDays: days, Unreadable: changes.Unreadable, Unclear: changes.Unclear}
+	if found.Changed, err = j.lookUp(ctx, changes.Changes, allowed, days); err != nil {
 		return Result{}, err
 	}
 
@@ -56,11 +62,7 @@ func (j *job) dependencies(ctx context.Context) (Result, error) {
 		}
 	}
 	problem("These packages have known vulnerabilities that main does not have. Take a version without them, or do without the package", func(d rule.Dependency) string {
-		const most = 3
-		if more := len(d.NewVulnerabilities) - most; more > 0 {
-			return fmt.Sprintf("%s and %d more", strings.Join(d.NewVulnerabilities[:most], ", "), more)
-		}
-		return strings.Join(d.NewVulnerabilities, ", ")
+		return some(d.NewVulnerabilities)
 	})
 	problem("The licence of these packages is not on the list of the owner, or is not known. Do without the package, or take another one", func(d rule.Dependency) string {
 		if !d.Known || d.Source != "" || d.LicenceAllowed || d.LicenceOnMain {
@@ -75,6 +77,21 @@ func (j *job) dependencies(ctx context.Context) (Result, error) {
 		}
 		return "unknown"
 	})
+	// One day more, because uv takes the whole of the day that it is told.
+	oldEnough := j.now.AddDate(0, 0, -days-1).UTC().Format(time.DateOnly)
+	problem(fmt.Sprintf("These versions are too new. This repository takes only versions that are at least %d days old, because a malicious one is often found within days. Take one from %s or before, also of the packages that only other packages need, or leave this update for later. \"npm install --before=%s\" chooses such versions, and so does \"uv lock --exclude-newer %s\". After that one, run \"uv lock\" too: it keeps the versions and takes the date out of the lock file", days, oldEnough, oldEnough, oldEnough), func(d rule.Dependency) string {
+		if !d.Known || !tooNew(d, days) || len(d.Fixes) > 0 {
+			return ""
+		}
+		if d.Published == "" {
+			return "no date of publication, so take another version"
+		}
+		text := "passes from " + d.PassesFrom // first: a long text is cut
+		if d.FixedBy != "" {
+			text += "; " + d.FixedBy + " has the repair too"
+		}
+		return text
+	})
 	if len(found.Unreadable) > 0 {
 		problems = append(problems, "tada cannot read the packages in these changed files: "+list(found.Unreadable)+".")
 	}
@@ -88,9 +105,50 @@ func (j *job) dependencies(ctx context.Context) (Result, error) {
 			names[i] = describe(d)
 		}
 		good = fmt.Sprintf("%d new or changed packages, without new known vulnerabilities and with allowed licences: %s.", count, list(names))
+		var early []string
+		for _, d := range found.Changed {
+			if len(d.Fixes) > 0 {
+				early = append(early, d.System+" "+d.Name+" "+d.Version+" ("+some(d.Fixes)+")")
+			}
+		}
+		if len(early) > 0 {
+			good = fmt.Sprintf("%s(%d): %s%s %s", passedEarly, len(early), list(early), lookFirst, good)
+		}
 	}
 	err = j.judge(Dependencies, &result, found, problems, good)
 	return result, err
+}
+
+const (
+	passedEarly = "Newer than this repository wants, and let through because they repair a known vulnerability of the version on main that no older version repairs "
+	lookFirst   = ". Look at them first."
+)
+
+// EarlyPackages returns the versions that did not have to wait, each with the
+// vulnerability that it repairs, from the summary of a result of dependencies
+// that is good, or nothing. The registry has them, so nobody made up a name.
+func EarlyPackages(summary string) string {
+	names, ok := strings.CutPrefix(summary, passedEarly)
+	if !ok {
+		return ""
+	}
+	names, _, _ = strings.Cut(names, lookFirst)
+	return names
+}
+
+// some shows the first of the names of vulnerabilities.
+func some(ids []string) string {
+	const most = 3
+	if more := len(ids) - most; more > 0 {
+		return fmt.Sprintf("%s and %d more", strings.Join(ids[:most], ", "), more)
+	}
+	return strings.Join(ids, ", ")
+}
+
+// tooNew says that a version has to wait, if nothing excuses it. Without a date,
+// nobody knows.
+func tooNew(d rule.Dependency, days int) bool {
+	return days > 0 && (d.Published == "" || d.AgeDays < days)
 }
 
 func describe(d rule.Dependency) string {
@@ -124,7 +182,7 @@ func (j *job) named(ctx context.Context, all files) (map[string][]byte, error) {
 
 // lookUp asks what is known about each package, and about those that it
 // replaces if that matters.
-func (j *job) lookUp(ctx context.Context, changes []packages.Change, allowed packages.Licences) ([]rule.Dependency, error) {
+func (j *job) lookUp(ctx context.Context, changes []packages.Change, allowed packages.Licences, days int) ([]rule.Dependency, error) {
 	if len(changes) > 0 && j.packages == nil {
 		return nil, errors.New("the change has new packages, and nothing here knows packages")
 	}
@@ -141,7 +199,7 @@ func (j *job) lookUp(ctx context.Context, changes []packages.Change, allowed pac
 				return
 			}
 			var err error
-			if found[i], err = j.about(ctx, change, allowed); err != nil {
+			if found[i], err = j.about(ctx, change, allowed, days); err != nil {
 				cancel(err)
 			}
 		})
@@ -153,7 +211,7 @@ func (j *job) lookUp(ctx context.Context, changes []packages.Change, allowed pac
 	return found, nil
 }
 
-func (j *job) about(ctx context.Context, change packages.Change, allowed packages.Licences) (rule.Dependency, error) {
+func (j *job) about(ctx context.Context, change packages.Change, allowed packages.Licences, days int) (rule.Dependency, error) {
 	d := rule.Dependency{
 		System: change.System, Name: change.Name, Version: change.Version, Source: change.Source,
 		Before: change.Before, Direct: change.Direct, Files: change.Files, Licence: "unknown",
@@ -168,11 +226,19 @@ func (j *job) about(ctx context.Context, change packages.Change, allowed package
 	d.Known, d.Vulnerabilities, d.NewVulnerabilities = true, info.Advisories, info.Advisories
 	if !info.Published.IsZero() {
 		d.Published = info.Published.UTC().Format(time.DateOnly)
+		const day = 24 * time.Hour
+		d.AgeDays = int(j.now.Sub(info.Published) / day)
+		if d.AgeDays < days {
+			// A minute later, because the seconds are cut.
+			d.PassesFrom = info.Published.Add(time.Duration(days)*day + time.Minute).UTC().Format("2006-01-02 15:04 UTC")
+		}
 	}
+	early := tooNew(d, days) && len(change.Gone) > 0
 	d.Licence, d.LicenceAllowed = allowed.Of(change.Package, info.Licences)
-	if len(d.Vulnerabilities) == 0 && d.LicenceAllowed {
+	if len(d.Vulnerabilities) == 0 && d.LicenceAllowed && !early {
 		return d, nil
 	}
+	replaced := map[string]packages.Info{} // by version
 	// An update is no worse for what main has already.
 	for _, version := range change.Before {
 		was := change.Package
@@ -188,6 +254,108 @@ func (j *job) about(ctx context.Context, change packages.Change, allowed package
 		if licence, _ := allowed.Of(was, old.Licences); licence == d.Licence {
 			d.LicenceOnMain = true
 		}
+		if slices.Contains(change.Gone, version) {
+			replaced[version] = old
+		}
 	}
-	return d, nil
+	if early {
+		d.Fixes, d.FixedBy, err = j.repairs(ctx, change, info, replaced, days)
+	}
+	return d, err
+}
+
+// alternatives is how many older versions are looked up for a version that may
+// not have to wait.
+const alternatives = 10
+
+// repairs returns the known vulnerabilities of the replaced versions that a
+// version repairs, and that no version repairs that is old enough. Without the
+// second half, a version of today could come in wherever main has an old
+// vulnerability. by is such an older version, if there is one.
+func (j *job) repairs(ctx context.Context, change packages.Change, info packages.Info, replaced map[string]packages.Info, days int) (fixes []string, by string, err error) {
+	var since time.Time // the oldest version that has one of them
+	main := map[string]bool{}
+	majors := []string{major(change.Version)}
+	for version, old := range replaced {
+		vulnerable := false
+		for _, id := range old.Advisories {
+			main[id] = true
+			if slices.Contains(info.Advisories, id) {
+				continue
+			}
+			vulnerable = true
+			if !slices.Contains(fixes, id) {
+				fixes = append(fixes, id)
+			}
+		}
+		if vulnerable {
+			majors = append(majors, major(version))
+			if since.IsZero() || old.Published.Before(since) {
+				since = old.Published
+			}
+		}
+	}
+	if len(fixes) == 0 {
+		return nil, "", nil
+	}
+	slices.Sort(fixes)
+	releases, err := j.packages.Releases(ctx, change.Package)
+	if err != nil {
+		return nil, "", err
+	}
+	limit := j.now.Add(-time.Duration(days) * 24 * time.Hour)
+	releases = slices.DeleteFunc(slices.Clone(releases), func(r packages.Release) bool {
+		return r.Published.IsZero() || r.Published.After(limit) || !r.Published.After(since) || r.Deprecated || !slices.Contains(majors, major(r.Version))
+	})
+	slices.SortStableFunc(releases, func(a, b packages.Release) int {
+		if before := preview(change.System, a.Version); before != preview(change.System, b.Version) {
+			if before {
+				return 1
+			}
+			return -1
+		}
+		return b.Published.Compare(a.Published)
+	})
+	for _, r := range releases[:min(len(releases), alternatives)] {
+		other := change.Package
+		other.Version = r.Version
+		older, err := j.packages.Find(ctx, other)
+		if err != nil {
+			return nil, "", err
+		}
+		if !older.Known || slices.ContainsFunc(older.Advisories, func(id string) bool { return !main[id] }) {
+			continue // the gate would not let it through
+		}
+		left := slices.DeleteFunc(slices.Clone(fixes), func(id string) bool { return !slices.Contains(older.Advisories, id) })
+		if len(left) < len(fixes) && by == "" {
+			by = r.Version
+		}
+		if fixes = left; len(fixes) == 0 {
+			break
+		}
+	}
+	return fixes, by, nil
+}
+
+// major is the first number of a version.
+func major(version string) string {
+	if _, rest, ok := strings.Cut(version, "!"); ok { // the epoch of Python
+		version = rest
+	}
+	version = strings.TrimPrefix(version, "v")
+	if end := strings.IndexFunc(version, func(r rune) bool { return r < '0' || r > '9' }); end >= 0 {
+		return version[:end]
+	}
+	return version
+}
+
+var pythonPreview = regexp.MustCompile(`(?i)[0-9][._-]?(a|b|c|rc|alpha|beta|pre|preview|dev)[._-]?[0-9]*`)
+
+// preview says that a version is one before a release.
+func preview(system, version string) bool {
+	if system == packages.PyPI {
+		return pythonPreview.MatchString(version)
+	}
+	version, _, _ = strings.Cut(version, "+")
+	return strings.Contains(version, "-")
 }

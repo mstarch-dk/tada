@@ -364,7 +364,7 @@ func (r *Runner) Run(ctx context.Context, change Change) (Report, error) {
 	if j.quarantine, err = quarantineOf(lists, j.spec.Name); err != nil {
 		return Report{}, err
 	}
-	j.packages = r.Packages
+	j.packages, j.now = r.Packages, time.Now()
 	if j.after, err = change.Repository.tree(ctx, change.Commit); err != nil {
 		return Report{}, err
 	}
@@ -439,6 +439,7 @@ type job struct {
 	baseline   Baseline
 	quarantine quarantine
 	packages   packages.Registry
+	now        time.Time // for the age of packages
 	results    []Result  // of the gates so far
 	tests      *compared // by compareTests
 }

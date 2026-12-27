@@ -399,6 +399,9 @@ func dependency(p *tadav1.Dependency) string {
 	if p.Published != "" {
 		text += ", published " + p.Published
 	}
+	if len(p.Repairs) > 0 {
+		text += ", NEWER THAN THIS REPOSITORY WANTS, let through because only it repairs " + strings.Join(p.Repairs, ", ")
+	}
 	if len(p.Vulnerabilities) > 0 {
 		text += ", KNOWN VULNERABILITIES, as before: " + strings.Join(p.Vulnerabilities, ", ")
 	}

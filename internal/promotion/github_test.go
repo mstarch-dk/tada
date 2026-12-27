@@ -174,6 +174,13 @@ func TestPullRequestText(t *testing.T) {
 	require.Contains(t, body, "Reason of the approver: `ok' (at) mona fixes no. 12, closes GH 13 and Completes: MR 12 (img src=x) https: evil.example/x acme/ano. 9`\n")
 	require.Empty(t, itemLines(body))
 	require.NotContains(t, body, "criteria of the item")
+	c.Results[4] = db.ListResultsForTreeRow{Gate: "dependencies", Outcome: "passed", Summary: "1 new or changed packages: npm x 1.0.0 (new, MIT)."}
+	_, body = pullRequest(c)
+	require.NotContains(t, body, "new versions of packages")
+	c.Results[4].Summary = "Newer than this repository wants, and let through because they repair a known vulnerability of the version on main that no older version repairs (1): npm x 1.0.1 (GHSA`-1). Look at them first. 1 new"
+	_, body = pullRequest(c)
+	require.Contains(t, body, "Look first at these new versions of packages.")
+	require.Contains(t, body, "no older version does: `(1): npm x 1.0.1 (GHSA'-1)`\n")
 	c.Results[4] = db.ListResultsForTreeRow{Gate: "criteria", Outcome: "warned",
 		Summary: "Acceptance criteria with a test that passed: 1, 3. Without one: 2.\n2: The plan does not name it. @everyone closes #1"}
 	_, body = pullRequest(c)

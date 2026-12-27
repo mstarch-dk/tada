@@ -4,7 +4,8 @@ kind: gate
 name: dependencies
 description: >-
   Every new or changed package comes from the public registry in a fixed version, brings no known vulnerability that main does not have, and has a licence of
-  definitions/licences or the one that it has on main.
+  definitions/licences or the one that it has on main. A version is as many days old as definitions/package-age says, unless it is the only one that repairs a known
+  vulnerability of the version on main.
 check: dependencies
 pass: >-
   size(result.unreadable) == 0
@@ -13,5 +14,6 @@ pass: >-
   d.known
   && d.source == ""
   && size(d.new_vulnerabilities) == 0
-  && (d.licence_allowed || d.licence_on_main))
+  && (d.licence_allowed || d.licence_on_main)
+  && (result.wait_days == 0 || (d.published != "" && d.age_days >= result.wait_days) || size(d.fixes) > 0))
 inputs: {diff: required}

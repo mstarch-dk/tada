@@ -229,6 +229,11 @@ func pullRequest(c Change) (title, body string) {
 				fmt.Fprintf(&b, "**No test shows these acceptance criteria of the item: %s.** %s\n\n", without, whoTook(c.mode()))
 			}
 		}
+		if result.Gate == string(gates.Dependencies) {
+			if early := strings.NewReplacer("`", "'", "\n", " ", "\r", " ").Replace(gates.EarlyPackages(result.Summary)); early != "" {
+				fmt.Fprintf(&b, "**Look first at these new versions of packages.** They are newer than this repository wants. tada let them through because they repair a known vulnerability of the version before, and no older version does: `%s`\n\n", early)
+			}
+		}
 		if result.Gate != string(gates.TestIntegrity) {
 			continue
 		}
