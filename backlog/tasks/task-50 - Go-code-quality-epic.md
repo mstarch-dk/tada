@@ -1,13 +1,13 @@
 ---
 id: TASK-50
 title: Go code quality (epic)
-status: In Progress
+status: Done
 assignee: []
 created_date: '2026-12-26T17:52:19Z'
-updated_date: '2026-12-27T08:04:01Z'
+updated_date: '2026-12-27T08:44:55Z'
 field_updated_at:
-  content: '2026-12-27T08:04:01.685Z'
-  status: '2026-12-27T08:04:01.685Z'
+  status: '2026-12-27T08:44:55.877Z'
+  content: '2026-12-27T08:44:55.877Z'
 labels:
   - go
   - epic
@@ -22,6 +22,9 @@ workflow_history:
     from: To Do
     status: In Progress
     checked: {ac: [1, 2]}
+  - at: '2026-12-27T08:44:55Z'
+    from: In Progress
+    status: Done
 ---
 
 ## Description
@@ -56,3 +59,9 @@ bugfix-test failed on two scripts that counted answers wrongly since TASK-44; pu
 kind-gvisor-test failed once on the memory limit under load (known from TASK-33.3) and passed when repeated.
 dev-e2e and kind-e2e count from runs of the branch of TASK-30.4 that contain 1213f9a (fc93ae7 and 9669be9), because the local database already had its migration 50.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+The Go code was assessed as good, and its weak spots are repaired: one way to start and stop services, one place for shared helpers, the most complex functions split, a stricter lint. Coverage is known (82 % where it can be measured), and reviews of what no test reached found six bugs, all fixed with a test. The consolidated test passed on 1213f9a; the last three fixes (pull request 176) ran their own suites and dev-e2e.
+<!-- SECTION:FINAL_SUMMARY:END -->
