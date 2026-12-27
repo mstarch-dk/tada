@@ -1,13 +1,13 @@
 ---
 id: TASK-30.4
 title: Modes auto, plan and manual, and the page Waiting for me
-status: In Progress
+status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-22T21:07:52Z'
-updated_date: '2026-12-26T23:00:08Z'
+updated_date: '2026-12-27T07:55:17Z'
 field_updated_at:
-  status: '2026-12-26T19:11:27.891Z'
+  status: '2026-12-27T07:55:17.347Z'
   assignee: '2026-12-26T19:11:27.891Z'
   content: '2026-12-26T23:00:08.772Z'
 labels:
@@ -142,6 +142,9 @@ workflow_history:
     checked: {ac: [1, 2, 3, 6]}
   - at: '2026-12-26T23:00:08Z'
     checked: {ac: [4, 5, 7, 8, 9]}
+  - at: '2026-12-27T07:55:17Z'
+    from: In Progress
+    status: Done
 ---
 
 ## Description
