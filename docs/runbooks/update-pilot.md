@@ -202,7 +202,7 @@ TASK-42 [Database roles and encryption] changes three things at once:
 - Everything between the two servers goes through an encrypted tunnel ([ADR-0049](../adr/0049-which-connections-between-services-are-encrypted-and-who-may-use-temporal.md)). Each server makes its own key.
 - `api` has no certificate for Temporal any more.
 
-*Not done on the real servers yet.*
+**Tried on 2026-12-27** with the steps below, on the servers of `make pilot-test`, from the version before all this and with 500 events: `setup` took 35 s and `deploy` 100 s, the events and their copies were the same, and no service used the old login. *Not done on the real servers yet.*
 
 **The order matters:** `setup` before `deploy`, because the services listen on the address of the tunnel; `deploy` stops before it changes anything if there is none. And `setup` must not start the services, because the images that run now do not know the new logins.
 
@@ -232,7 +232,7 @@ deploy/pilot/pilot deploy
 ```
 
 6. Do [Close, and check](#5-close-and-check), with the proof. It tries the way past the tunnel too.
-7. Look at who is connected. The answer must have the role of each service, and no `tada_service`:
+7. Look at who is connected. The answer must have no `tada_service`. `tada_api` and `tada_model_gateway` appear only after somebody has used them, so open the pages first:
 
 ```bash
 deploy/pilot/pilot ssh platform "docker exec tada-postgres-1 psql -U postgres -d tada -tAc 'SELECT DISTINCT usename FROM pg_stat_activity WHERE client_addr IS NOT NULL ORDER BY 1'"
