@@ -7,11 +7,11 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-26T11:02:28Z'
-updated_date: '2026-12-27T19:21:44Z'
+updated_date: '2026-12-27T21:10:10Z'
 field_updated_at:
   status: '2026-12-27T13:51:49.338Z'
   assignee: '2026-12-27T13:51:49.338Z'
-  content: '2026-12-27T19:21:44.704Z'
+  content: '2026-12-27T21:10:10.817Z'
 labels:
   - security
 dependencies: []
@@ -73,7 +73,8 @@ Threat T24. api, orchestrator-worker and model-gateway share one role in Postgre
 
 <!-- SECTION:NOTES:BEGIN -->
 Criterion 1 is on main since pull request 181: a role in the database for each service.
-Criterion 2, state on 2026-12-27: ADR-0049 is Accepted, and all three parts are built in pull request 182: a WireGuard tunnel between the servers of the pilot, WireGuard in Cilium between nodes, and no Temporal for api. Seen: two servers of the rehearsal with data moved from the version before 181 with the steps of the runbook, and then passed the steps tunnel, proof, between, database and metrics. On a kind cluster, make kind-policies passed, and its new test failed when encryption was off.
-Not seen, because the owner stopped the testing: a whole pilot-test, dev-e2e, kind-gvisor-test, the protected paths on both tiers, and the rest of kind-e2e (it ran out of time in TestFlow, on a loaded machine), kind-sandbox-test and bugfix-test. So criterion 2 is not checked yet.
-Not done: the roll-out on the pilot (docs/runbooks/update-pilot.md).
+Criterion 2, state on 2026-12-27: ADR-0049 is Accepted, and all three parts are built in pull request 182: a WireGuard tunnel between the servers of the pilot, WireGuard in Cilium between nodes, and no Temporal for api.
+Seen: two servers of the rehearsal with data moved from the version before 181 with the steps of the runbook, and then passed the steps tunnel, proof, between, database and metrics. On a kind cluster with encryption on, kind-e2e with the protected paths passed, and all tests of kind-sandbox-test; the test of the encryption failed when encryption was off.
+Not seen on the final state: bugfix-test, dev-e2e with the protected paths on compose, kind-gvisor-test, scan and a whole pilot-test. The owner decided on 2026-12-27 to merge first and to do one full test run when the performance of the tests is stable (TASK-52). Criterion 2 is checked after that run.
+Before the roll-out on the pilot (docs/runbooks/update-pilot.md): a whole pilot-test. The roll-out is not done.
 <!-- SECTION:NOTES:END -->
