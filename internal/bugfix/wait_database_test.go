@@ -74,7 +74,7 @@ func TestWaiting(t *testing.T) {
 		"take":    w.Take(t.Context(), person, first, item.Version, true),
 		"release": w.Release(t.Context(), person, first, item.Version, "bug_fix", ""),
 	} {
-		require.ErrorContains(t, err, "waits for an answer", name)
+		require.ErrorContains(t, err, "waits for a person", name)
 	}
 
 	// An assistant can also write an answer on the item only. Then the run still waits.

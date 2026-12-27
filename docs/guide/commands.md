@@ -75,13 +75,15 @@ Commands that read have `--json` for programs.
 | --- | --- | --- |
 | `tada status` | Which runs work, wait, or ask a person something, what is paused, where nothing new begins and why, and which repositories may work without an approval | viewer |
 | `tada follow <run id>` | Follows a run until it ends or asks something. Ctrl-C ends only the following | viewer |
-| `tada show <run id>` | Why it ended, what it cost, where its results are, and what became of its change: whether it waits for a decision, or was approved, merged, rejected or withdrawn. If it waits for a person: its plan and its questions, or who paused it. Also who stepped in, when and at which step | viewer |
+| `tada show <run id>` | Why it ended, what it cost, where its results are, and what became of its change: whether it waits for a decision, or was approved, merged, rejected or withdrawn. If it waits for a person: its plan and its questions, or who paused it or has taken it over. Also who stepped in, when and at which step | viewer |
 | `tada answer <run id> <version> [<number>=<answer>]...` | [Answers a run that waits](runs.md#answer-a-run), or lets it do its plan. `--comment` adds something. An assistant may only answer questions | operator |
 | `tada transcript <run id>` | What the agents said and did. tada records that you read it | operator, or higher if the repository requires it |
 | `tada message <run id> <text>` | Tells the agent something. Counts as steering | operator |
 | `tada interrupt <run id> [reason]` | Stops the agent, and keeps what it changed | operator |
 | `tada pause run <run id> [reason]` | [Pauses a run](runs.md#pause-and-go-on) as soon as its work is safe. It then waits without a sandbox | operator |
-| `tada resume run <run id> [<message>\|-]` | Lets a paused run go on. A message for its next agent counts as steering | operator |
+| `tada resume run <run id> [<message>\|-]` | Lets a paused run go on, or one that somebody has taken over, without their change. A message for its next agent counts as steering | operator |
+| `tada takeover <run id> [reason]` | [Takes a run over](runs.md#take-a-run-over). Its item is yours, and the clone in which you call it gets a branch with the change so far. Call it again to get the branch again. Counts as steering | operator |
+| `tada hand-back <run id> [<message>\|-]` | Gives the run back with your commits on that branch. The gates and the reviewer judge them. Only for the person who has the run | operator |
 | `tada stop run <run id> <reason>` | Ends a run at once | operator |
 | `tada stop repository <owner/name> <reason>` | Ends the runs of a repository, and pauses it | operator |
 | `tada stop all <reason>` | Ends every run, and pauses everything | operator |

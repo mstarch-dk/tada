@@ -758,6 +758,44 @@ func TestKillPause(t *testing.T) {
 	}
 }
 
+// TestKillTakeover kills the worker while it prepares the change for the person,
+// and while the run goes back to them. It belongs to make kill-test.
+func TestKillTakeover(t *testing.T) {
+	w := newWorld(t)
+	mona := w.person(t, "operator")
+	for _, name := range []string{"Resume", "GiveAgain"} {
+		for _, when := range []string{"during", "after"} {
+			t.Run(name+" "+when, func(t *testing.T) {
+				w.reset(t)
+				restarts := w.worker(t, "TEST_GATES=quick", "KILL_ACTIVITY="+name, "KILL_WHEN="+when, "KILL_MARK="+filepath.Join(t.TempDir(), "mark"))
+				run := w.start(t, "pauses-halfway", issue)
+				w.until(t, run, "the agent", func(r *tadav1.GetRunResponse) bool { return len(r.Steps) == 2 && r.Steps[1].Agent.GetEvents() > 2 })
+				out := mona.must(mona.client, "takeover", run.String())
+				mona.must("git", "switch", "--quiet", regexp.MustCompile(`git switch (\S+)`).FindStringSubmatch(out)[1])
+				mona.must("mkdir", "-p", ".github/workflows")
+				mona.must("touch", ".github/workflows/mine.yml")
+				mona.must("sed", "-i", "s|return total / size|return (total + size - 1) / size|", "internal/page/page.go")
+				mona.must("git", "add", "-A")
+				mona.must("git", "commit", "--quiet", "-m", "x")
+				mona.must(mona.client, "hand-back", run.String())
+				w.until(t, run, "the refusal", func(r *tadav1.GetRunResponse) bool {
+					return r.Wait != nil && strings.Contains(r.Wait.Pause.GetReason(), "No run may")
+				})
+				mona.must(mona.client, "takeover", run.String()) // waits until the change is there
+				mona.must("git", "rm", "--quiet", ".github/workflows/mine.yml")
+				mona.must("git", "commit", "--quiet", "-m", "y")
+				mona.must(mona.client, "hand-back", run.String())
+				w.delivered(t, run)
+				if when == "after" {
+					assert.Equal(t, 1, restarts(), "the worker was not killed")
+				}
+				assert.Equal(t, 2, w.count(t, "SELECT count(*) FROM takeovers WHERE run_id = $1", run), "each once")
+				assert.Len(t, w.own(t, run), 2)
+			})
+		}
+	}
+}
+
 // TestUnprovenServer: a run ends at once and tells a person what to do, when the
 // sandbox server must pass the proof of ADR-0005 first.
 func TestUnprovenServer(t *testing.T) {
@@ -1221,6 +1259,150 @@ func TestPauses(t *testing.T) {
 	}
 	assert.Equal(t, []string{"dev-operator pause implement 1", "dev-operator resume commit 1"}, did)
 	w.onlyReferences(t, halfway, "Round up.", "Another way?")
+}
+
+// person is somebody with the client of tada and their own clone of the product.
+type person struct {
+	*testing.T
+	client, dir string
+	env         []string
+}
+
+func (w *world) person(t *testing.T, user string) person {
+	t.Helper()
+	p := person{t, filepath.Join(t.TempDir(), "tada"), filepath.Join(t.TempDir(), "clone"), nil}
+	out, err := exec.CommandContext(t.Context(), "go", "build", "-o", p.client, "../tada").CombinedOutput()
+	require.NoError(t, err, string(out))
+	answer, err := tadav1connect.NewDevLoginServiceClient(http.DefaultClient, w.url).DevLogin(t.Context(), connect.NewRequest(&tadav1.DevLoginRequest{User: user}))
+	require.NoError(t, err)
+	config := t.TempDir()
+	sessions, err := json.Marshal(map[string]string{w.url: answer.Msg.SessionToken})
+	require.NoError(t, err)
+	require.NoError(t, os.MkdirAll(filepath.Join(config, "tada"), 0o700))
+	require.NoError(t, os.WriteFile(filepath.Join(config, "tada", "sessions.json"), sessions, 0o600))
+	p.env = append(os.Environ(), "TADA_API="+w.url, "XDG_CONFIG_HOME="+config, "GIT_CONFIG_GLOBAL=/dev/null", "GIT_TERMINAL_PROMPT=0",
+		"GIT_AUTHOR_NAME=Mona", "GIT_AUTHOR_EMAIL=mona@example.invalid", "GIT_COMMITTER_NAME=Mona", "GIT_COMMITTER_EMAIL=mona@example.invalid")
+	remote := strings.Replace(onForgejo("").URL, "://", "://tada-bot:"+os.Getenv("FORGEJO_BOT_TOKEN")+"@", 1)
+	out, err = exec.CommandContext(t.Context(), "git", "clone", "--quiet", remote, p.dir).CombinedOutput()
+	require.NoError(t, err, string(out))
+	return p
+}
+
+func (p person) do(name string, args ...string) (string, error) {
+	p.Helper()
+	cmd := exec.CommandContext(p.Context(), name, args...)
+	cmd.Dir, cmd.Env = p.dir, p.env
+	out, err := cmd.CombinedOutput()
+	p.Logf("%s %s:\n%s", filepath.Base(name), strings.Join(args, " "), out)
+	return string(out), err
+}
+
+func (p person) must(name string, args ...string) string {
+	p.Helper()
+	out, err := p.do(name, args...)
+	require.NoError(p, err, out)
+	return strings.TrimSpace(out)
+}
+
+// TestTakeover: criteria 2 and 3 of TASK-21.18, with the client, the real gates
+// and the reviewer. A person takes the work of a stopped agent into their own
+// clone and hands it back. One change is theirs alone, and an agent repairs the
+// other one.
+func TestTakeover(t *testing.T) {
+	w := newWorld(t)
+	w.reset(t)
+	w.worker(t)
+	mine, repaired := w.startWork(t, "pauses-halfway", "review-passes", "bug_fix"), w.startWork(t, "pauses-halfway", "review-passes", "bug_fix")
+	mona := w.person(t, "operator")
+	branches := map[uuid.UUID]string{}
+	for _, run := range []uuid.UUID{mine, repaired} {
+		w.until(t, run, "the agent", func(*tadav1.GetRunResponse) bool {
+			return w.count(t, "SELECT count(*) FROM agent_events e JOIN steps s ON s.id = e.step_id WHERE s.run_id = $1 AND e.data->>'text' LIKE '%sleep 600'", run) == 1
+		})
+		_, err := w.as(t, "viewer").TakeOverRun(t.Context(), connect.NewRequest(&tadav1.TakeOverRunRequest{RunId: run.String()}))
+		require.Equal(t, connect.CodePermissionDenied, connect.CodeOf(err))
+		out := mona.must(mona.client, "takeover", run.String(), "I", "know", "this")
+		found := regexp.MustCompile(`git switch (\S+)`).FindStringSubmatch(out)
+		require.NotNil(t, found)
+		branches[run] = found[1]
+		wait := w.sleeps(t, run, "Resume", "in_progress")
+		assert.Equal(t, []string{"takeover", "I know this", "dev-operator"}, []string{wait.Kind, wait.Pause.Reason, wait.Pause.AskedBy})
+		assert.Equal(t, "dev-operator", w.text(t, "SELECT p.login FROM runs r JOIN work_items i ON i.id = r.work_item_id JOIN actors a ON a.id = i.taken_by JOIN people p ON p.id = a.person_id WHERE r.id = $1", run))
+		_, end := w.read(t, runcreds.Branch(run))
+		assert.Equal(t, end.Tree, mona.must("git", "rev-parse", branches[run]+"^{tree}"), "she has what is on the branch of the run")
+		assert.Equal(t, []string{"baseline 1 succeeded", "implement 1 stopped", "commit 1 succeeded"}, names(w.get(t, run)))
+	}
+
+	// A protected file goes back to her, and to no agent. Main moves meanwhile.
+	mona.must("git", "switch", "--quiet", branches[mine])
+	require.NoError(t, os.MkdirAll(filepath.Join(mona.dir, ".github/workflows"), 0o700))
+	require.NoError(t, os.WriteFile(filepath.Join(mona.dir, ".github/workflows/mine.yml"), []byte("on: push\n"), 0o600))
+	mona.must("sed", "-i", "s|return total / size|return (total + size - 1) / size|", "internal/page/page.go")
+	mona.must("git", "add", "-A")
+	mona.must("git", "commit", "--quiet", "-m", "Round up")
+	mona.must(mona.client, "hand-back", mine.String(), "Rounds up, like the report.")
+	state := w.until(t, mine, "the refusal", func(r *tadav1.GetRunResponse) bool {
+		return r.Wait != nil && strings.Contains(r.Wait.Pause.GetReason(), "No run may change the file")
+	})
+	assert.Contains(t, state.Wait.Pause.Reason, ".github/workflows/mine.yml")
+	require.Len(t, w.own(t, mine), 1, "only the work of the agent")
+	w.moveMain(t)
+	assert.Contains(t, mona.must(mona.client, "takeover", mine.String()), "git switch "+branches[mine]+"\n", "the same branch")
+	mona.must("git", "rm", "--quiet", ".github/workflows/mine.yml")
+	mona.must("git", "commit", "--quiet", "-m", "Without the workflow")
+	tree := mona.must("git", "rev-parse", "HEAD^{tree}")
+	mona.must(mona.client, "hand-back", mine.String(), "Rounds up, like the report.")
+
+	// This one does not repair the bug, so the gates send it to an agent.
+	mona.must("git", "switch", "--quiet", branches[repaired])
+	require.NoError(t, os.WriteFile(filepath.Join(mona.dir, "internal/page/doc.go"), []byte("// Package page counts pages.\npackage page\n"), 0o600))
+	mona.must("git", "add", "-A")
+	mona.must("git", "commit", "--quiet", "-m", "A comment")
+	mona.must(mona.client, "hand-back", repaired.String(), "The rest is for you.")
+
+	state = w.delivered(t, mine)
+	assert.Equal(t, tree, state.StagingTree, "her files, as they are in her clone")
+	assert.Equal(t, []string{"resume 1 succeeded", "commit 2 failed", "resume 2 succeeded", "commit 3 succeeded", "gates 1 succeeded", "review 1 succeeded", "deliver 1 succeeded"}, names(state)[3:], "no agent worked again")
+	own := w.own(t, mine)
+	require.Len(t, own, 2)
+	for _, c := range own {
+		assert.NotContains(t, c.Commit.Message, "Mona", "tada makes the commit")
+	}
+	var did []string
+	for _, i := range state.Interventions {
+		did = append(did, i.Person+" "+i.What+" "+i.Step)
+	}
+	assert.Equal(t, []string{"dev-operator take over implement 1", "dev-operator hand back commit 1", "dev-operator hand back commit 2"}, did)
+	w.onlyReferences(t, mine, "like the report", "I know this")
+
+	again := w.delivered(t, repaired)
+	assert.Equal(t, []string{"resume 1 succeeded", "commit 2 succeeded", "gates 1 failed", "implement 2 succeeded", "commit 3 succeeded", "gates 2 succeeded", "review 1 succeeded", "deliver 1 succeeded"}, names(again)[3:])
+	task := w.task(t, repaired, 2)
+	assert.Contains(t, task, "changed the code themselves")
+	assert.Contains(t, task, "The rest is for you.")
+	clone, end := w.read(t, runcreds.Branch(repaired))
+	changed, err := clone.Changed(t.Context(), w.text(t, "SELECT base_commit FROM runs WHERE id = $1", repaired), end.Hash)
+	require.NoError(t, err)
+	var files []string
+	for _, f := range changed {
+		files = append(files, f.Path)
+	}
+	assert.Contains(t, files, "internal/page/doc.go", "the agent kept her change")
+	for _, name := range gateNames(again, 2) {
+		assert.Contains(t, gateNames(state, 1), name, "the same gates")
+	}
+}
+
+// gateNames are the gates that judged in the step gates of this attempt.
+func gateNames(state *tadav1.GetRunResponse, attempt int32) (names []string) {
+	for _, step := range state.Steps {
+		if step.Name == "gates" && step.Attempt == attempt {
+			for _, g := range step.Gates {
+				names = append(names, g.Gate+" "+g.Outcome)
+			}
+		}
+	}
+	return names
 }
 
 // slow starts a run and waits until its agent works.

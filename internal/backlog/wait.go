@@ -142,5 +142,5 @@ func NotWaiting(ctx context.Context, q *db.Queries, item pgtype.UUID) error {
 		return err
 	}
 	run := uuid.UUID(id.Bytes)
-	return refuse(ErrRefused, "the run %s waits for an answer about this item: answer it (tada show %s), or stop it", run, run)
+	return refuse(ErrRefused, "the run %s waits for a person about this item: tada show %s says for what. Do that, or stop the run", run, run)
 }

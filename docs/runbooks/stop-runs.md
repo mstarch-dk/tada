@@ -13,7 +13,8 @@ You need the role operator, and to resume the role admin.
 | `tada status` | Shows what is paused and why, where no run begins for [another reason](changes-side-by-side.md) (`HELD`), which runs work, why others wait, and which ones ask a person something |
 | `tada interrupt <run id> "why"` | Stops only the agent that works, and keeps what it changed. The run then ends, and a person gets the work item. If the agent does not stop within 2 minutes, tada ends it |
 | `tada pause run <run id> "why"` | Lets one run [stop and go on later](../guide/runs.md#pause-and-go-on). It holds no sandbox then. `tada resume run` ends this pause, and the role operator is enough for it |
-| `tada stop run <run id> "why"` | Ends one run, also one that [waits for a person](../guide/runs.md#answer-a-run) |
+| `tada takeover <run id> "why"` | Stops one run in the same way, and lets you [go on with its work yourself](../guide/runs.md#take-a-run-over) |
+| `tada stop run <run id> "why"` | Ends one run, also one that [waits for a person](../guide/runs.md#answer-a-run) or that somebody has taken over. What they did not hand back stays in their clone |
 | `tada stop repository <owner/name> "why"` | Ends the runs of the repository, and pauses it: new runs wait, and no released item begins |
 | `tada stop all "why"` | Ends every run, and pauses everything |
 | `tada resume repository <owner/name> "why"`, `tada resume all "why"` | Ends that pause. Runs that wait begin, the oldest first, and then released items. A run that was stopped does not go on: start a new one on its work item |

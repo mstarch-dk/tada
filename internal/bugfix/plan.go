@@ -163,7 +163,7 @@ func (a *Activities) takePlan(ctx context.Context, in StepInput, step uuid.UUID,
 		if err != nil {
 			return "", "", err
 		}
-		failure, err := a.keepDiff(ctx, in, step, repository.StagingName, nil)
+		failure, err := a.keepDiff(ctx, in, step, repository.StagingName, nil, "")
 		return endUnchanged, failure, err
 	}
 	if in.Review.blocks() && len(patch) == 0 && plan.End == artifact.EndChange && plan.Problem == "" {

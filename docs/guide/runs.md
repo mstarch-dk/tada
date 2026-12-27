@@ -98,7 +98,7 @@ The page *Waiting for me* has everything that waits for a person, in all reposit
 | Changes | [Approve or reject](decide.md) them on the page of the run, where you see the difference |
 | Closed without a change | You released these items or started their runs, and the agent found nothing to do. Read its reason, which nothing has checked. Click *Agreed*, or open the item and make it ready again if the reason is wrong. Only you see them, and they stay until then |
 
-Below them are the items that are work for a person, and how many drafts there are. You can [change the mode](#change-the-mode) of a run there too, and the page of a run has the same form.
+Below them are the [runs that a person has taken over](#take-a-run-over) and the items that are work for a person, and how many drafts there are. You can [change the mode](#change-the-mode) of a run there too, and the page of a run has the same form.
 
 [Your assistant](../assistants.md#decide-on-the-page-that-it-names) can pass on your answer to a question, but no yes to a plan.
 
@@ -118,7 +118,7 @@ tada answer <run id> <version> 1="Ten items on a page" 2="No"
 
 ## Steer
 
-While a run works, its page has a form to send its agent a message, to [pause the run](#pause-and-go-on) and to interrupt the agent. *What people did* below shows each of these with the person, the time and the step. The commands do the same:
+While a run works, its page has a form to send its agent a message, to [pause the run](#pause-and-go-on), to [take it over](#take-a-run-over) and to interrupt the agent. *What people did* below shows each of these with the person, the time and the step. The commands do the same:
 
 ```bash
 tada message <run id> "The discount is before tax"
@@ -146,6 +146,34 @@ tada resume run <run id> "Use the table that is there"
 - **A pause can be taken back** until it is in effect, with the same command and without a message.
 - **What cannot be paused:** a run that waits for you already, which holds nothing, and a run that only makes or changes a plan.
 - Only a person with the role operator can pause a run or let it go on, and no assistant.
+
+### Take a run over
+
+You go on with the work of a run yourself, in your own clone of the product, and hand it back to tada. Use it when you would rather change the code than explain it to an agent.
+
+Call this in your clone. The button *Take the run over* on the page of the run does the same, except for the branch:
+
+```bash
+tada takeover <run id> "I know this part"
+```
+
+- **The run stops as soon as its work is safe,** as for a pause, and you have its item. You can also take over a run that waits for your answer or is paused.
+- **You get a branch, such as `tada/MR-12`,** with the change so far as one commit after the commit of `main` on which the run works. Nothing else in your clone changes. You see no more than on the page of the run, and need no login except your own for the product at GitHub.
+- **An agent wrote that commit,** and perhaps nobody has read it. Read it before you run it.
+
+Commit what you change after that commit, and hand it back from the branch:
+
+```bash
+tada hand-back <run id> "The last page counts too"
+```
+
+- **The gates and the reviewer judge your change** like the work of an agent. If something is wrong, an agent repairs it with the tries that are left, and reads your message. If no try is left, the run comes back to you with the reason.
+- **It also comes back at once** if tada cannot take the change: it is too large, or changes a [protected file](../adr/0016-protected-paths-and-dogfooding-rules.md). Its page and `tada takeover <run id>` say why. Change it on the same branch, and hand it back again.
+- **Do not merge or rebase the branch.** tada compares the change with a newer `main` itself. The command refuses a merge, a rebase and changes that are not committed.
+- **To give it back without a change,** use the page of the run or `tada resume run`. Any operator can do that, or stop the run, for example if you are ill. What you did not hand back stays in your clone.
+- **It counts as steering:** somebody else has to approve the change then, if there is somebody with that role. The [scoreboard](../../internal/scoreboard/README.md) counts it as changed by a person.
+- **The pull request says** that an agent and a person made the change, without your name.
+- **What cannot be taken over:** a run that has not begun or has ended, and one that only makes or changes a plan. Take the item instead. Only a person with the role operator can take a run over, and no assistant. Your assistant can work on the branch in your clone.
 
 ## Stop
 

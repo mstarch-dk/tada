@@ -104,7 +104,15 @@ A person can pause a run at any step ([pause.go](pause.go), [runcontrol/hold.go]
 
 A pause does not count as a try. The next agent has the limits of a new step, and the money and the tries of the run count on.
 
-**For the takeover (21.18, part 2):** another kind of hold and of wait, and `Commit` with the patch of a person.
+### A takeover
+
+A person takes a run over, changes the code in their own clone and hands it back ([takeover.go](takeover.go), [runcontrol/takeover.go](../runcontrol/takeover.go), [cmd/tada/takeover.go](../../cmd/tada/takeover.go)). It is a wait of the kind `takeover`, and its item belongs to the person meanwhile.
+
+1. **A run that works stops as for a pause,** with `run_holds.takeover`. A run that waits for something else gets another kind in place, so its plan or question never counts as answered. A run whose workflow sleeps before it has a place waits again.
+2. **`Resume` prepares the change** while the run still waits, because only the workflow knows the base and the head. `StartQueued` wakes the workflow for that. The change is in `takeovers`, compressed.
+3. **`HandBackRun` stores the patch of the person** in the same row. `Resume` compares it with the tree that they have and writes the artifact `diff`, and `Commit` puts it on the branch with `StepInput.Handed`. The commit has no name of the person: the audit log has it.
+4. **The handler answers `Restart`,** so the round begins again and is not counted. `Progress.Skip` lets the agent of that round do nothing, so the gates come first.
+5. **What tada cannot take goes back with `GiveAgain`,** and so does a change that is still not good enough after the last try, or that a gate refuses for good (`Progress.Lent`). A person who then resumes without a change gets one more try of an agent.
 
 ## The planner
 

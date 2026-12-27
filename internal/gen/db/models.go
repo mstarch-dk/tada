@@ -713,13 +713,15 @@ type RunEnd struct {
 	RunUntil        interface{}
 }
 
-// A pause that a person asked for and that is not in effect yet: the run still does its step. Then it becomes a row of run_waits
+// A pause or a takeover that a person asked for and that is not in effect yet: the run still does its step. Then it becomes a row of run_waits
 type RunHold struct {
 	RunID       pgtype.UUID
 	AskedBy     pgtype.UUID
 	Reason      pgtype.Text
 	AskedAt     pgtype.Timestamptz
 	SignalledAt pgtype.Timestamptz
+	// The person takes the run over, and does not only pause it
+	Takeover bool
 }
 
 // Everything that decided how an agent step behaved: versions, model, hashes
@@ -771,7 +773,7 @@ type RunResult struct {
 	Result       string
 }
 
-// Each time that a run waited for a person: for a yes to its plan, for answers, or because somebody paused it, and what the person said. The answer is not trusted
+// Each time that a run waited for a person: for a yes to its plan, for answers, or because somebody paused it or took it over, and what the person said. The answer is not trusted
 type RunWait struct {
 	RunID      pgtype.UUID
 	Number     int32
@@ -784,9 +786,10 @@ type RunWait struct {
 	AnsweredAt pgtype.Timestamptz
 	ResumedAt  pgtype.Timestamptz
 	Moved      pgtype.Text
-	// Who paused the run. Only for a pause, like reason
+	// Who paused the run or took it over. Only for these, like reason
 	AskedBy pgtype.UUID
-	Reason  pgtype.Text
+	// Why, as the person says, or why tada gave a run back to the person who had taken it over
+	Reason pgtype.Text
 }
 
 // Who is logged in. Ends 12 hours after the login or 1 hour after the last use
@@ -819,6 +822,20 @@ type StepInput struct {
 	StepID     pgtype.UUID
 	Type       string
 	ArtifactID pgtype.UUID
+}
+
+// The change of a run that a person has taken over (run_waits), and the one that they handed back. Neither is trusted
+type Takeover struct {
+	RunID       pgtype.UUID
+	Number      int32
+	SignalledAt pgtype.Timestamptz
+	ReadyAt     pgtype.Timestamptz
+	BaseCommit  pgtype.Text
+	Tree        pgtype.Text
+	Change      []byte
+	Handed      []byte
+	HandedTree  pgtype.Text
+	LandedAt    pgtype.Timestamptz
 }
 
 // What each MCP server offers now, and what a person approved. A run can use a tool only while both are the same
