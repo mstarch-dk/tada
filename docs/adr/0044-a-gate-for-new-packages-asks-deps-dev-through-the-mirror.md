@@ -20,7 +20,7 @@ tada is a product for any type of project, so the check may not depend on the to
 4. **The question goes through `package-mirror`,** at `/deps/`. So the worker, which holds credentials, gets no new way to the internet, and the rule of ADR-0021 holds: only a name and a version go on, and a Go module only if its host is on the list. deps.dev is the sixth fixed address. Its answers are not kept.
 5. **A change must not make things worse than `main`.** A vulnerability that the old version has too does not count, or no update could pass that repairs only one of two. A licence that `main` has already for the same package is accepted.
 6. **The licences that are allowed are a list in [definitions/licences](../../definitions/licences/common.yaml),** with a file for each repository that needs more. The owner chose it on 2026-12-24: permissive licences, and MPL-2.0. LGPL, GPL and AGPL are not on it. Only a person changes it. It can also record the licence of a package that a person has read, where the registry has none.
-7. **A new version must be some days old** (added on 2026-12-27, TASK-41 [Waiting time for packages]). The number is in [definitions/package-age](../../definitions/package-age/common.yaml), and a repository can have its own. The gate says from when a version passes. Without a date, a version does not pass, because nobody knows how old it is.
+7. **A new version must be 7 days old** (the owner on 2026-12-27, TASK-41 [Waiting time for packages]). The number is in [definitions/package-age](../../definitions/package-age/common.yaml), and a repository can have its own. The gate says from when a version passes. Without a date, a version does not pass, because nobody knows how old it is.
 8. **A repair of a known vulnerability need not wait, if no version that is old enough has it.** It must replace the version on `main` that has the vulnerability. Without the second condition, a version of today could come in wherever `main` has an old vulnerability, and most repositories have one. The mirror passes on the list of versions for this, at `/deps/<system>/<name>`. The approver sees why.
 9. **An outage is an error and not a failed change.** The step is repeated, and then a person takes over. It costs no try.
 
@@ -48,6 +48,7 @@ tada is a product for any type of project, so the check may not depend on the to
 
 - **Excuse every version that repairs something.** Simple, and one request less. But then the newest version passes in every repository with an old vulnerability, although an older one repairs it too.
 - **Let the package mirror hide new versions from agents.** The agent would never see one, but neither a repair of today, and a lock file that somebody else wrote would still pass the gate.
+- **Show how much a package is used,** which can give away a name that only looks like a known one. The owner decided against it for now on 2026-12-27. deps.dev counts this only in a test version of its interface, and had no number for the Go module that was tried. The number is per version, so a new version of a well-known package looks unused too.
 - **A person excuses single versions in a list.** The list is part of tada, so by the time a new version of tada runs, the wait is mostly over.
 
 ## Revisit trigger

@@ -5,11 +5,11 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-26T11:02:28Z'
-updated_date: '2026-12-27T08:50:00Z'
+updated_date: '2026-12-27T13:37:52Z'
 field_updated_at:
   status: '2026-12-27T08:41:22.659Z'
   assignee: '2026-12-27T08:41:22.659Z'
-  content: '2026-12-27T08:50:00.747Z'
+  content: '2026-12-27T13:37:52.664Z'
 labels:
   - security
   - supply-chain
@@ -96,4 +96,24 @@ Asked 2026-12-27T08:49:54Z by @claude
 Answered 2026-12-27T08:50:00Z by @claude
 
 > No, only the package with the vulnerability. A person takes over or waits. Otherwise any new package could come in beside a repair.
+
+### Q5
+
+Asked 2026-12-27T13:37:47Z by @claude
+
+> What is the default number of days?
+
+Answered 2026-12-27T13:37:49Z by @claude
+
+> The owner on 2026-12-27: 7 days, as in make updates and web/.npmrc.
+
+### Q6
+
+Asked 2026-12-27T13:37:51Z by @claude
+
+> Does the approver also see how much a package is used?
+
+Answered 2026-12-27T13:37:52Z by @claude
+
+> The owner on 2026-12-27: no, not now. deps.dev has the number only in a test version of its interface, not for the Go module that was tried, and per version. Written down in ADR-0044.
 <!-- SECTION:QUESTIONS:END -->
