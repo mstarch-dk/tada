@@ -5,12 +5,12 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-22T07:39:38Z'
-updated_date: '2026-12-27T09:55:09Z'
+updated_date: '2026-12-27T13:46:10Z'
 field_updated_at:
   status: '2026-12-27T08:41:47.887Z'
   assignee: '2026-12-27T08:41:47.887Z'
   labels: '2026-12-23T20:38:52.109Z'
-  content: '2026-12-27T09:55:09.865Z'
+  content: '2026-12-27T13:46:10.878Z'
 labels:
   - phase-2
   - tools
@@ -71,6 +71,15 @@ PULL REQUEST 2: takeover (criteria 2, 3, 4)
 2. The worker puts the change so far into object storage. `tada takeover` makes a branch from it in the person's own clone, and `tada hand-back` sends their change through api. No login for Forgejo.
 3. The change of the person takes the way of an agent's patch: the same commit step, limits, protected files, gates and reviewer. A failure goes to the agent, and without a try left back to the person.
 4. The scoreboard counts a merged change with a hand-back as changed by a person. Nobody approves what they took over, while somebody else can.
+
+PULL REQUEST 2, in detail (2026-12-27)
+1. Migration 00052: run_waits takes the kind takeover, run_holds says whether it is one, and takeovers has the change for the person and the one that comes back. Both are deleted with the run.
+2. A run that works is taken over like it is paused: the agent stops at once, gates and a reviewer finish their step. A run that waits, or has no place again yet, is taken over at once. The item goes to the person in the same transaction and keeps its release.
+3. The worker prepares the change, because api cannot reach Forgejo. 'tada takeover' makes a branch with one commit of tada from the same main in the person's own clone, and compares the tree. It never touches files that are checked out.
+4. 'tada hand-back' sends the difference between that commit and the person's last one. The worker commits it like the patch of an agent and compares the tree. The round of the loop begins again without its agent, so the gates and the reviewer judge the change. That is not a try.
+5. If no try is left, or the gates refuse the change for good, or it cannot be committed, the run goes back to the person with the reason.
+6. Page: take over, who has the run, the commands, give it back to tada. Scoreboard: a merge counts as edited if a change of a person landed.
+7. Tests: workflow, database, client against a real git repository, one real run end to end, the kill test, and a look at the page in a browser.
 <!-- SECTION:PLAN:END -->
 
 ## Implementation Notes
@@ -160,4 +169,54 @@ Asked 2026-12-27T08:45:55Z by @claude
 Answered 2026-12-27T08:45:59Z by @claude
 
 > Default: no. It has no branch that keeps half of its work, and takes minutes. Stop it and start it again.
+
+### Q8
+
+Asked 2026-12-27T13:45:54Z by @claude
+
+> What happens to a change of a person that cannot be committed, such as one with a protected file?
+
+Answered 2026-12-27T13:45:56Z by @claude
+
+> Default: it goes back to the person at once, with the reason. Reason: no agent has seen that change, because it is not on the branch, so none could repair it.
+
+### Q9
+
+Asked 2026-12-27T13:45:58Z by @claude
+
+> Who can end a takeover?
+
+Answered 2026-12-27T13:46:00Z by @claude
+
+> Default: only the person who has the run can hand it back. Any operator can give it to tada without a change ('tada resume run') or stop it. Reason: a person who is away must not block an item for good, and nobody else has their change.
+
+### Q10
+
+Asked 2026-12-27T13:46:02Z by @claude
+
+> May the person take a newer main into their branch, or rebase it?
+
+Answered 2026-12-27T13:46:04Z by @claude
+
+> Default: no, tada refuses a merge and a rebase. Reason: the change would then contain work of others, and gates would judge it against the wrong main. The row of the promotion brings a change to a newer main.
+
+### Q11
+
+Asked 2026-12-27T13:46:05Z by @claude
+
+> What can be taken over?
+
+Answered 2026-12-27T13:46:07Z by @claude
+
+> Default: a run that has begun and has not ended. A run without a step has no work: stop it and take the item. A run whose change waits for a decision has ended: reject the change and take the item.
+
+### Q12
+
+Asked 2026-12-27T13:46:09Z by @claude
+
+> Is the plan of the agent still used after a hand-back?
+
+Answered 2026-12-27T13:46:10Z by @claude
+
+> Default: yes, as a claim that the gates check, as before. A test of main that the person changed and the plan does not name makes a gate fail, and the agent then explains it in its plan or takes it back. Reason: the gates stay the same for everybody.
 <!-- SECTION:QUESTIONS:END -->
