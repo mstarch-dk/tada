@@ -432,6 +432,34 @@ func TestFailureIsNotRecorded(t *testing.T) {
 	}
 }
 
+// TestLanes has two targets that wait for each other, so they pass only when
+// they run at the same time, and a third one that needs both to have ended.
+func TestLanes(t *testing.T) {
+	if _, err := exec.LookPath("make"); err != nil {
+		t.Skip("no make")
+	}
+	w := newWorld(t)
+	meet := func(own, other string) string {
+		return own + ":\n\t@touch " + own + ".on; for i in $$(seq 100); do test -e " + other + ".on && break; sleep 0.1; done; test -e " + other + ".on; touch " + own + ".end\n"
+	}
+	require.NoError(t, os.WriteFile(filepath.Join(w.dir, "Makefile"), []byte(
+		meet("dev-e2e", "gates-test")+meet("gates-test", "dev-e2e")+
+			"kind-e2e: dev-e2e.end\n\t@true\nscan: gates-test.end\n\t@true\npilot-test: dev-e2e.end gates-test.end\n\t@true\n"), 0o644))
+	require.NoError(t, os.WriteFile(filepath.Join(w.dir, ".gitignore"), []byte("*.on\n*.end\n"), 0o644))
+	w.commit("a/1")
+	names := []string{"pilot-test", "dev-e2e", "kind-e2e", "gates-test", "scan"}
+	var steps []step
+	for _, name := range names {
+		steps = append(steps, step{check: check{name: name, run: []string{name}}})
+	}
+	require.NoError(t, run(w.repository, steps))
+	for _, name := range names {
+		runs, err := w.records(name, "HEAD")
+		require.NoError(t, err)
+		require.Len(t, runs, 1, name)
+	}
+}
+
 // TestFullRun replaces the two suites, because only the owner starts them.
 func TestFullRun(t *testing.T) {
 	w := newWorld(t)

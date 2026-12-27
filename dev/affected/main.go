@@ -3,13 +3,16 @@
 package main
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -153,7 +156,22 @@ func goTool() string {
 	return "go"
 }
 
-// run runs every step, also after one failed, so that one round shows all.
+// lane says which targets run after one another. Those on the shared stacks and
+// clusters wait for the same lock or take much memory, and the others have
+// stacks of their own. pilot-test runs alone at the end: it is two servers.
+func lane(target string) int {
+	switch {
+	case target == "pilot-test":
+		return 2
+	case target == "dev-e2e", strings.HasPrefix(target, "kind-"):
+		return 1
+	}
+	return 0
+}
+
+// run runs every step, also after one failed, so that one round shows all. The
+// first two lanes run at the same time. The output of a target then comes when
+// it ends, because lines of two targets together cannot be read.
 func run(r repository, steps []step) error {
 	commit, clean, err := r.clean()
 	if err != nil {
@@ -162,22 +180,64 @@ func run(r repository, steps []step) error {
 	if !clean {
 		fmt.Println("The working tree has changes that are not committed, so nothing is recorded.")
 	}
-	var failed []string
-	for _, one := range group(steps) {
-		fmt.Printf("\n== %s: make %s\n", strings.Join(one.names, " and "), strings.Join(one.args, " "))
-		start := time.Now()
-		err := runMake(r.dir, one.args)
-		fmt.Printf("== %s: %s after %s\n", strings.Join(one.names, " and "), result(err), time.Since(start).Round(time.Second))
-		if err != nil {
-			failed = append(failed, one.names...)
-			continue
-		}
-		if err := recordIfSame(r, one.names, commit, clean); err != nil {
-			return err
+	var lanes [3][]target
+	targets := group(steps)
+	for _, one := range targets {
+		i := lane(one.args[0])
+		lanes[i] = append(lanes[i], one)
+	}
+	failed := map[string]bool{}
+	var broken error
+	var mu sync.Mutex // for both, the records and the output
+	work := func(targets []target, together bool) {
+		for _, one := range targets {
+			name := strings.Join(one.names, " and ")
+			mu.Lock()
+			fmt.Printf("\n== %s: make %s\n", name, strings.Join(one.args, " "))
+			mu.Unlock()
+			start := time.Now()
+			var out bytes.Buffer
+			var err error
+			if together {
+				err = runMake(r.dir, one.args, &out, &out)
+			} else {
+				err = runMake(r.dir, one.args, os.Stdout, os.Stderr)
+			}
+			mu.Lock()
+			if together {
+				fmt.Printf("\n== output of %s:\n%s", name, out.String())
+			}
+			fmt.Printf("== %s: %s after %s\n", name, result(err), time.Since(start).Round(time.Second))
+			if err != nil {
+				for _, name := range one.names {
+					failed[name] = true
+				}
+			} else {
+				broken = errors.Join(broken, recordIfSame(r, one.names, commit, clean))
+			}
+			mu.Unlock()
 		}
 	}
-	if len(failed) > 0 {
-		return fmt.Errorf("failed: %s", strings.Join(failed, ", "))
+	together := len(lanes[0]) > 0 && len(lanes[1]) > 0
+	var both sync.WaitGroup
+	for _, one := range lanes[:2] {
+		both.Go(func() { work(one, together) })
+	}
+	both.Wait()
+	work(lanes[2], false)
+	if broken != nil {
+		return broken
+	}
+	var names []string // in the order of the plan
+	for _, one := range targets {
+		for _, name := range one.names {
+			if failed[name] {
+				names = append(names, name)
+			}
+		}
+	}
+	if len(names) > 0 {
+		return fmt.Errorf("failed: %s", strings.Join(names, ", "))
 	}
 	fmt.Printf("\nAll checks that this branch needs have passed on %.7s.\n", commit)
 	return nil
@@ -229,9 +289,9 @@ func recordIfSame(r repository, names []string, commit string, wasClean bool) er
 	return nil
 }
 
-func runMake(dir string, args []string) error {
+func runMake(dir string, args []string, out, errors io.Writer) error {
 	cmd := exec.Command("make", append([]string{"--no-print-directory"}, args...)...)
-	cmd.Dir, cmd.Stdout, cmd.Stderr = dir, os.Stdout, os.Stderr
+	cmd.Dir, cmd.Stdout, cmd.Stderr = dir, out, errors
 	return cmd.Run()
 }
 
@@ -247,7 +307,7 @@ func full(r repository) error {
 		fmt.Printf("%.7s is not on %s, so this run does not end the reminder.\n", commit, mainBranch)
 	}
 	for _, suite := range []string{"dev-e2e", "kind-e2e"} {
-		if err := runMake(r.dir, []string{suite}); err != nil {
+		if err := runMake(r.dir, []string{suite}, os.Stdout, os.Stderr); err != nil {
 			return fmt.Errorf("%s: %w", suite, err)
 		}
 	}

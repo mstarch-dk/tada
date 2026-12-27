@@ -7,6 +7,7 @@ set -euo pipefail
 # Takes one of the places for test suites on this machine; a script inside another one shares its place.
 [[ " ${TADA_LOCKS-} " == *" suite "* ]] || exec "$(dirname "${BASH_SOURCE[0]}")/../lock.sh" suite "$0" "$@"
 cd "$(dirname "$0")/../.."
+dev/staging/remove-dead.sh || echo "$0: could not look for the stacks of killed suites" >&2
 
 project=tada-environment-$$
 work=$(mktemp -d)
