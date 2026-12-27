@@ -144,10 +144,10 @@ func (w *world) tools(t *testing.T, admin auth.Caller) string {
 func (w *world) admin(t *testing.T) auth.Caller {
 	t.Helper()
 	person := auth.Caller{ID: uuid.New(), Login: "backlog-" + uuid.NewString()[:8], Roles: []auth.Role{auth.Admin}, Fresh: true}
-	_, err := w.pool.Exec(t.Context(), "INSERT INTO people (id, issuer, subject, login) VALUES ($1, 'test', $1::uuid::text, $2)", person.ID, person.Login)
+	_, err := w.fixtures.Exec(t.Context(), "INSERT INTO people (id, issuer, subject, login) VALUES ($1, 'test', $1::uuid::text, $2)", person.ID, person.Login)
 	require.NoError(t, err)
 	// tada looks its roles up again when it starts what it released.
-	_, err = w.pool.Exec(t.Context(), "INSERT INTO role_bindings (person_id, role) VALUES ($1, 'admin')", person.ID)
+	_, err = w.fixtures.Exec(t.Context(), "INSERT INTO role_bindings (person_id, role) VALUES ($1, 'admin')", person.ID)
 	require.NoError(t, err)
 	return person
 }
@@ -178,7 +178,7 @@ func TestReleased(t *testing.T) {
 	}
 	runs := func() int { return w.count(t, "SELECT count(*) FROM runs WHERE work_item_id = $1", id) }
 
-	_, err := w.pool.Exec(t.Context(), "UPDATE work_items SET state = 'ready' WHERE id = $1", id)
+	_, err := w.fixtures.Exec(t.Context(), "UPDATE work_items SET state = 'ready' WHERE id = $1", id)
 	require.NoError(t, err)
 	require.NoError(t, all.Edit(t.Context(), who, id, get().Version, backlog.Change{Criteria: backlog.Checklist{Add: []string{"The last page counts", "It has a test"}}}))
 	item := get()
@@ -503,7 +503,7 @@ func TestMaliciousRework(t *testing.T) {
 	plan := func(specification backlog.Details, orders string) (epic uuid.UUID, items []backlog.PlanViewItem) {
 		t.Helper()
 		run := uuid.New()
-		_, err := w.pool.Exec(t.Context(), `INSERT INTO runs (id, work_item_id, title, body, base_commit, cost_limit_microeuro, started_by, settings)
+		_, err := w.fixtures.Exec(t.Context(), `INSERT INTO runs (id, work_item_id, title, body, base_commit, cost_limit_microeuro, started_by, settings)
 			SELECT $1, id, title, body, repeat('a', 40), 1, $3, '{"pipeline": "planner"}' FROM work_items WHERE id = $2`, run, specification.ID, person.ID)
 		require.NoError(t, err)
 		item := func(title, description string) backlog.PlannedItem {
@@ -513,7 +513,7 @@ func TestMaliciousRework(t *testing.T) {
 			Title: "A page size", Summary: "Four steps.", Items: []backlog.PlannedItem{item("Hostile orders", orders), item("Use the page size", "d"), item("Show the page size", "d"), item("Let go on", "d")},
 		})
 		require.NoError(t, err)
-		_, err = w.pool.Exec(t.Context(), "UPDATE runs SET status = 'succeeded', ended_at = now() WHERE id = $1", run)
+		_, err = w.fixtures.Exec(t.Context(), "UPDATE runs SET status = 'succeeded', ended_at = now() WHERE id = $1", run)
 		require.NoError(t, err)
 		v, err := all.Plan(t.Context(), who, find(stored.Epic))
 		require.NoError(t, err)

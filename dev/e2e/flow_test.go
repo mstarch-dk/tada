@@ -53,7 +53,7 @@ func TestFlow(t *testing.T) {
 	require.Error(t, err, "a viewer must not start a run")
 	_, err = tada("login", "--dev", "operator")
 	require.NoError(t, err)
-	conn, err := pgx.Connect(t.Context(), env(t, "DATABASE_URL"))
+	conn, err := pgx.Connect(t.Context(), env(t, "ADMIN_DATABASE_URL"))
 	require.NoError(t, err)
 	defer func() { _ = conn.Close(context.Background()) }()
 	takeBack(t, conn, flowSource)
@@ -237,7 +237,7 @@ func TestStopWorkingAgent(t *testing.T) {
 	tada := newClient(t)
 	_, err := tada("login", "--dev", "operator")
 	require.NoError(t, err)
-	conn, err := pgx.Connect(t.Context(), env(t, "DATABASE_URL"))
+	conn, err := pgx.Connect(t.Context(), env(t, "ADMIN_DATABASE_URL"))
 	require.NoError(t, err)
 	defer func() { _ = conn.Close(context.Background()) }()
 	takeBack(t, conn, stopSource)
@@ -294,7 +294,7 @@ func deletePod(t *testing.T, conn *pgx.Conn) chan error {
 	done := make(chan error, 1)
 	go func() {
 		// The test uses its own connection at the same time.
-		conn, err := pgx.Connect(t.Context(), os.Getenv("DATABASE_URL"))
+		conn, err := pgx.Connect(t.Context(), os.Getenv("ADMIN_DATABASE_URL"))
 		if err != nil {
 			done <- err
 			return

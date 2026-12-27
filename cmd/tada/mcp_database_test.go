@@ -144,7 +144,7 @@ func TestAssistantSaysWhatWaits(t *testing.T) {
 	c := newCLI(t)
 	exec := func(sql string, args ...any) {
 		t.Helper()
-		_, err := c.pool.Exec(t.Context(), sql, args...)
+		_, err := c.fixtures.Exec(t.Context(), sql, args...)
 		require.NoError(t, err)
 	}
 	fixed, failing, specification := c.create("Totals are wrong"), c.create("It is slow"), c.create("--description", "one", "Discounts")

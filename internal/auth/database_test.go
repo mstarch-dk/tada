@@ -48,19 +48,19 @@ type world struct {
 
 func newWorld(t *testing.T) *world {
 	t.Helper()
-	pool, err := pgxpool.New(t.Context(), os.Getenv("DATABASE_URL"))
+	pool, err := pgxpool.New(t.Context(), os.Getenv("ADMIN_DATABASE_URL")) // prepares what no service may do
 	require.NoError(t, err)
 	t.Cleanup(pool.Close)
 	w := &world{t: t, pool: pool}
-	admin, err := pgxpool.New(t.Context(), os.Getenv("ADMIN_DATABASE_URL")) // a service cannot empty the audit log
-	require.NoError(t, err)
-	defer admin.Close()
-	_, err = admin.Exec(t.Context(), "TRUNCATE people CASCADE")
+	_, err = pool.Exec(t.Context(), "TRUNCATE people CASCADE")
 	require.NoError(t, err)
 
 	login, err := NewMethod(settings(map[string]string{"AUTH": "dev", "ENVIRONMENT": "dev"}))
 	require.NoError(t, err)
-	w.sessions = &Sessions{Pool: pool, Issuer: login.Issuer()}
+	api, err := pgxpool.New(t.Context(), os.Getenv("API_DATABASE_URL"))
+	require.NoError(t, err)
+	t.Cleanup(api.Close)
+	w.sessions = &Sessions{Pool: api, Issuer: login.Issuer()}
 	check := connect.WithInterceptors(w.sessions.Check())
 	mux := http.NewServeMux()
 	mux.Handle(login.Handler(w.sessions, check))

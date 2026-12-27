@@ -19,7 +19,7 @@ import (
 func TestFailureClass(t *testing.T) {
 	t.Parallel()
 	tada := newClient(t)
-	conn, err := pgx.Connect(t.Context(), env(t, "DATABASE_URL"))
+	conn, err := pgx.Connect(t.Context(), env(t, "ADMIN_DATABASE_URL"))
 	require.NoError(t, err)
 	defer func() { _ = conn.Close(context.Background()) }()
 	_, err = tada("login", "--dev", "admin")

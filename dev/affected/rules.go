@@ -105,6 +105,8 @@ var checks = []check{
 		name: "migrations-test", run: []string{"migrations-test"},
 		paths: []string{
 			"db/migrations/", "dev/schema/migrations_test.go", "dev/schema/rights_test.go", "dev/schema/with-postgres.sh", "dev/schema/database-urls.sh",
+			// Each service has exactly the rights that its queries need.
+			"db/queries/", "dev/schema/roles_test.go", "dev/schema/reach_test.go", "dev/schema/roles.env",
 			"deploy/helm/tada-deps/charts/postgres/files/roles.sh", "dev/compose/init/postgres.sql",
 		},
 	},

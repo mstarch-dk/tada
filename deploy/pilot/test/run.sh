@@ -559,7 +559,7 @@ denied() { # denied <service> <sql> [url] : only a refusal for lack of rights co
 }
 role() { query "$1" "SELECT current_user, rolsuper OR rolcreaterole OR rolcreatedb OR rolbypassrls OR rolreplication FROM pg_roles WHERE rolname = current_user"; }
 for client in api model-gateway orchestrator-worker integrations; do
-  [[ $(role "$client") == "tada_service|f" ]] || fail "$client has too many rights: $(role "$client")"
+  [[ $(role "$client") == "tada_${client//-/_}|f" ]] || fail "$client has too many rights: $(role "$client")"
   for table in events approvals gate_results run_manifests; do
     denied "$client" "DELETE FROM $table WHERE false"
     denied "$client" "TRUNCATE $table"
@@ -569,7 +569,15 @@ done
 [[ $(role audit-copier) == "tada_audit|f" ]] || fail "audit-copier has too many rights: $(role audit-copier)"
 denied audit-copier "INSERT INTO events (type, service) VALUES ('test', 'audit-copier')"
 denied audit-copier "SELECT count(*) FROM people"
-ok "no service is a superuser or can change the audit tables"
+ok "each service has its own role, is no superuser and cannot change the audit tables"
+denied api "INSERT INTO gate_results DEFAULT VALUES"
+denied orchestrator-worker "INSERT INTO approvals DEFAULT VALUES"
+denied orchestrator-worker "SELECT count(*) FROM sessions"
+denied integrations "INSERT INTO approvals DEFAULT VALUES"
+denied model-gateway "SELECT count(*) FROM people"
+closed=$(run_psql "SELECT string_agg(rolname, ' ' ORDER BY rolname) FROM pg_roles WHERE rolname LIKE 'tada\_%' AND NOT rolcanlogin")
+[[ $closed == "tada_backlog_tools tada_mcp_gateway tada_service" ]] || fail "other roles than expected cannot log in: $closed"
+ok "a service cannot do the work of another, and the roles that nobody uses are closed"
 for database in temporal temporal_visibility forgejo dex postgres; do
   denied api "SELECT 1" "$(on platform sed -n "s/^DATABASE_URL=//;s|/tada?|/$database?|p" /run/tada/env/api.env)"
 done
@@ -743,7 +751,7 @@ step_secret() {
 step "A changed secret"
 old=$(on platform sed -n 's/^DATABASE_URL=//p' /run/tada/env/api.env)
 old_storage=$(on platform sed -n 's/^S3_SECRET_KEY=//p' /run/tada/env/audit-copier.env)
-for role in tada_service tada_migrator tada_audit; do secret '["postgres"]["'$role'"]' "$(openssl rand -hex 24)"; done
+for role in tada_migrator tada_audit tada_api tada_orchestrator_worker tada_model_gateway tada_integrations; do secret '["postgres"]["'$role'"]' "$(openssl rand -hex 24)"; done
 secret '["minio"]["audit-copier"]' "$(openssl rand -hex 24)"
 grafana=$(openssl rand -hex 12)
 secret '["grafana_admin"]' "$grafana"

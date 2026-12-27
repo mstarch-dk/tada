@@ -31,7 +31,7 @@ func TestWork(t *testing.T) {
 	tada := newClient(t)
 	_, err := tada("login", "--dev", "operator")
 	require.NoError(t, err)
-	conn, err := pgx.Connect(t.Context(), env(t, "DATABASE_URL"))
+	conn, err := pgx.Connect(t.Context(), env(t, "ADMIN_DATABASE_URL"))
 	require.NoError(t, err)
 	defer func() { _ = conn.Close(context.Background()) }()
 	clearEarlier(t, conn, tada)
@@ -64,7 +64,7 @@ func TestWork(t *testing.T) {
 func TestReleasedWork(t *testing.T) {
 	const repository = "acme/go-stockroom"
 	ctx := t.Context()
-	conn, err := pgx.Connect(ctx, env(t, "DATABASE_URL"))
+	conn, err := pgx.Connect(ctx, env(t, "ADMIN_DATABASE_URL"))
 	require.NoError(t, err)
 	defer func() { _ = conn.Close(context.Background()) }()
 	tada := newClient(t)

@@ -88,9 +88,9 @@ A new step in `test/run.sh` needs its name in `steps` and what it depends on in 
 | No TCP port answers from outside; the VPN leads to the services | The same from the real internet |
 | The metadata address is blocked for everybody but root | The real metadata address |
 | Services reach only what is on the list | |
-| No service is a superuser of Postgres, can change the audit tables or reaches another database; nobody connects as the administrator | |
+| Each service has its own role in Postgres. None is a superuser, can change the audit tables, does the work of another service or reaches another database; nobody connects as the administrator | |
 | The audit log is copied, a copy cannot be deleted, and a metric shows when the copying stops | |
-| Changed passwords and keys of the three database roles, `audit-copier` and Grafana. Those of `tada_service` and of the storage of `audit-copier` were seen to stop working | Changing each of the others |
+| Changed passwords and keys of tada's database roles, `audit-copier` and Grafana. Those of `tada_api` and of the storage of `audit-copier` were seen to stop working | Changing each of the others |
 | Backup, and restore on an empty server. The audit log equals its copy afterwards, and goes on | The time with real data and Hetzner's storage |
 | `integrations` reaches Postgres, Forgejo and the real GitHub, and listens on no port. It takes a new key without a restart, and the old one is not needed any more | A pull request on GitHub, and its merge in tada: seen on the real servers on 2026-12-26 |
 | A key that GitHub refuses, and a GitHub that does not answer, are noticed; the signatures are checked by a stand-in | The same with the real GitHub |

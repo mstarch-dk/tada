@@ -138,6 +138,7 @@ func (k *killing) kill() {
 // world is the stack, with an api in this process.
 type world struct {
 	pool     *pgxpool.Pool
+	fixtures *pgxpool.Pool // the administrator, who prepares what no service may do
 	temporal client.Client
 	runs     tadav1connect.RunServiceClient
 	url      string
@@ -151,12 +152,15 @@ func newWorld(t *testing.T) *world {
 	t.Helper()
 	w := &world{}
 	var err error
+	w.fixtures, err = pgxpool.New(t.Context(), os.Getenv("ADMIN_DATABASE_URL"))
+	require.NoError(t, err)
+	t.Cleanup(w.fixtures.Close)
 	w.pool, err = pgxpool.New(t.Context(), os.Getenv("DATABASE_URL"))
 	require.NoError(t, err)
 	t.Cleanup(w.pool.Close)
 	seed, err := os.ReadFile("../../dev/seed/repositories.sql")
 	require.NoError(t, err)
-	_, err = w.pool.Exec(t.Context(), string(seed))
+	_, err = w.fixtures.Exec(t.Context(), string(seed))
 	require.NoError(t, err)
 	t.Setenv("TEMPORAL_TLS", filepath.Join(os.Getenv("TEMPORAL_CERTIFICATES"), "api"))
 	w.temporal, err = temporalclient.Dial(t.Context())
@@ -459,7 +463,7 @@ func (w *world) reset(t *testing.T) {
 		"UPDATE repositories SET paused_at = NULL, paused_reason = NULL, failures_count_from = now()",
 		"UPDATE run_controls SET paused_at = NULL, paused_reason = NULL, try_seconds = DEFAULT, quiet_seconds = DEFAULT",
 	} {
-		_, err := w.pool.Exec(t.Context(), sql)
+		_, err := w.fixtures.Exec(t.Context(), sql)
 		require.NoError(t, err)
 	}
 	clone, main := w.read(t, "main")
@@ -494,7 +498,7 @@ func TestStart(t *testing.T) {
 	require.Equal(t, connect.CodeFailedPrecondition, connect.CodeOf(err), "two runs on one work item")
 
 	// No worker runs yet. The agent gets the text that was accepted, and not this.
-	_, err = w.pool.Exec(t.Context(), "UPDATE work_items SET title = 'Changed later', body = 'Changed later' WHERE id = $1", item)
+	_, err = w.fixtures.Exec(t.Context(), "UPDATE work_items SET title = 'Changed later', body = 'Changed later' WHERE id = $1", item)
 	require.NoError(t, err)
 	w.worker(t, "TEST_GATES=quick")
 	state := w.delivered(t, run)
@@ -929,7 +933,7 @@ func TestPlan(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, versions, 2)
 	assert.True(t, versions[0].SeenAt.Time.Before(versions[1].SeenAt.Time))
-	assumptions, err := q.ListPlanAssumptions(t.Context(), pgtype.UUID{Bytes: step, Valid: true})
+	assumptions, err := db.New(w.fixtures).ListPlanAssumptions(t.Context(), pgtype.UUID{Bytes: step, Valid: true})
 	require.NoError(t, err)
 	require.Len(t, assumptions, 2)
 	assert.Equal(t, []any{"The last page may be shorter.", int32(1), int32(2), versions[0].SeenAt.Time}, []any{assumptions[0].Text, assumptions[0].FirstVersion, assumptions[0].LastVersion, assumptions[0].SeenAt.Time})
@@ -1144,7 +1148,7 @@ func TestWaitsDuringTheWork(t *testing.T) {
 	run, stopped := w.start(t, "asks-during-the-work", issue), w.startIn(t, "plans-and-fixes", "plan")
 	// Not from the start, or the agent would have to leave a plan first.
 	w.until(t, run, "the first try", func(r *tadav1.GetRunResponse) bool { return slices.Contains(names(r), "commit 1 succeeded") })
-	_, err := w.pool.Exec(t.Context(), "UPDATE runs SET mode = 'manual' WHERE id = $1", run)
+	_, err := w.fixtures.Exec(t.Context(), "UPDATE runs SET mode = 'manual' WHERE id = $1", run)
 	require.NoError(t, err)
 	wait := w.waits(t, run)
 	require.Equal(t, "question", wait.Kind)
@@ -1373,7 +1377,7 @@ func TestLimitsOnTime(t *testing.T) {
 		"quiet_seconds = 15": "no progress for 15s",
 	} {
 		w.reset(t)
-		_, err := w.pool.Exec(t.Context(), "UPDATE run_controls SET "+limit)
+		_, err := w.fixtures.Exec(t.Context(), "UPDATE run_controls SET "+limit)
 		require.NoError(t, err)
 		run := w.start(t, "slow", issue)
 		state := w.end(t, run)

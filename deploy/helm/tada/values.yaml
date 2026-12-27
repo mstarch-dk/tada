@@ -33,10 +33,10 @@ temporal:
   certificateSecretPrefix: temporal-certificate-
   certificatesVersion: "" # changes when the certificates do, which gives new pods; empty: no restart
 
+# Each service has a role of its own, such as tada_model_gateway. That is also the
+# key of its password in the Secret postgres-credentials.
 database:
   host: postgres
-  user: tada_service # also the key in the Secret postgres-credentials
-  auditUser: tada_audit # the same for audit-copier
   name: tada
 
 objectStorage:
