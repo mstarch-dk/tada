@@ -86,7 +86,7 @@ The agent makes a plan in every mode. In `plan` and `manual`, tada ends the firs
 | --- | --- | --- |
 | Something in the item is unclear | Question, and wait | The agent takes the most sensible reading and **notes the assumption**. Only if every reading could be badly wrong, it ends with the question, and tada takes the next item |
 | The behaviour that an existing test expects has to change | Permission for each test | Allowed for a bug fix or a feature, if the plan names the test and the criterion. The reviewer checks it. **Noted first** |
-| A new package | Approval | The checks for known vulnerabilities and licences decide. **Noted** |
+| A new package | Approval | The checks for known vulnerabilities, licences and the age of the version decide. **Noted** |
 | A criterion without a test | Confirmation | **Noted as not shown** |
 | The type does not fit | New release | The checks of both types apply. **Noted** |
 | The reviewer still blocks, or a gate still fails, after three tries | A person takes over. *Since 2026-12-25, a person can approve in spite of four of the gates ([ADR-0046](0046-a-person-can-approve-a-change-in-spite-of-four-gates.md))* | **Draft pull request** that says what failed |

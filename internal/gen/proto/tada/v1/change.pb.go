@@ -1235,8 +1235,12 @@ type Dependency struct {
 	Published string `protobuf:"bytes,7,opt,name=published,proto3" json:"published,omitempty"`
 	// Known ones. Only those that the product has already get this far.
 	Vulnerabilities []string `protobuf:"bytes,8,rep,name=vulnerabilities,proto3" json:"vulnerabilities,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+	// Only filled for a version that is newer than the repository wants. It was let
+	// through because it repairs these known vulnerabilities of the version that
+	// the product has, and no version that is old enough repairs them.
+	Repairs       []string `protobuf:"bytes,9,rep,name=repairs,proto3" json:"repairs,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *Dependency) Reset() {
@@ -1321,6 +1325,13 @@ func (x *Dependency) GetPublished() string {
 func (x *Dependency) GetVulnerabilities() []string {
 	if x != nil {
 		return x.Vulnerabilities
+	}
+	return nil
+}
+
+func (x *Dependency) GetRepairs() []string {
+	if x != nil {
+		return x.Repairs
 	}
 	return nil
 }
@@ -2187,7 +2198,7 @@ const file_tada_v1_change_proto_rawDesc = "" +
 	"\tcriterion\x18\x05 \x01(\x05R\tcriterion\x12\x16\n" +
 	"\x06reason\x18\x06 \x01(\tR\x06reason\"?\n" +
 	"\fDependencies\x12/\n" +
-	"\bpackages\x18\x01 \x03(\v2\x13.tada.v1.DependencyR\bpackages\"\xe4\x01\n" +
+	"\bpackages\x18\x01 \x03(\v2\x13.tada.v1.DependencyR\bpackages\"\xfe\x01\n" +
 	"\n" +
 	"Dependency\x12\x16\n" +
 	"\x06system\x18\x01 \x01(\tR\x06system\x12\x12\n" +
@@ -2197,7 +2208,8 @@ const file_tada_v1_change_proto_rawDesc = "" +
 	"\x06direct\x18\x05 \x01(\bR\x06direct\x12\x18\n" +
 	"\alicence\x18\x06 \x01(\tR\alicence\x12\x1c\n" +
 	"\tpublished\x18\a \x01(\tR\tpublished\x12(\n" +
-	"\x0fvulnerabilities\x18\b \x03(\tR\x0fvulnerabilities\"\\\n" +
+	"\x0fvulnerabilities\x18\b \x03(\tR\x0fvulnerabilities\x12\x18\n" +
+	"\arepairs\x18\t \x03(\tR\arepairs\"\\\n" +
 	"\vClosingNote\x12\x12\n" +
 	"\x04done\x18\x01 \x01(\tR\x04done\x12\x18\n" +
 	"\adecided\x18\x02 \x01(\tR\adecided\x12\x1f\n" +

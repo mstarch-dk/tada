@@ -32,7 +32,7 @@ const change: MessageInitShape<typeof GetChangeResponseSchema> = {
   dependencies: {
     packages: [
       { system: "npm", name: "left-pad", version: "1.3.0", direct: true, licence: "WTFPL", published: "2018-04-09" },
-      { system: "npm", name: "lodash", version: "4.17.21", before: ["4.17.20"], licence: "MIT", vulnerabilities: ["GHSA-1"] },
+      { system: "npm", name: "lodash", version: "4.17.21", before: ["4.17.20"], licence: "MIT", vulnerabilities: ["GHSA-1"], repairs: ["GHSA-2", "GHSA-3"] },
     ],
   },
 };
@@ -137,6 +137,12 @@ test("the page tells no new packages from packages that nobody looked at", async
   expect(container.textContent).not.toContain("Look here first");
   expect(container.textContent).not.toContain("New names in the tests");
   expect(container.textContent).not.toContain("Warnings of the gates");
+});
+
+test("a package that did not have to wait says why, and no other does", async () => {
+  open(`/runs/${id}`);
+  const reason = await screen.findAllByText(/Newer than this repository wants/);
+  expect(reason.map((r) => r.textContent)).toEqual(["Newer than this repository wants. Let through because no older version repairs GHSA-2, GHSA-3"]);
 });
 
 test("an outcome and a gate that the page does not know are shown", async () => {
@@ -350,7 +356,7 @@ test("text of an agent is only text", async () => {
       ...change, product: attack, sourceUrl: `javascript:window.attacked=true//${attack}`, problems: [attack], explanation: attack, gates: [gate], closingNote: { done: attack, decided: attack, notChecked: attack },
       changedTests: { tests: [{ file: attack, name: attack, how: attack, cause: attack, reason: attack }], renames: [{ old: attack, new: attack, file: attack }] },
       criteria: { criteria: [{ number: 1, text: attack, why: attack, said: attack, tests: [{ file: attack, name: attack, result: attack, why: attack }], review: { explanation: attack } }] },
-      dependencies: { packages: [{ system: attack, name: attack, version: attack, before: [attack], licence: attack, published: attack, vulnerabilities: [attack] }] },
+      dependencies: { packages: [{ system: attack, name: attack, version: attack, before: [attack], licence: attack, published: attack, vulnerabilities: [attack], repairs: [attack] }] },
       files: [{ path: attack, kind: "added", type: attack, notShown: attack, unseen: true }], diff: `diff --git a/x b/x\n@@ -0,0 +1,7 @@\n+${attack.replaceAll("\n", "\n+")}\n`,
       pullRequestTitle: attack, pullRequestBody: attack, decision: { decision: "approved", login: attack, reason: attack },
     },

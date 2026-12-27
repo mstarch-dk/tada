@@ -35,6 +35,8 @@ type Change struct {
 	Package
 	// Before are the versions on main. Empty: the package is new.
 	Before []string
+	// Gone are those of Before that the change removes everywhere.
+	Gone []string
 	// Direct says that the repository asks for it, and not only another package.
 	Direct bool
 	Files  []string
@@ -145,6 +147,11 @@ func Compare(before, after map[string][]byte) Found {
 		key := Package{System: p.System, Name: p.Name}
 		versions[key] = append(versions[key], p.Version)
 	}
+	stays := map[Package]bool{} // after the change, from any source
+	for p := range now.packages {
+		p.Source = ""
+		stays[p] = true
+	}
 	direct := map[Package]bool{}
 	for a := range now.asks {
 		direct[Package{System: a.system, Name: a.name}] = true
@@ -162,7 +169,11 @@ func Compare(before, after map[string][]byte) Found {
 		slices.Sort(files)
 		had := slices.Clone(versions[key])
 		slices.Sort(had)
-		found.Changes = append(found.Changes, Change{Package: p, Before: slices.Compact(had), Direct: direct[key], Files: slices.Compact(files)})
+		had = slices.Compact(had)
+		gone := slices.DeleteFunc(slices.Clone(had), func(version string) bool {
+			return stays[Package{System: p.System, Name: p.Name, Version: version}]
+		})
+		found.Changes = append(found.Changes, Change{Package: p, Before: had, Gone: gone, Direct: direct[key], Files: slices.Compact(files)})
 	}
 	// What the repository asks for comes first: the rest follows from it.
 	slices.SortFunc(found.Changes, func(a, b Change) int {

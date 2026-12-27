@@ -416,6 +416,7 @@ In the order of the alphabet. … stands for what differs.
 | `` the … stack is still in use after 30 minutes `` | [Wait for the compose stack or the kind cluster: 30 min](#stack-lock) |
 | `` the … was cut: it had more than … characters `` | [Description of an item in a plan: 20,000 characters](#plan-texts) |
 | `` These paths are too long `` | [Path of a file: 1000 bytes, one part 200](#path-length) |
+| `` These versions are too new. This repository takes only versions that are at least %d days old `` | [Age of a new version of a package: at least 7 days](#package-age) |
 | `` This call was not run. Your answer reached its limit of tokens `` | [Answer of a model, with its thinking: 32,000 tokens](#model-answer) |
 | `` this is not a message of MCP `` | [Request to backlog-tools: 9 MiB, within 30 s](#tool-server-body) |
 | `` This is part … of …. The argument part gives the others. `` | [Part of an item or a plan: 40,000 characters](#tool-part) |
@@ -446,6 +447,7 @@ No page, command, log or record of tada shows that one of these was reached. Som
 | [Connections of a sandbox to one service: 100 at the same time](#forwarder-connections) | Refuses. The next connection is closed at once. A program in the sandbox sees a broken connection. |
 | [Log of a container: 2 files of 1 MB](#sandbox-log) | Deletes. The oldest lines go. |
 | [Containers with tada's own commands: 1 CPU, 128 MB and 256 processes](#small-containers) | Stops. The sandbox loses its way to the gateways. |
+| [Older versions that are looked up for a repair that need not wait: 10](#package-alternatives) | Cuts. |
 | [Between two looks at open pull requests: 10 s or more](#promotion-look) | Waits. Without an open pull request it is one minute. |
 | [Pull requests searched for its own: the newest 50](#own-pull) | Cuts. An older one counts as missing. |
 | [Text searched for reverts and items: 64 KiB, 20 targets](#signal-text) | Cuts. The rest is ignored. |
@@ -624,6 +626,8 @@ Nothing here is decided: each change is a decision of its own.
 | Limit | Value, for each | Applied by, set | When it is reached | Where to look | Protects, and why this value | Paths |
 | --- | --- | --- | --- | --- | --- | --- |
 | <a id="package-lookup-time"></a>One question about a new package | **90 s, and 3 repeats**, request | `orchestrator-worker`, constant: [registry.go](../../internal/gates/packages/registry.go) | stops | The step of the gates is repeated, and then a person takes over. It costs no try | stability. More than the 60 s that `package-mirror` waits |  |
+| <a id="package-age"></a>Age of a new version of a package | **at least 7 days**, version | `orchestrator-worker`, definition: [common.yaml](../../definitions/package-age/common.yaml) | refuses: `` These versions are too new. This repository takes only versions that are at least %d days old `` | Result of the gate `dependencies`, with the time from which the version passes. The agent can try again | safety. As in `make updates` and `web/.npmrc`. A file for one repository can change it, and a repair of a known vulnerability need not wait |  |
+| <a id="package-alternatives"></a>Older versions that are looked up for a repair that need not wait | **10**, version | `orchestrator-worker`, constant: [dependencies.go](../../internal/gates/dependencies.go) | cuts | **tada shows nothing**. If only an even older one has the repair too, the new version passes | stability. A repair stays in later versions, so the newest ones have it |  |
 | <a id="gate-files"></a>Files in a change | **2000**, change | `orchestrator-worker`, constant: [changelimits.go](../../internal/changelimits/changelimits.go) | refuses: `` The commit changes … files, and at most … are allowed. `` | Result of the commit or of the gate. The agent can try again | stability. git is asked about each file, and the page names each one. Not measured | [A change on its way to the product](#path-change) |
 | <a id="gate-file-size"></a>Changed files | **10 MiB each, 32 MiB together**, file | `orchestrator-worker`, constant: [changelimits.go](../../internal/changelimits/changelimits.go) | refuses: `` A changed file may have at most … MB. Too large ``<br/>The same rule for both. The gate counts all tries together. What passes it, a person can approve (ADR-0042). | Result of the commit or of the gate. The agent can try again | stability. The worker holds a file, its patch and what the approver sees in memory. Not measured | [A change on its way to the product](#path-change) |
 | <a id="path-length"></a>Path of a file | **1000 bytes, one part 200**, file | `orchestrator-worker`, constant: [changelimits.go](../../internal/changelimits/changelimits.go), [check.go](../../internal/gitclone/check.go) | refuses: `` These paths are too long `` | Result of the gate | stability. No reason is written down | [A change on its way to the product](#path-change) |

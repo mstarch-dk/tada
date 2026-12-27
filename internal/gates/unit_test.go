@@ -81,7 +81,7 @@ func (w world) job(before, after tree) *job {
 	plan, err := Phase1()
 	require.NoError(w.t, err)
 	return &job{
-		change: Change{Repository: w.repository()}, before: before, after: after, plan: plan,
+		change: Change{Repository: w.repository()}, before: before, after: after, plan: plan, now: time.Now(),
 		spec: environment.Specification{Name: "x", TestFiles: []string{"*_test.go"}, Keep: []string{"web/node_modules"}},
 	}
 }

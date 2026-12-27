@@ -93,7 +93,7 @@ func (a API) GetChange(ctx context.Context, req *connect.Request[tadav1.GetChang
 			for _, p := range d.Changed {
 				answer.Dependencies.Packages = append(answer.Dependencies.Packages, &tadav1.Dependency{
 					System: p.System, Name: p.Name, Version: p.Version, Before: p.Before, Direct: p.Direct,
-					Licence: p.Licence, Published: p.Published, Vulnerabilities: p.Vulnerabilities,
+					Licence: p.Licence, Published: p.Published, Vulnerabilities: p.Vulnerabilities, Repairs: p.Fixes,
 				})
 			}
 		}
