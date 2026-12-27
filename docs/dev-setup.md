@@ -267,7 +267,7 @@ The test in [dev/e2e/](../dev/e2e/hello_test.go) starts a Temporal workflow, wit
 
 The slow tests run side by side. TestFlow has one of the two places for runs, and TestStopWorkingAgent and TestSteerAgent take turns in the other one. A new test that starts a run needs a source of its own and must take its turn too; see `besideFlow` in [flow_test.go](../dev/e2e/flow_test.go). Tests without `t.Parallel()` take less than a second each and run first, because TestHelloPath compares a branch that TestFlow can move, or, as TestSnapshotLogin, change something that others need. To run one test on a compose stack that is up: `dev/lock.sh compose dev/e2e/run.sh -run TestFlow`.
 
-In both stacks, `orchestrator-worker` looks every 2 seconds for what runs left behind, instead of every 15 (`CLEAN_UP_INTERVAL`), so that the tests do not wait for it.
+In both stacks, `orchestrator-worker` looks every 2 seconds for what runs left behind, instead of every 15 (`CLEAN_UP_INTERVAL`), so that the tests do not wait for it. Expired data and the branches of deleted runs go once an hour, as everywhere.
 
 `make kind-e2e` also runs `make kind-policies`. It builds an image from the source, like production would use, and reaches the cluster through temporary port forwards. The tokens of the Forgejos in the cluster are in `dev/.env.forgejo-kind`.
 
@@ -279,7 +279,7 @@ In both stacks, `orchestrator-worker` looks every 2 seconds for what runs left b
 
 **A suite removes what killed suites left behind** before it starts: throwaway stacks and sandboxes whose process is gone. Otherwise their networks stay, until Docker has no addresses left and says `all predefined address pools have been fully subnetted`. By hand: `dev/staging/remove-dead.sh`. It does not touch the local stack, the cluster or the rehearsal of the pilot. After `kill -9` of a suite, its tests may still run; the next suite then takes their stack away.
 
-**`make dev-e2e` and `make kind-e2e` remove old users first:** the blocked logins, in the local Forgejo, of runs that ended more than a day ago. Without this, `orchestrator-worker` reads more of them every 2 seconds, for as long as the stack lives.
+**`make dev-e2e` and `make kind-e2e` first remove what old runs left in the local Forgejo:** the branches in `acme/go-stockroom` and the blocked logins of runs that ended more than a day ago, and the branches of the hello path. Without this they grow by hundreds a day, and `orchestrator-worker` reads them. The database keeps the runs. A branch stays if a person has taken its run over or its change is still open, and all stay while a run can log in. So do not keep work in a run branch there: a change that nobody has approved for a day loses its branch.
 
 Measured on the reference machine, 2026-12-18. The hello path itself takes about 0.5 s on both tiers.
 

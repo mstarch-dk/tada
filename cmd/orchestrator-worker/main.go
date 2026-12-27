@@ -112,7 +112,9 @@ func run() error {
 	w.RegisterActivity(flow)
 	go bugfix.StartQueued(ctx, pool, temporal, set)
 	go bugfix.WatchRows(ctx, temporal, flow)
-	go (&recordeddata.Keeper{Pool: pool, Objects: objects, Branches: keeper, Interval: interval}).Run(ctx)
+	// Not with the interval of the clean-up: each round reads all branches in
+	// staging, and no test waits for it.
+	go (&recordeddata.Keeper{Pool: pool, Objects: objects, Branches: keeper}).Run(ctx)
 	if config.sync != nil {
 		go config.sync.Run(ctx)
 	}
