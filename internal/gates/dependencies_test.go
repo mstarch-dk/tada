@@ -81,7 +81,7 @@ func TestAge(t *testing.T) {
 		"old enough to the second":      {change: npm("a", "1.0.0"), says: "npm a 1.0.0 (new, MIT)"},
 		"a second too young":            {change: npm("a", "1.0.1"), says: "at least 7 days old", fails: true},
 		"it says when":                  {change: npm("a", "1.0.2"), says: "npm a 1.0.2 (passes from 2026-03-17 11:01 UTC)", fails: true},
-		"it says how":                   {change: npm("a", "1.0.2"), says: `"npm install --before=2026-03-02"`, fails: true},
+		"it says how":                   {change: npm("a", "1.0.2"), says: `"npm install --before=2026-03-02" chooses such versions, and so does "uv lock --exclude-newer 2026-03-02". After`, fails: true},
 		"from the future":               {change: npm("a", "1.0.3"), says: "passes from 2026-03-17 13:01 UTC", fails: true},
 		"no date":                       {change: npm("a", "1.0.4"), says: "npm a 1.0.4 (no date of publication, so take another version)", fails: true},
 		"go":                            {before: map[string]string{"go.mod": "module x\n"}, change: map[string]string{"go.mod": "module x\nrequire example.com/a v1.0.0\n"}, says: "go example.com/a v1.0.0 (passes from", fails: true},

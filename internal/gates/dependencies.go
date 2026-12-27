@@ -79,7 +79,7 @@ func (j *job) dependencies(ctx context.Context) (Result, error) {
 	})
 	// One day more, because uv takes the whole of the day that it is told.
 	oldEnough := j.now.AddDate(0, 0, -days-1).UTC().Format(time.DateOnly)
-	problem(fmt.Sprintf("These versions are too new. This repository takes only versions that are at least %d days old, because a malicious one is often found within days. Take one from %s or before, also of the packages that only other packages need, or leave this update for later. \"npm install --before=%s\" and \"uv lock --exclude-newer %s\" choose such versions", days, oldEnough, oldEnough, oldEnough), func(d rule.Dependency) string {
+	problem(fmt.Sprintf("These versions are too new. This repository takes only versions that are at least %d days old, because a malicious one is often found within days. Take one from %s or before, also of the packages that only other packages need, or leave this update for later. \"npm install --before=%s\" chooses such versions, and so does \"uv lock --exclude-newer %s\". After that one, run \"uv lock\" too: it keeps the versions and takes the date out of the lock file", days, oldEnough, oldEnough, oldEnough), func(d rule.Dependency) string {
 		if !d.Known || !tooNew(d, days) || len(d.Fixes) > 0 {
 			return ""
 		}
