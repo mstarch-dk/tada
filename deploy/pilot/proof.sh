@@ -21,6 +21,7 @@ ok() { echo "ok    $*"; }
 bad() { echo "FAIL  $*"; failed=1; }
 cleanup() {
   nft -f /etc/tada/firewall.nft
+  wg set wg-servers peer "$(cat /etc/tada/tunnel-peer.pub)" allowed-ips "$PLATFORM_IP/32"
   docker rm --force "$probe-a" "$probe-b" "$probe-forwarder" >/dev/null 2>&1
   docker network rm "$probe-a" "$probe-b" >/dev/null 2>&1
 }
@@ -62,10 +63,12 @@ closed_inside 169.254.169.254 80
 closed_inside fe80::a9fe:a9fe%eth0 80
 for port in 22 5432 7233 9000 9100 8233 3002 5556; do closed_inside "$PLATFORM_IP" "$port"; done
 for port in 3000 8080 8082; do closed_inside "$PLATFORM_IP" "$port"; done # not without the forwarder
+for port in 22 3000 8080; do closed_inside "$PLATFORM_PRIVATE_IP" "$port"; done
 closed_inside "$VPN_IP" 3000
 closed_inside "$PAGES_IP" 80
 closed_inside "$public" 22
 for port in 22 9100; do closed_inside "$SANDBOX_IP" "$port"; done
+closed_inside "$SANDBOX_PRIVATE_IP" 22
 closed_inside "$(docker network inspect --format '{{(index .IPAM.Config 0).Gateway}}' tada-forward)" 22
 closed_inside "$other" 80
 if inside ping -c 1 -W 2 "$other" >/dev/null; then bad "reaches the sandbox of another run"; else ok "no way to another run"; fi
@@ -79,17 +82,27 @@ scan() {
   grep -oE '[0-9]+/open/tcp' <<<"$out" | cut -d/ -f1 | tr '\n' ' '
 }
 after_escape() {
-  local open
+  local open address way peer
   open=$(scan "$PLATFORM_IP" 1-65535)
-  if [[ $open == "3000 8080 8082 " ]]; then ok "the platform server has exactly three open ports"; else bad "open on the platform server: $open"; fi
-  # Forwarding through the platform server must not work either.
-  local address
-  for address in "$VPN_IP" "$PAGES_IP"; do
-    ip route replace "$address/32" via "$PLATFORM_IP" dev "$private" onlink 2>/dev/null
-    open=$(scan "$address" 1-65535)
-    ip route del "$address/32" 2>/dev/null
-    if [[ -z $open ]]; then ok "nothing on $address, an address of the VPN"; else bad "open on $address, an address of the VPN: $open"; fi
+  if [[ $open == "3000 8080 8082 " ]]; then ok "the platform server has exactly three open ports, in the tunnel"; else bad "open on the platform server, in the tunnel: $open"; fi
+  open=$(scan "$PLATFORM_PRIVATE_IP" 1-65535)
+  if [[ -z $open ]]; then ok "nothing on its private address, past the tunnel"; else bad "open on the private address of the platform server: $open"; fi
+  # Forwarding through the platform server must not work either: over the private
+  # network, and through the tunnel, whose limits on this side are gone too.
+  peer=$(cat /etc/tada/tunnel-peer.pub)
+  for way in private tunnel; do
+    for address in "$VPN_IP" "$PAGES_IP"; do
+      if [[ $way == private ]]; then
+        ip route replace "$address/32" via "$PLATFORM_PRIVATE_IP" dev "$private" onlink
+      else
+        wg set wg-servers peer "$peer" allowed-ips "$PLATFORM_IP/32,$address/32" && ip route replace "$address/32" dev wg-servers
+      fi || { bad "cannot try the way to $address over the $way"; continue; }
+      open=$(scan "$address" 1-65535)
+      ip route del "$address/32"
+      if [[ -z $open ]]; then ok "nothing on $address, an address of the VPN, over the $way"; else bad "open on $address, an address of the VPN, over the $way: $open"; fi
+    done
   done
+  wg set wg-servers peer "$peer" allowed-ips "$PLATFORM_IP/32"
   open=$(scan "$public" 1-65535)
   if [[ -z $open ]]; then ok "nothing on the public address of the platform server"; else bad "open on the public address: $open"; fi
   local target
@@ -97,11 +110,13 @@ after_escape() {
     if timeout 3 bash -c "</dev/tcp/$target" 2>/dev/null; then bad "reaches $target in the internet"; else ok "no way to $target in the internet"; fi
   done
 }
-private=$(ip -4 -oneline address show | awk -v ip="$SANDBOX_IP" '{split($4, a, "/"); if (a[1] == ip) print $2}')
+private=$(ip -4 -oneline address show | awk -v ip="$SANDBOX_PRIVATE_IP" '{split($4, a, "/"); if (a[1] == ip) print $2}')
 
 echo "== on the sandbox server, with its firewall"
 # Nothing on this server may open a connection to the platform by itself.
-if timeout 3 bash -c "</dev/tcp/$PLATFORM_IP/8080" 2>/dev/null; then bad "a process of the host reaches the platform"; else ok "the host opens no connection to the platform"; fi
+for address in "$PLATFORM_IP" "$PLATFORM_PRIVATE_IP"; do
+  if timeout 3 bash -c "</dev/tcp/$address/8080" 2>/dev/null; then bad "a process of the host reaches the platform at $address"; else ok "the host opens no connection to the platform at $address"; fi
+done
 if runuser -u nobody -- timeout 3 bash -c '</dev/tcp/169.254.169.254/80' 2>/dev/null; then bad "a process without root reaches the metadata address"; else ok "the metadata address is only for root"; fi
 
 echo "== after an escape: the firewall of the sandbox server is off"

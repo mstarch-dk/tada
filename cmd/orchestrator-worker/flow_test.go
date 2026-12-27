@@ -162,7 +162,7 @@ func newWorld(t *testing.T) *world {
 	require.NoError(t, err)
 	_, err = w.fixtures.Exec(t.Context(), string(seed))
 	require.NoError(t, err)
-	t.Setenv("TEMPORAL_TLS", filepath.Join(os.Getenv("TEMPORAL_CERTIFICATES"), "api"))
+	t.Setenv("TEMPORAL_TLS", filepath.Join(os.Getenv("TEMPORAL_CERTIFICATES"), "orchestrator-worker"))
 	w.temporal, err = temporalclient.Dial(t.Context())
 	require.NoError(t, err)
 	t.Cleanup(w.temporal.Close)

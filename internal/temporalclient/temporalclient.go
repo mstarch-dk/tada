@@ -28,16 +28,6 @@ func Dial(ctx context.Context) (client.Client, error) {
 	return client.DialContext(ctx, options)
 }
 
-// NewLazy is Dial for a service that also has work while Temporal is down: it
-// connects at the first call. A missing certificate is still an error at once.
-func NewLazy() (client.Client, error) {
-	options, err := options()
-	if err != nil {
-		return nil, err
-	}
-	return client.NewLazyClient(options)
-}
-
 func options() (client.Options, error) {
 	address, dir := os.Getenv("TEMPORAL_ADDRESS"), os.Getenv("TEMPORAL_TLS")
 	if address == "" || dir == "" {

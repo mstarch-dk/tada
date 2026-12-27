@@ -10,6 +10,12 @@ groups:
         expr: up{job="servers"} == 0
         for: 3m
         annotations: {summary: "{{ $labels.server }} server does not answer. docs/admin/alerts.md#serverdown"}
+      - alert: TunnelDown
+        # While it works, there is a new handshake about every 2 minutes. Without
+        # it no run works, and the platform sees nothing of the sandbox server.
+        expr: time() - tada_tunnel_handshake_seconds > 300 or absent(tada_tunnel_handshake_seconds)
+        for: 2m
+        annotations: {summary: "The tunnel between the two servers does not work. docs/admin/alerts.md#tunneldown"}
       - alert: ServiceDown
         expr: tada_service_up == 0
         for: 2m

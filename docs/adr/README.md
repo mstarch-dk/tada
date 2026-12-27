@@ -53,7 +53,7 @@ An ADR records one decision that later work depends on: why it was needed, what 
 | [0046](0046-a-person-can-approve-a-change-in-spite-of-four-gates.md) | A person can approve a change in spite of four gates | Proposed |
 | [0047](0047-publish-tada-under-the-functional-source-license.md) | Publish tada under the Functional Source License | Accepted |
 | [0048](0048-approve-openscale-for-the-level-standard-after-its-answers.md) | Approve OpenScale for the level standard after its answers | Proposed |
-| [0049](0049-which-connections-between-services-are-encrypted-and-who-may-use-temporal.md) | Which connections between services are encrypted, and who may use Temporal | Proposed |
+| [0049](0049-which-connections-between-services-are-encrypted-and-who-may-use-temporal.md) | Which connections between services are encrypted, and who may use Temporal | Accepted |
 <!-- adr-index-end: make adr inserts new rows above this line -->
 
 ## Status values

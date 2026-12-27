@@ -125,8 +125,9 @@ kind-down: $(KIND) ## Delete the cluster and its registry
 kind-snapshots: $(KUBECTL) ## Start the job that publishes the snapshots of environments in the cluster now, and wait for it
 	@$(KIND_ENV) $(KIND_LOCK) dev/kind/snapshots.sh
 
-kind-policies: $(KIND) $(KUBECTL) ## Check what a sandbox and each service can reach in the cluster
+kind-policies: $(KIND) $(KUBECTL) ## Check what a sandbox and each service can reach in the cluster, and that the nodes encrypt it
 	@$(KIND_ENV) $(KIND_LOCK) dev/kind/policies-test.sh
+	@$(KIND_ENV) $(KIND_LOCK) dev/kind/encryption-test.sh
 
 kind-test: $(KIND) $(KUBECTL) ## Check that the cluster enforces an egress NetworkPolicy
 	@$(KIND_ENV) dev/kind/netpol-test.sh
@@ -151,6 +152,7 @@ kind-e2e: ## Run the end-to-end test against the cluster
 
 kind-e2e-locked: kind-app
 	$(if $(filter no,$(TESTS)),,@$(KIND_ENV) dev/kind/policies-test.sh)
+	$(if $(filter no,$(TESTS)),,@$(KIND_ENV) dev/kind/encryption-test.sh)
 	@$(KIND_ENV) TESTS="$(TESTS)" PROTECTED_PATHS="$(PROTECTED_PATHS)" dev/kind/e2e.sh
 
 kind-dev: $(KIND) $(KUBECTL) $(TILT) ## Run the services in the cluster and update them after every edit, until Ctrl-C

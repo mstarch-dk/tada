@@ -16,7 +16,6 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/s3"
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
-	"go.temporal.io/sdk/client"
 
 	"tada/definitions"
 	"tada/internal/agentrun"
@@ -28,7 +27,6 @@ import (
 	"tada/internal/failures"
 	"tada/internal/gen/db"
 	"tada/internal/gen/proto/tada/v1/tadav1connect"
-	"tada/internal/hello"
 	"tada/internal/mcpgateway"
 	"tada/internal/overview"
 	"tada/internal/promotion"
@@ -38,7 +36,6 @@ import (
 	"tada/internal/runcontrol"
 	"tada/internal/scoreboard"
 	"tada/internal/service"
-	"tada/internal/temporalclient"
 	"tada/internal/tracing"
 	"tada/internal/webui"
 )
@@ -49,7 +46,7 @@ func main() {
 	}
 }
 
-// run reads the settings of Temporal, the database and the login, and
+// run reads the settings of the database, the storage and the login, and
 // serves on LISTEN, or port 8080, until it is told to stop.
 func run() error {
 	// First, so that a wrong setting is noticed before anything else.
@@ -74,17 +71,11 @@ func run() error {
 		return err
 	}
 	defer pool.Close()
-	// Lazy: without Temporal no run starts, but logging in still works.
-	temporal, err := temporalclient.NewLazy()
-	if err != nil {
-		return err
-	}
-	defer temporal.Close()
 
 	// It may only read what a person sees of a change and of its gates.
 	objects := service.Objects(env["S3_ENDPOINT"], env["S3_ACCESS_KEY"], env["S3_SECRET_KEY"])
 
-	handler, err := newHandler(login, pool, temporal, objects, os.Getenv("WEB_DIR"), os.Getenv("WEB_URL"))
+	handler, err := newHandler(login, pool, objects, os.Getenv("WEB_DIR"), os.Getenv("WEB_URL"))
 	if err != nil {
 		return err
 	}
@@ -100,7 +91,7 @@ func run() error {
 // newHandler serves the API. With the directory of the built web/ and the
 // address at which browsers find it, it also serves the pages and their login.
 // Every RPC handler must get the options.
-func newHandler(login auth.Method, pool *pgxpool.Pool, temporal client.Client, objects *s3.Client, webDir, webURL string) (http.Handler, error) {
+func newHandler(login auth.Method, pool *pgxpool.Pool, objects *s3.Client, webDir, webURL string) (http.Handler, error) {
 	set, err := definition.Load(definitions.Files, definition.Known)
 	if err != nil {
 		return nil, fmt.Errorf("definitions: %w", err)
@@ -113,7 +104,6 @@ func newHandler(login auth.Method, pool *pgxpool.Pool, temporal client.Client, o
 	mux.Handle(tadav1connect.NewSessionServiceHandler(auth.SessionAPI{Sessions: sessions}, options...))
 	mux.Handle(tadav1connect.NewPeopleServiceHandler(auth.PeopleAPI{Sessions: sessions}, options...))
 	mux.Handle(tadav1connect.NewAssistantServiceHandler(auth.AssistantAPI{Sessions: sessions}, options...))
-	mux.Handle(tadav1connect.NewHelloServiceHandler(&hello.API{Temporal: temporal}, options...))
 	mux.Handle(tadav1connect.NewRunServiceHandler(bugfix.API{Pool: pool, Definitions: set}, options...))
 	mux.Handle(tadav1connect.NewModelServiceHandler(bugfix.ModelAPI{Pool: pool, Definitions: set}, options...))
 	mux.Handle(tadav1connect.NewRepositoryServiceHandler(repositories.API{Pool: pool}, options...))

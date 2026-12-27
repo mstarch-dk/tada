@@ -10,10 +10,17 @@ tests:
       - {series: 'tada_service_up{server="sandbox",service="docker-proxy"}', values: "1x70"}
       - {series: 'up{job="servers",server="sandbox"}', values: "1x10 0x60"}
       - {series: 'tada_backup_success_seconds{server="platform"}', values: "0x70"}
+      - {series: 'tada_tunnel_handshake_seconds{server="platform"}', values: "0+30x10 300x60"}
     alert_rule_test:
       - {eval_time: 5m, alertname: DiskFillsUp, exp_alerts: []}
       - {eval_time: 5m, alertname: ServiceDown, exp_alerts: []}
       - {eval_time: 5m, alertname: BackupOld, exp_alerts: []}
+      - {eval_time: 9m, alertname: TunnelDown, exp_alerts: []}
+      - eval_time: 13m
+        alertname: TunnelDown
+        exp_alerts:
+          - exp_labels: {server: platform}
+            exp_annotations: {summary: "The tunnel between the two servers does not work. docs/admin/alerts.md#tunneldown"}
       - eval_time: 12m
         alertname: DiskFillsUp
         exp_alerts:

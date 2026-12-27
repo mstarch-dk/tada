@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Rehearse the pilot with two containers that stand in for its servers: set-up,
-# deployment, firewalls, VPN, isolation, a changed secret, alerts, the key for
+# deployment, firewalls, VPN, the tunnel between the servers, isolation, a changed secret, alerts, the key for
 # GitHub, the check of the protected paths, backup, and restore on an empty server. It has networks and names of its own and does not
 # touch the local stack. Needs about 4 GB of memory and the internet; the first
 # run downloads 3 GB of images, which stay in volumes for the next one. Of tada's
@@ -27,13 +27,14 @@ image_of() { sed -n "s|^ *image: *\($1[^ ]*\).*|\1|p" "$pilot/platform/compose.y
 # The steps in their order, each with those that it needs. A step runs only when
 # those have passed. What a step leaves for a later one is on the servers or in
 # $work, not in a variable: each runs in a shell of its own.
-steps=(terraform rules servers private deploy tokens proof proof-ends vpn pages between database metrics github protected secret backup restore)
+steps=(terraform rules servers private deploy tokens tunnel proof proof-ends vpn pages between database metrics github protected secret backup restore)
 static=" terraform rules "
 declare -A needs=(
   [servers]="terraform rules"
   [private]=servers
   [deploy]=private
   [tokens]=deploy
+  [tunnel]=tokens
   [proof]=tokens
   [proof-ends]=proof
   [vpn]=tokens
@@ -46,7 +47,7 @@ declare -A needs=(
   [secret]=vpn
   [backup]=vpn
   # It replaces the platform server, and with it what another failure left there.
-  [restore]="proof proof-ends vpn pages between database metrics github protected secret backup"
+  [restore]="tunnel proof proof-ends vpn pages between database metrics github protected secret backup"
 )
 
 step() { printf '\n== %s (%s s)\n' "$*" "$SECONDS"; }
@@ -169,7 +170,7 @@ table inet cloud {
 EOF
 }
 # ask <arguments of docker> : what orchestrator-worker would get from docker-proxy
-ask() { on platform docker exec tada-orchestrator-worker-1 docker --host ssh://tada-worker@10.77.0.3 "$@" 2>&1; }
+ask() { on platform docker exec tada-orchestrator-worker-1 docker --host ssh://tada-worker@10.79.0.3 "$@" 2>&1; }
 net=tada.tada.rehearsal.net
 create_net() {
   ask network create --internal --ipv6=false --opt com.docker.network.bridge.gateway_mode_ipv4=isolated --opt com.docker.network.bridge.gateway_mode_ipv6=isolated \
@@ -354,13 +355,45 @@ eventually 60 "orchestrator-worker reaches the sandbox server over SSH, and has 
   sh -c "docker exec $name-platform docker logs tada-orchestrator-worker-1 2>&1 | grep -q 'sandboxes with the runtime runsc'"
 on platform docker exec tada-orchestrator-worker-1 git --version >/dev/null || fail "the worker has no git"
 # The key of the worker opens the socket of docker-proxy and nothing else.
-answer=$(on platform ssh -T -i /etc/tada/ssh/worker -o UserKnownHostsFile=/etc/tada/ssh/known_hosts tada-worker@10.77.0.3 id </dev/null 2>&1 || true)
+answer=$(on platform ssh -T -i /etc/tada/ssh/worker -o UserKnownHostsFile=/etc/tada/ssh/known_hosts tada-worker@10.79.0.3 id </dev/null 2>&1 || true)
 [[ $answer != *uid=* ]] || fail "the key of the worker runs other commands"
 ok "the key of the worker runs no other command"
-if on platform docker exec tada-orchestrator-worker-1 docker --host ssh://tada-worker@10.77.0.3 run --rm -v /:/host alpine true >/dev/null 2>&1; then
+if on platform docker exec tada-orchestrator-worker-1 docker --host ssh://tada-worker@10.79.0.3 run --rm -v /:/host alpine true >/dev/null 2>&1; then
   fail "the worker may mount the disk of the sandbox server"
 fi
 ok "docker-proxy refuses a container with the disk of the host"
+}
+
+step_tunnel() {
+step "The tunnel between the servers"
+# What a sandbox sends to the platform, as the network of Hetzner would see it.
+text=readable-$(date +%s)
+address=$(on sandbox ip -4 -oneline address show | awk '$4 ~ "^10.77.0.3/" {print $2}')
+for one in 1 2 3 4 5 6; do
+  sleep 1
+  on sandbox docker run --rm --network tada-forward "$(sed -n 's/^IMAGE=//p' "$pilot/proof.sh")" wget -q -T 5 -O /dev/null "http://10.79.0.2:3000/api/healthz?$text" || echo "request $one failed" >&2
+done &
+seen=$(docker run --rm --network "container:$name-sandbox" --cap-drop ALL --cap-add NET_RAW --volume "$pilot/test/sniff.py:/sniff.py:ro" "$PYTHON_IMAGE" python /sniff.py 12 "$text")
+wait $!
+grep -q '^wg-servers [0-9]* readable$' <<<"$seen" || fail "the test does not see the request in the tunnel: $seen"
+grep -q "^$address [0-9]* unreadable\$" <<<"$seen" || fail "the request is readable on the private network, or nothing passed there: $seen"
+ok "the private network carries the requests of sandboxes only encrypted"
+handshake() { on platform tada-metrics && on platform sed -n 's/^tada_tunnel_handshake_seconds //p' /var/lib/prometheus/node-exporter/tada.prom; }
+(($(date +%s) - $(handshake) < 200)) || fail "the metric does not show the last handshake: $(handshake)"
+ok "a metric shows when the servers last heard from each other"
+on sandbox systemctl stop wg-quick@wg-servers
+if on platform ping -q -c 1 -w 3 10.79.0.3 >/dev/null; then fail "the servers reach each other without the tunnel"; fi
+on sandbox systemctl start wg-quick@wg-servers
+eventually 60 "the tunnel comes back by itself after a restart of the sandbox server's end" ask version
+on platform systemctl restart wg-quick@wg-servers
+eventually 60 "and of the platform's end" ask version
+key() { on "$1" sh -c 'wg pubkey </etc/wireguard/servers.key'; }
+old="$(key platform) $(key sandbox)"
+tada tunnel new
+[[ $(key platform) != "${old% *}" && $(key sandbox) != "${old#* }" ]] || fail "a server keeps its old key"
+[[ $(on platform wg show wg-servers peers) == "$(key sandbox)" && $(on sandbox wg show wg-servers peers) == "$(key platform)" ]] || fail "another key is still accepted"
+eventually 60 "orchestrator-worker reaches the sandbox server with new keys" ask version
+eventually 60 "and Prometheus its metrics" on platform curl -fsS -o /dev/null http://10.79.0.3:9100/metrics
 }
 
 step_proof() {
@@ -415,7 +448,9 @@ location=$(on laptop curl -sS -o /dev/null -w '%{redirect_url}' 'http://10.78.0.
 ok "the login leads to GitHub"
 on laptop ssh-keyscan -T 5 10.78.0.1 2>/dev/null | grep -q ed25519 || fail "no SSH over the VPN"
 ok "VPN: SSH"
-if on laptop timeout 3 bash -c '</dev/tcp/10.77.0.3/22' 2>/dev/null; then fail "the VPN leads to the sandbox server"; fi
+for address in 10.77.0.3 10.79.0.3; do
+  if on laptop timeout 3 bash -c "</dev/tcp/$address/22" 2>/dev/null; then fail "the VPN leads to the sandbox server, $address"; fi
+done
 ok "the VPN does not lead to the sandbox server"
 }
 
@@ -528,7 +563,7 @@ for client in api model-gateway forgejo minio package-mirror dex grafana tempora
       done
       want=no
       case "$client $server" in
-        "api postgres" | "api temporal" | "api dex" | "api minio" | "model-gateway postgres" | "forgejo postgres" | "dex postgres" | "grafana prometheus" | "grafana loki" | "temporal-ui temporal" | "audit-copier postgres" | "audit-copier minio" | "integrations postgres" | "integrations forgejo") want=yes ;;
+        "api postgres" | "api dex" | "api minio" | "model-gateway postgres" | "forgejo postgres" | "dex postgres" | "grafana prometheus" | "grafana loki" | "temporal-ui temporal" | "audit-copier postgres" | "audit-copier minio" | "integrations postgres" | "integrations forgejo") want=yes ;;
       esac
       [[ $reached == "$want" ]] || fail "$client reaches $server: $reached, want $want"
     done

@@ -7,11 +7,11 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-26T11:02:28Z'
-updated_date: '2026-12-27T18:19:31Z'
+updated_date: '2026-12-27T18:35:08Z'
 field_updated_at:
   status: '2026-12-27T13:51:49.338Z'
   assignee: '2026-12-27T13:51:49.338Z'
-  content: '2026-12-27T18:19:31.178Z'
+  content: '2026-12-27T18:35:08.519Z'
 labels:
   - security
 dependencies: []
@@ -59,6 +59,12 @@ Threat T24. api, orchestrator-worker and model-gateway share one role in Postgre
 4. Use the roles in compose, the charts, kind and the pilot (secrets.sh, new-secrets.sh, its rehearsal). A new password for each in the runbooks for updating and for changed secrets. Nothing is deployed.
 5. ADR, Proposed: which connections are encrypted, for the pilot and a cluster, and whether Temporal gets an authoriser. The owner decides before anything of it is built.
 6. Threat model, architecture, environments, runbooks. make check once on the final combination, draft pull request ready for review.
+
+7. Second pull request, ADR-0049 as the owner accepted it on 2026-12-27.
+   a. Temporal: the API for the hello path goes, and the end-to-end test starts the workflow itself, as orchestrator-worker. api loses its certificate, Secret, network and policy.
+   b. Cluster: WireGuard in Cilium for kind. make kind-policies shows on two nodes that a request between them is not readable on the network. A line in the requirements for staging.
+   c. Pilot: a second WireGuard interface, wg-servers, on both servers. SANDBOX_IP and PLATFORM_IP in common/addresses.env become addresses in the tunnel, so that services, firewalls, SSH of the worker and metrics all go through it; on the private network only its UDP port and the SSH of the server administrator stay. An alert when the tunnel breaks, the rehearsal and the proof, and a runbook for the roll-out and the way back. Nothing is deployed.
+   d. Threat model, architecture, runbooks.
 <!-- SECTION:PLAN:END -->
 
 ## Implementation Notes

@@ -18,6 +18,7 @@ put() {
 
 has_changed() { [[ " $changed " == *" $1 "* ]]; }
 
+# base <address in the private network> <address in the tunnel>
 base() {
   # The names of the interfaces depend on the type of the server.
   PUBLIC_IF=$(ip -4 route show default | awk '{for (i = 1; i < NF; i++) if ($i == "dev") print $(i + 1); exit}')
@@ -67,20 +68,22 @@ ExecReload=/usr/sbin/nft -f /etc/tada/firewall.nft
 WantedBy=multi-user.target
 EOF
 
-  # A container never starts without the firewall.
+  # A container never starts without the firewall. Ports are published on the
+  # address of the tunnel.
   put /etc/systemd/system/docker.service.d/tada.conf <<'EOF'
 [Unit]
 Requires=tada-firewall.service
-After=tada-firewall.service
+Wants=wg-quick@wg-servers.service
+After=tada-firewall.service wg-quick@wg-servers.service
 EOF
 
   put /etc/default/prometheus-node-exporter <<EOF
-ARGS="--web.listen-address=$1:9100 --collector.textfile.directory=/var/lib/prometheus/node-exporter --collector.systemd --collector.systemd.unit-include=(tada-.*|docker|ssh)\\\\.(service|timer) --collector.filesystem.mount-points-exclude=^/(dev|proc|sys|run|var/lib/docker)(\$|/)"
+ARGS="--web.listen-address=$2:9100 --collector.textfile.directory=/var/lib/prometheus/node-exporter --collector.systemd --collector.systemd.unit-include=(tada-.*|docker|ssh)\\\\.(service|timer) --collector.filesystem.mount-points-exclude=^/(dev|proc|sys|run|var/lib/docker)(\$|/)"
 EOF
 
   put /etc/systemd/system/prometheus-node-exporter.service.d/tada.conf <<'EOF'
 [Unit]
-After=network-online.target
+After=network-online.target wg-quick@wg-servers.service
 Wants=network-online.target
 [Service]
 Restart=always

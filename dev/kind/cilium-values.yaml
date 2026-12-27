@@ -7,6 +7,15 @@ kubeProxyReplacement: true
 k8sServiceHost: tada-control-plane
 k8sServicePort: 6443
 
+# Pods on two nodes talk through WireGuard, so nobody reads them on the network
+# between the nodes. Cilium makes and changes the keys (ADR-0049).
+# encryption-test.sh shows it.
+encryption:
+  enabled: true
+  type: wireguard
+# So that a change of these values reaches a cluster that runs already.
+rollOutCiliumPods: true
+
 ipam:
   mode: kubernetes # use the pod ranges that kind gives the nodes
 

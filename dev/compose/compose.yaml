@@ -288,8 +288,6 @@ services:
     environment:
       <<: *traces
       PACKAGE: ./cmd/api
-      TEMPORAL_ADDRESS: temporal:7233
-      TEMPORAL_TLS: /src/dev/.temporal-tls/api
       DATABASE_URL: postgres://tada_api:tada-api@postgres:5432/tada?sslmode=disable
       ENVIRONMENT: dev
       GOFLAGS: -buildvcs=false -tags=devauth # contains the development login

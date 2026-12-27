@@ -88,7 +88,7 @@ value=$(get run_token/private.pem); file run-token-private/private.pem "$value"
 value=$(get run_token/public.pem); file run-token-public/public.pem "$value"
 # Whoever has it can write to the products. 65532 is the user of integrations.
 value=$(get github_app/private.pem); file github-app/private.pem "$value" 400 65532:65532
-for name in temporal api orchestrator-worker temporal-namespace temporal-ui; do
+for name in temporal orchestrator-worker temporal-namespace temporal-ui; do
   for part in ca.crt tls.crt tls.key; do
     value=$(get "temporal_certificates/$name/$part")
     file "temporal-certificates/$name/$part" "$value"

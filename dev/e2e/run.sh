@@ -23,7 +23,7 @@ export S3_ENDPOINT=${S3_ENDPOINT:-http://localhost:9000}
 export S3_ACCESS_KEY=${S3_ACCESS_KEY:-tada} S3_SECRET_KEY=${S3_SECRET_KEY:-tada-minio}
 export TEMPORAL_ADDRESS=${TEMPORAL_ADDRESS:-localhost:7233}
 export TEMPORAL_CERTIFICATES=${TEMPORAL_CERTIFICATES:-$PWD/dev/.temporal-tls}
-export TEMPORAL_TLS=$TEMPORAL_CERTIFICATES/api # who the tests are, for Temporal
+export TEMPORAL_TLS=$TEMPORAL_CERTIFICATES/orchestrator-worker # who the tests are, for Temporal
 export FORGEJO_URL=${FORGEJO_URL:-http://localhost:3000}
 export GITHUB_STANDIN_URL=${GITHUB_STANDIN_URL:-http://localhost:3001}
 

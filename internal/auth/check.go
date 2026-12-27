@@ -33,8 +33,6 @@ var rules = map[string]Action{
 	tadav1connect.AssistantServiceListAssistantTokensProcedure:  ManageAssistants,
 	tadav1connect.AssistantServiceEndAssistantTokenProcedure:    ManageAssistants,
 
-	tadav1connect.HelloServiceStartHelloProcedure: StartRun,
-
 	tadav1connect.RunServiceCreateWorkItemProcedure: StartRun,
 	tadav1connect.RunServiceStartRunProcedure:       StartRun,
 	tadav1connect.RunServiceGetRunProcedure:         See,

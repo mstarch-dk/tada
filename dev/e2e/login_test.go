@@ -59,7 +59,7 @@ func TestLogin(t *testing.T) {
 	const address = "localhost:8087" // Dex sends a browser only to addresses that it knows
 	api := exec.Command(filepath.Join(bin, "api"))
 	api.Env = []string{
-		"LISTEN=" + address, "DATABASE_URL=" + env(t, "API_DATABASE_URL"), "TEMPORAL_ADDRESS=127.0.0.1:1", "TEMPORAL_TLS=" + filepath.Join(env(t, "TEMPORAL_CERTIFICATES"), "api"),
+		"LISTEN=" + address, "DATABASE_URL=" + env(t, "API_DATABASE_URL"),
 		"S3_ENDPOINT=" + env(t, "S3_ENDPOINT"), "S3_ACCESS_KEY=api", "S3_SECRET_KEY=api-minio",
 		"AUTH=oidc", "OIDC_ISSUER=" + dex, "OIDC_URL=" + dex, "OIDC_CLIENT_ID=tada", "OIDC_CLIENT_SECRET=tada-dev", "FIRST_ADMIN=local:admin",
 		"WEB_DIR=../../web/dist", "WEB_URL=http://" + address,

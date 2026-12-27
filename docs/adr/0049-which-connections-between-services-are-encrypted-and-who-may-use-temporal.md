@@ -1,6 +1,6 @@
 # ADR-0049: Which connections between services are encrypted, and who may use Temporal
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-27
 - **Deciders:** Martin Starch
 
@@ -31,7 +31,7 @@ Hetzner says that its private network is isolated, "but not automatically encryp
 
 ## Decision
 
-Proposed; the owner decides on each of the three.
+The owner accepted all three on 2026-12-27.
 
 1. **Pilot: encrypt between the two servers, with WireGuard,** which already runs there for people. Inside the platform server nothing changes.
 2. **Cluster: encrypt between the nodes, with WireGuard in Cilium,** the network that kind has already. It is one setting for all services. What leaves the cluster, such as object storage at Hetzner or a database elsewhere, uses TLS and checks the certificate.

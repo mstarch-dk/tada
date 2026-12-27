@@ -9,9 +9,6 @@ spec:
   template:
     metadata:
       labels: {app: api}
-      {{- with .Values.temporal.certificatesVersion }}
-      annotations: {tada/certificates-version: {{ . | quote }}}
-      {{- end }}
     spec:
       automountServiceAccountToken: false
       enableServiceLinks: false
@@ -23,8 +20,6 @@ spec:
             {{- with .Values.tracesEndpoint }}
             - {name: OTEL_EXPORTER_OTLP_ENDPOINT, value: {{ . | quote }}}
             {{- end }}
-            - {name: TEMPORAL_ADDRESS, value: {{ .Values.temporal.address | quote }}}
-            - {name: TEMPORAL_TLS, value: /run/temporal-certificate}
             - name: POSTGRES_PASSWORD
               valueFrom: {secretKeyRef: {name: postgres-credentials, key: tada_api}}
             # A password with characters that are special in a URL does not work.
@@ -54,16 +49,11 @@ spec:
           readinessProbe:
             httpGet: {path: /healthz, port: http}
             periodSeconds: 5
-          volumeMounts:
-            - {name: temporal-certificate, mountPath: /run/temporal-certificate, readOnly: true}
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
             runAsNonRoot: true
             capabilities: {drop: [ALL]}
-      volumes:
-        - name: temporal-certificate
-          secret: {secretName: {{ .Values.temporal.certificateSecretPrefix }}api}
 ---
 apiVersion: v1
 kind: Service

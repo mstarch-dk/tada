@@ -4,8 +4,8 @@
 # person. Can be repeated. `deploy/pilot/pilot setup` runs it. Needs
 # /etc/tada/pilot.env and /etc/tada/vpn-peers.conf.
 #
-# Three private keys are made here and never leave this server: of the VPN, for
-# the secrets (age), and for SSH to the sandbox server.
+# The private keys are made here and never leave this server: of the VPN, of the
+# tunnel to the sandbox server, for the secrets (age), and for SSH to that server.
 set -euo pipefail
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 source "$here/../common/addresses.env"
@@ -17,7 +17,7 @@ if grep -v '^ *#' /etc/tada/vpn-peers.conf | grep -qF "$PAGES_IP/"; then
 fi
 
 "$here/../common/packages.sh" platform
-base "$PLATFORM_IP"
+base "$PLATFORM_PRIVATE_IP" "$PLATFORM_IP"
 
 umask 077
 mkdir -p /etc/tada/ssh /etc/wireguard
@@ -205,6 +205,7 @@ systemctl daemon-reload
 systemctl enable --quiet --now wg-quick@wg0.service
 if has_changed /etc/wireguard/wg0.conf; then wg syncconf wg0 <(wg-quick strip wg0); fi
 ip address replace "$PAGES_IP/32" dev wg0 # syncconf leaves the addresses as they are
+"$here/../common/tunnel.sh" platform
 systemctl enable --quiet tada-secrets.service
 finish
 systemctl enable --quiet --now tada-backup.timer tada-audit.timer tada-protection.timer tada-github.timer tada-attention.timer

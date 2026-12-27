@@ -12,7 +12,7 @@ devSecrets: {}
 # to the table in docs/architecture/services.md; `make test` compares them.
 network:
   connections:
-    api: {temporal: 7233, postgres: 5432, minio: 9000}
+    api: {postgres: 5432, minio: 9000}
     orchestrator-worker: {temporal: 7233, postgres: 5432, minio: 9000, forgejo: 3000, package-mirror: 8080}
     model-gateway: {postgres: 5432, minio: 9000}
     # Both also reach the MCP servers; values-kind.yaml has the one for tests.
