@@ -3,7 +3,6 @@
 package recordeddata
 
 import (
-	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -32,8 +31,6 @@ type Keeper struct {
 	Objects *s3.Client
 	// Branches deletes the branches of deleted runs in staging; nil: nothing.
 	Branches Branches
-	// Interval between two rounds; zero means the constant.
-	Interval time.Duration
 }
 
 // Branches are those of runs in staging (runcreds.Keeper).
@@ -50,7 +47,7 @@ func (k *Keeper) Run(ctx context.Context) {
 		select {
 		case <-ctx.Done():
 			return
-		case <-time.After(cmp.Or(k.Interval, Interval)):
+		case <-time.After(Interval):
 		}
 	}
 }

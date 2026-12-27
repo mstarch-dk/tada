@@ -267,7 +267,7 @@ The test in [dev/e2e/](../dev/e2e/hello_test.go) logs in, and sends one request 
 
 The slow tests run side by side. TestFlow has one of the two places for runs, and TestStopWorkingAgent and TestSteerAgent take turns in the other one. A new test that starts a run needs a source of its own and must take its turn too; see `besideFlow` in [flow_test.go](../dev/e2e/flow_test.go). Tests without `t.Parallel()` take less than a second each and run first, because TestHelloPath compares a branch that TestFlow can move, or, as TestSnapshotLogin, change something that others need. To run one test on a compose stack that is up: `dev/lock.sh compose dev/e2e/run.sh -run TestFlow`.
 
-In both stacks, `orchestrator-worker` looks every 2 seconds for what runs left behind, instead of every 15 (`CLEAN_UP_INTERVAL`), so that the tests do not wait for it.
+In both stacks, `orchestrator-worker` looks every 2 seconds for what runs left behind, instead of every 15 (`CLEAN_UP_INTERVAL`), so that the tests do not wait for it. Expired data and the branches of deleted runs go once an hour, as everywhere.
 
 `make kind-e2e` also runs `make kind-policies`. It builds an image from the source, like production would use, and reaches the cluster through temporary port forwards. The tokens of the Forgejos in the cluster are in `dev/.env.forgejo-kind`.
 
