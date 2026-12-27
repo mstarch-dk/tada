@@ -51,6 +51,10 @@ func TestTemporalNeedsACertificate(t *testing.T) {
 	}
 	roots := x509.NewCertPool()
 	roots.AppendCertsFromPEM(pem)
+	// Where localhost is ::1 too, the error can be that nothing listens there.
+	if port, ok := strings.CutPrefix(address, "localhost:"); ok {
+		address = "127.0.0.1:" + port
+	}
 	for name, test := range map[string]struct {
 		config *tls.Config
 		want   string

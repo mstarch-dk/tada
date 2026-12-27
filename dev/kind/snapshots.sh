@@ -14,7 +14,7 @@ in_namespace create job "$job" --from=cronjob/env-builder >/dev/null
 echo "Started $job; the first build of a repository takes some minutes"
 for _ in $(seq 360); do
   status=$(in_namespace get job "$job" --output 'jsonpath={.status.succeeded}/{.status.failed}')
-  [[ $status == /* ]] || break
+  [[ $status == / ]] || break # "/1" is a job that failed
   sleep 5
 done
 in_namespace logs "job/$job" --all-containers || true
