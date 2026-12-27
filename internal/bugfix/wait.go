@@ -43,6 +43,7 @@ const (
 	forPlan     = "plan"
 	forQuestion = "question"
 	forPause    = runcontrol.ForPause
+	forTakeover = runcontrol.ForTakeover
 )
 
 // stepResume brings a run that waited to the repository of now.
@@ -77,6 +78,10 @@ type Resumed struct {
 	Waits bool // still
 	Plan  Plan
 	Head  Point
+	// Handed: a person had taken the run over and hands it back. Changed says that
+	// there is a change to commit, and Refused why tada cannot take it.
+	Handed, Changed bool   `json:",omitempty"`
+	Refused         string `json:",omitempty"`
 	// Moved: the base or the environment is another one, so that the tests must
 	// run without the change again.
 	Moved bool
@@ -111,15 +116,22 @@ func (r *pipelineRun) await(ctx workflow.Context, step definition.Step, round in
 	case leave:
 		return interpreter.Result{Next: interpreter.End}, nil
 	case stay:
-		if err := r.sleep(ctx); err != nil {
+		handed, err := r.sleep(ctx)
+		if err != nil {
 			return interpreter.Result{}, err
+		}
+		if handed {
+			r.Ended = ""
+			return interpreter.Result{Next: interpreter.Restart}, nil
 		}
 	}
 	r.Ended = ""
 	return interpreter.Result{Next: interpreter.Again, Problem: "the agent has asked too often"}, nil
 }
 
-func (r *pipelineRun) sleep(ctx workflow.Context) error {
+// sleep ends when the run goes on, and says whether a person had taken it over and
+// has handed it back.
+func (r *pipelineRun) sleep(ctx workflow.Context) (handed bool, err error) {
 	var a *Activities
 	signals := workflow.GetSignalChannel(ctx, wake)
 	for {
@@ -128,18 +140,25 @@ func (r *pipelineRun) sleep(ctx workflow.Context) error {
 		in.Name, in.Attempt = stepResume, r.Count[stepResume]+1
 		var resumed Resumed
 		if err := workflow.ExecuteActivity(r.short, a.Resume, in).Get(ctx, &resumed); err != nil {
-			return err
+			return false, err
 		}
 		if resumed.Waits {
 			continue
 		}
 		r.Count[stepResume]++
+		if resumed.Handed {
+			waits, err := r.takeBack(ctx, resumed)
+			if err != nil || !waits {
+				return true, err
+			}
+			continue
+		}
 		r.Next.Plan, r.Next.Head = resumed.Plan, resumed.Head
 		if resumed.Moved {
 			r.Next.Review = nil // it was about the change on the older main
-			return r.do(r.judging, stepBaseline, a.Baseline, nil)
+			return false, r.do(r.judging, stepBaseline, a.Baseline, nil)
 		}
-		return nil
+		return false, nil
 	}
 }
 
@@ -221,7 +240,7 @@ func (a *Activities) Resume(ctx context.Context, in StepInput) (resumed Resumed,
 				return errors.Join(err, errEnded) // guard makes it the end of the run
 			}
 			resumed.Waits = true
-			return nil
+			return a.prepareTakeover(ctx, in)
 		}
 		return err
 	})
@@ -241,7 +260,12 @@ func (a *Activities) Resume(ctx context.Context, in StepInput) (resumed Resumed,
 		if err != nil {
 			return err
 		}
-		if wait.Kind == forPause {
+		if wait.Kind == forTakeover {
+			if err := a.handedBack(ctx, in, step, run, &resumed); err != nil {
+				return err
+			}
+		}
+		if wait.Kind == forPause || wait.Kind == forTakeover {
 			// It goes on where it was: with the same main, and with the same
 			// environment, so that no gate has to begin again.
 			if err := q.SetResumed(ctx, pg.UUID(in.Run)); err != nil {
@@ -369,6 +393,14 @@ func (a *Activities) answersText(ctx context.Context, run uuid.UUID) (string, er
 				continue
 			}
 			text = "A person paused this run while the work was not finished, and has let it go on. They say:\n\n" + text
+		case forTakeover:
+			if text = strings.TrimSpace(text); r.Handed {
+				text = strings.TrimSpace("A person took this work over, changed the code themselves and gave it back. Their change is in the repository already. Keep what they did, unless a check that failed or a finding is about it.\n\n" + text)
+			} else if text != "" {
+				text = "A person had taken this work over, and gives it back as it is. They say:\n\n" + text
+			} else {
+				continue
+			}
 		case forPlan:
 			text = "A person has read your plan and lets you do the work."
 			if r.Answer != "" {
@@ -426,8 +458,11 @@ func (a API) AnswerRun(ctx context.Context, req *connect.Request[tadav1.AnswerRu
 	answer := backlog.RunAnswer{Version: req.Msg.ItemVersion, Comment: req.Msg.Comment, Answers: req.Msg.Answers}
 	text := ""
 	err = runcontrol.GoOn(ctx, a.Pool, run, runcontrol.By{Service: "api", Person: caller.ID, Assistant: caller.Assistant}, func(q *db.Queries, wait db.GetOpenWaitRow) (string, error) {
-		if wait.Kind == forPause { // which a person ends, and no assistant
+		switch wait.Kind { // a person ends these, and no assistant
+		case forPause:
 			return "", fmt.Errorf("%w: a person has paused it, and tada resume run lets it go on", runcontrol.ErrNotWaiting)
+		case forTakeover:
+			return "", fmt.Errorf("%w: %s has taken it over, and hands it back with tada hand-back", runcontrol.ErrNotWaiting, wait.AskedBy)
 		}
 		text, err = backlog.AnswerRun(ctx, q, backlog.Person(caller), wait, answer)
 		cleaned, _ := clean(text)
@@ -457,9 +492,9 @@ func waitOf(ctx context.Context, q *db.Queries, run uuid.UUID) (*tadav1.RunWait,
 	if err != nil {
 		return nil, err
 	}
-	if row.Kind == forPause {
+	if row.Kind == forPause || row.Kind == forTakeover {
 		return &tadav1.RunWait{Kind: row.Kind, Since: at(row.Since), Item: row.Item, ItemVersion: row.ItemVersion,
-			Pause: &tadav1.RunPause{AskedBy: row.AskedBy, Reason: row.Reason, Since: at(row.Since)}}, nil
+			Pause: &tadav1.RunPause{AskedBy: row.AskedBy, Reason: row.Reason, Since: at(row.Since), Takeover: row.Kind == forTakeover}}, nil
 	}
 	plan, err := storedPlan(row.Plan)
 	if err != nil {

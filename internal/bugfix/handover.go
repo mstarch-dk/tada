@@ -143,8 +143,8 @@ func (a *Activities) limits(ctx context.Context, in StepInput, step uuid.UUID, r
 
 // keepDiff writes the change of an agent as an artifact: everything between the
 // base of the run and the commit that Commit will make. problem says that the
-// change cannot be handed over.
-func (a *Activities) keepDiff(ctx context.Context, in StepInput, step uuid.UUID, repository string, patch []byte) (problem string, err error) {
+// change cannot be handed over. said is what a person says about theirs.
+func (a *Activities) keepDiff(ctx context.Context, in StepInput, step uuid.UUID, repository string, patch []byte, said string) (problem string, err error) {
 	c, _, remove, err := a.clone(ctx, a.remote(repository, runcreds.Branch(in.Run)))
 	if err != nil {
 		return "", err
@@ -152,7 +152,7 @@ func (a *Activities) keepDiff(ctx context.Context, in StepInput, step uuid.UUID,
 	defer remove()
 	in.Source = in.Attempt // as Commit gets it
 	commit := in.Head
-	if len(patch) > 0 || !in.Unfinished { // otherwise the agent before the pause has done everything
+	if len(patch) > 0 || !in.Unfinished && !in.Handed { // otherwise the agent before the pause has done everything, or the person changed nothing
 		commit, err = write(ctx, c, in, patch)
 	}
 	if errors.Is(err, gitclone.ErrRefused) {
@@ -180,6 +180,9 @@ func (a *Activities) keepDiff(ctx context.Context, in StepInput, step uuid.UUID,
 	text, err := db.New(a.Pool).GetLastAnswer(ctx, pg.UUID(step))
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return "", err
+	}
+	if in.Handed {
+		text = said
 	}
 	diff.Explanation = shorten(redact.Text(text, nil), 60000)
 	_, err = a.artifacts().Write(ctx, step, diff)

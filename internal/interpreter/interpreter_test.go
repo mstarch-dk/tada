@@ -146,6 +146,33 @@ func TestOrder(t *testing.T) {
 			calls:   []string{"followup 1", "a 1", "g 1"},
 			problem: "the step g failed: problem 1 of g",
 		},
+		"a round begins again, and does not count": {
+			steps:   []definition.Step{loop("fix", 2, agent("a"), gate("g"), gate("h")), promote},
+			answers: map[string][]Next{"g": {Again, Restart, Restart}, "a": {Restart}},
+			calls:   []string{"a 1", "a 1", "g 1", "a 2", "g 2", "a 2", "g 2", "a 2", "g 2", "h 2", "promote 1"},
+		},
+		"the last round begins again, and is still the last": {
+			steps:   []definition.Step{loop("fix", 2, agent("a"), gate("g"))},
+			answers: map[string][]Next{"g": {Again, Restart, Again}},
+			calls:   []string{"a 1", "g 1", "a 2", "g 2", "a 2", "g 2"},
+			problem: "the step fix was not done after 2 rounds: problem 3 of g",
+		},
+		"after the loop, its last round begins again": {
+			steps:   []definition.Step{agent("p"), loop("fix", 3, agent("a"), gate("g")), gate("h"), approve, promote},
+			answers: map[string][]Next{"g": {Again, Continue, Again}, "approve": {Restart}},
+			calls:   []string{"p 1", "a 1", "g 1", "a 2", "g 2", "h 1", "approve 1", "a 2", "g 2", "a 3", "g 3", "h 1", "approve 1", "promote 1"},
+		},
+		"a loop in a loop": {
+			steps:   []definition.Step{loop("out", 2, loop("in", 2, agent("a"), gate("g")), gate("h")), promote},
+			answers: map[string][]Next{"h": {Restart, Restart}, "g": {Again}},
+			calls:   []string{"a 1", "g 1", "a 2", "g 2", "h 1", "a 1", "g 1", "h 1", "a 1", "g 1", "h 1", "promote 1"},
+		},
+		"no loop can begin again": {
+			steps:   []definition.Step{agent("a"), approve},
+			answers: map[string][]Next{"approve": {Restart}},
+			calls:   []string{"a 1", "approve 1"},
+			problem: "the step approve failed: there is no loop before it that could begin again",
+		},
 	} {
 		t.Run(name, func(t *testing.T) {
 			for _, rounds := range []int{100, 2, 1} { // the same, however often it continues as new
@@ -168,6 +195,31 @@ func TestContinuesAsNew(t *testing.T) {
 		require.NoError(t, err)
 		require.Equal(t, want, executions, "%d rounds at once", rounds)
 	}
+}
+
+// TestExhausted: somebody else can still do something about the last round.
+func TestExhausted(t *testing.T) {
+	var calls, asked []string
+	handle := func(_ workflow.Context, step definition.Step, round int) (Result, error) {
+		if calls = append(calls, fmt.Sprintf("%s %d", step.ID, round)); step.ID == "g" {
+			return Result{Next: Again, Problem: "bad"}, nil
+		}
+		return Result{}, nil
+	}
+	i := Interpreter{Rounds: 100, Handlers: map[definition.StepKind]Handler{definition.AgentStep: handle, definition.GateStep: handle}}
+	i.Exhausted = func(_ workflow.Context, step definition.Step, problem string) (bool, error) {
+		asked = append(asked, step.ID+": "+problem)
+		return len(asked) < 3, nil
+	}
+	var suite testsuite.WorkflowTestSuite
+	env := suite.NewTestWorkflowEnvironment()
+	env.ExecuteWorkflow(func(ctx workflow.Context) error {
+		_, err := i.Run(ctx, []definition.Step{loop("fix", 2, agent("a"), gate("g"))}, nil)
+		return err
+	})
+	require.ErrorContains(t, env.GetWorkflowError(), "the step fix was not done after 2 rounds: bad")
+	require.Equal(t, []string{"a 1", "g 1", "a 2", "g 2", "a 2", "g 2", "a 2", "g 2"}, calls)
+	require.Equal(t, []string{"fix: bad", "fix: bad", "fix: bad"}, asked)
 }
 
 func TestNoHandler(t *testing.T) {

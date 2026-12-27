@@ -146,6 +146,16 @@ func TestWorkOfModels(t *testing.T) {
 		w.step(run, "implement", "model-b", "record", "openhands", 100)
 		w.merge(run, m.edited, m.reverted)
 	}
+	// A person took this one over and changed it, before a pull request that
+	// nobody changed. A takeover without a change of theirs says nothing.
+	for number, landed := range map[int]bool{1: true, 2: false} {
+		run := w.run(w.item(), work)
+		step := w.step(run, "implement", "model-d", "live", "openhands", 100)
+		w.exec("INSERT INTO run_waits (run_id, number, step_id, kind, asked_by) VALUES ($1, $2, $3, 'takeover', $4)", run, number, step, w.person)
+		w.exec(`INSERT INTO takeovers (run_id, number, ready_at, base_commit, tree, change, handed, handed_tree, landed_at)
+			SELECT $1, $2, now(), 'a', 'b', 'x', h.handed, CASE WHEN h.handed IS NOT NULL THEN 'c' END, CASE WHEN h.handed IS NOT NULL THEN now() END FROM (SELECT CASE WHEN $3::boolean THEN 'y'::bytea END AS handed) h`, run, number, landed)
+		w.merge(run, new(false), false)
+	}
 	closed := w.run(w.item(), work)
 	w.step(closed, "implement", "model-b", "live", "openhands", 100)
 	w.exec("UPDATE runs SET withdrawn_at = now(), withdrawn_reason = $2 WHERE id = $1", closed, promotion.ClosedOnGitHub)
@@ -162,9 +172,12 @@ func TestWorkOfModels(t *testing.T) {
 	w.step(w.run(w.item(), bug), "implement", "model-b", "live", "openhands", 100)
 
 	answer := w.scores(30)
-	require.Len(t, answer.Scores, 4)
+	require.Len(t, answer.Scores, 5)
 	a := find(t, answer.Scores, implementer, "model-a", "small_feature")
 	assert.Equal(t, []int64{1, 40}, []int64{int64(a.NotFinished), a.CostMicroeuro}, "older than 30 days, but the item is not")
+
+	d := find(t, answer.Scores, implementer, "model-d", "small_feature")
+	assert.Equal(t, []int32{1, 1, 0}, []int32{d.Unchanged, d.Edited, d.EditUnknown}, "criterion 4 of TASK-21.18")
 
 	b := find(t, answer.Scores, implementer, "model-b", "small_feature")
 	assert.Equal(t, []int32{1, 1, 1, 1, 1, 0}, []int32{b.Unchanged, b.Edited, b.EditUnknown, b.Reverted, b.Closed, b.NotFinished})

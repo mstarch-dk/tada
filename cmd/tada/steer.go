@@ -95,7 +95,7 @@ func resumeRun(ctx context.Context, args []string) error {
 	}
 	warnHidden(answer.Msg.HiddenText, "message")
 	if answer.Msg.TakenBack {
-		say("the pause was not in effect yet, and is taken back: the run just goes on")
+		say("it was not in effect yet, and is taken back: the run just goes on")
 		return nil
 	}
 	say("the run goes on as soon as it has a place; tada follow %s follows it", args[0])

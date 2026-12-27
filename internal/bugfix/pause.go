@@ -13,6 +13,7 @@ import (
 	"connectrpc.com/connect"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"go.temporal.io/api/serviceerror"
 	"go.temporal.io/sdk/client"
@@ -54,25 +55,26 @@ func (r *pipelineRun) keepPaused(in AgentInput, step string, done AgentResult) {
 
 // hold pauses the run before its next step if a person wants that. Without the
 // signal it does nothing, so older histories still replay.
-func (r *pipelineRun) hold(ctx workflow.Context) error {
+// It says whether a person took the run over and has handed it back.
+func (r *pipelineRun) hold(ctx workflow.Context) (handed bool, err error) {
 	signals := workflow.GetSignalChannel(ctx, holdSignal)
 	asked := false
 	for signals.ReceiveAsync(nil) {
 		asked = true
 	}
 	if !asked {
-		return nil
+		return false, nil
 	}
 	return r.pause(ctx)
 }
 
 // pause lets the workflow sleep until a person lets the run go on. It returns at
 // once if nobody wants a pause any more.
-func (r *pipelineRun) pause(ctx workflow.Context) error {
+func (r *pipelineRun) pause(ctx workflow.Context) (handed bool, err error) {
 	var a *Activities
 	paused := false
 	if err := workflow.ExecuteActivity(r.short, a.Pause, r.Next.Run).Get(ctx, &paused); err != nil || !paused {
-		return err
+		return false, err
 	}
 	return r.sleep(ctx)
 }
@@ -123,21 +125,24 @@ func (a *Activities) markPaused(ctx context.Context, step uuid.UUID, outcome *ag
 	return err
 }
 
-// signalHolds tells the workflows of runs that a person wants to pause.
+// signalHolds tells the workflows of runs that a person wants to pause or to take
+// over, and those that have to prepare the change for the person.
 func signalHolds(ctx context.Context, pool *pgxpool.Pool, temporal client.Client) error {
-	runs, err := db.New(pool).ListHoldsToSignal(ctx)
-	if err != nil {
-		return err
-	}
-	for _, run := range runs {
-		limited, cancel := context.WithTimeout(ctx, 10*time.Second)
-		failed := temporal.SignalWorkflow(limited, WorkflowID(run.Bytes), "", holdSignal, nil)
-		cancel()
-		if failed != nil && !errors.As(failed, new(*serviceerror.NotFound)) { // it has just ended
-			log.Printf("tell the run %s about its pause: %v", uuid.UUID(run.Bytes), failed)
+	q := db.New(pool)
+	err := runcontrol.TakeOverHeld(ctx, pool)
+	hold, failed := q.ListHoldsToSignal(ctx)
+	prepare, missed := q.ListTakeoversToPrepare(ctx)
+	for name, runs := range map[string][]pgtype.UUID{holdSignal: hold, wake: prepare} {
+		for _, run := range runs {
+			limited, cancel := context.WithTimeout(ctx, 10*time.Second)
+			failed := temporal.SignalWorkflow(limited, WorkflowID(run.Bytes), "", name, nil)
+			cancel()
+			if failed != nil && !errors.As(failed, new(*serviceerror.NotFound)) { // it has just ended
+				log.Printf("tell the run %s about its pause: %v", uuid.UUID(run.Bytes), failed)
+			}
 		}
 	}
-	return nil
+	return errors.Join(err, failed, missed)
 }
 
 // PauseRun implements tadav1connect.RunServiceHandler. The worker does the rest.
@@ -190,7 +195,8 @@ func aboutPause(err error) error {
 	if errors.Is(err, runcontrol.ErrNoRun) {
 		return connect.NewError(connect.CodeNotFound, err)
 	}
-	for _, known := range []error{runcontrol.ErrEnded, runcontrol.ErrWaits, runcontrol.ErrOnlyPlans, runcontrol.ErrNotHeld, runcontrol.ErrNoWaitYet} {
+	for _, known := range []error{runcontrol.ErrEnded, runcontrol.ErrWaits, runcontrol.ErrOnlyPlans, runcontrol.ErrNotHeld, runcontrol.ErrNoWaitYet,
+		runcontrol.ErrNotBegun, runcontrol.ErrJustBegan, runcontrol.ErrJustHanded, runcontrol.ErrNotTakenOver, runcontrol.ErrOtherHolder, runcontrol.ErrNotReady, runcontrol.ErrOtherTree} {
 		if errors.Is(err, known) {
 			return connect.NewError(connect.CodeFailedPrecondition, err)
 		}
@@ -198,7 +204,7 @@ func aboutPause(err error) error {
 	return internal(err)
 }
 
-// steered adds to a run its pause and what people did to it.
+// steered adds to a run its pause or takeover and what people did to it.
 func steered(ctx context.Context, q *db.Queries, run uuid.UUID, answer *tadav1.GetRunResponse) error {
 	about, err := q.GetRunToHold(ctx, pg.UUID(run))
 	if err != nil {
@@ -210,9 +216,11 @@ func steered(ctx context.Context, q *db.Queries, run uuid.UUID, answer *tadav1.G
 		return err
 	case about.Status != "queued" && about.Status != "running" && about.Status != "waiting": // it ended before the pause
 	case err == nil:
-		answer.Pause = &tadav1.RunPause{AskedBy: hold.Login, Reason: hold.Reason, Since: at(hold.AskedAt)}
+		answer.Pause = &tadav1.RunPause{AskedBy: hold.Login, Reason: hold.Reason, Since: at(hold.AskedAt), Takeover: hold.Takeover}
+		answer.CanTakeOver = !about.Plans && !hold.Takeover
 	default:
 		answer.CanPause = about.Status != "waiting" && !about.Plans
+		answer.CanTakeOver = !about.Plans && (about.Status != "queued" || about.StepID.Valid) && (answer.Wait == nil || answer.Wait.Kind != forTakeover)
 	}
 	rows, err := q.ListInterventions(ctx, pg.UUID(run))
 	if err != nil {
@@ -235,6 +243,7 @@ func intervention(row db.ListInterventionsRow) (*tadav1.Intervention, error) {
 	}
 	what := map[string]string{
 		"run.interrupted": "interrupt", "run.paused": "pause", "run.resumed": "resume", "run.stopped": "stop",
+		auth.RunTakenOver: "take over", "run.handed_back": "hand back",
 		// A yes to a plan. Without a text, it has steered nothing.
 		"run.answered":  "yes",
 		auth.RunSteered: cmp.Or(data.How, "message"),
