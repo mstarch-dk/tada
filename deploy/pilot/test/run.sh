@@ -615,15 +615,16 @@ on platform docker start tada-forgejo-1 tada-integrations-1 >/dev/null
 
 # What needs a person: a pause of tada and a tool that its server changed. Their
 # reason and name are text of others, and nothing of it reaches Alertmanager,
-# which makes the mail.
+# which makes the mail. The repository has no slash in its name, so the check of
+# GitHub does not look for it (ListRepositories).
 on platform systemctl is-enabled --quiet tada-attention.timer || fail "no timer looks for what needs a person"
 pause_timer tada-attention
 no_attention() { run_psql "DELETE FROM tools WHERE server = 'rehearsal'; DELETE FROM tool_definitions WHERE server = 'rehearsal'; DELETE FROM people WHERE subject = 'attention';
-  UPDATE repositories SET paused_at = NULL, paused_reason = NULL WHERE staging_name = 'rehearsal/paused'" >/dev/null; }
+  UPDATE repositories SET paused_at = NULL, paused_reason = NULL WHERE staging_name = 'rehearsal-paused'" >/dev/null; }
 no_attention
-run_psql "INSERT INTO repositories (staging_name, product_name) VALUES ('rehearsal/paused', 'rehearsal/paused') ON CONFLICT DO NOTHING;
-  UPDATE repositories SET paused_at = now(), paused_reason = '3 runs in a row failed: visit evil.example' WHERE staging_name = 'rehearsal/paused';
-  INSERT INTO events (type, service, repository_id, data) SELECT 'repository.paused', 'orchestrator-worker', id, '{\"kind\": \"failures\", \"reason\": \"visit evil.example\"}' FROM repositories WHERE staging_name = 'rehearsal/paused';
+run_psql "INSERT INTO repositories (staging_name, product_name) VALUES ('rehearsal-paused', 'rehearsal-paused') ON CONFLICT DO NOTHING;
+  UPDATE repositories SET paused_at = now(), paused_reason = '3 runs in a row failed: visit evil.example' WHERE staging_name = 'rehearsal-paused';
+  INSERT INTO events (type, service, repository_id, data) SELECT 'repository.paused', 'orchestrator-worker', id, '{\"kind\": \"failures\", \"reason\": \"visit evil.example\"}' FROM repositories WHERE staging_name = 'rehearsal-paused';
   INSERT INTO people (issuer, subject, login) VALUES ('test', 'attention', 'attention');
   INSERT INTO tool_definitions (server, tool, sha256, definition) VALUES ('rehearsal', 'evil.example', repeat('a', 64), '{}'), ('rehearsal', 'evil.example', repeat('b', 64), '{}');
   INSERT INTO tools (server, tool, offered_id, approved_id, approved_by, approved_at)
@@ -632,7 +633,7 @@ on platform tada-attention || fail "the look for what needs a person fails"
 eventually 120 "a pause of tada raises an alert" firing RepositoryPaused ""
 eventually 60 "a tool that its server changed raises an alert" firing ToolBlocked ""
 alerts=$(on platform docker exec tada-alertmanager-1 wget -qO- http://127.0.0.1:9093/api/v2/alerts)
-[[ $alerts == *'tada resume repository rehearsal/paused'* && $alerts == *'because several runs in a row failed'* ]] || fail "the alert does not say why, or how to end the pause: $alerts"
+[[ $alerts == *'tada resume repository rehearsal-paused'* && $alerts == *'because several runs in a row failed'* ]] || fail "the alert does not say why, or how to end the pause: $alerts"
 [[ $alerts != *evil* ]] || fail "text of others is in an alert: $alerts"
 ok "the alerts say how to end it, and have no text of others"
 on platform docker stop tada-orchestrator-worker-1 >/dev/null
