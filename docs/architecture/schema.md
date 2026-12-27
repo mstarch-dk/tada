@@ -69,6 +69,7 @@ erDiagram
   row_places
   row_checks
   run_holds
+  takeovers
   people ||--o{ role_bindings : "person_id, granted_by"
   people |o--o{ work_items : "created_by, released_by"
   people ||--o{ runs : "started_by"
@@ -140,7 +141,7 @@ erDiagram
   steps ||--o{ tool_calls : "step_id"
   steps |o--o{ run_classifications : "step_id"
   steps ||--o{ plan_versions : "step_id"
-  steps ||--o| run_waits : "step_id"
+  steps ||--o{ run_waits : "step_id"
   model_calls |o--o{ recorded_activities : "model_call_id"
   artifacts ||--o{ gate_results : "evidence_artifact_id"
   artifacts |o--o{ agent_runs : "patch_artifact_id"
@@ -171,6 +172,7 @@ erDiagram
   tool_definitions |o--o{ tool_calls : "definition_id"
   plans ||--o{ plan_rounds : "epic_id"
   failure_classes ||--o{ run_classifications : "class"
+  run_waits ||--o{ takeovers : "run_id"
   unattended_permissions |o--o{ promotions : "permission_id"
 ```
 
@@ -232,12 +234,13 @@ erDiagram
 | `run_classifications` | The class of a failed run: from a rule, proposed by a model, or said by a person | **id**, run_id → runs, class → failure_classes, source, step_id → steps, rule, model, person_id → people, reason, to_check, created_at |
 | `failure_checks` | Failed runs for which no rule had a class, and whether a model was asked | **run_id** → runs, rules_sha256, checked_at, asked_at, question_run_id → runs, problem |
 | `plan_versions` | Each version of the plan of an agent that tada saw while the agent worked. The last one is also the artifact plan. The text is from the agent and not trusted | **step_id** → steps, **number**, seen_at, sha256, content, problem |
-| `run_waits` | Each time that a run waited for a person: for a yes to its plan, for answers, or because somebody paused it, and what the person said. The answer is not trusted | **run_id** → runs, **number**, step_id → steps, kind, questions, since, answer, answered_by → people, answered_at, resumed_at, moved, asked_by → people, reason |
+| `run_waits` | Each time that a run waited for a person: for a yes to its plan, for answers, or because somebody paused it or took it over, and what the person said. The answer is not trusted | **run_id** → runs, **number**, step_id → steps, kind, questions, since, answer, answered_by → people, answered_at, resumed_at, moved, asked_by → people, reason |
 | `product_looks` | Whether a repository on GitHub meets the conditions for unattended work, as integrations saw it last | **repository_id** → repositories, looked_at, private, rules_changed_at, obstacles, failure, failed_at |
 | `unattended_permissions` | The repositories in which the owner allows work without an approval in tada (ADR-0040) | repository_id → repositories, allowed_at, allowed_by → people, reason, private, **id**, ended_at |
 | `row_places` | The row of the open changes of a repository as it is now: each on the main that is foreseen after the merges before it. integrations writes it anew in each round | **run_id** → runs, repository_id → repositories, position, state, reason, base_commit, base_tree, commit_hash, tree_hash, changed_at |
 | `row_checks` | What the gates said about a change on a foreseen main | **id**, run_id → runs, number, base_commit, base_tree, commit_hash, tree_hash, image, environment, status, reason, started_at, ended_at |
-| `run_holds` | A pause that a person asked for and that is not in effect yet: the run still does its step. Then it becomes a row of run_waits | **run_id** → runs, asked_by → people, reason, asked_at, signalled_at |
+| `run_holds` | A pause or a takeover that a person asked for and that is not in effect yet: the run still does its step. Then it becomes a row of run_waits | **run_id** → runs, asked_by → people, reason, asked_at, signalled_at, takeover |
+| `takeovers` | The change of a run that a person has taken over (run_waits), and the one that they handed back. Neither is trusted | **run_id** → run_waits, **number**, signalled_at, ready_at, base_commit, tree, change, handed, handed_tree, landed_at |
 
 **Bold** columns are the primary key, and an arrow names the table that a column points to. Types, limits and rules are in [db/migrations/](../../db/migrations/README.md).
 

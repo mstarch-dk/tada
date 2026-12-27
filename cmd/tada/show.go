@@ -43,7 +43,11 @@ func printRun(to io.Writer, id string, run *tadav1.GetRunResponse) {
 		line("It has not ended. tada follow %s follows it", id)
 	}
 	if p := run.Pause; p != nil {
-		line("%s wants it to pause%s. It does so as soon as its work is safe; tada resume run %s takes that back", oneLine(p.AskedBy), because(p.Reason), id)
+		what := "wants it to pause"
+		if p.Takeover {
+			what = "takes it over"
+		}
+		line("%s %s%s. It stops as soon as its work is safe; tada resume run %s takes that back", oneLine(p.AskedBy), what, because(p.Reason), id)
 	}
 	line("Cost: %s for the calls of the model", euro(run.CostMicroeuro))
 

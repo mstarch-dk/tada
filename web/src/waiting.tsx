@@ -36,7 +36,8 @@ export function Waiting({ api, roles }: { api: Api; roles: string[] }) {
   const plans = data.runs.filter((run) => run.kind === "plan");
   const questions = data.runs.filter((run) => run.kind === "question");
   const paused = data.runs.filter((run) => run.kind === "pause");
-  const quick = data.runs.length + data.requests.length + data.changes.length;
+  const taken = data.runs.filter((run) => run.kind === "takeover");
+  const quick = data.runs.length - taken.length + data.requests.length + data.changes.length;
   return (
     <>
       <div className="title">
@@ -63,18 +64,7 @@ export function Waiting({ api, roles }: { api: Api; roles: string[] }) {
       )}
       {paused.length > 0 && (
         <Section title={`Paused runs: ${paused.length}`} note="Somebody paused them. Each goes on when a person says so, on its page.">
-          <ul className="rows">
-            {paused.map((run) => (
-              <li key={run.runId}>
-                <Link to={`/runs/${run.runId}`}>
-                  <Text>{run.title}</Text>
-                </Link>
-                <span className="under">
-                  <Text>{`${run.repository}, ${run.item}`}</Text>, since <Time at={run.since} />
-                </span>
-              </li>
-            ))}
-          </ul>
+          <Stopped runs={paused} />
         </Section>
       )}
       {data.requests.length > 0 && (
@@ -102,8 +92,13 @@ export function Waiting({ api, roles }: { api: Api; roles: string[] }) {
           </ul>
         </Section>
       )}
-      <h2>Work for a person: {data.items.length}</h2>
-      {data.items.length === 0 && <p className="note">No item needs a person.</p>}
+      <h2>Work for a person: {data.items.length + taken.length}</h2>
+      {taken.length > 0 && (
+        <Section title={`Runs that a person has: ${taken.length}`} note="Somebody took them over, and hands each one back from their own clone. Its page says who, and how.">
+          <Stopped runs={taken} />
+        </Section>
+      )}
+      {data.items.length + taken.length === 0 && <p className="note">No item needs a person.</p>}
       {data.items.length > 0 && (
         <Section title="Items" note="They take longer than a decision.">
           <ul className="rows">
@@ -133,6 +128,23 @@ export function Waiting({ api, roles }: { api: Api; roles: string[] }) {
         </Section>
       )}
     </>
+  );
+}
+
+function Stopped({ runs }: { runs: RunToAnswer[] }) {
+  return (
+    <ul className="rows">
+      {runs.map((run) => (
+        <li key={run.runId}>
+          <Link to={`/runs/${run.runId}`}>
+            <Text>{run.title}</Text>
+          </Link>
+          <span className="under">
+            <Text>{`${run.repository}, ${run.item}`}</Text>, since <Time at={run.since} />
+          </span>
+        </li>
+      ))}
+    </ul>
   );
 }
 

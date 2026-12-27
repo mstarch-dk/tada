@@ -37,21 +37,40 @@ func (q *Queries) AnswerWait(ctx context.Context, arg AnswerWaitParams) (int64, 
 }
 
 const createHold = `-- name: CreateHold :execrows
-INSERT INTO run_holds (run_id, asked_by, reason) VALUES ($1, $2, $3) ON CONFLICT (run_id) DO NOTHING
+INSERT INTO run_holds (run_id, asked_by, reason, takeover) VALUES ($1, $2, $3, $4)
+ON CONFLICT (run_id) DO UPDATE SET asked_by = EXCLUDED.asked_by, reason = EXCLUDED.reason, takeover = true, asked_at = now()
+WHERE EXCLUDED.takeover AND NOT run_holds.takeover
 `
 
 type CreateHoldParams struct {
-	RunID   pgtype.UUID
-	AskedBy pgtype.UUID
-	Reason  pgtype.Text
+	RunID    pgtype.UUID
+	AskedBy  pgtype.UUID
+	Reason   pgtype.Text
+	Takeover bool
 }
 
+// The first one counts, but a takeover counts more than a pause.
 func (q *Queries) CreateHold(ctx context.Context, arg CreateHoldParams) (int64, error) {
-	result, err := q.db.Exec(ctx, createHold, arg.RunID, arg.AskedBy, arg.Reason)
+	result, err := q.db.Exec(ctx, createHold,
+		arg.RunID,
+		arg.AskedBy,
+		arg.Reason,
+		arg.Takeover,
+	)
 	if err != nil {
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const createTakeover = `-- name: CreateTakeover :exec
+INSERT INTO takeovers (run_id, number) SELECT w.run_id, max(w.number) FROM run_waits w WHERE w.run_id = $1 GROUP BY w.run_id
+`
+
+// For the newest wait of the run.
+func (q *Queries) CreateTakeover(ctx context.Context, runID pgtype.UUID) error {
+	_, err := q.db.Exec(ctx, createTakeover, runID)
+	return err
 }
 
 const createWait = `-- name: CreateWait :exec
@@ -115,46 +134,93 @@ func (q *Queries) FixOnlyPlan(ctx context.Context, arg FixOnlyPlanParams) (bool,
 	return only_plan, err
 }
 
+const getHandedBack = `-- name: GetHandedBack :one
+SELECT t.tree, t.handed, coalesce(t.handed_tree, '')::text AS handed_tree, coalesce(w.answer, '')::text AS message
+FROM takeovers t JOIN run_waits w ON w.run_id = t.run_id AND w.number = t.number
+WHERE t.run_id = $1 ORDER BY t.number DESC LIMIT 1
+`
+
+type GetHandedBackRow struct {
+	Tree       pgtype.Text
+	Handed     []byte
+	HandedTree string
+	Message    string
+}
+
+// What came back with the newest wait. handed is NULL if a person gave the run
+// back without a word about its change.
+func (q *Queries) GetHandedBack(ctx context.Context, runID pgtype.UUID) (GetHandedBackRow, error) {
+	row := q.db.QueryRow(ctx, getHandedBack, runID)
+	var i GetHandedBackRow
+	err := row.Scan(
+		&i.Tree,
+		&i.Handed,
+		&i.HandedTree,
+		&i.Message,
+	)
+	return i, err
+}
+
 const getHold = `-- name: GetHold :one
-SELECT h.asked_at, coalesce(h.reason, '')::text AS reason, p.login FROM run_holds h JOIN people p ON p.id = h.asked_by WHERE h.run_id = $1
+SELECT h.asked_at, coalesce(h.reason, '')::text AS reason, p.login, h.asked_by, h.takeover FROM run_holds h JOIN people p ON p.id = h.asked_by WHERE h.run_id = $1
 `
 
 type GetHoldRow struct {
-	AskedAt pgtype.Timestamptz
-	Reason  string
-	Login   string
+	AskedAt  pgtype.Timestamptz
+	Reason   string
+	Login    string
+	AskedBy  pgtype.UUID
+	Takeover bool
 }
 
 func (q *Queries) GetHold(ctx context.Context, runID pgtype.UUID) (GetHoldRow, error) {
 	row := q.db.QueryRow(ctx, getHold, runID)
 	var i GetHoldRow
-	err := row.Scan(&i.AskedAt, &i.Reason, &i.Login)
+	err := row.Scan(
+		&i.AskedAt,
+		&i.Reason,
+		&i.Login,
+		&i.AskedBy,
+		&i.Takeover,
+	)
 	return i, err
 }
 
+const getLastHolder = `-- name: GetLastHolder :one
+SELECT w.asked_by FROM run_waits w WHERE w.run_id = $1 AND w.kind = 'takeover' ORDER BY w.number DESC LIMIT 1
+`
+
+func (q *Queries) GetLastHolder(ctx context.Context, runID pgtype.UUID) (pgtype.UUID, error) {
+	row := q.db.QueryRow(ctx, getLastHolder, runID)
+	var asked_by pgtype.UUID
+	err := row.Scan(&asked_by)
+	return asked_by, err
+}
+
 const getNewestWait = `-- name: GetNewestWait :one
-SELECT kind, resumed_at FROM run_waits WHERE run_id = $1 ORDER BY number DESC LIMIT 1
+SELECT kind, answered_at, resumed_at FROM run_waits WHERE run_id = $1 ORDER BY number DESC LIMIT 1
 `
 
 type GetNewestWaitRow struct {
-	Kind      string
-	ResumedAt pgtype.Timestamptz
+	Kind       string
+	AnsweredAt pgtype.Timestamptz
+	ResumedAt  pgtype.Timestamptz
 }
 
 func (q *Queries) GetNewestWait(ctx context.Context, runID pgtype.UUID) (GetNewestWaitRow, error) {
 	row := q.db.QueryRow(ctx, getNewestWait, runID)
 	var i GetNewestWaitRow
-	err := row.Scan(&i.Kind, &i.ResumedAt)
+	err := row.Scan(&i.Kind, &i.AnsweredAt, &i.ResumedAt)
 	return i, err
 }
 
 const getOpenWait = `-- name: GetOpenWait :one
 SELECT w.number, w.kind, w.questions, w.since, w.step_id, r.work_item_id, i.repository_id, i.number AS item, i.version AS item_version, v.content AS plan,
-       coalesce(w.reason, '')::text AS reason, coalesce(p.login, '')::text AS asked_by
+       coalesce(w.reason, '')::text AS reason, coalesce(p.login, '')::text AS asked_by, w.asked_by AS asked_by_id
 FROM run_waits w
 JOIN runs r ON r.id = w.run_id
 JOIN work_items i ON i.id = r.work_item_id
-LEFT JOIN plan_versions v ON v.step_id = w.step_id AND w.kind <> 'pause'
+LEFT JOIN plan_versions v ON v.step_id = w.step_id AND w.kind NOT IN ('pause', 'takeover')
 LEFT JOIN people p ON p.id = w.asked_by
 WHERE w.run_id = $1 AND w.answered_at IS NULL AND r.status = 'waiting'
 ORDER BY v.number DESC LIMIT 1
@@ -173,9 +239,11 @@ type GetOpenWaitRow struct {
 	Plan         []byte
 	Reason       string
 	AskedBy      string
+	AskedByID    pgtype.UUID
 }
 
-// Of a run that waits for a person now. A paused run has no plan here.
+// Of a run that waits for a person now. One that a person paused or took over has
+// no plan here.
 func (q *Queries) GetOpenWait(ctx context.Context, runID pgtype.UUID) (GetOpenWaitRow, error) {
 	row := q.db.QueryRow(ctx, getOpenWait, runID)
 	var i GetOpenWaitRow
@@ -192,6 +260,7 @@ func (q *Queries) GetOpenWait(ctx context.Context, runID pgtype.UUID) (GetOpenWa
 		&i.Plan,
 		&i.Reason,
 		&i.AskedBy,
+		&i.AskedByID,
 	)
 	return i, err
 }
@@ -241,10 +310,52 @@ func (q *Queries) GetRunToHold(ctx context.Context, id pgtype.UUID) (GetRunToHol
 	return i, err
 }
 
+const getTakeover = `-- name: GetTakeover :one
+SELECT t.number, (t.ready_at IS NOT NULL)::boolean AS ready, coalesce(t.base_commit, '')::text AS base_commit, coalesce(t.tree, '')::text AS tree, t.change,
+       w.asked_by, coalesce(w.reason, '')::text AS reason, p.login, r.title, i.number AS item, coalesce(o.product_name, '')::text AS product
+FROM takeovers t JOIN run_waits w ON w.run_id = t.run_id AND w.number = t.number JOIN people p ON p.id = w.asked_by
+JOIN runs r ON r.id = t.run_id JOIN work_items i ON i.id = r.work_item_id JOIN repositories o ON o.id = i.repository_id
+WHERE t.run_id = $1 AND w.answered_at IS NULL AND r.status = 'waiting'
+`
+
+type GetTakeoverRow struct {
+	Number     int32
+	Ready      bool
+	BaseCommit string
+	Tree       string
+	Change     []byte
+	AskedBy    pgtype.UUID
+	Reason     string
+	Login      string
+	Title      string
+	Item       string
+	Product    string
+}
+
+// Of a run that a person has now.
+func (q *Queries) GetTakeover(ctx context.Context, runID pgtype.UUID) (GetTakeoverRow, error) {
+	row := q.db.QueryRow(ctx, getTakeover, runID)
+	var i GetTakeoverRow
+	err := row.Scan(
+		&i.Number,
+		&i.Ready,
+		&i.BaseCommit,
+		&i.Tree,
+		&i.Change,
+		&i.AskedBy,
+		&i.Reason,
+		&i.Login,
+		&i.Title,
+		&i.Item,
+		&i.Product,
+	)
+	return i, err
+}
+
 const getWaitingPoint = `-- name: GetWaitingPoint :one
 SELECT coalesce(r.mode, '')::text AS mode, coalesce(s.only_plan, false)::boolean AS only_plan,
        EXISTS (SELECT FROM run_waits w WHERE w.step_id = s.id)::boolean AS waited,
-       coalesce((SELECT w.moved IS NOT NULL FROM run_waits w WHERE w.run_id = r.id AND w.kind <> 'pause' ORDER BY w.number DESC LIMIT 1), false)::boolean AS moved
+       coalesce((SELECT w.moved IS NOT NULL FROM run_waits w WHERE w.run_id = r.id AND w.kind NOT IN ('pause', 'takeover') ORDER BY w.number DESC LIMIT 1), false)::boolean AS moved
 FROM steps s JOIN runs r ON r.id = s.run_id
 WHERE s.id = $1
 `
@@ -269,6 +380,68 @@ func (q *Queries) GetWaitingPoint(ctx context.Context, id pgtype.UUID) (GetWaiti
 	return i, err
 }
 
+const handBack = `-- name: HandBack :execrows
+UPDATE takeovers SET handed = $1::bytea, handed_tree = $2::text WHERE run_id = $3 AND number = $4 AND ready_at IS NOT NULL
+`
+
+type HandBackParams struct {
+	Handed     []byte
+	HandedTree string
+	RunID      pgtype.UUID
+	Number     int32
+}
+
+func (q *Queries) HandBack(ctx context.Context, arg HandBackParams) (int64, error) {
+	result, err := q.db.Exec(ctx, handBack,
+		arg.Handed,
+		arg.HandedTree,
+		arg.RunID,
+		arg.Number,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const isTakeoverToPrepare = `-- name: IsTakeoverToPrepare :one
+SELECT EXISTS (SELECT FROM takeovers t JOIN run_waits w ON w.run_id = t.run_id AND w.number = t.number
+    WHERE t.run_id = $1 AND t.ready_at IS NULL AND w.answered_at IS NULL)::boolean AS prepare
+`
+
+func (q *Queries) IsTakeoverToPrepare(ctx context.Context, runID pgtype.UUID) (bool, error) {
+	row := q.db.QueryRow(ctx, isTakeoverToPrepare, runID)
+	var prepare bool
+	err := row.Scan(&prepare)
+	return prepare, err
+}
+
+const lendItem = `-- name: LendItem :exec
+UPDATE work_items SET state = 'in_progress', taken_by = current_actor(), taken_at = now(), updated_at = now() WHERE id = $1
+`
+
+// The person of this transaction has the item while tada waits. It keeps its
+// release, unlike with TakeItem.
+func (q *Queries) LendItem(ctx context.Context, id pgtype.UUID) error {
+	_, err := q.db.Exec(ctx, lendItem, id)
+	return err
+}
+
+const letQueuedRunWait = `-- name: LetQueuedRunWait :execrows
+
+UPDATE runs SET status = 'waiting', admitted_at = NULL, deadline = NULL WHERE id = $1 AND status = 'queued'
+`
+
+// A run that a person takes over: internal/runcontrol/takeover.go.
+// Its workflow sleeps already, so nothing has to stop.
+func (q *Queries) LetQueuedRunWait(ctx context.Context, id pgtype.UUID) (int64, error) {
+	result, err := q.db.Exec(ctx, letQueuedRunWait, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const letRunWait = `-- name: LetRunWait :execrows
 UPDATE runs SET status = 'waiting', admitted_at = NULL, deadline = NULL WHERE id = $1 AND status = 'running'
 `
@@ -284,7 +457,9 @@ func (q *Queries) LetRunWait(ctx context.Context, id pgtype.UUID) (int64, error)
 }
 
 const listAnswers = `-- name: ListAnswers :many
-SELECT number, kind, answer::text AS answer, coalesce(moved, '')::text AS moved FROM run_waits WHERE run_id = $1 AND answered_at IS NOT NULL ORDER BY number
+SELECT w.number, w.kind, w.answer::text AS answer, coalesce(w.moved, '')::text AS moved, (t.landed_at IS NOT NULL)::boolean AS handed
+FROM run_waits w LEFT JOIN takeovers t ON t.run_id = w.run_id AND t.number = w.number
+WHERE w.run_id = $1 AND w.answered_at IS NOT NULL ORDER BY w.number
 `
 
 type ListAnswersRow struct {
@@ -292,6 +467,7 @@ type ListAnswersRow struct {
 	Kind   string
 	Answer string
 	Moved  string
+	Handed bool
 }
 
 // In the order in which the run got them.
@@ -309,6 +485,7 @@ func (q *Queries) ListAnswers(ctx context.Context, runID pgtype.UUID) ([]ListAns
 			&i.Kind,
 			&i.Answer,
 			&i.Moved,
+			&i.Handed,
 		); err != nil {
 			return nil, err
 		}
@@ -399,7 +576,7 @@ SELECT e.occurred_at, e.type, coalesce(p.login, '')::text AS login, e.data, coal
 FROM events e LEFT JOIN people p ON p.id = e.person_id
 LEFT JOIN steps s ON s.run_id = e.run_id AND s.id::text = e.data->>'step_id'
 WHERE e.run_id = $1 AND e.person_id IS NOT NULL
-  AND e.type IN ('run.steered', 'run.answered', 'run.interrupted', 'run.paused', 'run.resumed', 'run.stopped')
+  AND e.type IN ('run.steered', 'run.answered', 'run.interrupted', 'run.paused', 'run.resumed', 'run.stopped', 'run.taken_over', 'run.handed_back')
 ORDER BY e.id LIMIT 500
 `
 
@@ -440,6 +617,59 @@ func (q *Queries) ListInterventions(ctx context.Context, runID pgtype.UUID) ([]L
 	return items, nil
 }
 
+const listTakeoversInEffect = `-- name: ListTakeoversInEffect :many
+SELECT h.run_id FROM run_holds h JOIN runs r ON r.id = h.run_id WHERE h.takeover AND r.status IN ('waiting', 'queued')
+`
+
+// The run began to wait for something else before its workflow saw the takeover.
+func (q *Queries) ListTakeoversInEffect(ctx context.Context) ([]pgtype.UUID, error) {
+	rows, err := q.db.Query(ctx, listTakeoversInEffect)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []pgtype.UUID
+	for rows.Next() {
+		var run_id pgtype.UUID
+		if err := rows.Scan(&run_id); err != nil {
+			return nil, err
+		}
+		items = append(items, run_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listTakeoversToPrepare = `-- name: ListTakeoversToPrepare :many
+UPDATE takeovers t SET signalled_at = now() FROM run_waits w, runs r
+WHERE w.run_id = t.run_id AND w.number = t.number AND r.id = t.run_id AND r.status = 'waiting' AND w.answered_at IS NULL
+  AND t.ready_at IS NULL AND (t.signalled_at IS NULL OR t.signalled_at < now() - interval '1 minute')
+RETURNING t.run_id
+`
+
+// Again after a minute, like ListHoldsToSignal.
+func (q *Queries) ListTakeoversToPrepare(ctx context.Context) ([]pgtype.UUID, error) {
+	rows, err := q.db.Query(ctx, listTakeoversToPrepare)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []pgtype.UUID
+	for rows.Next() {
+		var run_id pgtype.UUID
+		if err := rows.Scan(&run_id); err != nil {
+			return nil, err
+		}
+		items = append(items, run_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const queueRunAgain = `-- name: QueueRunAgain :execrows
 UPDATE runs SET status = 'queued' WHERE id = $1 AND status = 'waiting'
 `
@@ -472,6 +702,16 @@ func (q *Queries) SetBase(ctx context.Context, arg SetBaseParams) (pgtype.Text, 
 	return base_commit, err
 }
 
+const setLanded = `-- name: SetLanded :exec
+UPDATE takeovers t SET landed_at = coalesce(t.landed_at, now())
+WHERE t.run_id = $1 AND t.number = (SELECT max(l.number) FROM takeovers l WHERE l.run_id = $1)
+`
+
+func (q *Queries) SetLanded(ctx context.Context, runID pgtype.UUID) error {
+	_, err := q.db.Exec(ctx, setLanded, runID)
+	return err
+}
+
 const setMoved = `-- name: SetMoved :exec
 UPDATE run_waits w SET moved = $1::text
 WHERE w.run_id = $2 AND w.number = (SELECT max(l.number) FROM run_waits l WHERE l.run_id = $2)
@@ -496,6 +736,28 @@ func (q *Queries) SetResumed(ctx context.Context, runID pgtype.UUID) error {
 	return err
 }
 
+const setTakeoverReady = `-- name: SetTakeoverReady :exec
+UPDATE takeovers t SET base_commit = $1::text, tree = $2::text, change = $3::bytea, ready_at = now()
+WHERE t.run_id = $4 AND t.ready_at IS NULL AND t.number = (SELECT max(l.number) FROM run_waits l WHERE l.run_id = $4)
+`
+
+type SetTakeoverReadyParams struct {
+	BaseCommit string
+	Tree       string
+	Change     []byte
+	RunID      pgtype.UUID
+}
+
+func (q *Queries) SetTakeoverReady(ctx context.Context, arg SetTakeoverReadyParams) error {
+	_, err := q.db.Exec(ctx, setTakeoverReady,
+		arg.BaseCommit,
+		arg.Tree,
+		arg.Change,
+		arg.RunID,
+	)
+	return err
+}
+
 const stopForHold = `-- name: StopForHold :execrows
 UPDATE agent_runs a SET interrupt_requested_at = now(), for_pause = true
 FROM steps s
@@ -514,19 +776,47 @@ func (q *Queries) StopForHold(ctx context.Context, stepID pgtype.UUID) (int64, e
 }
 
 const takeHold = `-- name: TakeHold :one
-DELETE FROM run_holds WHERE run_id = $1 RETURNING asked_by, reason
+DELETE FROM run_holds WHERE run_id = $1 RETURNING asked_by, reason, takeover
 `
 
 type TakeHoldRow struct {
-	AskedBy pgtype.UUID
-	Reason  pgtype.Text
+	AskedBy  pgtype.UUID
+	Reason   pgtype.Text
+	Takeover bool
 }
 
 func (q *Queries) TakeHold(ctx context.Context, runID pgtype.UUID) (TakeHoldRow, error) {
 	row := q.db.QueryRow(ctx, takeHold, runID)
 	var i TakeHoldRow
-	err := row.Scan(&i.AskedBy, &i.Reason)
+	err := row.Scan(&i.AskedBy, &i.Reason, &i.Takeover)
 	return i, err
+}
+
+const turnIntoTakeover = `-- name: TurnIntoTakeover :execrows
+UPDATE run_waits SET kind = 'takeover', questions = '{}', asked_by = $1::uuid, reason = $2::text, since = now()
+WHERE run_id = $3 AND number = $4 AND answered_at IS NULL
+`
+
+type TurnIntoTakeoverParams struct {
+	AskedBy pgtype.UUID
+	Reason  pgtype.Text
+	RunID   pgtype.UUID
+	Number  int32
+}
+
+// The plan or the questions stay open: a run that comes back without a change of
+// the person asks for them again.
+func (q *Queries) TurnIntoTakeover(ctx context.Context, arg TurnIntoTakeoverParams) (int64, error) {
+	result, err := q.db.Exec(ctx, turnIntoTakeover,
+		arg.AskedBy,
+		arg.Reason,
+		arg.RunID,
+		arg.Number,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const waitsForPlan = `-- name: WaitsForPlan :one

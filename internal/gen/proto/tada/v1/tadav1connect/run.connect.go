@@ -50,6 +50,12 @@ const (
 	RunServicePauseRunProcedure = "/tada.v1.RunService/PauseRun"
 	// RunServiceResumeRunProcedure is the fully-qualified name of the RunService's ResumeRun RPC.
 	RunServiceResumeRunProcedure = "/tada.v1.RunService/ResumeRun"
+	// RunServiceTakeOverRunProcedure is the fully-qualified name of the RunService's TakeOverRun RPC.
+	RunServiceTakeOverRunProcedure = "/tada.v1.RunService/TakeOverRun"
+	// RunServiceGetTakeoverProcedure is the fully-qualified name of the RunService's GetTakeover RPC.
+	RunServiceGetTakeoverProcedure = "/tada.v1.RunService/GetTakeover"
+	// RunServiceHandBackRunProcedure is the fully-qualified name of the RunService's HandBackRun RPC.
+	RunServiceHandBackRunProcedure = "/tada.v1.RunService/HandBackRun"
 )
 
 // RunServiceClient is a client for the tada.v1.RunService service.
@@ -82,6 +88,15 @@ type RunServiceClient interface {
 	// a new agent goes on with the work. A pause that is not in effect yet is taken
 	// back. Whoever gives a message has steered the run.
 	ResumeRun(context.Context, *connect.Request[v1.ResumeRunRequest]) (*connect.Response[v1.ResumeRunResponse], error)
+	// TakeOverRun gives a run and its item to the person, who goes on with the
+	// change on their own machine. A run that works stops as for PauseRun first. The
+	// person has steered the run then. ResumeRun gives it back without a change.
+	TakeOverRun(context.Context, *connect.Request[v1.TakeOverRunRequest]) (*connect.Response[v1.TakeOverRunResponse], error)
+	// GetTakeover returns the change so far, for the person who has the run.
+	GetTakeover(context.Context, *connect.Request[v1.GetTakeoverRequest]) (*connect.Response[v1.GetTakeoverResponse], error)
+	// HandBackRun stores what the person changed. The gates and the reviewer judge
+	// it like the work of an agent. Only the person who has the run can do this.
+	HandBackRun(context.Context, *connect.Request[v1.HandBackRunRequest]) (*connect.Response[v1.HandBackRunResponse], error)
 }
 
 // NewRunServiceClient constructs a client for the tada.v1.RunService service. By default, it uses
@@ -143,6 +158,24 @@ func NewRunServiceClient(httpClient connect.HTTPClient, baseURL string, opts ...
 			connect.WithSchema(runServiceMethods.ByName("ResumeRun")),
 			connect.WithClientOptions(opts...),
 		),
+		takeOverRun: connect.NewClient[v1.TakeOverRunRequest, v1.TakeOverRunResponse](
+			httpClient,
+			baseURL+RunServiceTakeOverRunProcedure,
+			connect.WithSchema(runServiceMethods.ByName("TakeOverRun")),
+			connect.WithClientOptions(opts...),
+		),
+		getTakeover: connect.NewClient[v1.GetTakeoverRequest, v1.GetTakeoverResponse](
+			httpClient,
+			baseURL+RunServiceGetTakeoverProcedure,
+			connect.WithSchema(runServiceMethods.ByName("GetTakeover")),
+			connect.WithClientOptions(opts...),
+		),
+		handBackRun: connect.NewClient[v1.HandBackRunRequest, v1.HandBackRunResponse](
+			httpClient,
+			baseURL+RunServiceHandBackRunProcedure,
+			connect.WithSchema(runServiceMethods.ByName("HandBackRun")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -156,6 +189,9 @@ type runServiceClient struct {
 	answerRun      *connect.Client[v1.AnswerRunRequest, v1.AnswerRunResponse]
 	pauseRun       *connect.Client[v1.PauseRunRequest, v1.PauseRunResponse]
 	resumeRun      *connect.Client[v1.ResumeRunRequest, v1.ResumeRunResponse]
+	takeOverRun    *connect.Client[v1.TakeOverRunRequest, v1.TakeOverRunResponse]
+	getTakeover    *connect.Client[v1.GetTakeoverRequest, v1.GetTakeoverResponse]
+	handBackRun    *connect.Client[v1.HandBackRunRequest, v1.HandBackRunResponse]
 }
 
 // CreateWorkItem calls tada.v1.RunService.CreateWorkItem.
@@ -198,6 +234,21 @@ func (c *runServiceClient) ResumeRun(ctx context.Context, req *connect.Request[v
 	return c.resumeRun.CallUnary(ctx, req)
 }
 
+// TakeOverRun calls tada.v1.RunService.TakeOverRun.
+func (c *runServiceClient) TakeOverRun(ctx context.Context, req *connect.Request[v1.TakeOverRunRequest]) (*connect.Response[v1.TakeOverRunResponse], error) {
+	return c.takeOverRun.CallUnary(ctx, req)
+}
+
+// GetTakeover calls tada.v1.RunService.GetTakeover.
+func (c *runServiceClient) GetTakeover(ctx context.Context, req *connect.Request[v1.GetTakeoverRequest]) (*connect.Response[v1.GetTakeoverResponse], error) {
+	return c.getTakeover.CallUnary(ctx, req)
+}
+
+// HandBackRun calls tada.v1.RunService.HandBackRun.
+func (c *runServiceClient) HandBackRun(ctx context.Context, req *connect.Request[v1.HandBackRunRequest]) (*connect.Response[v1.HandBackRunResponse], error) {
+	return c.handBackRun.CallUnary(ctx, req)
+}
+
 // RunServiceHandler is an implementation of the tada.v1.RunService service.
 type RunServiceHandler interface {
 	// CreateWorkItem stores what somebody asked for. Nothing starts.
@@ -228,6 +279,15 @@ type RunServiceHandler interface {
 	// a new agent goes on with the work. A pause that is not in effect yet is taken
 	// back. Whoever gives a message has steered the run.
 	ResumeRun(context.Context, *connect.Request[v1.ResumeRunRequest]) (*connect.Response[v1.ResumeRunResponse], error)
+	// TakeOverRun gives a run and its item to the person, who goes on with the
+	// change on their own machine. A run that works stops as for PauseRun first. The
+	// person has steered the run then. ResumeRun gives it back without a change.
+	TakeOverRun(context.Context, *connect.Request[v1.TakeOverRunRequest]) (*connect.Response[v1.TakeOverRunResponse], error)
+	// GetTakeover returns the change so far, for the person who has the run.
+	GetTakeover(context.Context, *connect.Request[v1.GetTakeoverRequest]) (*connect.Response[v1.GetTakeoverResponse], error)
+	// HandBackRun stores what the person changed. The gates and the reviewer judge
+	// it like the work of an agent. Only the person who has the run can do this.
+	HandBackRun(context.Context, *connect.Request[v1.HandBackRunRequest]) (*connect.Response[v1.HandBackRunResponse], error)
 }
 
 // NewRunServiceHandler builds an HTTP handler from the service implementation. It returns the path
@@ -285,6 +345,24 @@ func NewRunServiceHandler(svc RunServiceHandler, opts ...connect.HandlerOption) 
 		connect.WithSchema(runServiceMethods.ByName("ResumeRun")),
 		connect.WithHandlerOptions(opts...),
 	)
+	runServiceTakeOverRunHandler := connect.NewUnaryHandler(
+		RunServiceTakeOverRunProcedure,
+		svc.TakeOverRun,
+		connect.WithSchema(runServiceMethods.ByName("TakeOverRun")),
+		connect.WithHandlerOptions(opts...),
+	)
+	runServiceGetTakeoverHandler := connect.NewUnaryHandler(
+		RunServiceGetTakeoverProcedure,
+		svc.GetTakeover,
+		connect.WithSchema(runServiceMethods.ByName("GetTakeover")),
+		connect.WithHandlerOptions(opts...),
+	)
+	runServiceHandBackRunHandler := connect.NewUnaryHandler(
+		RunServiceHandBackRunProcedure,
+		svc.HandBackRun,
+		connect.WithSchema(runServiceMethods.ByName("HandBackRun")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/tada.v1.RunService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case RunServiceCreateWorkItemProcedure:
@@ -303,6 +381,12 @@ func NewRunServiceHandler(svc RunServiceHandler, opts ...connect.HandlerOption) 
 			runServicePauseRunHandler.ServeHTTP(w, r)
 		case RunServiceResumeRunProcedure:
 			runServiceResumeRunHandler.ServeHTTP(w, r)
+		case RunServiceTakeOverRunProcedure:
+			runServiceTakeOverRunHandler.ServeHTTP(w, r)
+		case RunServiceGetTakeoverProcedure:
+			runServiceGetTakeoverHandler.ServeHTTP(w, r)
+		case RunServiceHandBackRunProcedure:
+			runServiceHandBackRunHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -342,4 +426,16 @@ func (UnimplementedRunServiceHandler) PauseRun(context.Context, *connect.Request
 
 func (UnimplementedRunServiceHandler) ResumeRun(context.Context, *connect.Request[v1.ResumeRunRequest]) (*connect.Response[v1.ResumeRunResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("tada.v1.RunService.ResumeRun is not implemented"))
+}
+
+func (UnimplementedRunServiceHandler) TakeOverRun(context.Context, *connect.Request[v1.TakeOverRunRequest]) (*connect.Response[v1.TakeOverRunResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("tada.v1.RunService.TakeOverRun is not implemented"))
+}
+
+func (UnimplementedRunServiceHandler) GetTakeover(context.Context, *connect.Request[v1.GetTakeoverRequest]) (*connect.Response[v1.GetTakeoverResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("tada.v1.RunService.GetTakeover is not implemented"))
+}
+
+func (UnimplementedRunServiceHandler) HandBackRun(context.Context, *connect.Request[v1.HandBackRunRequest]) (*connect.Response[v1.HandBackRunResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("tada.v1.RunService.HandBackRun is not implemented"))
 }

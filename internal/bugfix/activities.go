@@ -479,7 +479,7 @@ func (a *Activities) Implement(ctx context.Context, in StepInput) (outcome agent
 			outputTool = planTool
 		} else if in.Plan.Typed {
 			keep = func(ctx context.Context, patch []byte) (string, error) {
-				return a.keepDiff(ctx, in, step, run.StagingName, patch)
+				return a.keepDiff(ctx, in, step, run.StagingName, patch, "")
 			}
 			// The workflow BugFix, which names no agent, only knows a change.
 			if in.Definition != "" && slices.Contains(agent.Outputs, definition.Plan) {
@@ -617,12 +617,20 @@ func (a *Activities) Commit(ctx context.Context, in StepInput) (committed Commit
 		defer remove()
 		commit, err := write(ctx, c, in, patch)
 		if large, ok := errors.AsType[*gitclone.TooLargeError](err); ok {
+			if in.Handed {
+				committed.Refused = shorten("The change is too large: "+strings.Join(large.Problems, " "), 1900)
+				return a.endStep(ctx, step, "failed", committed.Refused)
+			}
 			// Like the gate for changed files, which looks at all tries together.
 			committed.Refused = shorten("Your last change was not taken, so make it again without this problem: "+strings.Join(large.Problems, " ")+
 				" Leave out what can be built or downloaded again. If such a file has to be there, say so at the end, and a person adds it.", 3000)
 			if err := a.keepRefusal(ctx, in, step, commit.Tree, changeSize, committed.Refused); err != nil {
 				return err
 			}
+			return a.endStep(ctx, step, "failed", committed.Refused)
+		}
+		if errors.Is(err, gitclone.ErrRefused) && in.Handed {
+			committed.Refused = shorten(fmt.Sprintf("tada cannot take the change: %v", err), 1900)
 			return a.endStep(ctx, step, "failed", committed.Refused)
 		}
 		if errors.Is(err, gitclone.ErrRefused) && in.Unfinished {
@@ -648,7 +656,10 @@ func (a *Activities) Commit(ctx context.Context, in StepInput) (committed Commit
 		case in.Head.Commit:
 			err := a.push(ctx, in, step, run, dir, branch, commit.Commit)
 			if failed, ok := errors.AsType[*gitclone.Error](err); ok {
-				if found := protectedFile.FindStringSubmatch(failed.Stderr); found != nil {
+				if found := protectedFile.FindStringSubmatch(failed.Stderr); found != nil && in.Handed {
+					committed.Refused = shorten("No run may change the file "+strings.TrimSpace(found[1])+". Undo the change to it, or make it in a pull request of your own.", 500)
+					return a.endStep(ctx, step, "failed", committed.Refused)
+				} else if found != nil {
 					committed.Refused = shorten("No agent may change the file "+strings.TrimSpace(found[1])+". Undo the change to it.", 500)
 					if err := a.keepRefusal(ctx, in, step, commit.Tree, protectedFiles, committed.Refused); err != nil {
 						return err
@@ -666,6 +677,11 @@ func (a *Activities) Commit(ctx context.Context, in StepInput) (committed Commit
 			return person("the branch of the run has commits that tada did not make")
 		}
 		committed.Head = commit
+		if in.Handed {
+			if err := db.New(a.Pool).SetLanded(ctx, pg.UUID(in.Run)); err != nil {
+				return err
+			}
+		}
 		return a.endStep(ctx, step, "succeeded", "")
 	})
 	return committed, err
@@ -703,6 +719,9 @@ func write(ctx context.Context, c *gitclone.Clone, in StepInput, patch []byte) (
 	}
 	// No text of the agent, which could imitate another message.
 	message := fmt.Sprintf("Change of run %s, try %d", in.Run, in.Source)
+	if in.Handed {
+		message = fmt.Sprintf("Change of a person in run %s, hand-back %d", in.Run, in.Source)
+	}
 	commit, err := c.Write(ctx, tree, message, head.Date, head.Date, head.Hash)
 	if err != nil {
 		return Point{}, err
@@ -712,6 +731,10 @@ func write(ctx context.Context, c *gitclone.Clone, in StepInput, patch []byte) (
 
 // patch reads what the agent has left, and compares it with the hash in its name.
 func (a *Activities) patch(ctx context.Context, in StepInput) ([]byte, error) {
+	if in.Handed {
+		_, patch, err := a.handedPatch(ctx, in.Run)
+		return patch, err
+	}
 	step, err := a.find(ctx, in.Run, in.From, in.Source)
 	if err != nil {
 		return nil, err
@@ -773,6 +796,9 @@ func (a *Activities) Deliver(ctx context.Context, in StepInput) (delivery Delive
 		review, err := a.reviewed(ctx, in, step)
 		if err != nil {
 			return err
+		}
+		if in.Handed && explanation != "" {
+			explanation += "\n\n(A person changed the code after this, so it can be out of date.)"
 		}
 		evidence, err := a.describe(ctx, in, run, explanation)
 		if err != nil {

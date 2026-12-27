@@ -34,6 +34,15 @@ service RunService {
   // a new agent goes on with the work. A pause that is not in effect yet is taken
   // back. Whoever gives a message has steered the run.
   rpc ResumeRun(ResumeRunRequest) returns (ResumeRunResponse) {}
+  // TakeOverRun gives a run and its item to the person, who goes on with the
+  // change on their own machine. A run that works stops as for PauseRun first. The
+  // person has steered the run then. ResumeRun gives it back without a change.
+  rpc TakeOverRun(TakeOverRunRequest) returns (TakeOverRunResponse) {}
+  // GetTakeover returns the change so far, for the person who has the run.
+  rpc GetTakeover(GetTakeoverRequest) returns (GetTakeoverResponse) {}
+  // HandBackRun stores what the person changed. The gates and the reviewer judge
+  // it like the work of an agent. Only the person who has the run can do this.
+  rpc HandBackRun(HandBackRunRequest) returns (HandBackRunResponse) {}
 }
 
 message CreateWorkItemRequest {
@@ -151,14 +160,20 @@ message GetRunResponse {
   repeated Intervention interventions = 22;
   // Whether PauseRun can do something now.
   bool can_pause = 23;
+  // Whether TakeOverRun can.
+  bool can_take_over = 24;
   reserved 17;
 }
 
 message RunPause {
   // The login.
   string asked_by = 1;
+  // Of the person. If tada gave a run back to the person who had taken it over,
+  // what is wrong with their change.
   string reason = 2;
   google.protobuf.Timestamp since = 3;
+  // The person takes the run over, or has it, and does not only pause it.
+  bool takeover = 4;
 }
 
 // Intervention is an entry of the audit log.
@@ -167,7 +182,7 @@ message Intervention {
   // The login of the person, and the name of the assistant that acted for them.
   string person = 2;
   string assistant = 3;
-  // message, answer, yes, interrupt, pause, resume or stop.
+  // message, answer, yes, interrupt, pause, resume, take over, hand back or stop.
   string what = 4;
   // Such as implement 2, or empty if no step had begun.
   string step = 5;
@@ -178,7 +193,7 @@ message Intervention {
 // RunWait is what a run waits for.
 message RunWait {
   // plan: a yes to the plan. question: answers. pause: ResumeRun, and AnswerRun
-  // cannot end it.
+  // cannot end it. takeover: HandBackRun, or ResumeRun.
   string kind = 1;
   google.protobuf.Timestamp since = 2;
   // The number of the work item, and its version for AnswerRun.
@@ -187,7 +202,7 @@ message RunWait {
   // From the agent. For a question, it says little more than why.
   AgentPlan plan = 5;
   repeated RunQuestion questions = 6;
-  // Only for a pause.
+  // Only for a pause and a takeover.
   RunPause pause = 7;
 }
 
@@ -333,4 +348,51 @@ message ResumeRunResponse {
   HiddenText hidden_text = 1;
   // The pause was not in effect yet, so the run just goes on.
   bool taken_back = 2;
+}
+
+message TakeOverRunRequest {
+  string run_id = 1;
+  // Can be empty.
+  string reason = 2;
+}
+
+message TakeOverRunResponse {}
+
+message GetTakeoverRequest {
+  string run_id = 1;
+}
+
+message GetTakeoverResponse {
+  // Without it, only the names are there: the run still does its step, or tada
+  // prepares the change.
+  bool ready = 1;
+  // The name of the repository on GitHub.
+  string repository = 2;
+  string item = 3;
+  string title = 4;
+  // The commit of the product on which the run works.
+  string base_commit = 5;
+  // From that commit to tree, as a patch of git that gzip compressed. An agent
+  // wrote it, so it is not trusted.
+  bytes change = 6;
+  string tree = 7;
+  // Why tada gave the run back after an earlier hand-back, or what the person
+  // said when they took it over.
+  string reason = 8;
+}
+
+message HandBackRunRequest {
+  string run_id = 1;
+  // The tree of GetTakeover on which the person worked.
+  string taken_tree = 2;
+  // From there to tree, as change of GetTakeover. The patch is empty if the person
+  // changed nothing.
+  bytes change = 3;
+  string tree = 4;
+  // For the reviewer and for an agent that repairs something. Can be empty.
+  string message = 5;
+}
+
+message HandBackRunResponse {
+  HiddenText hidden_text = 1;
 }

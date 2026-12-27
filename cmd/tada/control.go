@@ -54,6 +54,8 @@ func status(ctx context.Context, _ []string) error {
 			what = "a yes to its plan"
 		case "pause":
 			what = "a person who lets it go on after a pause"
+		case "takeover":
+			what = "the person who has taken it over"
 		}
 		printf("asking   %s  %s: %s waits for %s, since %s; tada show %s\n", r.RunId, oneLine(r.Repository), oneLine(r.Item), what, r.Since.AsTime().Local().Format(time.DateTime), r.RunId)
 	}

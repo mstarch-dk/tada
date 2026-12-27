@@ -410,6 +410,7 @@ export type RunToAnswer = Message<"tada.v1.RunToAnswer"> & {
 
   /**
    * plan: a yes to the plan. question: answers. pause: somebody paused it.
+   * takeover: somebody works on it.
    *
    * @generated from field: string kind = 7;
    */

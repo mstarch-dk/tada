@@ -74,6 +74,15 @@ func printWait(to io.Writer, id string, wait *tadav1.RunWait) {
 		line("\nTo let it go on, with a message for the agent if it needs one:\n  tada resume run %s\nTo end the run instead: tada stop run %s <reason>", id, id)
 		return
 	}
+	if wait.Kind == "takeover" {
+		pause := cmp.Or(wait.Pause, &tadav1.RunPause{})
+		line("== %s has the run since %s, and works on %s", oneLine(pause.AskedBy), since, oneLine(wait.Item))
+		if pause.Reason != "" {
+			line("%s", indent(revealed(pause.Reason)))
+		}
+		line("\nTo get its work into your clone, if the run is yours:\n  tada takeover %s\nTo give it back with your commits:\n  tada hand-back %s\nTo let tada go on without them:\n  tada resume run %s\nTo end the run instead: tada stop run %s <reason>", id, id, id, id)
+		return
+	}
 	if wait.Kind == "plan" {
 		line("== The run waits since %s for a yes to the plan of its agent, for %s", since, oneLine(wait.Item))
 	} else {

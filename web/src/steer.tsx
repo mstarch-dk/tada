@@ -33,16 +33,18 @@ export function Steer({ api, id, run, roles, busy, onDone }: { api: Api; id: str
   const [message, setMessage] = useState("");
   const [reason, setReason] = useState("");
   const [asking, setAsking] = useState(false);
+  const [taking, setTaking] = useState(false);
   const { sending, error, send } = useSend(onDone);
   const agent = run.steps.findLast((step) => step.status === "running" && step.agent && !step.agent.reason);
   const told = agent?.agent?.interruptRequested ?? false;
-  if (!agent && !run.canPause && !run.pause) return null;
+  if (!agent && !run.canPause && !run.canTakeOver && !run.pause) return null;
+  const change = run.pause?.takeover ? "Do not take it over" : "Do not pause it";
   const off = busy || sending;
   return (
     <Section title="Steer the run">
       {run.pause && (
         <p className="warning">
-          <Text>{run.pause.askedBy}</Text> wants the run to pause. It does so as soon as its work is safe: an agent at once, gates and a reviewer after their step.
+          <Text>{run.pause.askedBy}</Text> {run.pause.takeover ? "takes the run over" : "wants the run to pause"}. It stops as soon as its work is safe: an agent at once, gates and a reviewer after their step.
           {run.pause.reason && <Block>{run.pause.reason}</Block>}
         </p>
       )}
@@ -64,9 +66,9 @@ export function Steer({ api, id, run, roles, busy, onDone }: { api: Api; id: str
               </div>
             </>
           )}
-          {(run.canPause || (agent && !told)) && (
+          {(run.canPause || run.canTakeOver || (agent && !told)) && (
             <label>
-              Why you pause or interrupt it. It can be empty.
+              Why you do one of these. It can be empty.
               <input aria-label="Reason" value={reason} onChange={(e) => setReason(e.target.value)} />
             </label>
           )}
@@ -76,9 +78,14 @@ export function Steer({ api, id, run, roles, busy, onDone }: { api: Api; id: str
                 Pause the run
               </button>
             )}
+            {run.canTakeOver && !taking && (
+              <button type="button" disabled={off} onClick={() => setTaking(true)}>
+                Take the run over
+              </button>
+            )}
             {run.pause && (
               <button type="button" disabled={off} onClick={() => void send(() => api.runs.resumeRun({ runId: id }))}>
-                Do not pause it
+                {change}
               </button>
             )}
             {agent && !told && !asking && (
@@ -88,6 +95,19 @@ export function Steer({ api, id, run, roles, busy, onDone }: { api: Api; id: str
             )}
           </div>
           {run.canPause && <p className="note">A paused run keeps its work and holds no sandbox. It waits until somebody lets it go on.</p>}
+          {run.canTakeOver && taking && (
+            <>
+              <p>The run stops, and you have its item. You go on with its change in your own clone, and hand it back to the gates and the reviewer. {steering}</p>
+              <div className="actions">
+                <button type="button" className="primary" disabled={off} onClick={() => void send(() => api.runs.takeOverRun({ runId: id, reason })).then((done) => done && setTaking(false))}>
+                  Yes, take it over
+                </button>
+                <button type="button" disabled={sending} onClick={() => setTaking(false)}>
+                  Cancel
+                </button>
+              </div>
+            </>
+          )}
           {agent && !told && asking && (
             <>
               <p>The agent stops, and the run ends. What the agent changed is kept, and the item goes to a person. To go on later, pause the run instead.</p>
@@ -109,16 +129,27 @@ export function Steer({ api, id, run, roles, busy, onDone }: { api: Api; id: str
   );
 }
 
-/** Lets a paused run go on. */
+/** Lets a paused run go on, or one that a person has taken over. */
 export function ResumeRun({ api, id, wait, roles, busy, onDone }: { api: Api; id: string; wait: RunWait; roles: string[]; busy: boolean; onDone: () => void }) {
   const [message, setMessage] = useState("");
   const { sending, error, send } = useSend(onDone);
+  const taken = wait.kind === "takeover";
   return (
     <>
       <p>
-        <Text>{wait.pause?.askedBy ?? "Somebody"}</Text> paused it at <Time at={wait.since} />. Its work is kept, and it holds no sandbox.
+        <Text>{wait.pause?.askedBy ?? "Somebody"}</Text> {taken ? "has it since" : "paused it at"} <Time at={wait.since} />. Its work is kept, and it holds no sandbox.
       </p>
       {wait.pause?.reason && <Block>{wait.pause.reason}</Block>}
+      {taken && (
+        <>
+          <p>To get the change so far, call this in your own clone of the product. It makes a branch, and changes none of your files:</p>
+          <pre>tada takeover {id}</pre>
+          <p>Commit your work on that branch. Then hand it back, and the gates and the reviewer judge it. Only the person who has the run can do that:</p>
+          <pre>tada hand-back {id}</pre>
+          <h3>Or give it back without a change</h3>
+          <p>An agent then goes on with the work as it was. Nobody gets commits that were not handed back.</p>
+        </>
+      )}
       {mayChange(roles) ? (
         <form className="confirm" onSubmit={(e) => e.preventDefault()}>
           <label>
@@ -128,7 +159,7 @@ export function ResumeRun({ api, id, wait, roles, busy, onDone }: { api: Api; id
           {message.trim() && <p className="note">{steering}</p>}
           <div className="actions">
             <button type="button" className="primary" disabled={busy || sending} onClick={() => void send(() => api.runs.resumeRun({ runId: id, message }))}>
-              {message.trim() ? "Go on, with this message" : "Go on"}
+              {message.trim() ? "Go on, with this message" : taken ? "Let tada go on" : "Go on"}
             </button>
           </div>
         </form>
@@ -147,6 +178,8 @@ const words: Record<string, string> = {
   interrupt: "interrupted the agent",
   pause: "asked for a pause",
   resume: "let the run go on",
+  "take over": "took the run over",
+  "hand back": "handed the run back",
   stop: "stopped the run",
 };
 

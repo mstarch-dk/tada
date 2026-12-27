@@ -701,6 +701,7 @@ type RunToAnswer struct {
 	// auto, plan or manual.
 	Mode string `protobuf:"bytes,6,opt,name=mode,proto3" json:"mode,omitempty"`
 	// plan: a yes to the plan. question: answers. pause: somebody paused it.
+	// takeover: somebody works on it.
 	Kind          string                 `protobuf:"bytes,7,opt,name=kind,proto3" json:"kind,omitempty"`
 	Since         *timestamppb.Timestamp `protobuf:"bytes,8,opt,name=since,proto3" json:"since,omitempty"`
 	unknownFields protoimpl.UnknownFields

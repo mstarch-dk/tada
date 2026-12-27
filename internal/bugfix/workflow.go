@@ -77,13 +77,16 @@ type StepInput struct {
 	// Unfinished: Head has work of an agent that was stopped by a pause, and no
 	// agent has finished it. For Commit: the patch is from such an agent.
 	Unfinished bool `json:",omitempty"`
+	// Handed: a person made the newest change, after they had taken the run over.
+	// For Commit: the patch is theirs.
+	Handed bool `json:",omitempty"`
 }
 
 // Committed is the work of an agent on the branch of the run.
 type Committed struct {
 	Head Point
-	// Refused says that the agent changed a file that no agent may change, or
-	// that its change is too large. Nothing was pushed then.
+	// Refused says that a file changed that no agent may change, or that the change
+	// is too large. Nothing was pushed then.
 	Refused string
 }
 

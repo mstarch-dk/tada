@@ -41,7 +41,8 @@ SELECT c.id AS run_id, c.work_item_id, o.role::text AS role, o.model::text AS mo
        (CASE WHEN o.role = 'reviewer' THEN o.seconds ELSE whole.seconds END)::bigint AS seconds,
        coalesce(res.result, '')::text AS result, -- empty: the run has not ended
        coalesce(k.cause, '')::text AS cause, coalesce(k.settled, false)::boolean AS settled, coalesce(blamed.role, '')::text AS blamed_role,
-       coalesce(p.status, '')::text AS promotion, coalesce(m.code_edited, false)::boolean AS code_edited, (m.code_edited IS NOT NULL)::boolean AS edit_known,
+       coalesce(p.status, '')::text AS promotion, -- A person can also change the code before the pull request, after a takeover.
+       (coalesce(m.code_edited, false) OR taken.landed)::boolean AS code_edited, (m.code_edited IS NOT NULL OR taken.landed)::boolean AS edit_known,
        (m.reverted_at IS NOT NULL OR m.blamed_at IS NOT NULL)::boolean AS reverted,
        coalesce(c.withdrawn_reason, '')::text AS withdrawn_reason,
        (c.plans AND EXISTS (SELECT FROM plans l WHERE l.specification_id = c.work_item_id AND l.approved_at IS NOT NULL))::boolean AS plan_approved,
@@ -53,6 +54,7 @@ LEFT JOIN run_results res ON res.run_id = c.id
 LEFT JOIN run_classes k ON k.run_id = c.id
 LEFT JOIN worked blamed ON blamed.id = k.step_id
 LEFT JOIN LATERAL (SELECT q.id, q.status FROM promotions q WHERE q.run_id = c.id ORDER BY q.created_at DESC, q.id DESC LIMIT 1) p ON true
+CROSS JOIN LATERAL (SELECT EXISTS (SELECT FROM takeovers t WHERE t.run_id = c.id AND t.landed_at IS NOT NULL) AS landed) taken
 LEFT JOIN outcome_metrics m ON m.promotion_id = p.id AND p.status = 'merged'
 ORDER BY c.work_item_id, c.created_at DESC, c.id DESC;
 

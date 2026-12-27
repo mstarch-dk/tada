@@ -12,7 +12,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file tada/v1/run.proto.
  */
 export const file_tada_v1_run: GenFile = /*@__PURE__*/
-  fileDesc("ChF0YWRhL3YxL3J1bi5wcm90bxIHdGFkYS52MSJcChVDcmVhdGVXb3JrSXRlbVJlcXVlc3QSEgoKcmVwb3NpdG9yeRgBIAEoCRINCgV0aXRsZRgCIAEoCRIMCgRib2R5GAMgASgJEhIKCnNvdXJjZV91cmwYBCABKAkiWAoWQ3JlYXRlV29ya0l0ZW1SZXNwb25zZRIUCgx3b3JrX2l0ZW1faWQYASABKAkSKAoLaGlkZGVuX3RleHQYAiABKAsyEy50YWRhLnYxLkhpZGRlblRleHQiNQoKSGlkZGVuVGV4dBISCgpjaGFyYWN0ZXJzGAEgASgFEhMKC2NvZGVfcG9pbnRzGAIgAygJIo0BCg9TdGFydFJ1blJlcXVlc3QSFAoMd29ya19pdGVtX2lkGAEgASgJEiYKCHNldHRpbmdzGAIgASgLMhQudGFkYS52MS5SdW5TZXR0aW5ncxIPCgdyZXF1ZXN0GAMgASgJEhEKCXdvcmtfdHlwZRgFIAEoCRIMCgRtb2RlGAcgASgJSgQIBBAFSgQIBhAHIsADCgtSdW5TZXR0aW5ncxIQCghleGVjdXRvchgBIAEoCRINCgVtb2RlbBgCIAEoCRIUCgxnYXRld2F5X21vZGUYAyABKAkSEwoLZmFrZV9zY3JpcHQYBCABKAkSFwoPcmVjb3JkZWRfcnVuX2lkGAUgASgJEhAKCHBpcGVsaW5lGAYgASgJEjAKBm1vZGVscxgHIAMoCzIgLnRhZGEudjEuUnVuU2V0dGluZ3MuTW9kZWxzRW50cnkSNgoJZXhlY3V0b3JzGAggAygLMiMudGFkYS52MS5SdW5TZXR0aW5ncy5FeGVjdXRvcnNFbnRyeRI7CgxmYWtlX3NjcmlwdHMYCSADKAsyJS50YWRhLnYxLlJ1blNldHRpbmdzLkZha2VTY3JpcHRzRW50cnkaLQoLTW9kZWxzRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgJOgI4ARowCg5FeGVjdXRvcnNFbnRyeRILCgNrZXkYASABKAkSDQoFdmFsdWUYAiABKAk6AjgBGjIKEEZha2VTY3JpcHRzRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgJOgI4ASKyAQoQU3RhcnRSdW5SZXNwb25zZRIOCgZydW5faWQYASABKAkSKAoLaGlkZGVuX3RleHQYAiABKAsyEy50YWRhLnYxLkhpZGRlblRleHQSNQoGbW9kZWxzGAMgAygLMiUudGFkYS52MS5TdGFydFJ1blJlc3BvbnNlLk1vZGVsc0VudHJ5Gi0KC01vZGVsc0VudHJ5EgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoCToCOAEiHwoNR2V0UnVuUmVxdWVzdBIOCgZydW5faWQYASABKAkimAQKDkdldFJ1blJlc3BvbnNlEhQKDHdvcmtfaXRlbV9pZBgBIAEoCRIXCg93b3JrX2l0ZW1fc3RhdGUYAiABKAkSEgoKcmVwb3NpdG9yeRgDIAEoCRINCgV0aXRsZRgEIAEoCRIOCgZzdGF0dXMYBSABKAkSEgoKZW5kX3JlYXNvbhgGIAEoCRIcCgVzdGVwcxgHIAMoCzINLnRhZGEudjEuU3RlcBIOCgZicmFuY2gYCCABKAkSFgoOc3RhZ2luZ19jb21taXQYCSABKAkSFAoMc3RhZ2luZ190cmVlGAogASgJEhYKDmNvc3RfbWljcm9ldXJvGAsgASgDEhoKEnRyYW5zY3JpcHRfZGVsZXRlZBgMIAEoCBIeCgR3YWl0GA0gASgLMhAudGFkYS52MS5SdW5XYWl0Eg4KBmNoYW5nZRgOIAEoCRIbChNwdWxsX3JlcXVlc3RfbnVtYmVyGA8gASgFEhgKEHdpdGhkcmF3bl9yZWFzb24YECABKAkSDAoEbW9kZRgSIAEoCRIMCgRpdGVtGBMgASgJEhQKDGl0ZW1fdmVyc2lvbhgUIAEoBRIgCgVwYXVzZRgVIAEoCzIRLnRhZGEudjEuUnVuUGF1c2USLAoNaW50ZXJ2ZW50aW9ucxgWIAMoCzIVLnRhZGEudjEuSW50ZXJ2ZW50aW9uEhEKCWNhbl9wYXVzZRgXIAEoCEoECBEQEiJXCghSdW5QYXVzZRIQCghhc2tlZF9ieRgBIAEoCRIOCgZyZWFzb24YAiABKAkSKQoFc2luY2UYAyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wIoUBCgxJbnRlcnZlbnRpb24SJgoCYXQYASABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEg4KBnBlcnNvbhgCIAEoCRIRCglhc3Npc3RhbnQYAyABKAkSDAoEd2hhdBgEIAEoCRIMCgRzdGVwGAUgASgJEg4KBnJlYXNvbhgGIAEoCSLTAQoHUnVuV2FpdBIMCgRraW5kGAEgASgJEikKBXNpbmNlGAIgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIMCgRpdGVtGAMgASgJEhQKDGl0ZW1fdmVyc2lvbhgEIAEoBRIgCgRwbGFuGAUgASgLMhIudGFkYS52MS5BZ2VudFBsYW4SJwoJcXVlc3Rpb25zGAYgAygLMhQudGFkYS52MS5SdW5RdWVzdGlvbhIgCgVwYXVzZRgHIAEoCzIRLnRhZGEudjEuUnVuUGF1c2UiygEKCUFnZW50UGxhbhIPCgdzdW1tYXJ5GAEgASgJEg0KBXR5cGVzGAIgAygJEisKCGNyaXRlcmlhGAMgAygLMhkudGFkYS52MS5QbGFubmVkQ3JpdGVyaW9uEhMKC2Fzc3VtcHRpb25zGAQgAygJEisKDWNoYW5nZWRfdGVzdHMYBSADKAsyFC50YWRhLnYxLlBsYW5uZWRUZXN0EhAKCG5vdF9kb25lGAYgAygJEg0KBXN0ZXBzGAcgAygJEg0KBXJpc2tzGAggAygJIl0KEFBsYW5uZWRDcml0ZXJpb24SEQoJY3JpdGVyaW9uGAEgASgFEiMKBXRlc3RzGAIgAygLMhQudGFkYS52MS5QbGFubmVkVGVzdBIRCglub3Rfc2hvd24YAyABKAkiTAoLUGxhbm5lZFRlc3QSDAoEZmlsZRgBIAEoCRIMCgRuYW1lGAIgASgJEg4KBnJlYXNvbhgDIAEoCRIRCgljcml0ZXJpb24YBCABKAUiUAoLUnVuUXVlc3Rpb24SDgoGbnVtYmVyGAEgASgFEgwKBHRleHQYAiABKAkSDgoGYW5zd2VyGAMgASgJEhMKC2Fuc3dlcmVkX2J5GAQgASgJIowCCgRTdGVwEgoKAmlkGAEgASgJEgwKBG5hbWUYAiABKAkSDwoHYXR0ZW1wdBgDIAEoBRIOCgZzdGF0dXMYBCABKAkSEgoKZW5kX3JlYXNvbhgFIAEoCRIuCgpzdGFydGVkX2F0GAYgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIsCghlbmRlZF9hdBgHIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASFgoOY29zdF9taWNyb2V1cm8YCCABKAMSHQoFYWdlbnQYCSABKAsyDi50YWRhLnYxLkFnZW50EiAKBWdhdGVzGAogAygLMhEudGFkYS52MS5TdGVwR2F0ZSLMAQoFQWdlbnQSDgoGZXZlbnRzGAEgASgDEg4KBnJlYXNvbhgCIAEoCRIOCgZkZXRhaWwYAyABKAkSEQoJcGF0Y2hfa2V5GAQgASgJEhsKE2ludGVycnVwdF9yZXF1ZXN0ZWQYBSABKAgSEAoIbWVzc2FnZXMYBiABKAUSHAoUdW5kZWxpdmVyZWRfbWVzc2FnZXMYByABKAUSGQoRY3V0X21vZGVsX2Fuc3dlcnMYCCABKAUSGAoQY3V0X3Rvb2xfYW5zd2VycxgJIAEoBSJ4CghTdGVwR2F0ZRIMCgRnYXRlGAEgASgJEhEKCXRyZWVfaGFzaBgCIAEoCRIPCgdvdXRjb21lGAMgASgJEg8KB3N1bW1hcnkYBCABKAkSEwoLbm90X2NoZWNrZWQYBSADKAkSFAoMZXZpZGVuY2Vfa2V5GAYgASgJIjIKElNlbmRNZXNzYWdlUmVxdWVzdBIOCgZydW5faWQYASABKAkSDAoEdGV4dBgCIAEoCSJQChNTZW5kTWVzc2FnZVJlc3BvbnNlEg8KB3N0ZXBfaWQYASABKAkSKAoLaGlkZGVuX3RleHQYAiABKAsyEy50YWRhLnYxLkhpZGRlblRleHQiNQoTSW50ZXJydXB0UnVuUmVxdWVzdBIOCgZydW5faWQYASABKAkSDgoGcmVhc29uGAIgASgJIicKFEludGVycnVwdFJ1blJlc3BvbnNlEg8KB3N0ZXBfaWQYASABKAkisgEKEEFuc3dlclJ1blJlcXVlc3QSDgoGcnVuX2lkGAEgASgJEhQKDGl0ZW1fdmVyc2lvbhgCIAEoBRI3CgdhbnN3ZXJzGAMgAygLMiYudGFkYS52MS5BbnN3ZXJSdW5SZXF1ZXN0LkFuc3dlcnNFbnRyeRIPCgdjb21tZW50GAQgASgJGi4KDEFuc3dlcnNFbnRyeRILCgNrZXkYASABKAUSDQoFdmFsdWUYAiABKAk6AjgBIj0KEUFuc3dlclJ1blJlc3BvbnNlEigKC2hpZGRlbl90ZXh0GAEgASgLMhMudGFkYS52MS5IaWRkZW5UZXh0IjEKD1BhdXNlUnVuUmVxdWVzdBIOCgZydW5faWQYASABKAkSDgoGcmVhc29uGAIgASgJIhIKEFBhdXNlUnVuUmVzcG9uc2UiMwoQUmVzdW1lUnVuUmVxdWVzdBIOCgZydW5faWQYASABKAkSDwoHbWVzc2FnZRgCIAEoCSJRChFSZXN1bWVSdW5SZXNwb25zZRIoCgtoaWRkZW5fdGV4dBgBIAEoCzITLnRhZGEudjEuSGlkZGVuVGV4dBISCgp0YWtlbl9iYWNrGAIgASgIMssECgpSdW5TZXJ2aWNlElMKDkNyZWF0ZVdvcmtJdGVtEh4udGFkYS52MS5DcmVhdGVXb3JrSXRlbVJlcXVlc3QaHy50YWRhLnYxLkNyZWF0ZVdvcmtJdGVtUmVzcG9uc2UiABJBCghTdGFydFJ1bhIYLnRhZGEudjEuU3RhcnRSdW5SZXF1ZXN0GhkudGFkYS52MS5TdGFydFJ1blJlc3BvbnNlIgASOwoGR2V0UnVuEhYudGFkYS52MS5HZXRSdW5SZXF1ZXN0GhcudGFkYS52MS5HZXRSdW5SZXNwb25zZSIAEkoKC1NlbmRNZXNzYWdlEhsudGFkYS52MS5TZW5kTWVzc2FnZVJlcXVlc3QaHC50YWRhLnYxLlNlbmRNZXNzYWdlUmVzcG9uc2UiABJNCgxJbnRlcnJ1cHRSdW4SHC50YWRhLnYxLkludGVycnVwdFJ1blJlcXVlc3QaHS50YWRhLnYxLkludGVycnVwdFJ1blJlc3BvbnNlIgASRAoJQW5zd2VyUnVuEhkudGFkYS52MS5BbnN3ZXJSdW5SZXF1ZXN0GhoudGFkYS52MS5BbnN3ZXJSdW5SZXNwb25zZSIAEkEKCFBhdXNlUnVuEhgudGFkYS52MS5QYXVzZVJ1blJlcXVlc3QaGS50YWRhLnYxLlBhdXNlUnVuUmVzcG9uc2UiABJECglSZXN1bWVSdW4SGS50YWRhLnYxLlJlc3VtZVJ1blJlcXVlc3QaGi50YWRhLnYxLlJlc3VtZVJ1blJlc3BvbnNlIgBCfAoLY29tLnRhZGEudjFCCFJ1blByb3RvUAFaJnRhZGEvaW50ZXJuYWwvZ2VuL3Byb3RvL3RhZGEvdjE7dGFkYXYxogIDVFhYqgIHVGFkYS5WMcoCB1RhZGFcVjHiAhNUYWRhXFYxXEdQQk1ldGFkYXRh6gIIVGFkYTo6VjFiBnByb3RvMw", [file_google_protobuf_timestamp]);
+  fileDesc("ChF0YWRhL3YxL3J1bi5wcm90bxIHdGFkYS52MSJcChVDcmVhdGVXb3JrSXRlbVJlcXVlc3QSEgoKcmVwb3NpdG9yeRgBIAEoCRINCgV0aXRsZRgCIAEoCRIMCgRib2R5GAMgASgJEhIKCnNvdXJjZV91cmwYBCABKAkiWAoWQ3JlYXRlV29ya0l0ZW1SZXNwb25zZRIUCgx3b3JrX2l0ZW1faWQYASABKAkSKAoLaGlkZGVuX3RleHQYAiABKAsyEy50YWRhLnYxLkhpZGRlblRleHQiNQoKSGlkZGVuVGV4dBISCgpjaGFyYWN0ZXJzGAEgASgFEhMKC2NvZGVfcG9pbnRzGAIgAygJIo0BCg9TdGFydFJ1blJlcXVlc3QSFAoMd29ya19pdGVtX2lkGAEgASgJEiYKCHNldHRpbmdzGAIgASgLMhQudGFkYS52MS5SdW5TZXR0aW5ncxIPCgdyZXF1ZXN0GAMgASgJEhEKCXdvcmtfdHlwZRgFIAEoCRIMCgRtb2RlGAcgASgJSgQIBBAFSgQIBhAHIsADCgtSdW5TZXR0aW5ncxIQCghleGVjdXRvchgBIAEoCRINCgVtb2RlbBgCIAEoCRIUCgxnYXRld2F5X21vZGUYAyABKAkSEwoLZmFrZV9zY3JpcHQYBCABKAkSFwoPcmVjb3JkZWRfcnVuX2lkGAUgASgJEhAKCHBpcGVsaW5lGAYgASgJEjAKBm1vZGVscxgHIAMoCzIgLnRhZGEudjEuUnVuU2V0dGluZ3MuTW9kZWxzRW50cnkSNgoJZXhlY3V0b3JzGAggAygLMiMudGFkYS52MS5SdW5TZXR0aW5ncy5FeGVjdXRvcnNFbnRyeRI7CgxmYWtlX3NjcmlwdHMYCSADKAsyJS50YWRhLnYxLlJ1blNldHRpbmdzLkZha2VTY3JpcHRzRW50cnkaLQoLTW9kZWxzRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgJOgI4ARowCg5FeGVjdXRvcnNFbnRyeRILCgNrZXkYASABKAkSDQoFdmFsdWUYAiABKAk6AjgBGjIKEEZha2VTY3JpcHRzRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgJOgI4ASKyAQoQU3RhcnRSdW5SZXNwb25zZRIOCgZydW5faWQYASABKAkSKAoLaGlkZGVuX3RleHQYAiABKAsyEy50YWRhLnYxLkhpZGRlblRleHQSNQoGbW9kZWxzGAMgAygLMiUudGFkYS52MS5TdGFydFJ1blJlc3BvbnNlLk1vZGVsc0VudHJ5Gi0KC01vZGVsc0VudHJ5EgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoCToCOAEiHwoNR2V0UnVuUmVxdWVzdBIOCgZydW5faWQYASABKAkirwQKDkdldFJ1blJlc3BvbnNlEhQKDHdvcmtfaXRlbV9pZBgBIAEoCRIXCg93b3JrX2l0ZW1fc3RhdGUYAiABKAkSEgoKcmVwb3NpdG9yeRgDIAEoCRINCgV0aXRsZRgEIAEoCRIOCgZzdGF0dXMYBSABKAkSEgoKZW5kX3JlYXNvbhgGIAEoCRIcCgVzdGVwcxgHIAMoCzINLnRhZGEudjEuU3RlcBIOCgZicmFuY2gYCCABKAkSFgoOc3RhZ2luZ19jb21taXQYCSABKAkSFAoMc3RhZ2luZ190cmVlGAogASgJEhYKDmNvc3RfbWljcm9ldXJvGAsgASgDEhoKEnRyYW5zY3JpcHRfZGVsZXRlZBgMIAEoCBIeCgR3YWl0GA0gASgLMhAudGFkYS52MS5SdW5XYWl0Eg4KBmNoYW5nZRgOIAEoCRIbChNwdWxsX3JlcXVlc3RfbnVtYmVyGA8gASgFEhgKEHdpdGhkcmF3bl9yZWFzb24YECABKAkSDAoEbW9kZRgSIAEoCRIMCgRpdGVtGBMgASgJEhQKDGl0ZW1fdmVyc2lvbhgUIAEoBRIgCgVwYXVzZRgVIAEoCzIRLnRhZGEudjEuUnVuUGF1c2USLAoNaW50ZXJ2ZW50aW9ucxgWIAMoCzIVLnRhZGEudjEuSW50ZXJ2ZW50aW9uEhEKCWNhbl9wYXVzZRgXIAEoCBIVCg1jYW5fdGFrZV9vdmVyGBggASgISgQIERASImkKCFJ1blBhdXNlEhAKCGFza2VkX2J5GAEgASgJEg4KBnJlYXNvbhgCIAEoCRIpCgVzaW5jZRgDIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASEAoIdGFrZW92ZXIYBCABKAgihQEKDEludGVydmVudGlvbhImCgJhdBgBIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASDgoGcGVyc29uGAIgASgJEhEKCWFzc2lzdGFudBgDIAEoCRIMCgR3aGF0GAQgASgJEgwKBHN0ZXAYBSABKAkSDgoGcmVhc29uGAYgASgJItMBCgdSdW5XYWl0EgwKBGtpbmQYASABKAkSKQoFc2luY2UYAiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEgwKBGl0ZW0YAyABKAkSFAoMaXRlbV92ZXJzaW9uGAQgASgFEiAKBHBsYW4YBSABKAsyEi50YWRhLnYxLkFnZW50UGxhbhInCglxdWVzdGlvbnMYBiADKAsyFC50YWRhLnYxLlJ1blF1ZXN0aW9uEiAKBXBhdXNlGAcgASgLMhEudGFkYS52MS5SdW5QYXVzZSLKAQoJQWdlbnRQbGFuEg8KB3N1bW1hcnkYASABKAkSDQoFdHlwZXMYAiADKAkSKwoIY3JpdGVyaWEYAyADKAsyGS50YWRhLnYxLlBsYW5uZWRDcml0ZXJpb24SEwoLYXNzdW1wdGlvbnMYBCADKAkSKwoNY2hhbmdlZF90ZXN0cxgFIAMoCzIULnRhZGEudjEuUGxhbm5lZFRlc3QSEAoIbm90X2RvbmUYBiADKAkSDQoFc3RlcHMYByADKAkSDQoFcmlza3MYCCADKAkiXQoQUGxhbm5lZENyaXRlcmlvbhIRCgljcml0ZXJpb24YASABKAUSIwoFdGVzdHMYAiADKAsyFC50YWRhLnYxLlBsYW5uZWRUZXN0EhEKCW5vdF9zaG93bhgDIAEoCSJMCgtQbGFubmVkVGVzdBIMCgRmaWxlGAEgASgJEgwKBG5hbWUYAiABKAkSDgoGcmVhc29uGAMgASgJEhEKCWNyaXRlcmlvbhgEIAEoBSJQCgtSdW5RdWVzdGlvbhIOCgZudW1iZXIYASABKAUSDAoEdGV4dBgCIAEoCRIOCgZhbnN3ZXIYAyABKAkSEwoLYW5zd2VyZWRfYnkYBCABKAkijAIKBFN0ZXASCgoCaWQYASABKAkSDAoEbmFtZRgCIAEoCRIPCgdhdHRlbXB0GAMgASgFEg4KBnN0YXR1cxgEIAEoCRISCgplbmRfcmVhc29uGAUgASgJEi4KCnN0YXJ0ZWRfYXQYBiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEiwKCGVuZGVkX2F0GAcgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIWCg5jb3N0X21pY3JvZXVybxgIIAEoAxIdCgVhZ2VudBgJIAEoCzIOLnRhZGEudjEuQWdlbnQSIAoFZ2F0ZXMYCiADKAsyES50YWRhLnYxLlN0ZXBHYXRlIswBCgVBZ2VudBIOCgZldmVudHMYASABKAMSDgoGcmVhc29uGAIgASgJEg4KBmRldGFpbBgDIAEoCRIRCglwYXRjaF9rZXkYBCABKAkSGwoTaW50ZXJydXB0X3JlcXVlc3RlZBgFIAEoCBIQCghtZXNzYWdlcxgGIAEoBRIcChR1bmRlbGl2ZXJlZF9tZXNzYWdlcxgHIAEoBRIZChFjdXRfbW9kZWxfYW5zd2VycxgIIAEoBRIYChBjdXRfdG9vbF9hbnN3ZXJzGAkgASgFIngKCFN0ZXBHYXRlEgwKBGdhdGUYASABKAkSEQoJdHJlZV9oYXNoGAIgASgJEg8KB291dGNvbWUYAyABKAkSDwoHc3VtbWFyeRgEIAEoCRITCgtub3RfY2hlY2tlZBgFIAMoCRIUCgxldmlkZW5jZV9rZXkYBiABKAkiMgoSU2VuZE1lc3NhZ2VSZXF1ZXN0Eg4KBnJ1bl9pZBgBIAEoCRIMCgR0ZXh0GAIgASgJIlAKE1NlbmRNZXNzYWdlUmVzcG9uc2USDwoHc3RlcF9pZBgBIAEoCRIoCgtoaWRkZW5fdGV4dBgCIAEoCzITLnRhZGEudjEuSGlkZGVuVGV4dCI1ChNJbnRlcnJ1cHRSdW5SZXF1ZXN0Eg4KBnJ1bl9pZBgBIAEoCRIOCgZyZWFzb24YAiABKAkiJwoUSW50ZXJydXB0UnVuUmVzcG9uc2USDwoHc3RlcF9pZBgBIAEoCSKyAQoQQW5zd2VyUnVuUmVxdWVzdBIOCgZydW5faWQYASABKAkSFAoMaXRlbV92ZXJzaW9uGAIgASgFEjcKB2Fuc3dlcnMYAyADKAsyJi50YWRhLnYxLkFuc3dlclJ1blJlcXVlc3QuQW5zd2Vyc0VudHJ5Eg8KB2NvbW1lbnQYBCABKAkaLgoMQW5zd2Vyc0VudHJ5EgsKA2tleRgBIAEoBRINCgV2YWx1ZRgCIAEoCToCOAEiPQoRQW5zd2VyUnVuUmVzcG9uc2USKAoLaGlkZGVuX3RleHQYASABKAsyEy50YWRhLnYxLkhpZGRlblRleHQiMQoPUGF1c2VSdW5SZXF1ZXN0Eg4KBnJ1bl9pZBgBIAEoCRIOCgZyZWFzb24YAiABKAkiEgoQUGF1c2VSdW5SZXNwb25zZSIzChBSZXN1bWVSdW5SZXF1ZXN0Eg4KBnJ1bl9pZBgBIAEoCRIPCgdtZXNzYWdlGAIgASgJIlEKEVJlc3VtZVJ1blJlc3BvbnNlEigKC2hpZGRlbl90ZXh0GAEgASgLMhMudGFkYS52MS5IaWRkZW5UZXh0EhIKCnRha2VuX2JhY2sYAiABKAgiNAoSVGFrZU92ZXJSdW5SZXF1ZXN0Eg4KBnJ1bl9pZBgBIAEoCRIOCgZyZWFzb24YAiABKAkiFQoTVGFrZU92ZXJSdW5SZXNwb25zZSIkChJHZXRUYWtlb3ZlclJlcXVlc3QSDgoGcnVuX2lkGAEgASgJIpgBChNHZXRUYWtlb3ZlclJlc3BvbnNlEg0KBXJlYWR5GAEgASgIEhIKCnJlcG9zaXRvcnkYAiABKAkSDAoEaXRlbRgDIAEoCRINCgV0aXRsZRgEIAEoCRITCgtiYXNlX2NvbW1pdBgFIAEoCRIOCgZjaGFuZ2UYBiABKAwSDAoEdHJlZRgHIAEoCRIOCgZyZWFzb24YCCABKAkiZwoSSGFuZEJhY2tSdW5SZXF1ZXN0Eg4KBnJ1bl9pZBgBIAEoCRISCgp0YWtlbl90cmVlGAIgASgJEg4KBmNoYW5nZRgDIAEoDBIMCgR0cmVlGAQgASgJEg8KB21lc3NhZ2UYBSABKAkiPwoTSGFuZEJhY2tSdW5SZXNwb25zZRIoCgtoaWRkZW5fdGV4dBgBIAEoCzITLnRhZGEudjEuSGlkZGVuVGV4dDKvBgoKUnVuU2VydmljZRJTCg5DcmVhdGVXb3JrSXRlbRIeLnRhZGEudjEuQ3JlYXRlV29ya0l0ZW1SZXF1ZXN0Gh8udGFkYS52MS5DcmVhdGVXb3JrSXRlbVJlc3BvbnNlIgASQQoIU3RhcnRSdW4SGC50YWRhLnYxLlN0YXJ0UnVuUmVxdWVzdBoZLnRhZGEudjEuU3RhcnRSdW5SZXNwb25zZSIAEjsKBkdldFJ1bhIWLnRhZGEudjEuR2V0UnVuUmVxdWVzdBoXLnRhZGEudjEuR2V0UnVuUmVzcG9uc2UiABJKCgtTZW5kTWVzc2FnZRIbLnRhZGEudjEuU2VuZE1lc3NhZ2VSZXF1ZXN0GhwudGFkYS52MS5TZW5kTWVzc2FnZVJlc3BvbnNlIgASTQoMSW50ZXJydXB0UnVuEhwudGFkYS52MS5JbnRlcnJ1cHRSdW5SZXF1ZXN0Gh0udGFkYS52MS5JbnRlcnJ1cHRSdW5SZXNwb25zZSIAEkQKCUFuc3dlclJ1bhIZLnRhZGEudjEuQW5zd2VyUnVuUmVxdWVzdBoaLnRhZGEudjEuQW5zd2VyUnVuUmVzcG9uc2UiABJBCghQYXVzZVJ1bhIYLnRhZGEudjEuUGF1c2VSdW5SZXF1ZXN0GhkudGFkYS52MS5QYXVzZVJ1blJlc3BvbnNlIgASRAoJUmVzdW1lUnVuEhkudGFkYS52MS5SZXN1bWVSdW5SZXF1ZXN0GhoudGFkYS52MS5SZXN1bWVSdW5SZXNwb25zZSIAEkoKC1Rha2VPdmVyUnVuEhsudGFkYS52MS5UYWtlT3ZlclJ1blJlcXVlc3QaHC50YWRhLnYxLlRha2VPdmVyUnVuUmVzcG9uc2UiABJKCgtHZXRUYWtlb3ZlchIbLnRhZGEudjEuR2V0VGFrZW92ZXJSZXF1ZXN0GhwudGFkYS52MS5HZXRUYWtlb3ZlclJlc3BvbnNlIgASSgoLSGFuZEJhY2tSdW4SGy50YWRhLnYxLkhhbmRCYWNrUnVuUmVxdWVzdBocLnRhZGEudjEuSGFuZEJhY2tSdW5SZXNwb25zZSIAQnwKC2NvbS50YWRhLnYxQghSdW5Qcm90b1ABWiZ0YWRhL2ludGVybmFsL2dlbi9wcm90by90YWRhL3YxO3RhZGF2MaICA1RYWKoCB1RhZGEuVjHKAgdUYWRhXFYx4gITVGFkYVxWMVxHUEJNZXRhZGF0YeoCCFRhZGE6OlYxYgZwcm90bzM", [file_google_protobuf_timestamp]);
 
 /**
  * @generated from message tada.v1.CreateWorkItemRequest
@@ -413,6 +413,13 @@ export type GetRunResponse = Message<"tada.v1.GetRunResponse"> & {
    * @generated from field: bool can_pause = 23;
    */
   canPause: boolean;
+
+  /**
+   * Whether TakeOverRun can.
+   *
+   * @generated from field: bool can_take_over = 24;
+   */
+  canTakeOver: boolean;
 };
 
 /**
@@ -434,6 +441,9 @@ export type RunPause = Message<"tada.v1.RunPause"> & {
   askedBy: string;
 
   /**
+   * Of the person. If tada gave a run back to the person who had taken it over,
+   * what is wrong with their change.
+   *
    * @generated from field: string reason = 2;
    */
   reason: string;
@@ -442,6 +452,13 @@ export type RunPause = Message<"tada.v1.RunPause"> & {
    * @generated from field: google.protobuf.Timestamp since = 3;
    */
   since?: Timestamp | undefined;
+
+  /**
+   * The person takes the run over, or has it, and does not only pause it.
+   *
+   * @generated from field: bool takeover = 4;
+   */
+  takeover: boolean;
 };
 
 /**
@@ -475,7 +492,7 @@ export type Intervention = Message<"tada.v1.Intervention"> & {
   assistant: string;
 
   /**
-   * message, answer, yes, interrupt, pause, resume or stop.
+   * message, answer, yes, interrupt, pause, resume, take over, hand back or stop.
    *
    * @generated from field: string what = 4;
    */
@@ -511,7 +528,7 @@ export const InterventionSchema: GenMessage<Intervention> = /*@__PURE__*/
 export type RunWait = Message<"tada.v1.RunWait"> & {
   /**
    * plan: a yes to the plan. question: answers. pause: ResumeRun, and AnswerRun
-   * cannot end it.
+   * cannot end it. takeover: HandBackRun, or ResumeRun.
    *
    * @generated from field: string kind = 1;
    */
@@ -547,7 +564,7 @@ export type RunWait = Message<"tada.v1.RunWait"> & {
   questions: RunQuestion[];
 
   /**
-   * Only for a pause.
+   * Only for a pause and a takeover.
    *
    * @generated from field: tada.v1.RunPause pause = 7;
    */
@@ -1135,6 +1152,186 @@ export const ResumeRunResponseSchema: GenMessage<ResumeRunResponse> = /*@__PURE_
   messageDesc(file_tada_v1_run, 27);
 
 /**
+ * @generated from message tada.v1.TakeOverRunRequest
+ */
+export type TakeOverRunRequest = Message<"tada.v1.TakeOverRunRequest"> & {
+  /**
+   * @generated from field: string run_id = 1;
+   */
+  runId: string;
+
+  /**
+   * Can be empty.
+   *
+   * @generated from field: string reason = 2;
+   */
+  reason: string;
+};
+
+/**
+ * Describes the message tada.v1.TakeOverRunRequest.
+ * Use `create(TakeOverRunRequestSchema)` to create a new message.
+ */
+export const TakeOverRunRequestSchema: GenMessage<TakeOverRunRequest> = /*@__PURE__*/
+  messageDesc(file_tada_v1_run, 28);
+
+/**
+ * @generated from message tada.v1.TakeOverRunResponse
+ */
+export type TakeOverRunResponse = Message<"tada.v1.TakeOverRunResponse"> & {
+};
+
+/**
+ * Describes the message tada.v1.TakeOverRunResponse.
+ * Use `create(TakeOverRunResponseSchema)` to create a new message.
+ */
+export const TakeOverRunResponseSchema: GenMessage<TakeOverRunResponse> = /*@__PURE__*/
+  messageDesc(file_tada_v1_run, 29);
+
+/**
+ * @generated from message tada.v1.GetTakeoverRequest
+ */
+export type GetTakeoverRequest = Message<"tada.v1.GetTakeoverRequest"> & {
+  /**
+   * @generated from field: string run_id = 1;
+   */
+  runId: string;
+};
+
+/**
+ * Describes the message tada.v1.GetTakeoverRequest.
+ * Use `create(GetTakeoverRequestSchema)` to create a new message.
+ */
+export const GetTakeoverRequestSchema: GenMessage<GetTakeoverRequest> = /*@__PURE__*/
+  messageDesc(file_tada_v1_run, 30);
+
+/**
+ * @generated from message tada.v1.GetTakeoverResponse
+ */
+export type GetTakeoverResponse = Message<"tada.v1.GetTakeoverResponse"> & {
+  /**
+   * Without it, only the names are there: the run still does its step, or tada
+   * prepares the change.
+   *
+   * @generated from field: bool ready = 1;
+   */
+  ready: boolean;
+
+  /**
+   * The name of the repository on GitHub.
+   *
+   * @generated from field: string repository = 2;
+   */
+  repository: string;
+
+  /**
+   * @generated from field: string item = 3;
+   */
+  item: string;
+
+  /**
+   * @generated from field: string title = 4;
+   */
+  title: string;
+
+  /**
+   * The commit of the product on which the run works.
+   *
+   * @generated from field: string base_commit = 5;
+   */
+  baseCommit: string;
+
+  /**
+   * From that commit to tree, as a patch of git that gzip compressed. An agent
+   * wrote it, so it is not trusted.
+   *
+   * @generated from field: bytes change = 6;
+   */
+  change: Uint8Array;
+
+  /**
+   * @generated from field: string tree = 7;
+   */
+  tree: string;
+
+  /**
+   * Why tada gave the run back after an earlier hand-back, or what the person
+   * said when they took it over.
+   *
+   * @generated from field: string reason = 8;
+   */
+  reason: string;
+};
+
+/**
+ * Describes the message tada.v1.GetTakeoverResponse.
+ * Use `create(GetTakeoverResponseSchema)` to create a new message.
+ */
+export const GetTakeoverResponseSchema: GenMessage<GetTakeoverResponse> = /*@__PURE__*/
+  messageDesc(file_tada_v1_run, 31);
+
+/**
+ * @generated from message tada.v1.HandBackRunRequest
+ */
+export type HandBackRunRequest = Message<"tada.v1.HandBackRunRequest"> & {
+  /**
+   * @generated from field: string run_id = 1;
+   */
+  runId: string;
+
+  /**
+   * The tree of GetTakeover on which the person worked.
+   *
+   * @generated from field: string taken_tree = 2;
+   */
+  takenTree: string;
+
+  /**
+   * From there to tree, as change of GetTakeover. The patch is empty if the person
+   * changed nothing.
+   *
+   * @generated from field: bytes change = 3;
+   */
+  change: Uint8Array;
+
+  /**
+   * @generated from field: string tree = 4;
+   */
+  tree: string;
+
+  /**
+   * For the reviewer and for an agent that repairs something. Can be empty.
+   *
+   * @generated from field: string message = 5;
+   */
+  message: string;
+};
+
+/**
+ * Describes the message tada.v1.HandBackRunRequest.
+ * Use `create(HandBackRunRequestSchema)` to create a new message.
+ */
+export const HandBackRunRequestSchema: GenMessage<HandBackRunRequest> = /*@__PURE__*/
+  messageDesc(file_tada_v1_run, 32);
+
+/**
+ * @generated from message tada.v1.HandBackRunResponse
+ */
+export type HandBackRunResponse = Message<"tada.v1.HandBackRunResponse"> & {
+  /**
+   * @generated from field: tada.v1.HiddenText hidden_text = 1;
+   */
+  hiddenText?: HiddenText | undefined;
+};
+
+/**
+ * Describes the message tada.v1.HandBackRunResponse.
+ * Use `create(HandBackRunResponseSchema)` to create a new message.
+ */
+export const HandBackRunResponseSchema: GenMessage<HandBackRunResponse> = /*@__PURE__*/
+  messageDesc(file_tada_v1_run, 33);
+
+/**
  * RunService takes work items and leads them to a change in staging.
  *
  * @generated from service tada.v1.RunService
@@ -1230,6 +1427,39 @@ export const RunService: GenService<{
     methodKind: "unary";
     input: typeof ResumeRunRequestSchema;
     output: typeof ResumeRunResponseSchema;
+  },
+  /**
+   * TakeOverRun gives a run and its item to the person, who goes on with the
+   * change on their own machine. A run that works stops as for PauseRun first. The
+   * person has steered the run then. ResumeRun gives it back without a change.
+   *
+   * @generated from rpc tada.v1.RunService.TakeOverRun
+   */
+  takeOverRun: {
+    methodKind: "unary";
+    input: typeof TakeOverRunRequestSchema;
+    output: typeof TakeOverRunResponseSchema;
+  },
+  /**
+   * GetTakeover returns the change so far, for the person who has the run.
+   *
+   * @generated from rpc tada.v1.RunService.GetTakeover
+   */
+  getTakeover: {
+    methodKind: "unary";
+    input: typeof GetTakeoverRequestSchema;
+    output: typeof GetTakeoverResponseSchema;
+  },
+  /**
+   * HandBackRun stores what the person changed. The gates and the reviewer judge
+   * it like the work of an agent. Only the person who has the run can do this.
+   *
+   * @generated from rpc tada.v1.RunService.HandBackRun
+   */
+  handBackRun: {
+    methodKind: "unary";
+    input: typeof HandBackRunRequestSchema;
+    output: typeof HandBackRunResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_tada_v1_run, 0);
