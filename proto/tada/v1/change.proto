@@ -220,6 +220,10 @@ message Dependency {
   string published = 7;
   // Known ones. Only those that the product has already get this far.
   repeated string vulnerabilities = 8;
+  // Only filled for a version that is newer than the repository wants. It was let
+  // through because it repairs these known vulnerabilities of the version that
+  // the product has, and no version that is old enough repairs them.
+  repeated string repairs = 9;
 }
 
 // ClosingNote is what the agent wrote at the end of its work. Nobody has checked

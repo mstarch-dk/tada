@@ -1397,6 +1397,34 @@ limits:
     effect: stops
     seen: The step of the gates is repeated, and then a person takes over. It costs no try
     why: More than the 60 s that `package-mirror` waits
+  - id: package-age
+    area: gates
+    what: Age of a new version of a package
+    value: at least 7 days
+    compare: 7 days
+    by: orchestrator-worker
+    set: definition
+    at: ['definitions/package-age/common.yaml: days: 7']
+    per: version
+    protects: safety
+    effect: refuses
+    message: 'These versions are too new. This repository takes only versions that are at least %d days old'
+    message_in: internal/gates/dependencies.go
+    seen: Result of the gate `dependencies`, with the time from which the version passes. The agent can try again
+    why: 'As in `make updates` and `web/.npmrc`. A file for one repository can change it, and a repair of a known vulnerability need not wait'
+  - id: package-alternatives
+    area: gates
+    what: Older versions that are looked up for a repair that need not wait
+    value: '10'
+    by: orchestrator-worker
+    set: constant
+    at: ['internal/gates/dependencies.go: const alternatives = 10']
+    per: version
+    protects: stability
+    effect: cuts
+    silent: true
+    seen: 'If only an even older one has the repair too, the new version passes'
+    why: 'A repair stays in later versions, so the newest ones have it'
   - id: mirror-cache
     area: sandbox
     what: Cache of the package mirror
@@ -3257,8 +3285,8 @@ left_out:
   - {in: internal/backlog/settle.go, text: 'const mostEnding = 2000', reason: 'Fits the reason of a run into its column'}
   - {in: internal/gates/integrity/pythonlines.go, text: 'const maxDepth = 200', reason: 'Python itself accepts no deeper code. A changed file over it fails the gate'}
   - {in: internal/gates/dependencies.go, text: 'const most = 3', reason: 'How many vulnerabilities a message names. The others are counted, and the report has all'}
-  - {in: internal/gates/packages/registry.go, text: 'len(p.Name) > 300', reason: 'No package has such a long name. It counts as unknown, so the gate fails'}
-  - {in: internal/gates/packages/registry.go, text: '4<<20', reason: 'An answer about one version has some kilobytes. This only protects the memory'}
+  - {in: internal/gates/packages/registry.go, text: 'len(p.Name) <= 300', reason: 'No package has such a long name. It counts as unknown, so the gate fails'}
+  - {in: internal/gates/packages/registry.go, text: '4<<20', reason: 'An answer about one version has some kilobytes, and the longest list of versions that was seen 1 MB. This only protects the memory'}
   - {in: internal/sandbox/sandboxtest/, reason: 'Only for tests'}
   - {in: internal/hello/, reason: 'The sample workflow'}
   - {in: internal/agentrunner/fake.go, reason: 'The fake agent of tests'}

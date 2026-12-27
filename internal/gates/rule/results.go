@@ -70,7 +70,9 @@ type Secret struct {
 
 // Dependencies are the packages that a change adds or changes.
 type Dependencies struct {
-	Changed []Dependency `json:"changed"`
+	// WaitDays is how old a version must be. 0: it need not wait.
+	WaitDays int          `json:"wait_days"`
+	Changed  []Dependency `json:"changed"`
 	// Unreadable are changed files that name packages in a form that tada does
 	// not read.
 	Unreadable []string `json:"unreadable"`
@@ -95,7 +97,17 @@ type Dependency struct {
 	// Known is false when the registry data does not have this version.
 	Known     bool   `json:"known"`
 	Published string `json:"published"` // a date, or empty
-	Licence   string `json:"licence"`
+	// AgeDays are the full days since then. Without a date, it is 0.
+	AgeDays int `json:"age_days"`
+	// PassesFrom is when a version that is too young will be old enough.
+	PassesFrom string `json:"passes_from"`
+	// Fixes is only filled for a version that is not old enough: the known
+	// vulnerabilities of the versions on main that it replaces, that it does not
+	// have, and that every version has that is old enough.
+	Fixes []string `json:"fixes"`
+	// FixedBy is a version that is old enough and fixes some of them too.
+	FixedBy string `json:"fixed_by"`
+	Licence string `json:"licence"`
 	// LicenceAllowed says whether it is on the list of the owner, and
 	// LicenceOnMain whether a version on main has the same one.
 	LicenceAllowed bool `json:"licence_allowed"`

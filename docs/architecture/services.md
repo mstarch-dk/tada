@@ -122,7 +122,7 @@ In a cluster, these are the only connections between the services. Network polic
 | `orchestrator-worker` | `postgres:5432` | tada's data |
 | `orchestrator-worker` | `minio:9000` | artifacts, the events of agents, and the deletion of both |
 | `orchestrator-worker` | `forgejo:3000` | branches, the users of runs, and the signed versions of the definitions |
-| `orchestrator-worker` | `package-mirror:8080` | licences and known vulnerabilities of new packages |
+| `orchestrator-worker` | `package-mirror:8080` | licences, known vulnerabilities and dates of new packages, and the versions of a package |
 | `model-gateway` | `postgres:5432` | runs, budgets and calls |
 | `model-gateway` | `minio:9000` | recordings |
 | `model-gateway` | `outside:443` | model providers |

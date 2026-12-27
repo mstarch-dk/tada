@@ -22,7 +22,7 @@ The threat model wanted the mirror to serve only versions that a lockfile on `ma
 | npm | `npm`, `pnpm` | `registry.npmjs.org` | Package data and package files only |
 | Python | `uv` 0.14 | `pypi.org`, `files.pythonhosted.org` | As npm |
 
-*Note 2026-12-24: a sixth fixed address, `api.deps.dev`, answers tada's question about the licence and the known vulnerabilities of a version, at `/deps/` ([ADR-0044](0044-a-gate-for-new-packages-asks-deps-dev-through-the-mirror.md)). Nothing from there is kept.*
+*Note 2026-12-24: a sixth fixed address, `api.deps.dev`, answers tada's question about the licence and the known vulnerabilities of a version, at `/deps/` ([ADR-0044](0044-a-gate-for-new-packages-asks-deps-dev-through-the-mirror.md)). Nothing from there is kept. Since 2026-12-27 it also answers which versions a package has.*
 
 Everything else is refused: other ecosystems, private registries, dependencies from a git address, and toolchains. Those belong in the image of the environment.
 

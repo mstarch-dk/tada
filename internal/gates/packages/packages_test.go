@@ -1,8 +1,10 @@
 package packages
 
 import (
+	"io/fs"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -12,6 +14,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"tada/definitions/licences"
+	packageage "tada/definitions/package-age"
 	"tada/internal/environment"
 )
 
@@ -274,6 +277,30 @@ func TestLicences(t *testing.T) {
 	}
 }
 
+func TestDaysFor(t *testing.T) {
+	lists := fstest.MapFS{"common.yaml": {Data: []byte("days: 7")}, "one.yaml": {Data: []byte("days: 0")}, "two.yaml": {Data: []byte("days: 30")}}
+	for name, want := range map[string]int{"other": 7, "one": 0, "two": 30} {
+		days, err := DaysFor(lists, name)
+		require.NoError(t, err)
+		require.Equal(t, want, days, name)
+	}
+	for _, content := range []string{"", "days:", "days: -1", "days: 366", "days: x", "day: 7"} {
+		_, err := DaysFor(fstest.MapFS{"common.yaml": {Data: []byte("days: 7")}, "x.yaml": {Data: []byte(content)}}, "x")
+		require.Error(t, err, content)
+	}
+	_, err := DaysFor(fstest.MapFS{}, "x")
+	require.Error(t, err)
+	// Each file is for a repository that exists, and tada can read it.
+	files, err := fs.Glob(packageage.Files, "*.yaml")
+	require.NoError(t, err)
+	for _, file := range files {
+		name := strings.TrimSuffix(file, ".yaml")
+		require.True(t, name == "common" || slices.Contains(environment.Names(), name), file)
+		_, err := DaysFor(packageage.Files, name)
+		require.NoError(t, err, file)
+	}
+}
+
 func TestMirror(t *testing.T) {
 	var asked atomic.Int32
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -286,6 +313,8 @@ func TestMirror(t *testing.T) {
 				return
 			}
 			_, _ = w.Write([]byte(`{}`))
+		case "/deps/npm/%40x%2Fy":
+			_, _ = w.Write([]byte(`{"versions": [{"versionKey": {"version": "1.0.0"}, "publishedAt": "2020-08-13T16:53:54Z"}, {"versionKey": {"version": "2.0.0"}, "isDeprecated": true}]}`))
 		case "/deps/npm/refused/1.0.0":
 			w.WriteHeader(http.StatusForbidden)
 		case "/deps/npm/broken/1.0.0":
@@ -302,6 +331,14 @@ func TestMirror(t *testing.T) {
 	info, err := find(NPM, "@x/y", "1.0.0")
 	require.NoError(t, err)
 	require.Equal(t, Info{Known: true, Published: time.Date(2020, 8, 13, 16, 53, 54, 0, time.UTC), Licences: []string{"MIT"}, Advisories: []string{"GHSA-a", "GHSA-b"}}, info)
+	releases, err := mirror.Releases(t.Context(), Package{System: NPM, Name: "@x/y"})
+	require.NoError(t, err)
+	require.Equal(t, []Release{{Version: "1.0.0", Published: info.Published}, {Version: "2.0.0", Deprecated: true}}, releases)
+	for _, name := range []string{"gone", "../x"} {
+		releases, err = mirror.Releases(t.Context(), Package{System: NPM, Name: name})
+		require.NoError(t, err)
+		require.Empty(t, releases)
+	}
 	info, err = find(Go, "example.com/x", "v2.0.0+incompatible")
 	require.NoError(t, err)
 	require.True(t, info.Known)
