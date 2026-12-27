@@ -275,9 +275,6 @@ func (k *Keeper) pullSignals(ctx context.Context, repository db.ListRepositories
 	if len(reverts) == 0 && len(blames) == 0 {
 		return nil
 	}
-	known := func(kind string) (bool, error) {
-		return q.HasOutcomeSignal(ctx, db.HasOutcomeSignalParams{RepositoryID: repository.ID, Kind: kind, PullRequestNumber: pull.Number})
-	}
 	var author pgtype.Text
 	var canWrite pgtype.Bool
 	if login := pull.User.Login; validLogin.MatchString(login) {
@@ -294,10 +291,17 @@ func (k *Keeper) pullSignals(ctx context.Context, repository db.ListRepositories
 	signal := db.AddOutcomeSignalParams{
 		PullRequestNumber: pgtype.Int4{Int32: pull.Number, Valid: true}, OccurredAt: pgtype.Timestamptz{Time: *pull.MergedAt, Valid: true},
 	}
-	if len(reverts) > 0 {
-		if done, err := known("revert"); err != nil || done {
-			return err
+	// Each kind for itself: a person can add the other one to the text later.
+	missing := func(kind string, targets []int32) (bool, error) {
+		if len(targets) == 0 {
+			return false, nil
 		}
+		done, err := q.HasOutcomeSignal(ctx, db.HasOutcomeSignalParams{RepositoryID: repository.ID, Kind: kind, PullRequestNumber: pull.Number})
+		return !done, err
+	}
+	if needed, err := missing("revert", reverts); err != nil {
+		return err
+	} else if needed {
 		commits, err := k.mergeCommits(ctx, clone, repository.ProductName, pull)
 		if err != nil {
 			return err
@@ -311,10 +315,9 @@ func (k *Keeper) pullSignals(ctx context.Context, repository db.ListRepositories
 			return err
 		}
 	}
-	if len(blames) > 0 {
-		if done, err := known("blame"); err != nil || done {
-			return err
-		}
+	if needed, err := missing("blame", blames); err != nil {
+		return err
+	} else if needed {
 		if err := ask(); err != nil {
 			return err
 		}

@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -136,6 +137,18 @@ func TestNeverStarts(t *testing.T) {
 	}
 }
 
+// client of a server that plays the Kubernetes API.
+func client(t *testing.T, server *httptest.Server) *Provider {
+	t.Helper()
+	dir := t.TempDir()
+	ca, token := filepath.Join(dir, "ca"), filepath.Join(dir, "token")
+	require.NoError(t, os.WriteFile(ca, pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: server.Certificate().Raw}), 0o600))
+	require.NoError(t, os.WriteFile(token, []byte("secret\n"), 0o600))
+	p, err := New(t.Context(), Config{URL: server.URL, CAFile: ca, TokenFile: token, Namespace: "n", RuntimeClass: "c", Image: "i"})
+	require.NoError(t, err)
+	return p
+}
+
 // TestAPI plays the Kubernetes API when it fails, which a real one seldom does.
 // What it does otherwise is tested in kind.
 func TestAPI(t *testing.T) {
@@ -171,12 +184,7 @@ func TestAPI(t *testing.T) {
 		}
 	}))
 	defer server.Close()
-	dir := t.TempDir()
-	ca, token := filepath.Join(dir, "ca"), filepath.Join(dir, "token")
-	require.NoError(t, os.WriteFile(ca, pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: server.Certificate().Raw}), 0o600))
-	require.NoError(t, os.WriteFile(token, []byte("secret\n"), 0o600))
-	p, err := New(t.Context(), Config{URL: server.URL, CAFile: ca, TokenFile: token, Namespace: "n", RuntimeClass: "c", Image: "i"})
-	require.NoError(t, err)
+	p := client(t, server)
 
 	failures = 2
 	state, err := p.State(t.Context(), "x")
@@ -193,4 +201,73 @@ func TestAPI(t *testing.T) {
 	_, err = p.Exec(t.Context(), "x", sandbox.Command{Args: []string{"true"}, Stdout: &out})
 	require.ErrorIs(t, err, sandbox.ErrNotFound)
 	require.Equal(t, "part", out.String())
+}
+
+// TestExecEnds: what Exec says when the connection breaks off or a process was
+// killed. A step that lost its sandbox must not look like a command that failed,
+// and the pod of another try must not answer for this one.
+func TestExecEnds(t *testing.T) {
+	const killed = `{"status":"Failure","reason":"NonZeroExitCode","details":{"causes":[{"reason":"ExitCode","message":"137"}]}}`
+	pod := func(uid, state string) string {
+		return `{"metadata":{"name":"x","uid":"` + uid + `"},
+			"spec":{"containers":[{"name":"sandbox","lifecycle":{"postStart":{"exec":{"command":["l","adopt","-processes","1","-file-size","2"]}}}}]},
+			"status":{"phase":"Running","containerStatuses":[{"name":"sandbox","state":` + state + `}]}}`
+	}
+	running := pod("1", `{"running":{}}`)
+	for name, test := range map[string]struct {
+		before, after string // the pod
+		messages      []string
+		alive         bool
+		code          int
+		is            error
+		text          string
+	}{
+		"only the command was killed": {before: running, after: running, messages: []string{"\x03" + killed}, alive: true, code: 137},
+		"the sandbox was killed":      {before: running, after: pod("1", `{"terminated":{"exitCode":137,"reason":"OOMKilled"}}`), messages: []string{"\x03" + killed}, is: sandbox.ErrStopped, text: "out of memory"},
+		"another pod with the name":   {before: running, after: pod("2", `{"running":{}}`), messages: []string{"\x01part"}, is: sandbox.ErrNotFound},
+		"only the connection broke":   {before: running, after: running, messages: []string{"\x01part"}, alive: true, is: errConnection},
+		"an empty message":            {before: running, after: running, messages: []string{"", "\x03" + `{"status":"Success"}`}, alive: true},
+		"no result that can be read":  {before: running, after: running, messages: []string{"\x03<html>"}, alive: true, text: "the result of exec"},
+		"ended before":                {before: pod("1", `{"terminated":{"exitCode":3}}`), is: sandbox.ErrStopped, text: "exit code 3"},
+		"not started":                 {before: pod("1", `{"waiting":{"reason":"ContainerCreating"}}`), is: sandbox.ErrNotFound},
+		"a pod of somebody else":      {before: `{"metadata":{"name":"x"},"status":{"phase":"Running","containerStatuses":[{"name":"sandbox","state":{"running":{}}}]}}`, text: "not a sandbox of tada"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			var ran atomic.Bool
+			server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				switch {
+				case strings.HasSuffix(r.URL.Path, "/pods"):
+					_, _ = w.Write([]byte(`{"items":[]}`))
+				case !strings.HasSuffix(r.URL.Path, "/exec"):
+					_, _ = w.Write([]byte(map[bool]string{false: test.before, true: test.after}[ran.Load()]))
+				default:
+					conn, err := websocket.Accept(w, r, &websocket.AcceptOptions{Subprotocols: []string{"v5.channel.k8s.io"}})
+					if err != nil {
+						return
+					}
+					messages := test.messages
+					if ran.Swap(true) { // the question whether the container is alive
+						if messages = nil; test.alive {
+							messages = []string{"\x03" + `{"status":"Success"}`}
+						}
+					}
+					for _, m := range messages {
+						_ = conn.Write(r.Context(), websocket.MessageBinary, []byte(m))
+					}
+					_ = conn.Close(websocket.StatusNormalClosure, "")
+				}
+			}))
+			defer server.Close()
+			code, err := client(t, server).Exec(t.Context(), "x", sandbox.Command{Args: []string{"true"}})
+			require.Equal(t, test.code, code)
+			if test.is == nil && test.text == "" {
+				require.NoError(t, err)
+				return
+			}
+			require.ErrorContains(t, err, test.text)
+			if test.is != nil {
+				require.ErrorIs(t, err, test.is)
+			}
+		})
+	}
 }

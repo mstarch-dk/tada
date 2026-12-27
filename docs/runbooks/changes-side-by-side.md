@@ -41,7 +41,7 @@ tada tests the open changes together, in the order in which they will be merged 
 
 | State | Do |
 | --- | --- |
-| `conflict` | Solve it on the branch of the pull request on GitHub, or close it. tada sees the new commit and tests it. A change without a pull request yet: `tada reject`, and start a new run |
+| `conflict` | Solve it on the branch of the pull request on GitHub, or close it. tada sees the new commit and tests it. A change without a pull request yet: `tada reject`, and start a new run. If the reason says that the branch has no commit in common with main, somebody replaced the branch: close its pull request |
 | `refused` | The change passed alone, and not together with the ones named. Look at the steps `row-gates` on the page of its run. Then the same as for a conflict |
 | `broken` | `main` of the product does not pass its own checks. Repair it on GitHub; the row goes on by itself |
 | `testing` for hours | A pause holds it back, or the sandbox server has no memory free: see the log of `orchestrator-worker` for `the prepared row` and `a sandbox waits for memory`. If the gates cannot work, tada tries again after an hour |
