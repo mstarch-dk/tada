@@ -135,5 +135,11 @@ jobs:
           kubectl() { .tools/kubectl-*/kubectl --context kind-tada --namespace tada "$@"; }
           kubectl get pods --output wide
           kubectl get events --sort-by .lastTimestamp | tail -40
+          # The namespaces of the sandboxes: why one does not start.
+          for namespace in tada-builds tada-sandboxes; do
+            kubectl --namespace "$namespace" describe pods | tail -80
+            kubectl --namespace "$namespace" get events --sort-by .lastTimestamp | tail -20
+          done
+          kubectl describe nodes --selector tada/pool=sandbox
           kubectl logs deployment/api --tail 100
           kubectl logs deployment/orchestrator-worker --tail 100
