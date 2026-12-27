@@ -1,5 +1,5 @@
-// Package hello is the thinnest path through the whole platform: a request
-// starts a workflow, whose activity uses every backing service.
+// Package hello is the thinnest path through the whole platform: a workflow
+// whose activity uses every backing service. The end-to-end test starts it.
 package hello
 
 import (
@@ -9,7 +9,7 @@ import (
 	"go.temporal.io/sdk/workflow"
 )
 
-// TaskQueue is where the API puts workflows and the worker takes them from.
+// TaskQueue is where the worker takes workflows from.
 const TaskQueue = "orchestrator"
 
 // Input says who to greet and which repository in the staging Forgejo gets a

@@ -31,7 +31,6 @@ flowchart TB
   integrations -->|"pull requests"| github
   integrations --> postgres
   integrations -->|"synchronises"| forgejo
-  api -->|"start, signal"| temporal
   temporal <-->|"work"| worker
   temporal --> postgres
   api --> postgres
@@ -115,7 +114,6 @@ In a cluster, these are the only connections between the services. Network polic
 
 | From | To | Why |
 | --- | --- | --- |
-| `api` | `temporal:7233` | the hello path; the worker starts the workflows of runs |
 | `api` | `postgres:5432` | people, roles, sessions, the tokens of assistants, the repositories and their data levels, the backlog, runs, transcripts and approvals |
 | `api` | `minio:9000` | what an approver sees of a change |
 | `orchestrator-worker` | `temporal:7233` | get work |
@@ -159,7 +157,7 @@ In a cluster, these are the only connections between the services. Network polic
 - **Sandboxes as pods** have a namespace of their own, where everything is denied too. The chart [tada-sandboxes](../../deploy/helm/tada-sandboxes/values.yaml) opens `model-gateway:8080`, `forgejo:3000`, `package-mirror:8080` and `agentgateway:8080`, each only for a sandbox whose run asked for it. It also lets `orchestrator-worker` reach the Kubernetes API.
 - **`orchestrator-worker` reads snapshots of environments from an image registry, and the job `env-builder` publishes them there.** In kind the registries have private addresses, so `network.registries` opens them: that of snapshots for both, that of tada's images, with the toolchains and the agent, for `env-builder`. Only `env-builder` has the login that may write ([internal/environment](../../internal/environment/README.md#in-a-cluster)); the worker and the nodes use [another one](../environments.md#the-login-for-reading-snapshots), and nobody reads without a login. The nodes pull from outside the pods, so no policy opens the registry for a sandbox. A public registry needs the way outside.
 - **`env-builder` makes its sandboxes in a namespace of its own,** a second release of `tada-sandboxes` that opens only `package-mirror:8080`, and reaches the Kubernetes API there.
-- **The network is only one barrier.** Temporal also wants a [certificate](../runbooks/change-temporal-certificates.md), and each service has [its own credentials](../environments.md#credentials-of-each-service), with a role in the database that may do only what its code does. These hold on the pilot too. It has no network policies; there, each connection has a Docker network of its own ([deploy/pilot](../../deploy/pilot/README.md)).
+- **The network is only one barrier.** Temporal also wants a [certificate](../runbooks/change-temporal-certificates.md), which of tada's services only `orchestrator-worker` has, and each service has [its own credentials](../environments.md#credentials-of-each-service), with a role in the database that may do only what its code does. These hold on the pilot too. Between two nodes, Cilium encrypts all of it with WireGuard ([ADR-0049](../adr/0049-which-connections-between-services-are-encrypted-and-who-may-use-temporal.md)); `make kind-policies` shows that too. It has no network policies; there, each connection has a Docker network of its own ([deploy/pilot](../../deploy/pilot/README.md)).
 
 ## All services
 
@@ -169,7 +167,7 @@ In a cluster, these are the only connections between the services. Network polic
 
 | Service | State | Phase | Job | Credentials it holds | Source |
 | --- | --- | --- | --- | --- | --- |
-| `api` | built | 0 | The API for UI and CLI. Today the login with sessions and roles, the tokens of assistants, the repositories and their data levels, the shared backlog, also as files for Backlog.md, work items and runs, messages to agents, interrupts, pauses and takeovers, which the worker carries out, the decision about a change, the transcript of a run, the scoreboard of models, and the hello path | Certificate for Temporal, database, object storage (reads only what an approver sees), its client secret for Dex | Plan 1, ADR-0019 |
+| `api` | built | 0 | The API for UI and CLI. Today the login with sessions and roles, the tokens of assistants, the repositories and their data levels, the shared backlog, also as files for Backlog.md, work items and runs, messages to agents, interrupts, pauses and takeovers, which the worker carries out, the decision about a change, the transcript of a run and the scoreboard of models | Database, object storage (reads only what an approver sees), its client secret for Dex | Plan 1, ADR-0019 |
 | `orchestrator-worker` | built | 0 | Runs the workflows: pipelines and gates. Today it leads a bug fix from a work item to a change, runs the hello path, cleans up the sandboxes and the Forgejo users of runs, deletes [recorded data](../adr/0027-who-may-read-recorded-data-and-how-long-it-is-kept.md) whose time is over and the [branches of deleted runs](../adr/0029-delete-the-branches-of-deleted-runs-while-no-run-can-write.md), copies the [signed versions of the definitions](../adr/0036-the-owner-signs-each-version-of-the-definitions.md) into Postgres, says [why runs failed](pipeline.md#why-a-run-failed), and has the command that stops all runs and the one that tells the alerts of the pilot what needs a person | Certificate for Temporal, database, object storage (writes, deletes, and reads only artifacts), the signing key for run tokens, and two tokens for Forgejo: of `tada-bot`, and of an administrator for users, branch rules and the branches and pull requests of deleted runs. In a cluster also a login that may only read snapshots. Later the key to the sandbox server | Plan 1, ADR-0005, 0019, 0027, 0029, 0036 |
 | `tada` | built | 0 | Command-line client, and before the UI the only way to use the pilot. Today login and roles; the repositories and their data levels; the shared backlog, with JSON, and for [assistants](../assistants.md) with instructions and as an MCP server; import and export of a backlog as files of Backlog.md; work items and runs, followed live; messages to agents, interrupt, pause and stop; a run that a person takes over, as a branch in their clone, and their change on its way back; why a run ended, its cost, and where its change, transcript and gate results are; and the decision about its change. For developers also `tada eval`, which measures reviewers on a development machine without `api` (ADR-0031). Nothing that it prints can control the terminal | The session of its user, or the token of an assistant | Plan 1 |
 | `dex` | built | 1 | Login of people with GitHub; in the local stack with fixed users. Adopted | Client secret for GitHub, its own signing key, database | ADR-0019 |

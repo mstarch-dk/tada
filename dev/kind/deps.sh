@@ -12,6 +12,7 @@ cluster_exists || die "there is no cluster; run 'make kind-up' first"
 
 kubectl create namespace "$DEPS_NAMESPACE" --dry-run=client --output yaml | kubectl apply -f - >/dev/null
 ../temporal-certs.sh
+kubectl --namespace "$DEPS_NAMESPACE" delete secret temporal-certificate-api --ignore-not-found >/dev/null # of before ADR-0049
 for dir in ../.temporal-tls/*/; do
   kubectl --namespace "$DEPS_NAMESPACE" create secret generic "temporal-certificate-$(basename "$dir")" \
     --dry-run=client --output yaml --from-file="$dir" |

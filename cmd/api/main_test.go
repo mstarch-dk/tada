@@ -25,7 +25,7 @@ func TestNothingWithoutLogin(t *testing.T) {
 	})
 	require.NoError(t, err)
 	// Without a database: nobody may get that far.
-	mux, err := newHandler(login, nil, nil, nil, "", "")
+	mux, err := newHandler(login, nil, nil, "", "")
 	require.NoError(t, err)
 	// The answers of what everybody may call. Dex does not exist here.
 	open := map[string]int{
@@ -73,9 +73,9 @@ func TestNothingWithoutLogin(t *testing.T) {
 		mux.ServeHTTP(resp, httptest.NewRequest(http.MethodGet, path, nil))
 		require.Equal(t, http.StatusNotFound, resp.Code, path)
 	}
-	_, err = newHandler(login, nil, nil, nil, t.TempDir(), "")
+	_, err = newHandler(login, nil, nil, t.TempDir(), "")
 	require.ErrorContains(t, err, "belong together")
-	_, err = newHandler(login, nil, nil, nil, t.TempDir(), "tada.example")
+	_, err = newHandler(login, nil, nil, t.TempDir(), "tada.example")
 	require.ErrorContains(t, err, "WEB_URL")
 }
 
@@ -90,7 +90,7 @@ func TestPages(t *testing.T) {
 		}[name]
 	})
 	require.NoError(t, err)
-	handler, err := newHandler(login, nil, nil, nil, dir, "https://tada.example")
+	handler, err := newHandler(login, nil, nil, dir, "https://tada.example")
 	require.NoError(t, err)
 	get := func(method, path string) *httptest.ResponseRecorder {
 		resp := httptest.NewRecorder()

@@ -17,7 +17,7 @@ What each alert of the pilot of tada (Think, Architect, Develop, Assure) means, 
 
 | | Alerts |
 | --- | --- |
-| **At once** | [ProtectionDiffers](#protectiondiffers), [RulesetChanged](#rulesetchanged) if it was not you, [ServerDown](#serverdown), no message from the [Heartbeat](#heartbeat) |
+| **At once** | [ProtectionDiffers](#protectiondiffers), [RulesetChanged](#rulesetchanged) if it was not you, [ServerDown](#serverdown), [TunnelDown](#tunneldown), no message from the [Heartbeat](#heartbeat) |
 | **Today** | [ServiceDown](#servicedown), [UnitFailed](#unitfailed), [DiskFillsUp](#diskfillsup), [MemoryLow](#memorylow), [BackupOld](#backupold), [AuditLogNotCopied](#auditlognotcopied), [SandboxServerOpen](#sandboxserveropen), [RepositoryPaused](#repositorypaused), [ToolBlocked](#toolblocked), [GitHubUnusable](#githubunusable), and those that end in "Unknown" or "Old": nobody sees then whether something is wrong |
 | **This week** | [CertificateEnds](#certificateends), [ClockWrong](#clockwrong) |
 
@@ -41,6 +41,24 @@ The server does not answer for 3 minutes.
 2. If it does not answer, look in the Hetzner Console: is it on, and what does its console show? Hetzner's status page tells about faults in the data centre.
 3. Restart it there. The services start by themselves. After another kernel, run `pilot proof`.
 4. If the platform server is lost, [restore it](../runbooks/restore-pilot.md). The sandbox server has no data: create it again.
+
+### TunnelDown
+
+The encrypted tunnel between the two servers does not work for more than 7 minutes. **No run can work,** and `ServerDown` for the sandbox server comes too, because its metrics go through the tunnel. The way of `pilot ssh` does not need it.
+
+1. Does the sandbox server run? `deploy/pilot/pilot ssh sandbox uptime`. If not, go on as for [ServerDown](#serverdown): the tunnel comes back with the server.
+2. Look at both ends. Each must show the other as `peer`, and a `latest handshake` of the last minutes:
+
+```bash
+deploy/pilot/pilot ssh platform "systemctl is-active wg-quick@wg-servers; wg show wg-servers"
+```
+
+```bash
+deploy/pilot/pilot ssh sandbox "systemctl is-active wg-quick@wg-servers; wg show wg-servers"
+```
+
+3. With no active run, connect them again, which changes something: `deploy/pilot/pilot tunnel`. If a key may be known to somebody, `pilot tunnel new`.
+4. Then `deploy/pilot/pilot proof`. Until it has passed, no sandbox starts.
 
 ### ServiceDown
 

@@ -135,7 +135,7 @@ func TestPorts(t *testing.T) {
 	var private, pages []string
 	for name, s := range load(t, "platform/compose.yaml").Services {
 		for _, port := range s.Ports {
-			if rest, ok := strings.CutPrefix(port, "10.77.0.2:"); ok {
+			if rest, ok := strings.CutPrefix(port, "10.79.0.2:"); ok {
 				public, _, _ := strings.Cut(rest, ":")
 				private = append(private, name+" "+public)
 				continue
@@ -239,7 +239,7 @@ func TestProofIsRequired(t *testing.T) {
 func TestRepeatedValues(t *testing.T) {
 	addresses := read(t, "common/addresses.env")
 	terraform := read(t, "terraform/main.tf")
-	for variable, local := range map[string]string{"PLATFORM_IP": "platform_ip", "SANDBOX_IP": "sandbox_ip"} {
+	for variable, local := range map[string]string{"PLATFORM_PRIVATE_IP": "platform_ip", "SANDBOX_PRIVATE_IP": "sandbox_ip"} {
 		here := regexp.MustCompile(variable + `=(\S+)`).FindStringSubmatch(addresses)
 		there := regexp.MustCompile(local + `\s*= "([^"]+)"`).FindStringSubmatch(terraform)
 		require.Len(t, here, 2)

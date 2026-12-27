@@ -61,7 +61,7 @@ run_token:
   public.pem: $(block 4 "$(openssl pkey -pubout <<<"$signing")")
 temporal_certificates:
 EOF
-for name in temporal api orchestrator-worker temporal-namespace temporal-ui; do
+for name in temporal orchestrator-worker temporal-namespace temporal-ui; do
   echo "  $name:"
   for part in ca.crt tls.crt tls.key; do
     echo "    $part: $(block 6 "$(<"$certificates/$name/$part")")"

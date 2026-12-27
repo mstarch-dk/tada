@@ -459,18 +459,21 @@ A run leaves something in a package cache, snapshot, warm sandbox or build cache
 
 Whoever may use Temporal can start workflows, send an approval signal and read the history. With MinIO, Forgejo and Postgres, whoever knows a password has the rights of its owner.
 
-- **Mitigation:** Network policies that deny by default in both directions, also between platform services. Temporal with mTLS and an authoriser, or reachable only by `api` and the worker. Each service has its own credentials with the rights it needs. An approval is checked in Postgres, by user and tree hash, and a signal alone does not count. Temporal's UI and Grafana are not public.
+- **Mitigation:** Network policies that deny by default in both directions, also between platform services. Temporal with mTLS, and reachable only by the worker and its own tools. Each service has its own credentials with the rights it needs. An approval is checked in Postgres, by user and tree hash, and a signal alone does not count. Temporal's UI and Grafana are not public.
 - **Built (TASK-4):**
   - Network policies deny everything in the namespace of tada, except the [list of connections](architecture/services.md#allowed-connections). The pilot has Docker and no network policies; there, sandboxes are on another server and reach only what their forwarder leads to.
-  - Every port of Temporal refuses a caller without a certificate of our own CA, in every environment. Only the services that need Temporal have one. Its UI can only show.
+  - Every port of Temporal refuses a caller without a certificate of our own CA, in every environment. Its UI can only show.
   - Object storage has a user for each service, with rights on its own bucket. On staging, only `orchestrator-worker` and `integrations` have Forgejo tokens.
 - **Built (TASK-42 [Database roles and encryption]):** each service has [a role of its own in Postgres](environments.md#roles-in-postgres), with only the rights that its queries need. So who takes over `model-gateway` cannot read about people or change a run, the worker cannot approve or see a session, and `api` cannot pass a gate or promote. No role is a superuser or connects to the databases of Temporal and Forgejo (TASK-5). It is not on the pilot yet.
-- **Remaining (TASK-42):**
-  - There is no authoriser: each certificate gives all rights in Temporal, so a flaw in `api` still lets an attacker send any signal. Approvals are not signals: they are in Postgres, and `integrations`, which acts on them, does not use Temporal.
+- **Built (TASK-42, [ADR-0049](adr/0049-which-connections-between-services-are-encrypted-and-who-may-use-temporal.md)), and not on the pilot yet:**
+  - `api` has no certificate for Temporal and no way there, so a flaw in it cannot send a signal or read a history.
+  - What goes between the two servers of the pilot is encrypted with WireGuard, and in a cluster what goes from node to node. Before, Hetzner, or whoever got into its private network, could read code, prompts and the tokens of runs.
+- **Remaining:**
+  - Each certificate for Temporal gives all rights there. `orchestrator-worker` has one, which needs them, and the Temporal UI, which is set to show only. Approvals are not signals: they are in Postgres, and `integrations`, which acts on them, does not use Temporal.
   - `api` can add an approval in the name of any person, and give roles, because that is its work. A flaw there still leads to a promotion, if the gates passed.
   - Four services can write in the backlog, and all but `model-gateway` can add an event with the name of another service.
-  - Connections to Postgres, MinIO and Forgejo are not encrypted.
-- **Test:** From a sandbox and from each service, try every port that it does not need: `make kind-policies`. With the credentials of each service, try what it does not need: `make dev-e2e` and `make kind-e2e`, and with each role in Postgres `make migrations-test` ([test](../dev/schema/roles_test.go)), which also finds a right that no query needs.
+  - Within one server or node, connections to Postgres, MinIO and Forgejo are not encrypted. Reading them takes root there, and who has that has the passwords too.
+- **Test:** From a sandbox and from each service, try every port that it does not need: `make kind-policies`, which also looks for a readable request between two nodes. `make pilot-test` does so between the two servers, and `proof.sh` tries the way past the tunnel. With the credentials of each service, try what it does not need: `make dev-e2e` and `make kind-e2e`, and with each role in Postgres `make migrations-test` ([test](../dev/schema/roles_test.go)), which also finds a right that no query needs.
 
 ### People and persistence
 
@@ -634,7 +637,7 @@ Everything that is undecided, with the task that settles it.
 | O13 | **Done 2026-12-26:** the leak test, an approved change and the stop command on the pilot (T07, T11, T13, T20, T29) | First real run | TASK-12.22 |
 | O14 | **Built 2026-12-27,** open is the roll-out on the pilot: someone gets a message about a pause, a blocked tool or an item closed without a change (T05, T19, T29) | Work without a person nearby | TASK-40 |
 | O15 | **Done 2026-12-27:** a waiting time for new versions of packages, in [ADR-0044](adr/0044-a-gate-for-new-packages-asks-deps-dev-through-the-mirror.md) (T15) | Work without an approval | TASK-41 |
-| O16 | Encrypted connections, and rights in Temporal (T24). A role in the database for each service is built, and not on the pilot yet | Staging | TASK-42 |
+| O16 | **Decided 2026-12-27** in [ADR-0049](adr/0049-which-connections-between-services-are-encrypted-and-who-may-use-temporal.md), and built: a role in the database for each service, encryption between servers and between nodes, and no Temporal for `api` (T24). What remains is the [roll-out on the pilot](runbooks/update-pilot.md#roles-and-the-tunnel-for-the-first-time) | Staging | TASK-42 |
 | O17 | A write-once copy of the audit log outside the platform server, and no promotion without the log (T28) | Staging | TASK-43 |
 | O18 | **Done 2026-12-26:** errors, notifications and requests of a tool server do not reach an agent ([T04](#t04-prompt-injection-through-tool-output)) | The first tool server of somebody else | TASK-44 |
 | O19 | A warning about secrets that a person types (T13, T30) | Phase 2 | TASK-45 |

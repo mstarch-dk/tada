@@ -1,7 +1,8 @@
 #!/usr/sbin/nft -f
 # Firewall of the platform server. It must hold when somebody controls the
 # sandbox server, because the Cloud Firewall does not filter the private
-# network. Docker has tables of its own; what one table accepts another can
+# network. This server opens the tunnel to the sandbox server, so nothing new may
+# come in from the private network, also not for the tunnel. Docker has tables of its own; what one table accepts another can
 # still drop, so nothing here opens what Docker closes.
 # setup.sh puts the definitions in front.
 
@@ -30,11 +31,11 @@ table inet tada {
     # People, to what is published on the addresses of the VPN: that of the
     # pages, and that of everything else.
     iifname "wg0" ct status dnat ct original ip daddr { $vpn, $pages } accept
-    # The sandbox server, to three services.
-    iifname $private ip saddr $sandbox ct status dnat ct original ip daddr $platform ct original proto-dst { 3000, 8080, 8082 } accept
+    # The sandbox server, to three services, and only through the tunnel.
+    iifname "wg-servers" ip saddr $sandbox ct status dnat ct original ip daddr $platform ct original proto-dst { 3000, 8080, 8082 } accept
     # To the sandbox server: orchestrator-worker and Prometheus.
-    iifname "t-out-worker" oifname $private ip daddr $sandbox tcp dport 22 accept
-    iifname "t-monitor" oifname $private ip daddr $sandbox tcp dport 9100 accept
+    iifname "t-out-worker" oifname "wg-servers" ip daddr $sandbox tcp dport 22 accept
+    iifname "t-monitor" oifname "wg-servers" ip daddr $sandbox tcp dport 9100 accept
     # To the internet: model-gateway, package-mirror, dex, alertmanager, and the
     # check of the protected paths, to GitHub.
     ip daddr { 10.0.0.0/8, 169.254.0.0/16, 172.16.0.0/12, 192.168.0.0/16 } oifname $public drop
@@ -50,7 +51,7 @@ table inet tada {
 
   chain clamp {
     type filter hook forward priority mangle;
-    # The VPN and the private network take smaller packets than Docker's networks.
+    # The VPN and the tunnel take smaller packets than Docker's networks.
     tcp flags & (syn|rst) == syn tcp option maxseg size set rt mtu
   }
 

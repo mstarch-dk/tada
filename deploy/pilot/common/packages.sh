@@ -10,7 +10,7 @@ export DEBIAN_FRONTEND=noninteractive
 timeout 10 bash -c '</dev/tcp/download.docker.com/443' 2>/dev/null ||
   { echo "no internet on this server; the sandbox server needs sandbox_maintenance = true for this" >&2; exit 1; }
 apt-get update --quiet=2
-apt-get install --quiet=2 --yes --no-install-recommends ca-certificates curl gpg jq nftables openssh-server >/dev/null
+apt-get install --quiet=2 --yes --no-install-recommends ca-certificates curl gpg jq nftables openssh-server wireguard-tools >/dev/null
 
 # Docker's own packages: the pilot runs the version that was tested.
 key=/etc/apt/keyrings/docker.asc
@@ -44,7 +44,7 @@ if [[ $role == sandbox ]]; then
     tar -xjf "$work/gvisor" --no-same-owner -C "$dir"
   fi
 else
-  apt-get install --quiet=2 --yes --no-install-recommends age restic wireguard-tools >/dev/null
+  apt-get install --quiet=2 --yes --no-install-recommends age restic >/dev/null
   if ! echo "$SOPS_SHA256  /usr/local/bin/sops" | sha256sum --check --quiet --status 2>/dev/null; then
     curl -fsSL --retry 3 -o "$work/sops" "https://github.com/getsops/sops/releases/download/v$SOPS_VERSION/sops-v$SOPS_VERSION.linux.amd64"
     echo "$SOPS_SHA256  $work/sops" | sha256sum --check --quiet

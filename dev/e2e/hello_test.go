@@ -16,17 +16,17 @@ import (
 	"testing"
 	"time"
 
-	"connectrpc.com/connect"
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/credentials"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
 	"github.com/aws/aws-sdk-go-v2/service/s3/types"
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+	"go.temporal.io/sdk/client"
 
 	"tada/internal/gen/db"
-	tadav1 "tada/internal/gen/proto/tada/v1"
-	"tada/internal/gen/proto/tada/v1/tadav1connect"
 	"tada/internal/hello"
+	"tada/internal/temporalclient"
 )
 
 const repository = "acme/go-stockroom" // a fixture that the seed loads
@@ -41,7 +41,7 @@ func env(t *testing.T, name string) string {
 	return value
 }
 
-// TestHelloPath sends one request to the API and looks for the row, the object
+// TestHelloPath starts the workflow in Temporal, and looks for the row, the object
 // and the branch directly in Postgres, MinIO and Forgejo.
 func TestHelloPath(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute) // a cold worker may still be compiling
@@ -66,12 +66,17 @@ func TestHelloPath(t *testing.T) {
 
 	start := time.Now()
 	name := fmt.Sprintf("e2e %d", start.UnixNano()) // so that old data cannot pass
-	resp, err := tadav1connect.NewHelloServiceClient(http.DefaultClient, env(t, "API_URL")).
-		StartHello(ctx, devLogin(t, "operator", connect.NewRequest(&tadav1.StartHelloRequest{Name: name, Repository: repository})))
+	// As orchestrator-worker, the only service that may use Temporal (ADR-0049).
+	temporal, err := temporalclient.Dial(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
-	id := resp.Msg.WorkflowId
+	defer temporal.Close()
+	id := "hello-" + uuid.NewString()
+	if _, err := temporal.ExecuteWorkflow(ctx, client.StartWorkflowOptions{ID: id, TaskQueue: hello.TaskQueue},
+		hello.Workflow, hello.Input{Name: name, Repository: repository}); err != nil {
+		t.Fatal(err)
+	}
 	t.Logf("started workflow %s", id)
 	want := "hello " + name
 
@@ -98,7 +103,7 @@ func TestHelloPath(t *testing.T) {
 		return branchCommit(ctx, forgejo, token, repository, hello.BranchName(id))
 	}, mainCommit)
 
-	t.Logf("row, object and branch exist %.2f s after the request", time.Since(start).Seconds())
+	t.Logf("row, object and branch exist %.2f s after the start", time.Since(start).Seconds())
 }
 
 var errMissing = errors.New("does not exist")

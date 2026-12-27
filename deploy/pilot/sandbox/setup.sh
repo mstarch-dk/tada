@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Set up the sandbox server: gVisor, the firewall, and two users whose SSH keys
 # open one thing each. Can be repeated. `deploy/pilot/pilot setup` runs it.
-# Needs /etc/tada/platform-keys with the public keys `worker` and `logs`.
+# Needs /etc/tada/platform-keys with the public keys `worker` and `logs`, and
+# /etc/tada/tunnel-peer.pub with that of the tunnel.
 set -euo pipefail
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 source "$here/../common/addresses.env"
@@ -9,12 +10,15 @@ source "$here/../common/versions.env"
 source "$here/../common/base.sh"
 
 "$here/../common/packages.sh" sandbox
-base "$SANDBOX_IP"
+base "$SANDBOX_PRIVATE_IP" "$SANDBOX_IP"
+"$here/../common/tunnel.sh" sandbox
 
 put /etc/tada/firewall.nft < <(
   echo "define public = \"$PUBLIC_IF\""
   echo "define private = \"$PRIVATE_IF\""
   echo "define platform = $PLATFORM_IP"
+  echo "define platform_private = $PLATFORM_PRIVATE_IP"
+  echo "define tunnel_port = $TUNNEL_PORT"
   cat "$here/firewall.nft"
 )
 touch /etc/tada/no-internet

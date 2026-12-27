@@ -42,6 +42,13 @@ trap 'rm -f "$out"' EXIT
     echo "tada_sandbox_memory_peak_bytes{sandbox=\"$sandbox\"} $peak"
   done < <(docker ps --no-trunc --filter label=tada.sandbox.id --format '{{.ID}} {{.Label "tada.sandbox.id"}} {{.Names}}')
 
+  # Only the platform server looks, because it is the one that connects. While the
+  # tunnel works, there is a new handshake about every 2 minutes; 0: never yet.
+  if [[ -s /etc/wireguard/wg-servers.conf && -d /etc/tada/ssh ]]; then
+    echo '# TYPE tada_tunnel_handshake_seconds gauge'
+    echo "tada_tunnel_handshake_seconds $({ wg show wg-servers latest-handshakes 2>/dev/null || true; } | awk '{t = $2} END {print t + 0}')"
+  fi
+
   certificate=/run/tada/secrets/temporal-certificates/temporal/tls.crt
   if [[ -s $certificate ]]; then
     echo '# TYPE tada_certificate_end_seconds gauge'

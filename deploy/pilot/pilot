@@ -7,6 +7,7 @@
 # Usage: PILOT_DIR=~/tada-pilot deploy/pilot/pilot <command>
 #   init                 make the private directory, with new secrets
 #   setup                set up both servers; can be repeated
+#   tunnel [new]         connect the two servers again; new: with new keys
 #   secrets              bring the secrets and settings to the platform server
 #   edit                 change the secrets in your editor, without a plain file
 #   forgejo-tokens       make the users and tokens of tada in Forgejo
@@ -37,7 +38,7 @@ Host tada-platform
   HostName $(address)
   HostKeyAlias tada-platform
 Host tada-sandbox
-  HostName $SANDBOX_IP
+  HostName $SANDBOX_PRIVATE_IP
   HostKeyAlias tada-sandbox
   ProxyJump tada-platform
 Host tada-platform tada-sandbox
@@ -106,7 +107,7 @@ EOF
     work=$(mktemp -d)
     # shellcheck disable=SC2064
     trap "rm -rf '$work'" EXIT
-    "$repository/deploy/temporal-certs.sh" "$work" api orchestrator-worker temporal-namespace temporal-ui >/dev/null
+    "$repository/deploy/temporal-certs.sh" "$work" orchestrator-worker temporal-namespace temporal-ui >/dev/null
     "$repository/deploy/pilot/new-secrets.sh" "$work" | "$SOPS" encrypt --filename-override secrets.sops.yaml --input-type yaml --output-type yaml /dev/stdin >secrets.sops.yaml
     # What no server needs.
     {
@@ -133,20 +134,46 @@ send_settings() {
   on platform 'umask 077; cat >/etc/tada/vpn-peers.conf' <"$PILOT_DIR/vpn-peers.conf"
 }
 
+# peer <from> <to> : bring the public key of the tunnel from one server to the other,
+# over the connection that you trust already
+peer() { on "$1" "wg pubkey </etc/wireguard/servers.key" | on "$2" 'umask 022; cat >/etc/tada/tunnel-peer.pub'; }
+connected() { on platform "ping -q -c 1 -w 20 $SANDBOX_IP" >/dev/null 2>&1; }
+
+tunnel() {
+  settings
+  unproven
+  if [[ ${1:-} == new ]]; then
+    on sandbox rm -f /etc/wireguard/servers.key
+    on platform rm -f /etc/wireguard/servers.key
+  fi
+  on platform /opt/tada/deploy/pilot/common/tunnel.sh platform
+  peer platform sandbox
+  on sandbox /opt/tada/deploy/pilot/common/tunnel.sh sandbox
+  peer sandbox platform
+  on platform /opt/tada/deploy/pilot/common/tunnel.sh platform
+  connected || { echo "the tunnel between the servers does not work: docs/admin/alerts.md#tunneldown" >&2; exit 1; }
+  echo "the tunnel works. No sandbox starts until this passes: pilot proof"
+}
+
 setup() {
   settings
   unproven
   echo "== platform server"
   copy platform
   send_settings
-  on platform /opt/tada/deploy/pilot/platform/setup.sh
+  # TADA_NO_START: when only the images of the next deploy fit the new files.
+  on platform "TADA_NO_START=${TADA_NO_START:-} /opt/tada/deploy/pilot/platform/setup.sh"
   echo "== sandbox server"
   copy sandbox
   local name
   for name in worker logs; do
     on platform "cat /etc/tada/ssh/$name.pub" | on sandbox "mkdir -p /etc/tada/platform-keys && cat >/etc/tada/platform-keys/$name.pub"
   done
+  peer platform sandbox
   on sandbox /opt/tada/deploy/pilot/sandbox/setup.sh
+  peer sandbox platform
+  on platform /opt/tada/deploy/pilot/common/tunnel.sh platform
+  connected || { echo "the tunnel between the servers does not work: docs/admin/alerts.md#tunneldown" >&2; exit 1; }
   # Over the connection that you trust already, not from the network.
   on sandbox cat /etc/ssh/ssh_host_ed25519_key.pub | on platform "sed 's/^/$SANDBOX_IP /' >/etc/tada/ssh/known_hosts && systemctl restart tada-sandbox-journal.service"
   echo
@@ -160,7 +187,7 @@ secrets() {
   recipients
   send_settings
   on platform 'umask 077; cat >/etc/tada/secrets.sops.yaml.new && mv /etc/tada/secrets.sops.yaml.new /etc/tada/secrets.sops.yaml' <"$PILOT_DIR/secrets.sops.yaml"
-  if on platform test -s /etc/tada/images.env; then on platform tada-start; else on platform tada-secrets; fi
+  if [[ -z ${TADA_NO_START:-} ]] && on platform test -s /etc/tada/images.env; then on platform tada-start; else on platform tada-secrets; fi
 }
 
 # The tokens go from Forgejo into the SOPS file, and are shown nowhere.
@@ -209,6 +236,8 @@ deploy() {
   # Docker cannot publish on an address that does not exist.
   on platform ip -4 -oneline address show dev wg0 | grep -qF " $PAGES_IP/" ||
     { echo "the platform server does not have the address of the pages yet: run pilot setup first. docs/runbooks/update-pilot.md" >&2; exit 1; }
+  connected ||
+    { echo "there is no tunnel between the servers: run pilot setup first, or see docs/admin/alerts.md#tunneldown" >&2; exit 1; }
   local version goose work there tada worker migrations
   version=$(git rev-parse --short=12 HEAD)
   docker build --quiet --tag "tada:$version" --file deploy/Dockerfile . >/dev/null
@@ -255,6 +284,7 @@ command=${1:-}
 case $command in
   init) init ;;
   setup) setup ;;
+  tunnel) tunnel "${1:-}" ;;
   secrets) secrets ;;
   edit) "$SOPS" edit "$PILOT_DIR/${1:-secrets}.sops.yaml" ;;
   forgejo-tokens) forgejo_tokens ;;

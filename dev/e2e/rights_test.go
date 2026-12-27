@@ -31,17 +31,17 @@ import (
 	"tada/internal/temporalclient"
 )
 
-// TestTemporalNeedsACertificate connects like api, and like a service that can
+// TestTemporalNeedsACertificate connects like orchestrator-worker, and like a service that can
 // reach Temporal but has no certificate for it (threat T24).
 func TestTemporalNeedsACertificate(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
 	defer cancel()
 	address, certificates := env(t, "TEMPORAL_ADDRESS"), env(t, "TEMPORAL_CERTIFICATES")
 
-	t.Setenv("TEMPORAL_TLS", filepath.Join(certificates, "api"))
+	t.Setenv("TEMPORAL_TLS", filepath.Join(certificates, "orchestrator-worker"))
 	temporal, err := temporalclient.Dial(ctx)
 	if err != nil {
-		t.Fatalf("with the certificate of api: %v", err)
+		t.Fatalf("with the certificate of orchestrator-worker: %v", err)
 	}
 	temporal.Close()
 

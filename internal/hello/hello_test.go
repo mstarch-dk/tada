@@ -7,13 +7,10 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"connectrpc.com/connect"
 	"github.com/stretchr/testify/mock"
 	"go.temporal.io/sdk/temporal"
 	"go.temporal.io/sdk/testsuite"
 	"go.temporal.io/sdk/worker"
-
-	tadav1 "tada/internal/gen/proto/tada/v1"
 )
 
 var input = Input{Name: "tada", Repository: "acme/go-stockroom"}
@@ -78,21 +75,5 @@ func TestCreateBranch(t *testing.T) {
 				t.Errorf("want retry %v for %v", test.retry, err)
 			}
 		})
-	}
-}
-
-func TestStartHelloRejectsBadInput(t *testing.T) {
-	for _, req := range []*tadav1.StartHelloRequest{
-		{Repository: "acme/go-stockroom"},
-		{Name: "tada"},
-		{Name: "tada", Repository: "go-stockroom"},
-		{Name: "tada", Repository: "acme/../../admin"},
-		{Name: "tada", Repository: "acme/.."},
-		{Name: "tada", Repository: "acme/go-stockroom?x=/y"},
-	} {
-		_, err := (&API{}).StartHello(context.Background(), connect.NewRequest(req))
-		if connect.CodeOf(err) != connect.CodeInvalidArgument {
-			t.Errorf("%v: error is %v", req, err)
-		}
 	}
 }

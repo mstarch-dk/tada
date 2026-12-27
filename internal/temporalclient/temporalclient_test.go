@@ -8,15 +8,14 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/require"
-	"go.temporal.io/sdk/client"
 )
 
-// certificates makes a CA and the certificates of the server and of api with
+// certificates makes a CA and the certificates of the server and of orchestrator-worker with
 // the script that also makes the real ones.
 func certificates(t *testing.T) string {
 	t.Helper()
 	dir := filepath.Join(t.TempDir(), "tls")
-	out, err := exec.Command("../../deploy/temporal-certs.sh", dir, "api").CombinedOutput()
+	out, err := exec.Command("../../deploy/temporal-certs.sh", dir, "orchestrator-worker").CombinedOutput()
 	require.NoError(t, err, "%s", out)
 	return dir
 }
@@ -27,7 +26,7 @@ func serve(t *testing.T, dir string) string {
 	t.Helper()
 	certificate, err := tls.LoadX509KeyPair(filepath.Join(dir, "temporal/tls.crt"), filepath.Join(dir, "temporal/tls.key"))
 	require.NoError(t, err)
-	config, err := tlsConfig(filepath.Join(dir, "api"))
+	config, err := tlsConfig(filepath.Join(dir, "orchestrator-worker"))
 	require.NoError(t, err)
 	listener, err := tls.Listen("tcp", "127.0.0.1:0", &tls.Config{
 		MinVersion: tls.VersionTLS13, Certificates: []tls.Certificate{certificate},
@@ -65,7 +64,7 @@ func TestCertificates(t *testing.T) {
 	ours, others := certificates(t), certificates(t)
 	address := serve(t, ours)
 
-	config, err := tlsConfig(filepath.Join(ours, "api"))
+	config, err := tlsConfig(filepath.Join(ours, "orchestrator-worker"))
 	require.NoError(t, err)
 	require.NoError(t, connect(address, config))
 
@@ -73,7 +72,7 @@ func TestCertificates(t *testing.T) {
 	anonymous.GetClientCertificate = nil
 	require.ErrorContains(t, connect(address, anonymous), "certificate required")
 
-	stranger, err := tlsConfig(filepath.Join(others, "api"))
+	stranger, err := tlsConfig(filepath.Join(others, "orchestrator-worker"))
 	require.NoError(t, err)
 	require.Error(t, connect(address, stranger), "a server of another CA")
 	stranger.RootCAs = config.RootCAs
@@ -82,23 +81,10 @@ func TestCertificates(t *testing.T) {
 
 func TestNeedsACertificate(t *testing.T) {
 	t.Setenv("TEMPORAL_ADDRESS", "127.0.0.1:1")
-	for name, connect := range map[string]func() (client.Client, error){
-		"Dial":    func() (client.Client, error) { return Dial(t.Context()) },
-		"NewLazy": NewLazy,
-	} {
-		t.Setenv("TEMPORAL_TLS", "")
-		_, err := connect()
-		require.ErrorContains(t, err, "must be set", name)
-		t.Setenv("TEMPORAL_TLS", t.TempDir())
-		_, err = connect()
-		require.ErrorContains(t, err, "ca.crt", name)
-	}
-}
-
-func TestLazyStartsWithoutTemporal(t *testing.T) {
-	t.Setenv("TEMPORAL_ADDRESS", "127.0.0.1:1") // nothing listens there
-	t.Setenv("TEMPORAL_TLS", filepath.Join(certificates(t), "api"))
-	temporal, err := NewLazy()
-	require.NoError(t, err)
-	temporal.Close()
+	t.Setenv("TEMPORAL_TLS", "")
+	_, err := Dial(t.Context())
+	require.ErrorContains(t, err, "must be set")
+	t.Setenv("TEMPORAL_TLS", t.TempDir())
+	_, err = Dial(t.Context())
+	require.ErrorContains(t, err, "ca.crt")
 }

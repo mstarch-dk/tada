@@ -1,6 +1,6 @@
 # ADR-0049: Which connections between services are encrypted, and who may use Temporal
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-27
 - **Deciders:** Martin Starch
 
@@ -27,13 +27,13 @@ Hetzner says that its private network is isolated, "but not automatically encryp
 
 **What Temporal can do.** Its own authoriser knows four rights for a namespace: read, write, worker and admin. It takes them from a signed token (JWT), so somebody has to issue and renew tokens. The names in our certificates count only in a server that we build ourselves ([Temporal](https://docs.temporal.io/self-hosted-guide/security), read on 2026-12-27). As far as its documentation says, a rule for one kind of signal needs such a server too.
 
-**What `api` needs there.** Runs, pauses and approvals go through Postgres, and the worker reads them from there. `api` uses Temporal for one thing only: to start the hello path, a test of the environment ([internal/hello](../../internal/hello/api.go)).
+**What `api` needs there.** Runs, pauses and approvals go through Postgres, and the worker reads them from there. `api` uses Temporal for one thing only: to start the hello path, a test of the environment ([internal/hello](../../internal/hello/workflow.go)).
 
 ## Decision
 
-Proposed; the owner decides on each of the three.
+The owner accepted all three on 2026-12-27.
 
-1. **Pilot: encrypt between the two servers, with WireGuard,** which already runs there for people. Inside the platform server nothing changes.
+1. **Pilot: encrypt between the two servers, with WireGuard,** which already runs there for people. Inside the platform server nothing changes. Only SSH of the server administrator stays outside the tunnel, so that a broken tunnel can be repaired.
 2. **Cluster: encrypt between the nodes, with WireGuard in Cilium,** the network that kind has already. It is one setting for all services. What leaves the cluster, such as object storage at Hetzner or a database elsewhere, uses TLS and checks the certificate.
 3. **Temporal: no authoriser. `api` loses its certificate and its way there instead.** Then only `orchestrator-worker`, which needs all rights in its namespace anyway, the job that makes the namespace, and the UI, which can only show, are left.
 

@@ -16,7 +16,7 @@ EXTERNAL=1.1.1.1:443       # an address, so that blocked DNS cannot be the reaso
 # What each service may reach, as client:server:port. Written out, and not read
 # from the chart: otherwise a mistake there would also be in the test.
 ALLOWED='
-api:temporal:7233 api:postgres:5432 api:minio:9000
+api:postgres:5432 api:minio:9000
 orchestrator-worker:temporal:7233 orchestrator-worker:postgres:5432 orchestrator-worker:minio:9000 orchestrator-worker:forgejo:3000 orchestrator-worker:package-mirror:8080
 orchestrator-worker:snapshots:5000 orchestrator-worker:kubernetes-service:443 orchestrator-worker:kubernetes-api:6443
 env-builder:snapshots:5000 env-builder:registry:5000 env-builder:github-standin:3000 env-builder:external:443
@@ -166,7 +166,7 @@ for port in $ports; do
   {
     local_port=$(forward_pod "$temporal" "$port")
     handshake "$local_port" >"$answers/$port-without"
-    handshake "$local_port" -cert "$certificates/api/tls.crt" -key "$certificates/api/tls.key" >"$answers/$port-with"
+    handshake "$local_port" -cert "$certificates/orchestrator-worker/tls.crt" -key "$certificates/orchestrator-worker/tls.key" >"$answers/$port-with"
   } &
 done
 wait
@@ -175,7 +175,7 @@ for port in $ports; do
   without=$(cat "$answers/$port-without" || true)
   with=$(cat "$answers/$port-with" || true)
   if grep -q 'alert certificate required' <<<"$without" && grep -q 'Verification: OK' <<<"$with" && ! grep -q alert <<<"$with"; then
-    echo "ok    temporal:$port refuses a caller without a certificate, and accepts that of api"
+    echo "ok    temporal:$port refuses a caller without a certificate, and accepts that of orchestrator-worker"
   else
     printf 'FAIL  temporal:%s\n      without: %s\n      with: %s\n' "$port" "$(grep -i 'alert\|error\|verif' <<<"$without")" "$(grep -i 'alert\|error\|verif' <<<"$with")"
     failed=1

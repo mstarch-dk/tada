@@ -7,11 +7,11 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-26T11:02:28Z'
-updated_date: '2026-12-27T18:19:31Z'
+updated_date: '2026-12-27T21:10:10Z'
 field_updated_at:
   status: '2026-12-27T13:51:49.338Z'
   assignee: '2026-12-27T13:51:49.338Z'
-  content: '2026-12-27T18:19:31.178Z'
+  content: '2026-12-27T21:10:10.817Z'
 labels:
   - security
 dependencies: []
@@ -35,6 +35,8 @@ workflow_history:
     status: In Progress
   - at: '2026-12-27T18:19:31Z'
     checked: {ac: [1]}
+  - at: '2026-12-27T19:21:44Z'
+    checked: {ac: [3]}
 ---
 
 ## Description
@@ -47,7 +49,7 @@ Threat T24. api, orchestrator-worker and model-gateway share one role in Postgre
 <!-- AC:BEGIN -->
 - [x] #1 Each service has a role in Postgres with only the rights that it needs, and a test tries for each what it must not do
 - [ ] #2 It is decided in an ADR, for the pilot and for a cluster, which connections are encrypted and whether Temporal gets an authoriser, and what was decided is built
-- [ ] #3 docs/threat-model.md, docs/architecture and the runbook for changed secrets match
+- [x] #3 docs/threat-model.md, docs/architecture and the runbook for changed secrets match
 <!-- AC:END -->
 
 ## Implementation Plan
@@ -59,14 +61,20 @@ Threat T24. api, orchestrator-worker and model-gateway share one role in Postgre
 4. Use the roles in compose, the charts, kind and the pilot (secrets.sh, new-secrets.sh, its rehearsal). A new password for each in the runbooks for updating and for changed secrets. Nothing is deployed.
 5. ADR, Proposed: which connections are encrypted, for the pilot and a cluster, and whether Temporal gets an authoriser. The owner decides before anything of it is built.
 6. Threat model, architecture, environments, runbooks. make check once on the final combination, draft pull request ready for review.
+
+7. Second pull request, ADR-0049 as the owner accepted it on 2026-12-27.
+   a. Temporal: the API for the hello path goes, and the end-to-end test starts the workflow itself, as orchestrator-worker. api loses its certificate, Secret, network and policy.
+   b. Cluster: WireGuard in Cilium for kind. make kind-policies shows on two nodes that a request between them is not readable on the network. A line in the requirements for staging.
+   c. Pilot: a second WireGuard interface, wg-servers, on both servers. SANDBOX_IP and PLATFORM_IP in common/addresses.env become addresses in the tunnel, so that services, firewalls, SSH of the worker and metrics all go through it; on the private network only its UDP port and the SSH of the server administrator stay. An alert when the tunnel breaks, the rehearsal and the proof, and a runbook for the roll-out and the way back. Nothing is deployed.
+   d. Threat model, architecture, runbooks.
 <!-- SECTION:PLAN:END -->
 
 ## Implementation Notes
 
 <!-- SECTION:NOTES:BEGIN -->
-Criterion 1, seen on 2026-12-27: 'make migrations-test' runs every query of each service with its own role, and tries what each must not do. On a compose stack and a kind cluster of their own, all end-to-end tests passed, and only the roles of the services were connected, not tada_service. The pilot rehearsal passed, on new servers.
-The rights are derived: dev/schema/reach_test.go follows the code of each service to its queries (db/queries/services.json). A new query needs a GRANT in a migration; the test names what is missing.
-Tests prepare their data as the administrator now, because no service may, for example, make a run older.
-Criterion 2: ADR-0049 is Proposed and waits for the owner. Nothing of it is built. Criterion 3: the threat model, the architecture and the runbooks match the roles; they change again with what is decided.
-Not done: the roll-out on the pilot (docs/runbooks/update-pilot.md).
+Criterion 1 is on main since pull request 181: a role in the database for each service.
+Criterion 2, state on 2026-12-27: ADR-0049 is Accepted, and all three parts are built in pull request 182: a WireGuard tunnel between the servers of the pilot, WireGuard in Cilium between nodes, and no Temporal for api.
+Seen: two servers of the rehearsal with data moved from the version before 181 with the steps of the runbook, and then passed the steps tunnel, proof, between, database and metrics. On a kind cluster with encryption on, kind-e2e with the protected paths passed, and all tests of kind-sandbox-test; the test of the encryption failed when encryption was off.
+Not seen on the final state: bugfix-test, dev-e2e with the protected paths on compose, kind-gvisor-test, scan and a whole pilot-test. The owner decided on 2026-12-27 to merge first and to do one full test run when the performance of the tests is stable (TASK-52). Criterion 2 is checked after that run.
+Before the roll-out on the pilot (docs/runbooks/update-pilot.md): a whole pilot-test. The roll-out is not done.
 <!-- SECTION:NOTES:END -->

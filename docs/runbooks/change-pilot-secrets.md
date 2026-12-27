@@ -97,7 +97,7 @@ They are valid for one year; an alert comes three weeks before the end. [change-
 
 ```bash
 source dev/bind-tools.sh && export SOPS_AGE_KEY_FILE=$PILOT_DIR/operator.age.key D=/dev/shm/pilot-certs
-deploy/temporal-certs.sh $D api orchestrator-worker temporal-namespace temporal-ui
+deploy/temporal-certs.sh $D orchestrator-worker temporal-namespace temporal-ui
 for f in $(cd $D && ls -d */*); do jq -Rs . $D/$f | sops set --value-stdin $PILOT_DIR/secrets.sops.yaml "[\"temporal_certificates\"][\"${f%/*}\"][\"${f#*/}\"]"; done
 jq -Rs . $D/ca.key | sops set --value-stdin $PILOT_DIR/operator.sops.yaml '["temporal_ca_key"]'
 deploy/pilot/pilot secrets
@@ -106,7 +106,7 @@ deploy/pilot/pilot secrets
 New files alone restart nothing, so restart Temporal and its clients. Then delete the files in memory:
 
 ```bash
-deploy/pilot/pilot ssh platform docker restart tada-temporal-1 tada-api-1 tada-orchestrator-worker-1 tada-temporal-ui-1
+deploy/pilot/pilot ssh platform docker restart tada-temporal-1 tada-orchestrator-worker-1 tada-temporal-ui-1
 ```
 
 ```bash
@@ -125,12 +125,13 @@ Put the same password in `secrets.sops.yaml`, bring it to the server, and remove
 
 ## Keys that the servers made themselves
 
-**After `pilot setup`, run `pilot proof`.** Until it has passed, no sandbox starts.
+**After `pilot setup` or `pilot tunnel`, run `pilot proof`.** Until it has passed, no sandbox starts.
 
 | Key | How to change it |
 | --- | --- |
 | Of the server, for the secrets: `/etc/tada/age.key` | Delete it, `pilot setup`, `pilot secrets`. **If it was stolen, change every secret too:** whoever has it and an old copy of the file can read them |
 | SSH to the sandbox server: `/etc/tada/ssh/worker`, `logs` | Delete the file and its `.pub`, `pilot setup`, then `pilot secrets`. `setup` needs `sandbox_maintenance = true` for as long as it runs |
+| Tunnel between the two servers: `/etc/wireguard/servers.key`, one on each | `pilot tunnel new` makes both again and exchanges their public halves. No run may be active, and the internet can stay closed. The keys do not expire |
 | VPN: `/etc/wireguard/private.key` | Delete it, `pilot setup`, and give every device the new public key |
 
 ## Yours
