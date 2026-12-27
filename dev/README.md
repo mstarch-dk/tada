@@ -42,6 +42,16 @@ Local development environment (plan v3 section 15):
 - **Places:** each part takes [one of the places for suites](../docs/dev-setup.md#end-to-end-test), so with other suites on the machine the parts run after one another.
 - **One test:** `RUN=TestStart` runs without parts.
 
+Measured on the reference machine on 2026-12-27, with the same tests before and after:
+
+| | One after another | In parts, or in two lanes |
+| --- | --- | --- |
+| `make bugfix-test` | 26.9 min | 13.1 min |
+| `make gates-test` | 21.0 min, beside other suites | 8.0 min |
+| `make check` with nine slow suites | 58.9 min, the sum of its checks in the same run | 39.1 min |
+
+With three places for suites and two kind clusters, at least 1.9 GB of the 15 GB of memory stayed available. The lowest point was short, while `kind-e2e` ran beside `bugfix-test`. If the machine starts to swap, use `TADA_SUITES=2`.
+
 ## Time of the checks
 
 Every check that `make` starts leaves one line of JSON in `tada-check-times/runs.jsonl` in the git directory, which all worktrees share and git never commits. A check inside `make check` has a line of its own, with the `id` of the `make check` as its `parent`. `make check-times` adds them up by Backlog task, by check and by test; `TASK=21.7` or `SINCE=2026-12-20` shows a part.
