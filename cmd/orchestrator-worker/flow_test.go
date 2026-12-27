@@ -733,6 +733,27 @@ func TestKillWaits(t *testing.T) {
 	}
 }
 
+// TestKillPause kills the worker while a pause begins to be in effect. It belongs
+// to make kill-test.
+func TestKillPause(t *testing.T) {
+	w := newWorld(t)
+	for _, when := range []string{"during", "after"} {
+		t.Run(when, func(t *testing.T) {
+			w.reset(t)
+			w.worker(t, "TEST_GATES=quick", "KILL_ACTIVITY=Pause", "KILL_WHEN="+when, "KILL_MARK="+filepath.Join(t.TempDir(), "mark"))
+			run := w.start(t, "pauses-halfway", issue)
+			w.until(t, run, "the agent", func(r *tadav1.GetRunResponse) bool { return len(r.Steps) == 2 && r.Steps[1].Agent.GetEvents() > 2 })
+			_, err := w.runs.PauseRun(t.Context(), connect.NewRequest(&tadav1.PauseRunRequest{RunId: run.String()}))
+			require.NoError(t, err)
+			w.sleeps(t, run, "Pause", "in_progress")
+			_, err = w.runs.ResumeRun(t.Context(), connect.NewRequest(&tadav1.ResumeRunRequest{RunId: run.String()}))
+			require.NoError(t, err)
+			w.delivered(t, run)
+			assert.Equal(t, 1, w.count(t, "SELECT count(*) FROM run_waits WHERE run_id = $1", run), "it waited once")
+		})
+	}
+}
+
 // TestUnprovenServer: a run ends at once and tells a person what to do, when the
 // sandbox server must pass the proof of ADR-0005 first.
 func TestUnprovenServer(t *testing.T) {
@@ -975,8 +996,14 @@ func (w *world) startIn(t *testing.T, agent, mode string) uuid.UUID {
 // waits returns what a run waits for. Then it holds nothing.
 func (w *world) waits(t *testing.T, run uuid.UUID) *tadav1.RunWait {
 	t.Helper()
+	return w.sleeps(t, run, "Wait", "needs_info")
+}
+
+// sleeps is waits for a run that began to wait in this activity.
+func (w *world) sleeps(t *testing.T, run uuid.UUID, activity, itemState string) *tadav1.RunWait {
+	t.Helper()
 	state := w.until(t, run, "the wait", func(r *tadav1.GetRunResponse) bool { return r.Wait != nil })
-	assert.Equal(t, "needs_info", state.WorkItemState)
+	assert.Equal(t, itemState, state.WorkItemState)
 	// The credentials and the sandbox go right after the transaction.
 	require.Eventually(t, func() bool {
 		history := w.temporal.GetWorkflowHistory(t.Context(), bugfix.WorkflowID(run), "", false, enums.HISTORY_EVENT_FILTER_TYPE_ALL_EVENT)
@@ -986,7 +1013,7 @@ func (w *world) waits(t *testing.T, run uuid.UUID) *tadav1.RunWait {
 			event, err := history.Next()
 			require.NoError(t, err)
 			if scheduled := event.GetActivityTaskScheduledEventAttributes(); scheduled != nil {
-				wait = scheduled.ActivityType.Name == "Wait"
+				wait = scheduled.ActivityType.Name == activity
 			}
 			last = event.EventType
 		}
@@ -1138,6 +1165,58 @@ func TestWaitsDuringTheWork(t *testing.T) {
 	require.Len(t, own, 3, "two tries, and the newer main between them")
 	assert.Equal(t, before[0].SHA, own[2].SHA, "the history of the branch stays")
 	assert.Contains(t, own[1].Commit.Message, "Newer main")
+}
+
+// TestPauses: criterion 1 of TASK-21.18. A pause stops an agent, keeps its work
+// and leaves no sandbox and no credentials. Another agent goes on with the work,
+// and one that finds it done leaves it as it is. The gates judge all of it.
+func TestPauses(t *testing.T) {
+	w := newWorld(t)
+	w.reset(t)
+	w.worker(t, "TEST_GATES=quick")
+	halfway, done := w.start(t, "pauses-halfway", issue), w.start(t, "pauses-when-done", issue)
+	both := []uuid.UUID{halfway, done}
+	for _, run := range both {
+		w.until(t, run, "the agent", func(*tadav1.GetRunResponse) bool {
+			return w.count(t, "SELECT count(*) FROM agent_events e JOIN steps s ON s.id = e.step_id WHERE s.run_id = $1 AND e.data->>'text' LIKE '%sleep 600'", run) == 1
+		})
+		ask := connect.NewRequest(&tadav1.PauseRunRequest{RunId: run.String(), Reason: "Another way?"})
+		_, err := w.as(t, "viewer").PauseRun(t.Context(), ask)
+		require.Equal(t, connect.CodePermissionDenied, connect.CodeOf(err))
+		_, err = w.runs.PauseRun(t.Context(), ask)
+		require.NoError(t, err)
+	}
+	for _, run := range both {
+		wait := w.sleeps(t, run, "Pause", "in_progress")
+		assert.Equal(t, []string{"pause", "Another way?"}, []string{wait.Kind, wait.Pause.Reason})
+		assert.Equal(t, []string{"baseline 1 succeeded", "implement 1 stopped", "commit 1 succeeded"}, names(w.get(t, run)))
+		require.Len(t, w.own(t, run), 1, "the work is on the branch")
+	}
+
+	// main moves and the worker dies meanwhile. The run goes on where it was.
+	w.moveMain(t)
+	w.kill()
+	w.worker(t, "TEST_GATES=quick")
+	for run, message := range map[uuid.UUID]string{halfway: "Round up.", done: ""} {
+		_, err := w.runs.ResumeRun(t.Context(), connect.NewRequest(&tadav1.ResumeRunRequest{RunId: run.String(), Message: message}))
+		require.NoError(t, err)
+	}
+	state := w.delivered(t, halfway)
+	assert.Equal(t, []string{"resume 1 succeeded", "implement 2 succeeded", "commit 2 succeeded", "gates 1 succeeded", "deliver 1 succeeded"}, names(state)[3:])
+	assert.Len(t, w.own(t, halfway), 2)
+	task := w.task(t, halfway, 2)
+	assert.Contains(t, task, "Another agent began this work")
+	assert.Contains(t, task, "Round up.")
+	state = w.delivered(t, done)
+	assert.Equal(t, []string{"resume 1 succeeded", "implement 2 succeeded", "gates 1 succeeded", "deliver 1 succeeded"}, names(state)[3:], "there was nothing left to commit")
+	assert.Len(t, w.own(t, done), 1)
+	assert.Equal(t, 2, w.count(t, "SELECT count(*) FROM artifacts a JOIN steps s ON s.id = a.step_id WHERE s.run_id = $1 AND s.name = 'implement' AND s.attempt = 2 AND a.type IN ('diff', 'plan')", done), "the gates and the reviewer get all of the work")
+	var did []string
+	for _, i := range state.Interventions {
+		did = append(did, i.Person+" "+i.What+" "+i.Step)
+	}
+	assert.Equal(t, []string{"operator pause implement 1", "operator resume commit 1"}, did)
+	w.onlyReferences(t, halfway, "Round up.", "Another way?")
 }
 
 // slow starts a run and waits until its agent works.

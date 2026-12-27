@@ -92,7 +92,19 @@ The time and the money of a run are limits on its work. The time starts anew aft
 | `plan` | Waits | Waits | Ends the run, unless `main` moved since the plan |
 | `manual` | Waits | Waits | Waits |
 
-**For 21.18 [Live steering]:** `runcontrol.Wait` and `GoOn` know nothing of questions. Whoever hands a run to a person can use them with another kind of wait, and `Resume` already takes over what is on the branch then.
+### A pause
+
+A person can pause a run at any step ([pause.go](pause.go), [runcontrol/hold.go](../runcontrol/hold.go)). Once it is in effect, it is a wait of the kind `pause`, and all of the above holds, except that its item stays `in_progress`.
+
+1. **`PauseRun` stores a row in `run_holds`.** That is what a person wants, and nothing has happened yet. A run that has no place gets none while the row is there.
+2. **`Implement` looks for the row every 2 seconds,** and interrupts its agent with the mark `for_pause`. An interrupt of a person takes the mark away again, and ends the run. `AgentStep` commits the patch of a paused agent, and the workflow then calls `Pause`. What an agent changed that had only to plan is thrown away, as always.
+3. **Gates and a reviewer finish.** `StartQueued` sends the signal `pause`, and the workflow looks for it before each step. As with `wake`, the signal says nothing and the database decides. Older histories have no such signal, so they still replay.
+4. **`Pause` turns the row into the wait,** and `ResumeRun` ends that. `Resume` leaves the base, the head and the snapshot as they are.
+5. **`StepInput.Unfinished` says that the head has work which no agent has finished.** The next agent is told so. If it finds nothing missing, it leaves the repository as it is: `takePlan` then writes the artifact `diff` from what is there, and the gates get it. A patch that git refuses is lost, and the next agent begins again.
+
+A pause does not count as a try. The next agent has the limits of a new step, and the money and the tries of the run count on.
+
+**For the takeover (21.18, part 2):** another kind of hold and of wait, and `Commit` with the patch of a person.
 
 ## The planner
 
