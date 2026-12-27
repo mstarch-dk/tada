@@ -7,17 +7,58 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-26T11:02:28Z'
-updated_date: '2026-12-27T08:44:51Z'
+updated_date: '2026-12-27T10:44:06Z'
 field_updated_at:
   status: '2026-12-27T08:44:36.954Z'
   assignee: '2026-12-27T08:44:36.954Z'
-  content: '2026-12-27T08:44:51.761Z'
+  content: '2026-12-27T10:44:06.479Z'
 labels:
   - security
   - observability
 dependencies: []
 references:
   - docs/threat-model.md
+modified_files:
+  - cmd/orchestrator-worker/control.go
+  - cmd/tada/mcp.go
+  - db/queries/overview.sql
+  - db/queries/run_controls.sql
+  - db/queries/tools.sql
+  - deploy/pilot/README.md
+  - deploy/pilot/platform/attention.sh
+  - deploy/pilot/platform/config/alerts-test.yaml
+  - deploy/pilot/platform/config/alerts.yaml
+  - deploy/pilot/platform/setup.sh
+  - deploy/pilot/test/run.sh
+  - docs/admin/alerts.md
+  - docs/architecture/deployment.md
+  - docs/architecture/pipeline.md
+  - docs/architecture/services.md
+  - docs/guide/runs.md
+  - docs/runbooks/stop-runs.md
+  - docs/runbooks/update-pilot.md
+  - docs/threat-model.md
+  - internal/auth/assistants_test.go
+  - internal/auth/auth_test.go
+  - internal/auth/check.go
+  - internal/auth/roles.go
+  - internal/backlog/settle_test.go
+  - internal/gen/db/overview.sql.go
+  - internal/gen/db/run_controls.sql.go
+  - internal/gen/db/tools.sql.go
+  - internal/gen/proto/tada/v1/overview.pb.go
+  - internal/gen/proto/tada/v1/tadav1connect/overview.connect.go
+  - internal/mcpgateway/mcp_test.go
+  - internal/overview/README.md
+  - internal/overview/database_test.go
+  - internal/overview/overview.go
+  - internal/runcontrol/attention.go
+  - internal/runcontrol/database_test.go
+  - internal/runcontrol/runcontrol.go
+  - proto/tada/v1/overview.proto
+  - web/src/gen/tada/v1/overview_pb.ts
+  - web/src/waiting.test.tsx
+  - web/src/waiting.tsx
 priority: medium
 type: feature
 ordinal: 126000
@@ -27,6 +68,8 @@ workflow_history:
   - at: '2026-12-27T08:44:36Z'
     from: To Do
     status: In Progress
+  - at: '2026-12-27T10:44:06Z'
+    checked: {ac: [2, 3, 4]}
 ---
 
 ## Description
@@ -38,9 +81,9 @@ Threats T05, T19 and T29. Three things that need a person today only leave an en
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
 - [ ] #1 On the pilot, a mail tells of a pause with its reason and how to end it, and of a tool that was blocked
-- [ ] #2 An item that was declined because of nothing to do is shown to the person who released it or started its run
-- [ ] #3 No text of an agent or a stranger is in a mail
-- [ ] #4 Each of the three has a test, and docs/admin/alerts.md describes the new alerts
+- [x] #2 An item that was declined because of nothing to do is shown to the person who released it or started its run
+- [x] #3 No text of an agent or a stranger is in a mail
+- [x] #4 Each of the three has a test, and docs/admin/alerts.md describes the new alerts
 <!-- AC:END -->
 
 ## Implementation Plan
@@ -53,6 +96,18 @@ Threats T05, T19 and T29. Three things that need a person today only leave an en
 5. Tests: runcontrol-test, overview-test, web, promtool, pilot-test. Docs: alerts.md, threat model, stop-runs, guide, architecture.
 6. The roll-out on the pilot is a separate step of the owner.
 <!-- SECTION:PLAN:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Pull request: https://github.com/mstarch-dk/tada/pull/178
+
+Evidence. Criterion 2: TestClosedItems (overview-test), TestSettle (backlog-test) and waiting.test.tsx (web-test). Criterion 3: TestAttention (runcontrol-test), the rule tests of promtool, and the rehearsal in containers, which puts text of others into the reason of a pause and the name of a tool and does not find it in what Alertmanager gets. Criterion 4: these tests, TestPinning (mcp-test), and docs/admin/alerts.md.
+
+make check: the first run on bb3d9ee passed all required suites except pilot-test. There a made-up repository of the new rehearsal step broke the later step for GitHub. After a fix of the test script, the full pilot-test passed on 5df3365. kill-test was only recommended and did not run.
+
+Criterion 1 is open: only the pilot can show it. The roll-out needs the yes of the owner (docs/runbooks/update-pilot.md). The pilot has no MCP servers yet, so a mail about a blocked tool cannot come there before it has some.
+<!-- SECTION:NOTES:END -->
 
 ## Questions & answers
 
