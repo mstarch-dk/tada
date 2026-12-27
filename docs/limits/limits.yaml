@@ -2453,6 +2453,20 @@ limits:
     message: no place for a test suite after 60 minutes
     seen: The console
     why: Each one starts databases and compiles tests
+  - id: quick-checks-at-once
+    area: development
+    what: Checks that need only a throwaway Postgres
+    value: 2, others wait up to 60 min
+    by: machine
+    set: setting
+    show: '`TADA_QUICK`'
+    at: ['dev/lock.sh: places=${TADA_QUICK:-2}']
+    per: machine
+    protects: stability
+    effect: waits
+    message: no place for a quick check after 60 minutes
+    seen: The console
+    why: They take seconds and do not wait behind the suites
   - id: stack-lock
     area: development
     what: Wait for the compose stack or the kind cluster
