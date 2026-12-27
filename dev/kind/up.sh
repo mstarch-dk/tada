@@ -59,6 +59,13 @@ for pod in $(kubectl --namespace kube-system get pods --selector k8s-app=cilium 
     die "Cilium is not healthy in $pod; see: kubectl --namespace kube-system exec $pod -- cilium status"
 done
 
+# On a machine with DMI data, which WSL2 does not have, kind covers two files in
+# /sys. The kernel then refuses a new /sys in a user namespace, and so every
+# sandbox. The covers only hide the hardware, so the node for sandboxes does without.
+for node in $(kubectl get nodes --selector tada/pool=sandbox --output 'jsonpath={.items[*].metadata.name}'); do
+  docker exec "$node" sh -c 'grep -o " /sys/[^ ]*/dmi/id/product_[a-z]* " /proc/self/mountinfo | sort -r | xargs -r -n 1 umount'
+done
+
 echo
 kubectl get nodes --label-columns tada/pool
 echo
