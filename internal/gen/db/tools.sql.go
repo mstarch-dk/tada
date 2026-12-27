@@ -78,6 +78,39 @@ func (q *Queries) BlockTool(ctx context.Context, arg BlockToolParams) (int64, er
 	return result.RowsAffected(), nil
 }
 
+const countChangedTools = `-- name: CountChangedTools :many
+SELECT server, count(*) AS tools FROM tools
+WHERE approved_id IS NOT NULL AND offered_id IS DISTINCT FROM approved_id
+GROUP BY server ORDER BY server
+`
+
+type CountChangedToolsRow struct {
+	Server string
+	Tools  int64
+}
+
+// Approved tools that no run can use, because the server offers another
+// definition now, or none. One that a person blocked is not approved any more.
+func (q *Queries) CountChangedTools(ctx context.Context) ([]CountChangedToolsRow, error) {
+	rows, err := q.db.Query(ctx, countChangedTools)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []CountChangedToolsRow
+	for rows.Next() {
+		var i CountChangedToolsRow
+		if err := rows.Scan(&i.Server, &i.Tools); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const countToolCalls = `-- name: CountToolCalls :one
 SELECT count(*) FROM tool_calls c JOIN steps s ON s.id = c.step_id WHERE s.run_id = $1
 `

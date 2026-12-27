@@ -6,7 +6,7 @@ import "google/protobuf/timestamp.proto";
 import "tada/v1/backlog.proto";
 
 // OverviewService shows what there is, for the pages in web/. It changes
-// nothing. Texts in the answers can be from an agent or from a repository, so
+// nothing but what a person has seen. Texts in the answers can be from an agent or from a repository, so
 // show them only as text (threat T12).
 service OverviewService {
   // ListWorkItems returns the newest first.
@@ -15,6 +15,10 @@ service OverviewService {
   rpc ListRuns(ListRunsRequest) returns (ListRunsResponse) {}
   // ListWaiting returns what waits for a person, in all repositories.
   rpc ListWaiting(ListWaitingRequest) returns (ListWaitingResponse) {}
+  // AgreeNothingToDo says that the caller has seen why an agent closed an item
+  // without a change, and agrees. It is then no longer in ListWaiting. Only the
+  // person can do it who released the item or started the run, and no assistant.
+  rpc AgreeNothingToDo(AgreeNothingToDoRequest) returns (AgreeNothingToDoResponse) {}
   // GetGateEvidence returns what a gate stored about its result.
   rpc GetGateEvidence(GetGateEvidenceRequest) returns (GetGateEvidenceResponse) {}
 }
@@ -107,7 +111,26 @@ message ListWaitingResponse {
   repeated WaitingDrafts drafts = 5;
   // There is more than one of the lists shows.
   bool more = 6;
+  // Items that the caller released or started a run for, and that an agent closed
+  // because nothing has to be done. The newest comes first.
+  repeated ClosedItem closed = 7;
 }
+
+message ClosedItem {
+  string run_id = 1;
+  string repository = 2;
+  string number = 3;
+  string title = 4;
+  // Text of the agent.
+  string reason = 5;
+  google.protobuf.Timestamp closed_at = 6;
+}
+
+message AgreeNothingToDoRequest {
+  string run_id = 1;
+}
+
+message AgreeNothingToDoResponse {}
 
 message RunToAnswer {
   string run_id = 1;

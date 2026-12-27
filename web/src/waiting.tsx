@@ -2,7 +2,7 @@ import { ConnectError } from "@connectrpc/connect";
 import { useState } from "react";
 import { AnswerRun } from "./answer";
 import { useLoad, type Api } from "./api";
-import type { RunToAnswer, WaitingChange, WaitingItem } from "./gen/tada/v1/overview_pb";
+import type { ClosedItem, RunToAnswer, WaitingChange, WaitingItem } from "./gen/tada/v1/overview_pb";
 import { ModeControl } from "./mode";
 import { RequestEntry } from "./requests";
 import { Block, Text } from "./text";
@@ -35,7 +35,7 @@ export function Waiting({ api, roles }: { api: Api; roles: string[] }) {
   };
   const plans = data.runs.filter((run) => run.kind === "plan");
   const questions = data.runs.filter((run) => run.kind !== "plan");
-  const quick = data.runs.length + data.requests.length + data.changes.length;
+  const quick = data.runs.length + data.requests.length + data.changes.length + data.closed.length;
   return (
     <>
       <div className="title">
@@ -81,6 +81,15 @@ export function Waiting({ api, roles }: { api: Api; roles: string[] }) {
           <ul className="rows">
             {data.changes.map((change) => (
               <Change key={change.runId} change={change} />
+            ))}
+          </ul>
+        </Section>
+      )}
+      {data.closed.length > 0 && (
+        <Section title={`Closed without a change: ${data.closed.length}`} note="You released these items or started their runs, and the agent found nothing to do. Nothing has checked its reason. If it is wrong, open the item, make it ready again and say what is missing.">
+          <ul className="rows">
+            {data.closed.map((item) => (
+              <Closed key={item.runId} item={item} busy={busy} onAgree={mayChange(roles) ? () => write(() => api.overview.agreeNothingToDo({ runId: item.runId })) : undefined} />
             ))}
           </ul>
         </Section>
@@ -234,6 +243,23 @@ function OneRun({ api, run, roles, busy, onDone }: { api: Api; run: RunToAnswer;
         Mode: <ModeControl api={api} repository={run.repository} number={run.item} version={now.itemVersion} mode={now.mode} plan={now.wait.kind === "plan"} roles={roles} busy={busy || loading || !same} onChanged={onDone} />
       </p>
     </>
+  );
+}
+
+function Closed({ item, busy, onAgree }: { item: ClosedItem; busy: boolean; onAgree?: () => Promise<boolean> }) {
+  return (
+    <li>
+      <ItemLink repository={item.repository} number={item.number} title={item.title} />
+      <span className="under">
+        <Text>{item.repository}</Text>, <Time at={item.closedAt} />, <Link to={`/runs/${item.runId}`}>its run</Link>
+      </span>
+      <Block>{item.reason}</Block>
+      {onAgree && (
+        <button aria-label={`Agreed: ${item.number}`} disabled={busy} onClick={() => void onAgree()}>
+          Agreed
+        </button>
+      )}
+    </li>
   );
 }
 

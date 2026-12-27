@@ -42,6 +42,9 @@ const (
 	// OverviewServiceListWaitingProcedure is the fully-qualified name of the OverviewService's
 	// ListWaiting RPC.
 	OverviewServiceListWaitingProcedure = "/tada.v1.OverviewService/ListWaiting"
+	// OverviewServiceAgreeNothingToDoProcedure is the fully-qualified name of the OverviewService's
+	// AgreeNothingToDo RPC.
+	OverviewServiceAgreeNothingToDoProcedure = "/tada.v1.OverviewService/AgreeNothingToDo"
 	// OverviewServiceGetGateEvidenceProcedure is the fully-qualified name of the OverviewService's
 	// GetGateEvidence RPC.
 	OverviewServiceGetGateEvidenceProcedure = "/tada.v1.OverviewService/GetGateEvidence"
@@ -55,6 +58,10 @@ type OverviewServiceClient interface {
 	ListRuns(context.Context, *connect.Request[v1.ListRunsRequest]) (*connect.Response[v1.ListRunsResponse], error)
 	// ListWaiting returns what waits for a person, in all repositories.
 	ListWaiting(context.Context, *connect.Request[v1.ListWaitingRequest]) (*connect.Response[v1.ListWaitingResponse], error)
+	// AgreeNothingToDo says that the caller has seen why an agent closed an item
+	// without a change, and agrees. It is then no longer in ListWaiting. Only the
+	// person can do it who released the item or started the run, and no assistant.
+	AgreeNothingToDo(context.Context, *connect.Request[v1.AgreeNothingToDoRequest]) (*connect.Response[v1.AgreeNothingToDoResponse], error)
 	// GetGateEvidence returns what a gate stored about its result.
 	GetGateEvidence(context.Context, *connect.Request[v1.GetGateEvidenceRequest]) (*connect.Response[v1.GetGateEvidenceResponse], error)
 }
@@ -88,6 +95,12 @@ func NewOverviewServiceClient(httpClient connect.HTTPClient, baseURL string, opt
 			connect.WithSchema(overviewServiceMethods.ByName("ListWaiting")),
 			connect.WithClientOptions(opts...),
 		),
+		agreeNothingToDo: connect.NewClient[v1.AgreeNothingToDoRequest, v1.AgreeNothingToDoResponse](
+			httpClient,
+			baseURL+OverviewServiceAgreeNothingToDoProcedure,
+			connect.WithSchema(overviewServiceMethods.ByName("AgreeNothingToDo")),
+			connect.WithClientOptions(opts...),
+		),
 		getGateEvidence: connect.NewClient[v1.GetGateEvidenceRequest, v1.GetGateEvidenceResponse](
 			httpClient,
 			baseURL+OverviewServiceGetGateEvidenceProcedure,
@@ -99,10 +112,11 @@ func NewOverviewServiceClient(httpClient connect.HTTPClient, baseURL string, opt
 
 // overviewServiceClient implements OverviewServiceClient.
 type overviewServiceClient struct {
-	listWorkItems   *connect.Client[v1.ListWorkItemsRequest, v1.ListWorkItemsResponse]
-	listRuns        *connect.Client[v1.ListRunsRequest, v1.ListRunsResponse]
-	listWaiting     *connect.Client[v1.ListWaitingRequest, v1.ListWaitingResponse]
-	getGateEvidence *connect.Client[v1.GetGateEvidenceRequest, v1.GetGateEvidenceResponse]
+	listWorkItems    *connect.Client[v1.ListWorkItemsRequest, v1.ListWorkItemsResponse]
+	listRuns         *connect.Client[v1.ListRunsRequest, v1.ListRunsResponse]
+	listWaiting      *connect.Client[v1.ListWaitingRequest, v1.ListWaitingResponse]
+	agreeNothingToDo *connect.Client[v1.AgreeNothingToDoRequest, v1.AgreeNothingToDoResponse]
+	getGateEvidence  *connect.Client[v1.GetGateEvidenceRequest, v1.GetGateEvidenceResponse]
 }
 
 // ListWorkItems calls tada.v1.OverviewService.ListWorkItems.
@@ -120,6 +134,11 @@ func (c *overviewServiceClient) ListWaiting(ctx context.Context, req *connect.Re
 	return c.listWaiting.CallUnary(ctx, req)
 }
 
+// AgreeNothingToDo calls tada.v1.OverviewService.AgreeNothingToDo.
+func (c *overviewServiceClient) AgreeNothingToDo(ctx context.Context, req *connect.Request[v1.AgreeNothingToDoRequest]) (*connect.Response[v1.AgreeNothingToDoResponse], error) {
+	return c.agreeNothingToDo.CallUnary(ctx, req)
+}
+
 // GetGateEvidence calls tada.v1.OverviewService.GetGateEvidence.
 func (c *overviewServiceClient) GetGateEvidence(ctx context.Context, req *connect.Request[v1.GetGateEvidenceRequest]) (*connect.Response[v1.GetGateEvidenceResponse], error) {
 	return c.getGateEvidence.CallUnary(ctx, req)
@@ -133,6 +152,10 @@ type OverviewServiceHandler interface {
 	ListRuns(context.Context, *connect.Request[v1.ListRunsRequest]) (*connect.Response[v1.ListRunsResponse], error)
 	// ListWaiting returns what waits for a person, in all repositories.
 	ListWaiting(context.Context, *connect.Request[v1.ListWaitingRequest]) (*connect.Response[v1.ListWaitingResponse], error)
+	// AgreeNothingToDo says that the caller has seen why an agent closed an item
+	// without a change, and agrees. It is then no longer in ListWaiting. Only the
+	// person can do it who released the item or started the run, and no assistant.
+	AgreeNothingToDo(context.Context, *connect.Request[v1.AgreeNothingToDoRequest]) (*connect.Response[v1.AgreeNothingToDoResponse], error)
 	// GetGateEvidence returns what a gate stored about its result.
 	GetGateEvidence(context.Context, *connect.Request[v1.GetGateEvidenceRequest]) (*connect.Response[v1.GetGateEvidenceResponse], error)
 }
@@ -162,6 +185,12 @@ func NewOverviewServiceHandler(svc OverviewServiceHandler, opts ...connect.Handl
 		connect.WithSchema(overviewServiceMethods.ByName("ListWaiting")),
 		connect.WithHandlerOptions(opts...),
 	)
+	overviewServiceAgreeNothingToDoHandler := connect.NewUnaryHandler(
+		OverviewServiceAgreeNothingToDoProcedure,
+		svc.AgreeNothingToDo,
+		connect.WithSchema(overviewServiceMethods.ByName("AgreeNothingToDo")),
+		connect.WithHandlerOptions(opts...),
+	)
 	overviewServiceGetGateEvidenceHandler := connect.NewUnaryHandler(
 		OverviewServiceGetGateEvidenceProcedure,
 		svc.GetGateEvidence,
@@ -176,6 +205,8 @@ func NewOverviewServiceHandler(svc OverviewServiceHandler, opts ...connect.Handl
 			overviewServiceListRunsHandler.ServeHTTP(w, r)
 		case OverviewServiceListWaitingProcedure:
 			overviewServiceListWaitingHandler.ServeHTTP(w, r)
+		case OverviewServiceAgreeNothingToDoProcedure:
+			overviewServiceAgreeNothingToDoHandler.ServeHTTP(w, r)
 		case OverviewServiceGetGateEvidenceProcedure:
 			overviewServiceGetGateEvidenceHandler.ServeHTTP(w, r)
 		default:
@@ -197,6 +228,10 @@ func (UnimplementedOverviewServiceHandler) ListRuns(context.Context, *connect.Re
 
 func (UnimplementedOverviewServiceHandler) ListWaiting(context.Context, *connect.Request[v1.ListWaitingRequest]) (*connect.Response[v1.ListWaitingResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("tada.v1.OverviewService.ListWaiting is not implemented"))
+}
+
+func (UnimplementedOverviewServiceHandler) AgreeNothingToDo(context.Context, *connect.Request[v1.AgreeNothingToDoRequest]) (*connect.Response[v1.AgreeNothingToDoResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("tada.v1.OverviewService.AgreeNothingToDo is not implemented"))
 }
 
 func (UnimplementedOverviewServiceHandler) GetGateEvidence(context.Context, *connect.Request[v1.GetGateEvidenceRequest]) (*connect.Response[v1.GetGateEvidenceResponse], error) {

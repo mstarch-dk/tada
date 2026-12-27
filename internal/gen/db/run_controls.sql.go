@@ -309,6 +309,42 @@ func (q *Queries) ListLostRuns(ctx context.Context) ([]ListLostRunsRow, error) {
 	return items, nil
 }
 
+const listOwnPauses = `-- name: ListOwnPauses :many
+SELECT p.staging_name, coalesce(last.data->>'kind', '')::text AS kind
+FROM repositories p
+LEFT JOIN LATERAL (SELECT e.data FROM events e WHERE e.repository_id = p.id AND e.type = 'repository.paused' ORDER BY e.id DESC LIMIT 1) last ON true
+WHERE p.paused_at IS NOT NULL AND last.data->>'command' IS NULL
+ORDER BY p.staging_name
+`
+
+type ListOwnPausesRow struct {
+	StagingName string
+	Kind        string
+}
+
+// The repositories that tada itself has paused, and not a person, whose entry has
+// a command. The first pause stays, so the last entry is about this one. kind is
+// cost or failures, and empty for a pause from before there was one.
+func (q *Queries) ListOwnPauses(ctx context.Context) ([]ListOwnPausesRow, error) {
+	rows, err := q.db.Query(ctx, listOwnPauses)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListOwnPausesRow
+	for rows.Next() {
+		var i ListOwnPausesRow
+		if err := rows.Scan(&i.StagingName, &i.Kind); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listPausedRepositories = `-- name: ListPausedRepositories :many
 SELECT staging_name, paused_at, paused_reason FROM repositories WHERE paused_at IS NOT NULL ORDER BY staging_name
 `

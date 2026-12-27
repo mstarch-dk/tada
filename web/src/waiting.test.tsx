@@ -18,13 +18,21 @@ let waiting: Omit<MessageInitShape<typeof ListWaitingResponseSchema>, "$typeName
 let wait: Omit<MessageInitShape<typeof RunWaitSchema>, "$typeName">;
 let itemVersion: number;
 let refuse: ConnectError | undefined;
+let agreed: string[];
 let answers: AnswerRunRequest[], moded: ChangeModeRequest[], replies: AnswerRequestRequest[];
 
 function open(address = "/waiting") {
   window.history.replaceState(null, "", address);
   const transport = createRouterTransport(({ service }) => {
     service(SessionService, { getCaller: () => ({ person: { id: "p", login: "mona", roles: [role] } }) });
-    service(OverviewService, { listWaiting: () => waiting });
+    service(OverviewService, {
+      listWaiting: () => waiting,
+      agreeNothingToDo(request) {
+        agreed.push(request.runId);
+        waiting.closed = [];
+        return {};
+      },
+    });
     service(RunService, {
       getRun: () => ({ repository, title: "The export", status: "waiting", mode: "manual", item: "MR-1", itemVersion: 3, wait }),
       answerRun(request) {
@@ -51,6 +59,7 @@ beforeEach(() => {
   role = "operator";
   itemVersion = 3;
   refuse = undefined;
+  agreed = [];
   [answers, moded, replies] = [[], [], []];
   wait = { kind: "question", item: "MR-1", itemVersion: 3, plan: { summary: "Read it in parts", risks: ["The PDF stays slow"] }, questions: [{ number: 4, text: "How many rows?" }, { number: 5, text: "Which order?", answer: "By date", answeredBy: "claude, the assistant of mona" }] };
   waiting = { runs: [{ ...plan(1), kind: "question" }] };
@@ -139,4 +148,23 @@ test("the page of the run has the same form, and a viewer has none", async () =>
   fireEvent.click(await screen.findByRole("button", { name: "Read MR-1" }));
   await screen.findByText("You need the role operator to answer.");
   expect(screen.queryByRole("button", { name: "Send the answers" })).toBeNull();
+});
+
+test("a person sees what an agent closed without a change, with its reason as text, and agrees", async () => {
+  waiting = { closed: [{ runId: id(6), repository, number: "MR-6", title: "The typo", reason: "the agent found nothing to do: <b>it is right</b>" }] };
+  const { container } = open();
+  await screen.findByText("Closed without a change: 1");
+  expect(container.textContent).toContain("Quick decisions: 1");
+  expect(container.textContent).toContain("<b>it is right</b>");
+  fireEvent.click(button("Agreed: MR-6"));
+  await screen.findByText("Nothing waits for a decision.");
+  expect(agreed).toEqual([id(6)]);
+});
+
+test("a viewer cannot agree", async () => {
+  role = "viewer";
+  waiting = { closed: [{ runId: id(6), repository, number: "MR-6", title: "The typo", reason: "r" }] };
+  open();
+  await screen.findByText("Closed without a change: 1");
+  expect(screen.queryByRole("button", { name: "Agreed: MR-6" })).toBeNull();
 });

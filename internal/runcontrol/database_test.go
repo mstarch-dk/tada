@@ -315,6 +315,54 @@ func TestPauseByItself(t *testing.T) {
 	require.Equal(t, "1", w.text("SELECT count(*) FROM events WHERE type = 'run.succeeded' AND run_id = $1", run))
 }
 
+// TestAttention: what mails are made from has the pauses of tada and why, but no
+// text of an agent (T29), and no pause that a person made.
+func TestAttention(t *testing.T) {
+	w := newWorld(t)
+	require.NoError(t, SetLimits(t.Context(), w.pool, []string{"runs-at-once=50"}, tester, "test"))
+	paused := func() []string {
+		metrics, err := Attention(t.Context(), w.pool, time.Unix(1700000000, 0))
+		require.NoError(t, err)
+		require.Contains(t, metrics, "\ntada_attention_checked_seconds 1700000000\n")
+		require.NotContains(t, metrics, "evil")
+		var lines []string
+		for line := range strings.Lines(metrics) {
+			if strings.HasPrefix(line, "tada_repository_paused{") {
+				lines = append(lines, strings.TrimSpace(line))
+			}
+		}
+		return lines
+	}
+	require.Empty(t, paused())
+	for range 3 {
+		run := w.queue("acme/fails", "fake")
+		w.admit()
+		_, err := Finish(t.Context(), w.pool, run, "failed", "visit https://evil.example")
+		require.NoError(t, err)
+	}
+	dear := w.queue("acme/dear", "live")
+	w.admit()
+	w.spend(dear, 3*euro/2, 0)
+	require.NotEmpty(t, w.finish(dear, "succeeded"))
+	w.queue("acme/by-hand", "fake")
+	for _, command := range []string{"tada stop repository", ""} {
+		_, err := Stop(t.Context(), w.pool, Target{Repository: "acme/by-hand"}, By{Service: "api", Person: owner, Command: command}, "evil")
+		require.NoError(t, err)
+		require.Equal(t, []string{`tada_repository_paused{repository="acme/dear",kind="cost"} 1`, `tada_repository_paused{repository="acme/fails",kind="failures"} 1`}, paused())
+		require.NoError(t, Resume(t.Context(), w.pool, Target{Repository: "acme/by-hand"}, tester, "x"))
+	}
+
+	// A person ends it, and later pauses the same repository.
+	require.NoError(t, Resume(t.Context(), w.pool, Target{Repository: "acme/fails"}, tester, "repaired"))
+	require.Len(t, paused(), 1)
+	_, err := Stop(t.Context(), w.pool, Target{Repository: "acme/fails"}, tester, "evil")
+	require.NoError(t, err)
+	require.Len(t, paused(), 1)
+	// From before the pauses had a kind.
+	w.exec("INSERT INTO repositories (staging_name, product_name, paused_at, paused_reason) VALUES ('acme/old', 'acme/old', now(), 'evil')")
+	require.Contains(t, paused(), `tada_repository_paused{repository="acme/old",kind="other"} 1`)
+}
+
 func TestWatch(t *testing.T) {
 	w := newWorld(t)
 	require.NoError(t, SetLimits(t.Context(), w.pool, []string{"runs-at-once=50"}, tester, "test"))

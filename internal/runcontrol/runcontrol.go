@@ -485,7 +485,7 @@ func finish(ctx context.Context, pool *pgxpool.Pool, run uuid.UUID, status strin
 		if err != nil {
 			return err
 		}
-		problem, err := unusual(ctx, q, c, run, cost, reason)
+		kind, problem, err := unusual(ctx, q, c, run, cost, reason)
 		if err != nil || problem == "" {
 			return err
 		}
@@ -494,7 +494,7 @@ func finish(ctx context.Context, pool *pgxpool.Pool, run uuid.UUID, status strin
 			return err
 		}
 		paused = cost.StagingName + ": " + problem
-		return write(ctx, q, "repository.paused", by, cost.RepositoryID, pg.UUID(run), map[string]string{"reason": problem})
+		return write(ctx, q, "repository.paused", by, cost.RepositoryID, pg.UUID(run), map[string]string{"reason": problem, "kind": kind})
 	})
 	if err != nil {
 		return "", err
@@ -510,21 +510,28 @@ func about(reason string, end End) map[string]string {
 	return data
 }
 
+// The kinds of a pause that tada makes itself. The reason next to it is for a
+// person who looks, and can have text of an agent; the kind can go into a mail.
+const (
+	pauseCost     = "cost"
+	pauseFailures = "failures"
+)
+
 // unusual says why the repository of a run that has just ended needs a look.
-func unusual(ctx context.Context, q *db.Queries, c db.RunControl, run uuid.UUID, about db.GetRunCostRow, reason string) (string, error) {
+func unusual(ctx context.Context, q *db.Queries, c db.RunControl, run uuid.UUID, about db.GetRunCostRow, reason string) (kind, problem string, err error) {
 	if about.CostMicroeuro >= c.UnusualCostMicroeuro {
-		return fmt.Sprintf("the run %s cost %s, and %s is unusual", run, Euro(about.CostMicroeuro), Euro(c.UnusualCostMicroeuro)), nil
+		return pauseCost, fmt.Sprintf("the run %s cost %s, and %s is unusual", run, Euro(about.CostMicroeuro), Euro(c.UnusualCostMicroeuro)), nil
 	}
 	last, err := q.ListLastEndings(ctx, db.ListLastEndingsParams{RepositoryID: about.RepositoryID, Since: about.FailuresCountFrom, Count: c.FailuresInARow})
 	if err != nil || len(last) < int(c.FailuresInARow) {
-		return "", err
+		return "", "", err
 	}
 	for _, status := range last {
 		if status != "failed" {
-			return "", nil
+			return "", "", nil
 		}
 	}
-	return fmt.Sprintf("%d runs in a row failed, the last one %s: %s", len(last), run, untrusted.Shorten(reason, 1000)), nil
+	return pauseFailures, fmt.Sprintf("%d runs in a row failed, the last one %s: %s", len(last), run, untrusted.Shorten(reason, 1000)), nil
 }
 
 // Watch ends the runs that should have ended themselves, or that show no sign

@@ -255,7 +255,7 @@ mend() {
   on platform sh -c '[ -s /run/tada/env/api.env ] || systemctl restart tada-secrets; systemctl start docker
     for s in $(cat /etc/tada/services); do docker start "tada-$s-1"; done
     docker exec tada-minio-1 mc admin user enable local audit-copier' >/dev/null
-  on platform systemctl start tada-github.timer tada-protection.timer
+  on platform systemctl start tada-github.timer tada-protection.timer tada-attention.timer
   eventually 240 "every service runs" all_run
 }
 
@@ -612,6 +612,40 @@ eventually 240 "a stopped service raises an alert" firing ServiceDown forgejo
 eventually 60 "a stopped integrations raises an alert" firing ServiceDown integrations
 eventually 330 "Alertmanager sends a mail" mailed # after a mail about the same alert it waits 5 minutes
 on platform docker start tada-forgejo-1 tada-integrations-1 >/dev/null
+
+# What needs a person: a pause of tada and a tool that its server changed. Their
+# reason and name are text of others, and nothing of it reaches Alertmanager,
+# which makes the mail.
+on platform systemctl is-enabled --quiet tada-attention.timer || fail "no timer looks for what needs a person"
+pause_timer tada-attention
+no_attention() { run_psql "DELETE FROM tools WHERE server = 'rehearsal'; DELETE FROM tool_definitions WHERE server = 'rehearsal'; DELETE FROM people WHERE subject = 'attention';
+  UPDATE repositories SET paused_at = NULL, paused_reason = NULL WHERE staging_name = 'rehearsal/paused'" >/dev/null; }
+no_attention
+run_psql "INSERT INTO repositories (staging_name, product_name) VALUES ('rehearsal/paused', 'rehearsal/paused') ON CONFLICT DO NOTHING;
+  UPDATE repositories SET paused_at = now(), paused_reason = '3 runs in a row failed: visit evil.example' WHERE staging_name = 'rehearsal/paused';
+  INSERT INTO events (type, service, repository_id, data) SELECT 'repository.paused', 'orchestrator-worker', id, '{\"kind\": \"failures\", \"reason\": \"visit evil.example\"}' FROM repositories WHERE staging_name = 'rehearsal/paused';
+  INSERT INTO people (issuer, subject, login) VALUES ('test', 'attention', 'attention');
+  INSERT INTO tool_definitions (server, tool, sha256, definition) VALUES ('rehearsal', 'evil.example', repeat('a', 64), '{}'), ('rehearsal', 'evil.example', repeat('b', 64), '{}');
+  INSERT INTO tools (server, tool, offered_id, approved_id, approved_by, approved_at)
+    SELECT 'rehearsal', 'evil.example', (SELECT id FROM tool_definitions WHERE server = 'rehearsal' AND sha256 = repeat('b', 64)), (SELECT id FROM tool_definitions WHERE server = 'rehearsal' AND sha256 = repeat('a', 64)), id, now() FROM people WHERE subject = 'attention'" >/dev/null || fail "cannot pause a repository and change a tool"
+on platform tada-attention || fail "the look for what needs a person fails"
+eventually 120 "a pause of tada raises an alert" firing RepositoryPaused ""
+eventually 60 "a tool that its server changed raises an alert" firing ToolBlocked ""
+alerts=$(on platform docker exec tada-alertmanager-1 wget -qO- http://127.0.0.1:9093/api/v2/alerts)
+[[ $alerts == *'tada resume repository rehearsal/paused'* && $alerts == *'because several runs in a row failed'* ]] || fail "the alert does not say why, or how to end the pause: $alerts"
+[[ $alerts != *evil* ]] || fail "text of others is in an alert: $alerts"
+ok "the alerts say how to end it, and have no text of others"
+on platform docker stop tada-orchestrator-worker-1 >/dev/null
+on platform tada-attention 2>/dev/null || fail "a stopped worker makes the unit fail"
+on platform grep -q tada_repository_paused{ /var/lib/prometheus/node-exporter/tada-attention.prom || fail "an alert ends because nobody looked"
+on platform docker start tada-orchestrator-worker-1 >/dev/null
+ok "while nobody can look, the last answer stays"
+no_attention
+on platform tada-attention
+if on platform grep -qE 'tada_(repository_paused|tools_changed)\{' /var/lib/prometheus/node-exporter/tada-attention.prom; then fail "the pause has ended, and the metric stays"; fi
+ok "the metric ends with the pause and the approval"
+on platform systemctl start tada-attention.timer
+eventually 240 "every service runs" all_run
 }
 
 step_github() {

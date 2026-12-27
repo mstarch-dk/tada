@@ -11,6 +11,29 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const agreeNothingToDo = `-- name: AgreeNothingToDo :execrows
+INSERT INTO events (type, service, person_id, repository_id, work_item_id, run_id, data)
+SELECT 'run.agreed', 'api', r.started_by, w.repository_id, w.id, r.id, '{}'
+FROM runs r JOIN work_items w ON w.id = r.work_item_id
+WHERE r.id = $1 AND r.started_by = $2 AND r.end_kind = 'not_needed'
+  AND w.state = 'declined' AND w.decline_reason = r.end_reason
+  AND NOT EXISTS (SELECT FROM events e WHERE e.run_id = r.id AND e.type = 'run.agreed' AND e.person_id = $2)
+`
+
+type AgreeNothingToDoParams struct {
+	RunID    pgtype.UUID
+	PersonID pgtype.UUID
+}
+
+// Only what ListClosedItems shows to this person.
+func (q *Queries) AgreeNothingToDo(ctx context.Context, arg AgreeNothingToDoParams) (int64, error) {
+	result, err := q.db.Exec(ctx, agreeNothingToDo, arg.RunID, arg.PersonID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const countDrafts = `-- name: CountDrafts :many
 SELECT p.staging_name, count(*)::integer AS drafts
 FROM work_items w JOIN repositories p ON p.id = w.repository_id
@@ -65,6 +88,63 @@ func (q *Queries) GetGateEvidence(ctx context.Context, arg GetGateEvidenceParams
 	var i GetGateEvidenceRow
 	err := row.Scan(&i.ObjectKey, &i.Sha256, &i.SizeBytes)
 	return i, err
+}
+
+const listClosedItems = `-- name: ListClosedItems :many
+SELECT r.id, p.staging_name, w.number, w.title, w.decline_reason::text AS reason, r.ended_at
+FROM runs r
+JOIN work_items w ON w.id = r.work_item_id
+JOIN repositories p ON p.id = w.repository_id
+WHERE p.staging_name LIKE '%/%' AND r.started_by = $1 AND r.end_kind = 'not_needed'
+  AND w.state = 'declined' AND w.decline_reason = r.end_reason
+  AND NOT EXISTS (SELECT FROM events e WHERE e.run_id = r.id AND e.type = 'run.agreed' AND e.person_id = $1)
+ORDER BY r.ended_at DESC, r.id DESC
+LIMIT $2
+`
+
+type ListClosedItemsParams struct {
+	PersonID pgtype.UUID
+	Count    int32
+}
+
+type ListClosedItemsRow struct {
+	ID          pgtype.UUID
+	StagingName string
+	Number      string
+	Title       string
+	Reason      string
+	EndedAt     pgtype.Timestamptz
+}
+
+// What an agent closed because nothing has to be done, until the person who
+// started the run agrees, or somebody opens the item. A run that tada started by
+// itself has started_by from the release. Whoever declines an opened item again
+// gives a reason of their own.
+func (q *Queries) ListClosedItems(ctx context.Context, arg ListClosedItemsParams) ([]ListClosedItemsRow, error) {
+	rows, err := q.db.Query(ctx, listClosedItems, arg.PersonID, arg.Count)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListClosedItemsRow
+	for rows.Next() {
+		var i ListClosedItemsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.StagingName,
+			&i.Number,
+			&i.Title,
+			&i.Reason,
+			&i.EndedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const listItemsForPerson = `-- name: ListItemsForPerson :many
