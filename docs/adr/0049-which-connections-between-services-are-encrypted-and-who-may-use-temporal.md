@@ -18,6 +18,7 @@ Threat [T24](../threat-model.md#t24-misuse-of-internal-services) has two gaps le
 | Services to Postgres, MinIO and Forgejo | Stays inside the platform server, on a Docker network of its own for each connection | Only root on that server, who also has every password, and the data |
 | Services to Temporal | The same, and already with certificates on both sides | Nobody |
 | **Sandboxes to Forgejo, `model-gateway` and the package mirror** | **From the sandbox server to the platform server, over Hetzner's private network, as plain HTTP:** the token of the run, code, prompts and answers | Hetzner, or somebody who gets into that network |
+| Prometheus to the metrics of the sandbox server | The same network, plain HTTP: load and state, no secret | The same |
 | `orchestrator-worker` to Docker on the sandbox server | SSH | Nobody |
 | People | WireGuard | Nobody |
 | To GitHub, providers and backups | TLS | Nobody |

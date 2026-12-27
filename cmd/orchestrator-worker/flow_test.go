@@ -929,7 +929,10 @@ func TestPlan(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, versions, 2)
 	assert.True(t, versions[0].SeenAt.Time.Before(versions[1].SeenAt.Time))
-	assumptions, err := q.ListPlanAssumptions(t.Context(), pgtype.UUID{Bytes: step, Valid: true})
+	admin, err := pgxpool.New(t.Context(), os.Getenv("ADMIN_DATABASE_URL")) // no service reads this view
+	require.NoError(t, err)
+	t.Cleanup(admin.Close)
+	assumptions, err := db.New(admin).ListPlanAssumptions(t.Context(), pgtype.UUID{Bytes: step, Valid: true})
 	require.NoError(t, err)
 	require.Len(t, assumptions, 2)
 	assert.Equal(t, []any{"The last page may be shorter.", int32(1), int32(2), versions[0].SeenAt.Time}, []any{assumptions[0].Text, assumptions[0].FirstVersion, assumptions[0].LastVersion, assumptions[0].SeenAt.Time})
