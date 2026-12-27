@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"strings"
+	"time"
 
 	"connectrpc.com/connect"
 
@@ -40,6 +41,9 @@ func printRun(to io.Writer, id string, run *tadav1.GetRunResponse) {
 		line("It waits for a person, without a limit on time")
 	default:
 		line("It has not ended. tada follow %s follows it", id)
+	}
+	if p := run.Pause; p != nil {
+		line("%s wants it to pause%s. It does so as soon as its work is safe; tada resume run %s takes that back", oneLine(p.AskedBy), because(p.Reason), id)
 	}
 	line("Cost: %s for the calls of the model", euro(run.CostMicroeuro))
 
@@ -94,6 +98,21 @@ func printRun(to io.Writer, id string, run *tadav1.GetRunResponse) {
 		line("  none yet")
 	}
 
+	if len(run.Interventions) > 0 {
+		line("\n== What people did")
+		for _, i := range run.Interventions {
+			who := oneLine(i.Person)
+			if i.Assistant != "" {
+				who = oneLine(i.Assistant) + ", the assistant of " + who
+			}
+			at := "before the first step"
+			if i.Step != "" {
+				at = "at " + oneLine(i.Step)
+			}
+			line("  %s  %s by %s, %s%s", i.At.AsTime().Local().Format(time.DateTime), oneLine(i.What), who, at, because(i.Reason))
+		}
+	}
+
 	line("\n== Where it is")
 	switch {
 	case run.StagingCommit != "":
@@ -139,15 +158,22 @@ func printRun(to io.Writer, id string, run *tadav1.GetRunResponse) {
 	}
 }
 
+func because(reason string) string {
+	if reason == "" {
+		return ""
+	}
+	return ", because: " + oneLine(reason)
+}
+
 // fate says what became of the change of a run that succeeded.
 func fate(run *tadav1.GetRunResponse) string {
 	pull := "the pull request"
 	if run.PullRequestNumber != 0 {
 		pull = fmt.Sprintf("pull request %d", run.PullRequestNumber)
 	}
-	because := ""
+	why := ""
 	if reason := strings.TrimPrefix(run.WithdrawnReason, "rejected: "); reason != "" {
-		because = ": " + oneLine(reason)
+		why = ": " + oneLine(reason)
 	}
 	who := "A person approved it"
 	if run.Mode == "auto" || run.Mode == "plan" {
@@ -168,9 +194,9 @@ func fate(run *tadav1.GetRunResponse) string {
 	case "closed":
 		return who + ", but " + pull + " was closed without a merge"
 	case "rejected":
-		return "A person rejected it" + because
+		return "A person rejected it" + why
 	case "withdrawn":
-		return "It was withdrawn" + because
+		return "It was withdrawn" + why
 	}
 	// Such as a server that is older than this command.
 	return "This server does not say what became of it"

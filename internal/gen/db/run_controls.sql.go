@@ -342,7 +342,8 @@ func (q *Queries) ListPausedRepositories(ctx context.Context) ([]ListPausedRepos
 const listWaitingRuns = `-- name: ListWaitingRuns :many
 SELECT r.id, r.created_at, r.cost_limit_microeuro, (coalesce(r.settings->>'gateway_mode', 'live') NOT IN ('fake', 'replay'))::boolean AS paid,
        p.id AS repository_id, p.staging_name, p.paused_at, p.paused_reason, can_become_pull(r.settings)::boolean AS can_become_pull,
-       (p.side_by_side_at IS NOT NULL)::boolean AS side_by_side, (SELECT count(*) FROM open_changes o WHERE o.repository_id = p.id) AS open_changes
+       (p.side_by_side_at IS NOT NULL)::boolean AS side_by_side, (SELECT count(*) FROM open_changes o WHERE o.repository_id = p.id) AS open_changes,
+       EXISTS (SELECT FROM run_holds h WHERE h.run_id = r.id)::boolean AS held
 FROM runs r
 JOIN work_items w ON w.id = r.work_item_id
 JOIN repositories p ON p.id = w.repository_id
@@ -363,6 +364,7 @@ type ListWaitingRunsRow struct {
 	CanBecomePull      bool
 	SideBySide         bool
 	OpenChanges        int64
+	Held               bool
 }
 
 // The oldest first, and those of paused repositories last.
@@ -387,6 +389,7 @@ func (q *Queries) ListWaitingRuns(ctx context.Context) ([]ListWaitingRunsRow, er
 			&i.CanBecomePull,
 			&i.SideBySide,
 			&i.OpenChanges,
+			&i.Held,
 		); err != nil {
 			return nil, err
 		}

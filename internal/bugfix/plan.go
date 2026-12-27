@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/google/uuid"
@@ -154,6 +155,16 @@ func (a *Activities) takePlan(ctx context.Context, in StepInput, step uuid.UUID,
 	}
 	if only && plan.End == artifact.EndChange && plan.Problem == "" {
 		return endPlan, "", nil // whatever it has changed is not kept
+	}
+	if in.Unfinished && len(patch) == 0 && in.Head.Tree != in.Plan.Base.Tree && !slices.Contains([]string{artifact.EndQuestion, artifact.EndSplit, artifact.EndNothingToDo}, plan.End) {
+		// The agent before the pause had done the work, and this one agrees. Also
+		// after a finding of the reviewer: the next steps need the new difference.
+		repository, err := db.New(a.Pool).GetRun(ctx, pg.UUID(in.Run))
+		if err != nil {
+			return "", "", err
+		}
+		failure, err := a.keepDiff(ctx, in, step, repository.StagingName, nil)
+		return endUnchanged, failure, err
 	}
 	if in.Review.blocks() && len(patch) == 0 && plan.End == artifact.EndChange && plan.Problem == "" {
 		return endUnchanged, "", nil // the agent says why in its plan, and the reviewer looks again

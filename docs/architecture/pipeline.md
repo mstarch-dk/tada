@@ -294,6 +294,38 @@ sequenceDiagram
 
 **While it waits, a run has no sandbox, no credentials and no place among the runs,** and no limit on time counts. All that is left are rows in Postgres, its branch and a workflow that sleeps, so it can wait for days, also over an update of the worker. The answer to a question can come through the assistant of a person, and a yes to a plan cannot. An answer is text of a person, and the agent still gets it inside marks that say it is data ([T32](../threat-model.md#t32-misled-assistant-of-a-person)). The rules are in [internal/bugfix](../../internal/bugfix/README.md#a-run-that-waits-for-a-person).
 
+### When a person pauses a run
+
+```mermaid
+%%{init: {"theme":"base","look":"classic","themeVariables":{"fontFamily":"arial","fontSize":"15px","primaryColor":"#e3edfb","primaryTextColor":"#1f2a3a","primaryBorderColor":"#4a7fc1","lineColor":"#7a8699","textColor":"#1f2a3a","titleColor":"#1f2a3a","clusterBkg":"#f6f8fb","clusterBorder":"#c3ccd8","edgeLabelBackground":"#eef1f5","signalColor":"#7a8699","signalTextColor":"#738298","loopTextColor":"#738298","actorLineColor":"#a9b3c1","labelBoxBkgColor":"#eef1f5","labelBoxBorderColor":"#c3ccd8","labelTextColor":"#1f2a3a","sequenceNumberColor":"#ffffff","noteBkgColor":"#fff3d6","noteBorderColor":"#d19a1d","noteTextColor":"#1f2a3a"},"flowchart":{"curve":"basis","nodeSpacing":40,"rankSpacing":50}}}%%
+sequenceDiagram
+  autonumber
+  participant P as Person
+  participant A as api
+  participant S as Postgres
+  participant W as orchestrator-worker
+  participant F as forgejo
+
+  P->>A: pause, with a reason
+  A->>S: a pause is wanted, and an entry in the audit log
+  S-->>W: read every 2 seconds
+  alt an agent changes code
+    W->>W: stop the agent, take its patch,<br/>remove the sandbox
+    W->>F: push the patch to the run's branch
+  else gates or a reviewer work
+    W->>W: finish the step
+  end
+  W->>S: run waiting, place and deadline given up
+  W->>F: block the run's user, close the branch
+  Note over W: the workflow sleeps, without a time limit
+  P->>A: go on, perhaps with a message
+  A->>S: run queued again
+  S-->>W: a place is free
+  W->>W: the next step, on the same main.<br/>A new agent goes on with the work
+```
+
+From then on, a paused run is one that waits: it holds as little, and survives as much. Its item stays `in_progress`. The gates and the reviewer judge the work of all agents together, as always. A new agent that finds nothing missing leaves the work as it is, and that is a change too.
+
 ## Work item states
 
 ```mermaid

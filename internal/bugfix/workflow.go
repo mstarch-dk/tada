@@ -74,6 +74,9 @@ type StepInput struct {
 	// Review is what a reviewer said about the newest change. Nil if none has
 	// worked on it yet.
 	Review *Review `json:",omitempty"`
+	// Unfinished: Head has work of an agent that was stopped by a pause, and no
+	// agent has finished it. For Commit: the patch is from such an agent.
+	Unfinished bool `json:",omitempty"`
 }
 
 // Committed is the work of an agent on the branch of the run.

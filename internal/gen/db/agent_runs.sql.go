@@ -286,10 +286,11 @@ func (q *Queries) LockAgentRun(ctx context.Context, stepID pgtype.UUID) (pgtype.
 }
 
 const requestInterrupt = `-- name: RequestInterrupt :execrows
-UPDATE agent_runs SET interrupt_requested_at = coalesce(interrupt_requested_at, now())
+UPDATE agent_runs SET interrupt_requested_at = coalesce(interrupt_requested_at, now()), for_pause = false
 WHERE step_id = $1 AND reason IS NULL
 `
 
+// Also ends the run of an agent that was only to pause.
 func (q *Queries) RequestInterrupt(ctx context.Context, stepID pgtype.UUID) (int64, error) {
 	result, err := q.db.Exec(ctx, requestInterrupt, stepID)
 	if err != nil {

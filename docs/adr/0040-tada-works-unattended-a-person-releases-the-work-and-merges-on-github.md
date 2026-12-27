@@ -74,7 +74,7 @@ The agent makes a plan in every mode. In `plan` and `manual`, tada ends the firs
 | **The command line** | Read, answer and change the mode towards more stops. The "go" is on the page, like the release |
 | **GitHub** | The pull request: comment, merge, close |
 
-- **A running agent can get a message or be interrupted in every mode.** This exists today.
+- **A running agent can get a message or be interrupted in every mode,** and a run can be paused. This exists today.
 - **To work on it together, a person takes the item:** they continue on the branch of the run, on their own machine with their own assistant, and can hand it back (21.18 [Live steering]). tada does not become a chat or an editor.
 - **Nothing is sent to a phone or by mail at first.** The page shows what waits, and the overview of the morning names it too.
 
@@ -217,3 +217,5 @@ The owner allows `auto` and `plan` **once for each repository**. Until then ever
 - A merged change had a defect that its notes should have shown.
 - Something reached GitHub that should not be public.
 - Pull requests wait longer than three days. Then tada makes more than anybody can read.
+
+*Note 2026-12-27, TASK-21.18 [Live steering], part 1 of 2: an operator can pause a run and let it go on, in every mode ([how it works](../architecture/pipeline.md#when-a-person-pauses-a-run)). It is a third kind of wait, next to a plan and a question. An agent stops at once and its work is kept, gates and a reviewer finish their step. The run goes on with the `main` that it had, because a pause asks for nothing new. A pause alone does not count as steering, and a message at its end does. The takeover follows in part 2.*

@@ -127,10 +127,10 @@ func TestNoUsableReview(t *testing.T) {
 	require.Equal(t, reviewPassed, inputs["deliver 1"].Review.verdict())
 	require.Equal(t, 2, inputs["deliver 1"].Review.Attempt)
 
-	stopped := Reviewed{Outcome: agentrun.Outcome{Reason: agentrun.Interrupted, Detail: "a person stopped the run"}}
+	stopped := Reviewed{Outcome: agentrun.Outcome{Reason: agentrun.Interrupted, Detail: "a person told the agent to stop"}}
 	steps, _, ending = playWork(t, change, []Committed{first}, allGood, []Reviewed{stopped}, accepted)
 	require.NotContains(t, steps, "deliver 1")
-	require.Contains(t, ending.Reason, "a person stopped the run")
+	require.Contains(t, ending.Reason, "a person told the agent to stop")
 }
 
 // TestOldFindings: gates that fail after a review send the change back without a

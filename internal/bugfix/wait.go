@@ -42,6 +42,7 @@ const endUnchanged = "unchanged"
 const (
 	forPlan     = "plan"
 	forQuestion = "question"
+	forPause    = runcontrol.ForPause
 )
 
 // stepResume brings a run that waited to the repository of now.
@@ -235,11 +236,23 @@ func (a *Activities) Resume(ctx context.Context, in StepInput) (resumed Resumed,
 		if err := runcontrol.LimitRun(ctx, a.Pool, in.Run, pipeline.Budget); err != nil {
 			return err
 		}
+		q := db.New(a.Pool)
+		wait, err := q.GetNewestWait(ctx, pg.UUID(in.Run))
+		if err != nil {
+			return err
+		}
+		if wait.Kind == forPause {
+			// It goes on where it was: with the same main, and with the same
+			// environment, so that no gate has to begin again.
+			if err := q.SetResumed(ctx, pg.UUID(in.Run)); err != nil {
+				return err
+			}
+			return a.endStep(ctx, step, "succeeded", "")
+		}
 		main, err := a.main(ctx, run.StagingName)
 		if err != nil {
 			return err
 		}
-		q := db.New(a.Pool)
 		// main can move between two calls of this, so the first one decides.
 		base, err := q.SetBase(ctx, db.SetBaseParams{ID: pg.UUID(in.Run), Before: in.Plan.Base.Commit, BaseCommit: main.Commit})
 		if err != nil {
@@ -350,7 +363,13 @@ func (a *Activities) answersText(ctx context.Context, run uuid.UUID) (string, er
 	var parts []string
 	for _, r := range rows {
 		text := r.Answer
-		if r.Kind == forPlan {
+		switch r.Kind {
+		case forPause:
+			if text == "" {
+				continue
+			}
+			text = "A person paused this run while the work was not finished, and has let it go on. They say:\n\n" + text
+		case forPlan:
 			text = "A person has read your plan and lets you do the work."
 			if r.Answer != "" {
 				text += " They added:\n\n" + r.Answer
@@ -407,6 +426,9 @@ func (a API) AnswerRun(ctx context.Context, req *connect.Request[tadav1.AnswerRu
 	answer := backlog.RunAnswer{Version: req.Msg.ItemVersion, Comment: req.Msg.Comment, Answers: req.Msg.Answers}
 	text := ""
 	err = runcontrol.GoOn(ctx, a.Pool, run, runcontrol.By{Service: "api", Person: caller.ID, Assistant: caller.Assistant}, func(q *db.Queries, wait db.GetOpenWaitRow) (string, error) {
+		if wait.Kind == forPause { // which a person ends, and no assistant
+			return "", fmt.Errorf("%w: a person has paused it, and tada resume run lets it go on", runcontrol.ErrNotWaiting)
+		}
 		text, err = backlog.AnswerRun(ctx, q, backlog.Person(caller), wait, answer)
 		cleaned, _ := clean(text)
 		return cleaned, err
@@ -434,6 +456,10 @@ func waitOf(ctx context.Context, q *db.Queries, run uuid.UUID) (*tadav1.RunWait,
 	}
 	if err != nil {
 		return nil, err
+	}
+	if row.Kind == forPause {
+		return &tadav1.RunWait{Kind: row.Kind, Since: at(row.Since), Item: row.Item, ItemVersion: row.ItemVersion,
+			Pause: &tadav1.RunPause{AskedBy: row.AskedBy, Reason: row.Reason, Since: at(row.Since)}}, nil
 	}
 	plan, err := storedPlan(row.Plan)
 	if err != nil {

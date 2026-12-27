@@ -49,8 +49,11 @@ func status(ctx context.Context, _ []string) error {
 	}
 	for _, r := range s.Asking {
 		what := "answers"
-		if r.Kind == "plan" {
+		switch r.Kind {
+		case "plan":
 			what = "a yes to its plan"
+		case "pause":
+			what = "a person who lets it go on after a pause"
 		}
 		printf("asking   %s  %s: %s waits for %s, since %s; tada show %s\n", r.RunId, oneLine(r.Repository), oneLine(r.Item), what, r.Since.AsTime().Local().Format(time.DateTime), r.RunId)
 	}

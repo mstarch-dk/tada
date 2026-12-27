@@ -15,13 +15,9 @@ import (
 // sendMessage gives the agent of a run a message: the words after the id, or
 // the standard input after -.
 func sendMessage(ctx context.Context, args []string) error {
-	text := strings.Join(args[1:], " ")
-	if text == "-" {
-		data, err := io.ReadAll(io.LimitReader(os.Stdin, 64<<10+1))
-		if err != nil {
-			return err
-		}
-		text = string(data)
+	text, err := wordsOrInput(args[1:])
+	if err != nil {
+		return err
 	}
 	if strings.TrimSpace(text) == "" {
 		return errors.New("what should the agent know?")
@@ -53,5 +49,58 @@ func interrupt(ctx context.Context, args []string) error {
 	}
 	say("the agent of the step %s is told to stop. What it changed is kept, and the work item goes to a person", answer.Msg.StepId)
 	say("If it does not stop within a few minutes, tada ends it. tada follow %s shows the end", args[0])
+	return nil
+}
+
+// wordsOrInput joins the words of a text, or reads it from the standard input
+// after -.
+func wordsOrInput(args []string) (string, error) {
+	text := strings.Join(args, " ")
+	if text != "-" {
+		return text, nil
+	}
+	data, err := io.ReadAll(io.LimitReader(os.Stdin, 64<<10+1))
+	return string(data), err
+}
+
+// pauseRun asks for a pause of one run. tada stop repository pauses a whole
+// repository, and ends its runs.
+func pauseRun(ctx context.Context, args []string) error {
+	client, _, err := runs()
+	if err != nil {
+		return err
+	}
+	if _, err := client.PauseRun(ctx, connect.NewRequest(&tadav1.PauseRunRequest{RunId: args[0], Reason: strings.Join(args[1:], " ")})); err != nil {
+		return err
+	}
+	say("the run stops as soon as its work is safe: an agent at once, gates and a reviewer after their step. Then it holds no sandbox")
+	say("tada follow %s shows when. To let it go on: tada resume run %s [message for the agent]", args[0], args[0])
+	return nil
+}
+
+// resumeRun lets a paused run go on, with a message for its next agent if there
+// are words after the id.
+func resumeRun(ctx context.Context, args []string) error {
+	text, err := wordsOrInput(args[1:])
+	if err != nil {
+		return err
+	}
+	client, _, err := runs()
+	if err != nil {
+		return err
+	}
+	answer, err := client.ResumeRun(ctx, connect.NewRequest(&tadav1.ResumeRunRequest{RunId: args[0], Message: text}))
+	if err != nil {
+		return err
+	}
+	warnHidden(answer.Msg.HiddenText, "message")
+	if answer.Msg.TakenBack {
+		say("the pause was not in effect yet, and is taken back: the run just goes on")
+		return nil
+	}
+	say("the run goes on as soon as it has a place; tada follow %s follows it", args[0])
+	if strings.TrimSpace(text) != "" {
+		say("You have steered this run now, so somebody else must approve its change if there is somebody")
+	}
 	return nil
 }

@@ -32,6 +32,7 @@ import (
 const (
 	protectedFiles = "protected_files" // by staging: no agent may change the file
 	changeSize     = "change_size"     // over changelimits
+	unusablePatch  = "unusable_patch"  // of an agent that a pause stopped
 )
 
 func (a *Activities) artifacts() *artifact.Store {
@@ -150,7 +151,10 @@ func (a *Activities) keepDiff(ctx context.Context, in StepInput, step uuid.UUID,
 	}
 	defer remove()
 	in.Source = in.Attempt // as Commit gets it
-	commit, err := write(ctx, c, in, patch)
+	commit := in.Head
+	if len(patch) > 0 || !in.Unfinished { // otherwise the agent before the pause has done everything
+		commit, err = write(ctx, c, in, patch)
+	}
 	if errors.Is(err, gitclone.ErrRefused) {
 		return "", nil // Commit refuses it too, and tells the agent or a person
 	}
@@ -351,7 +355,7 @@ func (a *Activities) keepRefusal(ctx context.Context, in StepInput, step uuid.UU
 		return nil
 	}
 	inputs, untrusted := definition.Inputs{definition.Diff: definition.Required}, false
-	if check == changeSize { // then keepDiff wrote none, and the names of the files are from the agent
+	if check == changeSize || in.Unfinished { // then keepDiff wrote none, and the names of the files are from the agent
 		inputs, untrusted = definition.Inputs{}, true
 	}
 	_, ended, err := a.begin(ctx, step, inputs, untrusted)
