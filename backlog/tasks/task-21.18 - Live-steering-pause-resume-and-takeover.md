@@ -1,16 +1,16 @@
 ---
 id: TASK-21.18
 title: 'Live steering: pause, resume and takeover'
-status: In Progress
+status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-22T07:39:38Z'
-updated_date: '2026-12-27T19:16:55Z'
+updated_date: '2026-12-27T19:20:37Z'
 field_updated_at:
-  status: '2026-12-27T08:41:47.887Z'
+  status: '2026-12-27T19:20:37.881Z'
   assignee: '2026-12-27T08:41:47.887Z'
   labels: '2026-12-23T20:38:52.109Z'
-  content: '2026-12-27T19:16:55.189Z'
+  content: '2026-12-27T19:20:37.881Z'
 labels:
   - phase-2
   - tools
@@ -37,6 +37,9 @@ workflow_history:
     checked: {ac: [1]}
   - at: '2026-12-27T19:16:55Z'
     checked: {ac: [2, 3, 4, 5]}
+  - at: '2026-12-27T19:20:37Z'
+    from: In Progress
+    status: Done
 ---
 
 ## Description
@@ -107,6 +110,12 @@ Part 2 of 2, https://github.com/mstarch-dk/tada/pull/180: takeover and hand-back
 - Migration 00054 stands behind that of TASK-42 and gives the roles of the services their rights.
 - make check did not pass as a whole, and the owner decided on 2026-12-27 to mark the pull request ready without it. dev-e2e failed twice in TestEval, because Docker had no free network addresses; its other tests passed. bugfix-test passed at 9095eee, before the roles of TASK-42, and was stopped on f2e48d3 before TestTakeover. So the takeover has not run from end to end with these roles; make migrations-test compares their rights with the queries.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+A person can pause a run, let it go on, or take it over: from its page, or with tada pause, tada resume run and tada takeover. A paused or taken run holds no sandbox. After a takeover the person has the item, gets the change so far as a branch in their own clone, and gives theirs back with tada hand-back. It passes the same gates and the reviewer as the change of an agent, and the scoreboard counts it as changed by a person. Pull requests 179 and 180. Open: TestTakeover has not run with the database roles of TASK-42 yet, so the consolidated test at the end of epic 21 has to include bugfix-test. dev-e2e failed in TestEval, because Docker had no free network addresses.
+<!-- SECTION:FINAL_SUMMARY:END -->
 
 ## Questions & answers
 
