@@ -1215,7 +1215,7 @@ func TestPauses(t *testing.T) {
 	for _, i := range state.Interventions {
 		did = append(did, i.Person+" "+i.What+" "+i.Step)
 	}
-	assert.Equal(t, []string{"operator pause implement 1", "operator resume commit 1"}, did)
+	assert.Equal(t, []string{"dev-operator pause implement 1", "dev-operator resume commit 1"}, did)
 	w.onlyReferences(t, halfway, "Round up.", "Another way?")
 }
 
