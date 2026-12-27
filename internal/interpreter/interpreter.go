@@ -26,6 +26,10 @@ const (
 	// handler of an await_input: there are answers, so the agent before it works
 	// again.
 	Again
+	// Restart: somebody else has changed the work. The loop_until around the step,
+	// or else the last one before it, does its round again from the start. That is
+	// no further round.
+	Restart
 	// End: nothing is left to do in this workflow, also not the steps that
 	// follow. From the handler of a pr_followup: only its own steps are done.
 	End
@@ -49,6 +53,9 @@ type Interpreter struct {
 	// Rounds is how many rounds of loops one execution of the workflow does,
 	// before it continues as new. At least 1.
 	Rounds int
+	// Exhausted is asked when the last round of a loop_until was not good enough,
+	// and can be nil. If it returns true, that round begins again.
+	Exhausted func(ctx workflow.Context, step definition.Step, problem string) (bool, error)
 }
 
 // Position is where a pipeline goes on after a workflow has continued as new: a
@@ -95,6 +102,7 @@ type walk struct {
 	Interpreter
 	resume Position // the levels that are not entered yet
 	rounds int      // that began in this execution
+	last   int      // the round with which the newest loop_until ended
 }
 
 // steps does the steps of one level. round is that of the loop around them, and
@@ -130,6 +138,16 @@ func (w *walk) steps(ctx workflow.Context, steps []definition.Step, above Positi
 			if err == nil && result.Next == Again && !repeats {
 				err = &Problem{Step: step.ID, Kind: step.Kind, Text: result.Problem}
 			}
+		}
+		if err == nil && result.Next == Restart && !repeats {
+			for n--; n >= 0 && steps[n].Kind != definition.LoopUntil; n-- {
+			}
+			if n < 0 {
+				return Result{}, &Problem{Step: step.ID, Kind: step.Kind, Text: "there is no loop before it that could begin again"}
+			}
+			own, asked = w.last, 1
+			n-- // the loop goes to it
+			continue
 		}
 		if err != nil || result.Next != Continue {
 			return result, err
@@ -175,8 +193,19 @@ func (w *walk) loop(ctx workflow.Context, step definition.Step, here Position) (
 		case step.Kind == definition.PRFollowup:
 			continue // until its handler says End
 		case result.Next == Continue:
+			w.last = *round
 			return Result{}, nil
+		case result.Next == Restart:
+			*round--
 		case *round >= step.MaxRounds:
+			if w.Exhausted != nil {
+				if again, err := w.Exhausted(ctx, step, result.Problem); err != nil {
+					return Result{}, err
+				} else if again {
+					*round--
+					continue
+				}
+			}
 			return Result{}, &Problem{Step: step.ID, Kind: step.Kind, Rounds: *round, Text: result.Problem}
 		}
 	}

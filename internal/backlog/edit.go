@@ -652,6 +652,10 @@ func state(ctx context.Context, q *db.Queries, a Actor, item *db.WorkItem, c Cha
 		if !a.is(holder) && !c.TakeOver {
 			return refuse(ErrRefused, "%s is taken by %s", item.Number, Who(holder.Kind, holder.Login, holder.Name, holder.RunID))
 		}
+		// They have it with a run that they took over, which needs it afterwards.
+		if err := NotWaiting(ctx, q, item.ID); err != nil {
+			return err
+		}
 	}
 	switch *c.State {
 	case InProgress:

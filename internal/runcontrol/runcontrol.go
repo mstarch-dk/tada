@@ -220,6 +220,11 @@ func wait(ctx context.Context, q *db.Queries, run uuid.UUID, about db.CreateWait
 	if about.Questions, err = move(q); err != nil {
 		return err
 	}
+	return record(ctx, q, run, about)
+}
+
+// record stores a wait that begins.
+func record(ctx context.Context, q *db.Queries, run uuid.UUID, about db.CreateWaitParams) error {
 	if about.RunID = pg.UUID(run); about.Questions == nil {
 		about.Questions = []int32{} // NULL is not an empty list
 	}
@@ -263,9 +268,11 @@ func GoOnIn(ctx context.Context, q *db.Queries, run uuid.UUID, by By, answer fun
 	// Without the text: the audit log outlives transcripts (ADR-0027).
 	kind := "run.answered"
 	switch {
+	case by.Command == HandBackCommand:
+		kind = "run.handed_back" // whoever took it over has steered it already
 	case text != "":
 		kind = auth.RunSteered
-	case wait.Kind == ForPause:
+	case wait.Kind == ForPause || wait.Kind == ForTakeover:
 		kind = "run.resumed"
 	}
 	about := aboutStep(wait.StepID, map[string]any{"how": cmp.Or(by.Command, "answer"), "to": wait.Kind, "number": wait.Number, "characters": len([]rune(text))})

@@ -60,11 +60,11 @@ export function RunPage({ api, id, roles }: { api: Api; id: string; roles: strin
       </dl>
       {run.endReason && <Block>{run.endReason}</Block>}
       {run.wait && (
-        <Section title={run.wait.kind === "pause" ? "The run is paused" : run.wait.kind === "plan" ? "The run waits for your yes to its plan" : "The run waits for your answer"}>
+        <Section title={run.wait.kind === "takeover" ? "A person has the run" : run.wait.kind === "pause" ? "The run is paused" : run.wait.kind === "plan" ? "The run waits for your yes to its plan" : "The run waits for your answer"}>
           <p>
             The item: <ItemLink repository={run.repository} number={run.item} title={run.title} />
           </p>
-          {run.wait.kind === "pause" ? (
+          {run.wait.kind === "pause" || run.wait.kind === "takeover" ? (
             <ResumeRun api={api} id={id} wait={run.wait} roles={roles} busy={loading} onDone={reload} />
           ) : (
             <AnswerRun key={run.wait.itemVersion} api={api} run={id} wait={run.wait} roles={roles} busy={loading} onAnswered={reload} />

@@ -24,7 +24,7 @@ const ForPause = "pause"
 // Problems with a pause.
 var (
 	ErrWaits     = errors.New("the run waits for a person already, so there is nothing to pause: it holds no sandbox")
-	ErrOnlyPlans = errors.New("a run that only plans cannot be paused; stop it, or let it end")
+	ErrOnlyPlans = errors.New("a run that only plans cannot be paused or taken over; stop it, or let it end")
 	ErrNotHeld   = errors.New("nobody has paused this run")
 	ErrNoWaitYet = errors.New("the pause is not in effect yet, so there is no new agent that could get a message. Resume without one, and then send the agent a message")
 )
@@ -41,6 +41,7 @@ func Hold(ctx context.Context, pool *pgxpool.Pool, run uuid.UUID, by By, reason 
 		case row.Plans:
 			return ErrOnlyPlans
 		}
+		// Nothing happens if somebody takes the run over already: it stops then too.
 		count, err := q.CreateHold(ctx, db.CreateHoldParams{RunID: pg.UUID(run), AskedBy: pg.UUID(by.Person), Reason: pg.Text(reason)})
 		if err != nil || count == 0 {
 			return err
@@ -70,8 +71,8 @@ func aboutStep(step pgtype.UUID, about map[string]any) map[string]any {
 	return about
 }
 
-// PauseHeld lets a run wait if a person asked for a pause, and says whether it
-// waits. It can be repeated. End the credentials of the run afterwards.
+// PauseHeld lets a run wait if a person asked for a pause or a takeover, and says
+// whether it waits. It can be repeated. End the credentials of the run afterwards.
 func PauseHeld(ctx context.Context, pool *pgxpool.Pool, run uuid.UUID) (paused bool, err error) {
 	err = locked(ctx, pool, func(q *db.Queries, _ db.RunControl) error {
 		hold, err := q.TakeHold(ctx, pg.UUID(run))
@@ -81,7 +82,7 @@ func PauseHeld(ctx context.Context, pool *pgxpool.Pool, run uuid.UUID) (paused b
 			if errors.Is(err, pgx.ErrNoRows) {
 				return nil
 			}
-			paused = err == nil && wait.Kind == ForPause && !wait.ResumedAt.Valid
+			paused = err == nil && (wait.Kind == ForPause || wait.Kind == ForTakeover) && !wait.ResumedAt.Valid
 			return err
 		}
 		if err != nil {
@@ -92,14 +93,18 @@ func PauseHeld(ctx context.Context, pool *pgxpool.Pool, run uuid.UUID) (paused b
 			return err
 		}
 		paused = true
+		if hold.Takeover {
+			return handOver(ctx, q, run, row, hold.AskedBy, hold.Reason)
+		}
 		return wait(ctx, q, run, db.CreateWaitParams{StepID: row.StepID, Kind: ForPause, AskedBy: hold.AskedBy, Reason: hold.Reason},
 			func(*db.Queries) ([]int32, error) { return nil, nil }) // the item stays with tada
 	})
 	return paused && err == nil, err
 }
 
-// GoOnHeld ends the pause of a run. message is for the next agent, and can be
-// empty. If the pause was not in effect yet, it is taken back.
+// GoOnHeld ends the pause of a run, or a takeover without a change of the person.
+// message is for the next agent, and can be empty. If it was not in effect yet, it
+// is taken back.
 func GoOnHeld(ctx context.Context, pool *pgxpool.Pool, run uuid.UUID, by By, message string) (takenBack bool, err error) {
 	err = locked(ctx, pool, func(q *db.Queries, _ db.RunControl) error {
 		row, err := toHold(ctx, q, run)
@@ -115,10 +120,13 @@ func GoOnHeld(ctx context.Context, pool *pgxpool.Pool, run uuid.UUID, by By, mes
 			return err
 		}
 		err = GoOnIn(ctx, q, run, by, func(_ *db.Queries, wait db.GetOpenWaitRow) (string, error) {
-			if wait.Kind != ForPause {
-				return "", ErrNotHeld
+			switch wait.Kind {
+			case ForPause:
+				return message, nil
+			case ForTakeover:
+				return message, takeItemBack(ctx, q, wait, by.Person)
 			}
-			return message, nil
+			return "", ErrNotHeld
 		})
 		if errors.Is(err, ErrNotWaiting) {
 			return ErrNotHeld

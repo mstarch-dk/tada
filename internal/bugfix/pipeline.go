@@ -68,6 +68,11 @@ type Progress struct {
 	Ended string `json:",omitempty"`
 	// Reviewers are those of Flow.
 	Reviewers []string `json:",omitempty"`
+	// Skip: a person has just handed the work back, so the next agent has nothing
+	// to do, and the gates judge it.
+	Skip bool `json:",omitempty"`
+	// Lent: a person had the run. It goes back to them when no try is left.
+	Lent bool `json:",omitempty"`
 }
 
 // Flow is a pipeline with what the workflow has to know about its agents.
@@ -112,7 +117,8 @@ func interpret(ctx workflow.Context, in PipelineInput) (*Progress, bool, error) 
 			definition.AwaitInput:    r.await,
 			// PRFollowup (TASK-21.19) goes here, and in supported.
 		},
-		Rounds: roundsAtOnce,
+		Rounds:    roundsAtOnce,
+		Exhausted: r.exhausted,
 	}.Run(ctx, r.Pipeline.Steps, r.Position)
 	if problem, ok := errors.AsType[*interpreter.Problem](err); ok {
 		if problem.Kind == definition.LoopUntil {
@@ -182,19 +188,24 @@ func (r *pipelineRun) again(step, problem string) interpreter.Result {
 
 func (r *pipelineRun) agent(ctx workflow.Context, step definition.Step, round int) (interpreter.Result, error) {
 	if slices.Contains(r.Reviewers, step.ID) {
-		if err := r.hold(ctx); err != nil {
-			return interpreter.Result{}, err
+		if handed, err := r.hold(ctx); err != nil || handed {
+			return interpreter.Result{Next: interpreter.Restart}, err
 		}
 		return r.review(ctx, step, round)
+	}
+	if r.Skip {
+		r.Skip = false
+		return interpreter.Result{}, nil
 	}
 	var in AgentInput
 	var done AgentResult
 	for { // a pause lets another agent go on, and that is not another try
-		if err := r.hold(ctx); err != nil {
-			return interpreter.Result{}, err
+		if handed, err := r.hold(ctx); err != nil || handed {
+			return interpreter.Result{Next: interpreter.Restart}, err
 		}
 		in = AgentInput{Step: r.Next, Commit: r.Count[stepCommit] + 1, Lost: r.Lost, Drafts: plans(r.Pipeline.Name)}
 		in.Step.Name, in.Step.Attempt, in.Step.Definition = step.ID, r.Count[step.ID]+1, step.Agent
+		in.Step.Handed = false // what this agent leaves is its own work
 		in.Step.Awaits = awaited(r.Pipeline.Steps, step.ID)
 		child := workflow.WithChildOptions(ctx, workflow.ChildWorkflowOptions{
 			WorkflowID: fmt.Sprintf("%s-%s-%d", WorkflowID(r.Next.Run), step.ID, in.Step.Attempt),
@@ -207,8 +218,8 @@ func (r *pipelineRun) agent(ctx workflow.Context, step definition.Step, round in
 			break
 		}
 		r.keepPaused(in, step.ID, done)
-		if err := r.pause(ctx); err != nil {
-			return interpreter.Result{}, err
+		if handed, err := r.pause(ctx); err != nil || handed {
+			return interpreter.Result{Next: interpreter.Restart}, err
 		}
 	}
 	if in.Drafts {
@@ -219,7 +230,7 @@ func (r *pipelineRun) agent(ctx workflow.Context, step definition.Step, round in
 		r.Count[step.ID], r.Lost = done.Attempt, done.Lost
 		r.Next.From, r.Next.Source = "", 0
 		if r.Next.Unfinished { // not the same: an agent before the pause has changed it
-			r.Next.Unfinished, r.Next.Agent, r.Next.Review = false, step.ID, nil
+			r.Next.Unfinished, r.Next.Handed, r.Next.Agent, r.Next.Review = false, false, step.ID, nil
 		}
 		return interpreter.Result{}, nil
 	}
@@ -237,13 +248,13 @@ func (r *pipelineRun) agent(ctx workflow.Context, step definition.Step, round in
 	}
 	r.Next.Head, r.Next.Agent = done.Committed.Head, step.ID
 	r.Next.From, r.Next.Source = "", 0
-	r.Next.Review, r.Next.Unfinished = nil, false
+	r.Next.Review, r.Next.Unfinished, r.Next.Handed = nil, false, false
 	return interpreter.Result{}, nil
 }
 
 func (r *pipelineRun) gate(ctx workflow.Context, step definition.Step, round int) (interpreter.Result, error) {
-	if err := r.hold(ctx); err != nil {
-		return interpreter.Result{}, err
+	if handed, err := r.hold(ctx); err != nil || handed {
+		return interpreter.Result{Next: interpreter.Restart}, err
 	}
 	verdict, err := r.judge(step, round >= rounds(r.Pipeline.Steps, step.ID))
 	switch {
@@ -251,6 +262,9 @@ func (r *pipelineRun) gate(ctx workflow.Context, step definition.Step, round int
 		return interpreter.Result{}, err
 	case verdict.Passed:
 		return interpreter.Result{}, nil
+	case verdict.Stop && r.Lent: // no agent may repair it, but the person can
+		r.again(step.ID, verdict.Summary)
+		return interpreter.Result{Next: interpreter.Restart}, r.lend(ctx, "The gates refuse the change, and no agent may repair that: "+verdict.Summary)
 	case verdict.Stop:
 		return interpreter.Result{}, person("the gates refused the change: %s", verdict.Summary)
 	}
@@ -275,8 +289,8 @@ func rounds(steps []definition.Step, id string) int {
 // is always promote. The loop is only for histories from before every change
 // stood alone, in which staging could move: Deliver never says so any more.
 func (r *pipelineRun) approval(ctx workflow.Context, approval definition.Step, _ int) (interpreter.Result, error) {
-	if err := r.hold(ctx); err != nil {
-		return interpreter.Result{}, err
+	if handed, err := r.hold(ctx); err != nil || handed {
+		return interpreter.Result{Next: interpreter.Restart}, err
 	}
 	var a *Activities
 	for updates := 0; ; updates++ {

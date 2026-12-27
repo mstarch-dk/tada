@@ -699,7 +699,7 @@ type AskingRun struct {
 	Repository string                 `protobuf:"bytes,2,opt,name=repository,proto3" json:"repository,omitempty"`
 	// The number of the work item.
 	Item string `protobuf:"bytes,3,opt,name=item,proto3" json:"item,omitempty"`
-	// plan, question or pause, as in RunWait.
+	// plan, question, pause or takeover, as in RunWait.
 	Kind          string                 `protobuf:"bytes,4,opt,name=kind,proto3" json:"kind,omitempty"`
 	Since         *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=since,proto3" json:"since,omitempty"`
 	unknownFields protoimpl.UnknownFields

@@ -383,7 +383,7 @@ export type AskingRun = Message<"tada.v1.AskingRun"> & {
   item: string;
 
   /**
-   * plan, question or pause, as in RunWait.
+   * plan, question, pause or takeover, as in RunWait.
    *
    * @generated from field: string kind = 4;
    */
