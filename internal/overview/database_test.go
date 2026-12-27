@@ -5,6 +5,7 @@
 package overview
 
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"os"
@@ -20,6 +21,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"tada/internal/agentrun"
+	"tada/internal/auth"
 	tadav1 "tada/internal/gen/proto/tada/v1"
 )
 
@@ -60,6 +62,10 @@ func (w *world) exec(sql string, args ...any) {
 	w.Helper()
 	_, err := w.admin.Exec(w.Context(), sql, args...)
 	require.NoError(w, err, sql)
+}
+
+func (w *world) as(person uuid.UUID) context.Context {
+	return auth.WithCaller(w.Context(), auth.Caller{ID: person})
 }
 
 func (w *world) id() uuid.UUID {
@@ -275,7 +281,7 @@ func TestWaitingList(t *testing.T) {
 	state("ready", "ready")
 	state("draft", "draft")
 
-	answer, err := w.api.ListWaiting(t.Context(), connect.NewRequest(&tadav1.ListWaitingRequest{}))
+	answer, err := w.api.ListWaiting(w.as(w.person), connect.NewRequest(&tadav1.ListWaitingRequest{}))
 	require.NoError(t, err)
 	got := answer.Msg
 	require.Len(t, got.Runs, 1)
@@ -291,4 +297,61 @@ func TestWaitingList(t *testing.T) {
 	require.Len(t, got.Drafts, 1)
 	require.Equal(t, int32(1), got.Drafts[0].Drafts)
 	require.False(t, got.More)
+}
+
+// TestClosedItems: an item that an agent closed because nothing has to be done is
+// shown to the person who started its run, until they agree or somebody opens it.
+func TestClosedItems(t *testing.T) {
+	w := newWorld(t)
+	other := uuid.New()
+	w.exec("INSERT INTO people (id, issuer, subject, login) VALUES ($1, 'test', 'b', 'other')", other)
+	const why = "the agent found nothing to do: <b>it works</b>"
+	closed := func(title string) (item, run uuid.UUID) {
+		item = w.item(title)
+		run = w.run(item, "stopped", `{"gateway_mode": "live"}`)
+		w.exec("UPDATE runs SET end_kind = 'not_needed', end_reason = $2 WHERE id = $1", run, why)
+		w.exec("UPDATE work_items SET state = 'declined', decline_reason = $2 WHERE id = $1", item, why)
+		return item, run
+	}
+	titles := func(person uuid.UUID) []string {
+		answer, err := w.api.ListWaiting(w.as(person), connect.NewRequest(&tadav1.ListWaitingRequest{}))
+		require.NoError(t, err)
+		titles := []string{}
+		for _, c := range answer.Msg.Closed {
+			require.Equal(t, []string{w.repository, why}, []string{c.Repository, c.Reason})
+			require.NotNil(t, c.ClosedAt)
+			titles = append(titles, c.Title)
+		}
+		return titles
+	}
+	agree := func(person, run uuid.UUID) error {
+		_, err := w.api.AgreeNothingToDo(w.as(person), connect.NewRequest(&tadav1.AgreeNothingToDoRequest{RunId: run.String()}))
+		return err
+	}
+	_, first := closed("first")
+	opened, second := closed("second")
+	byPerson := w.item("a person said no")
+	w.run(byPerson, "failed", "{}")
+	w.exec("UPDATE work_items SET state = 'declined', decline_reason = 'not wanted' WHERE id = $1", byPerson)
+	require.ElementsMatch(t, []string{"first", "second"}, titles(w.person))
+	require.Empty(t, titles(other))
+
+	require.Equal(t, connect.CodeFailedPrecondition, connect.CodeOf(agree(other, first)))
+	require.Len(t, titles(w.person), 2)
+	require.NoError(t, agree(w.person, first))
+	require.Equal(t, connect.CodeFailedPrecondition, connect.CodeOf(agree(w.person, first)), "once is enough")
+	require.Equal(t, []string{"second"}, titles(w.person))
+	var events int
+	require.NoError(t, w.admin.QueryRow(t.Context(), "SELECT count(*) FROM events WHERE type = 'run.agreed' AND run_id = $1 AND person_id = $2 AND work_item_id IS NOT NULL", first, w.person).Scan(&events))
+	require.Equal(t, 1, events)
+
+	// Opened again, and then declined by a person with their own reason.
+	w.exec("UPDATE work_items SET state = 'ready' WHERE id = $1", opened)
+	require.Empty(t, titles(w.person))
+	w.exec("UPDATE work_items SET state = 'declined', decline_reason = 'not wanted' WHERE id = $1", opened)
+	require.Empty(t, titles(w.person))
+	require.Equal(t, connect.CodeFailedPrecondition, connect.CodeOf(agree(w.person, second)))
+
+	_, err := w.api.ListWaiting(t.Context(), connect.NewRequest(&tadav1.ListWaitingRequest{}))
+	require.Error(t, err, "without a caller nobody knows whose they are")
 }

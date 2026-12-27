@@ -94,6 +94,7 @@ A new step in `test/run.sh` needs its name in `steps` and what it depends on in 
 | Backup, and restore on an empty server. The audit log equals its copy afterwards, and goes on | The time with real data and Hetzner's storage |
 | `integrations` reaches Postgres, Forgejo and the real GitHub, and listens on no port. It takes a new key without a restart, and the old one is not needed any more | A pull request on GitHub, and its merge in tada: seen on the real servers on 2026-12-26 |
 | A key that GitHub refuses, and a GitHub that does not answer, are noticed; the signatures are checked by a stand-in | The same with the real GitHub |
+| A pause of tada and a changed tool raise an alert, which has no text of an agent or a stranger and does not end while nobody can look | The mail itself, and a pause after real runs |
 | A stopped service raises an alert; rules for disk, backup and audit log have unit tests | A mail that arrives; a disk that really fills up |
 | The check of the protected paths finds a repository on Forgejo without rules and missing rulesets on a stand-in for GitHub, raises an alert, and finds nothing once the rules are set. Its token for Forgejo cannot set them | The real GitHub, and whether the real token sees the exceptions |
 | The pages answer at an address of their own. Forgejo, Grafana, Dex and the Temporal UI do not get the cookie of a session, and a page of Forgejo cannot use it | The same in a browser |

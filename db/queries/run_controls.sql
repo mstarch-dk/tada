@@ -75,6 +75,16 @@ ORDER BY r.admitted_at, r.id;
 -- name: ListPausedRepositories :many
 SELECT staging_name, paused_at, paused_reason FROM repositories WHERE paused_at IS NOT NULL ORDER BY staging_name;
 
+-- name: ListOwnPauses :many
+-- The repositories that tada itself has paused, and not a person, whose entry has
+-- a command. The first pause stays, so the last entry is about this one. kind is
+-- cost or failures, and empty for a pause from before there was one.
+SELECT p.staging_name, coalesce(last.data->>'kind', '')::text AS kind
+FROM repositories p
+LEFT JOIN LATERAL (SELECT e.data FROM events e WHERE e.repository_id = p.id AND e.type = 'repository.paused' ORDER BY e.id DESC LIMIT 1) last ON true
+WHERE p.paused_at IS NOT NULL AND last.data->>'command' IS NULL
+ORDER BY p.staging_name;
+
 -- name: GetPause :one
 -- Whether something of a repository may begin. For whoever acts on a run, such
 -- as a promotion: internal/bugfix/README.md.

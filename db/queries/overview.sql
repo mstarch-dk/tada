@@ -81,3 +81,27 @@ GROUP BY p.id ORDER BY p.staging_name;
 SELECT p.id, p.staging_name FROM repositories p
 WHERE p.staging_name LIKE '%/%' AND EXISTS (SELECT FROM requests q WHERE q.repository_id = p.id AND (q.answer IS NULL OR q.answer = 'withdrawn'))
 ORDER BY p.staging_name;
+
+-- name: ListClosedItems :many
+-- What an agent closed because nothing has to be done, until the person who
+-- started the run agrees, or somebody opens the item. A run that tada started by
+-- itself has started_by from the release. Whoever declines an opened item again
+-- gives a reason of their own.
+SELECT r.id, p.staging_name, w.number, w.title, w.decline_reason::text AS reason, r.ended_at
+FROM runs r
+JOIN work_items w ON w.id = r.work_item_id
+JOIN repositories p ON p.id = w.repository_id
+WHERE p.staging_name LIKE '%/%' AND r.started_by = @person_id AND r.end_kind = 'not_needed'
+  AND w.state = 'declined' AND w.decline_reason = r.end_reason
+  AND NOT EXISTS (SELECT FROM events e WHERE e.run_id = r.id AND e.type = 'run.agreed' AND e.person_id = @person_id)
+ORDER BY r.ended_at DESC, r.id DESC
+LIMIT @count;
+
+-- name: AgreeNothingToDo :execrows
+-- Only what ListClosedItems shows to this person.
+INSERT INTO events (type, service, person_id, repository_id, work_item_id, run_id, data)
+SELECT 'run.agreed', 'api', r.started_by, w.repository_id, w.id, r.id, '{}'
+FROM runs r JOIN work_items w ON w.id = r.work_item_id
+WHERE r.id = @run_id AND r.started_by = @person_id AND r.end_kind = 'not_needed'
+  AND w.state = 'declined' AND w.decline_reason = r.end_reason
+  AND NOT EXISTS (SELECT FROM events e WHERE e.run_id = r.id AND e.type = 'run.agreed' AND e.person_id = @person_id);

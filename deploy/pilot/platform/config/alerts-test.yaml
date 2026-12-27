@@ -100,3 +100,41 @@ tests:
         exp_alerts:
           - exp_labels: {server: platform, file: /var/lib/prometheus/node-exporter/tada-github.prom}
             exp_annotations: {summary: "Nobody knows whether integrations can use GitHub. docs/runbooks/github-app.md"}
+  - interval: 1m
+    input_series:
+      # A pause after failures that a person ends, one of each other kind, two
+      # tools that changed until a person approved them, and then no check.
+      - {series: 'tada_repository_paused{server="platform",repository="acme/one",kind="failures"}', values: "_x10 1x20 _x100"}
+      - {series: 'tada_repository_paused{server="platform",repository="acme/two",kind="cost"}', values: "_x40 1x5 _x100"}
+      - {series: 'tada_repository_paused{server="platform",repository="acme/three",kind="other"}', values: "_x60 1x5 _x100"}
+      - {series: 'tada_tools_changed{server="platform",mcp_server="tickets"}', values: "_x10 2x20 _x100"}
+      - {series: 'tada_attention_checked_seconds{server="platform"}', values: "0+60x70 4200x100"}
+    alert_rule_test:
+      - {eval_time: 5m, alertname: RepositoryPaused, exp_alerts: []}
+      - {eval_time: 5m, alertname: ToolBlocked, exp_alerts: []}
+      - eval_time: 15m
+        alertname: RepositoryPaused
+        exp_alerts:
+          - exp_labels: {server: platform, repository: acme/one, kind: failures}
+            exp_annotations: {summary: 'tada paused acme/one, because several runs in a row failed. No run begins there and no pull request opens. tada status shows the reason. When it is gone, an administrator ends the pause with: tada resume repository acme/one "why". docs/admin/alerts.md#repositorypaused'}
+      - eval_time: 15m
+        alertname: ToolBlocked
+        exp_alerts:
+          - exp_labels: {server: platform, mcp_server: tickets}
+            exp_annotations: {summary: "The MCP server tickets changed or withdrew approved tools, so no run can use them: 2. tada tools shows which. An administrator approves the new text or blocks the tool. docs/admin/alerts.md#toolblocked"}
+      - {eval_time: 38m, alertname: RepositoryPaused, exp_alerts: []}
+      - {eval_time: 38m, alertname: ToolBlocked, exp_alerts: []}
+      - eval_time: 43m
+        alertname: RepositoryPaused
+        exp_alerts:
+          - exp_labels: {server: platform, repository: acme/two, kind: cost}
+            exp_annotations: {summary: 'tada paused acme/two, because one run had an unusual cost. No run begins there and no pull request opens. tada status shows the reason. When it is gone, an administrator ends the pause with: tada resume repository acme/two "why". docs/admin/alerts.md#repositorypaused'}
+      - eval_time: 63m
+        alertname: RepositoryPaused
+        exp_alerts:
+          - exp_labels: {server: platform, repository: acme/three, kind: other}
+            exp_annotations: {summary: 'tada paused acme/three. No run begins there and no pull request opens. tada status shows the reason. When it is gone, an administrator ends the pause with: tada resume repository acme/three "why". docs/admin/alerts.md#repositorypaused'}
+      - {eval_time: 95m, alertname: AttentionUnknown, exp_alerts: []}
+      - eval_time: 105m # the timer has stopped, and the last answer stays
+        alertname: AttentionUnknown
+        exp_alerts: [{exp_labels: {server: platform}, exp_annotations: {summary: "Nobody knows whether tada paused a repository or blocked a tool. docs/admin/alerts.md#attentionunknown"}}]

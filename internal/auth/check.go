@@ -46,10 +46,12 @@ var rules = map[string]Action{
 
 	tadav1connect.TranscriptServiceGetTranscriptProcedure: ReadTranscript,
 
-	tadav1connect.OverviewServiceListWorkItemsProcedure:   See,
-	tadav1connect.OverviewServiceListWaitingProcedure:     See,
-	tadav1connect.OverviewServiceListRunsProcedure:        See,
-	tadav1connect.OverviewServiceGetGateEvidenceProcedure: See,
+	tadav1connect.OverviewServiceListWorkItemsProcedure: See,
+	tadav1connect.OverviewServiceListWaitingProcedure:   See,
+	tadav1connect.OverviewServiceListRunsProcedure:      See,
+	// The word of a person: a misled assistant could hide what an agent closed.
+	tadav1connect.OverviewServiceAgreeNothingToDoProcedure: AgreeToEnd,
+	tadav1connect.OverviewServiceGetGateEvidenceProcedure:  See,
 
 	tadav1connect.ChangeServiceGetChangeProcedure:         See,
 	tadav1connect.ChangeServiceGetChangedFileProcedure:    See,

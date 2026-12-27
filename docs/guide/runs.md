@@ -96,6 +96,7 @@ The page *Waiting for me* has everything that waits for a person, in all reposit
 | [Requests](backlog.md#answer-requests) | Say yes or no. tada says what a yes does |
 | [Paused runs](#pause-and-go-on) | Let them go on, on the page of the run |
 | Changes | [Approve or reject](decide.md) them on the page of the run, where you see the difference |
+| Closed without a change | You released these items or started their runs, and the agent found nothing to do. Read its reason, which nothing has checked. Click *Agreed*, or open the item and make it ready again if the reason is wrong. Only you see them, and they stay until then |
 
 Below them are the items that are work for a person, and how many drafts there are. You can [change the mode](#change-the-mode) of a run there too, and the page of a run has the same form.
 
@@ -164,7 +165,7 @@ After a pause, only an administrator can let it go on, with `tada resume`. [What
 | --- | --- |
 | All places are taken. Two runs work at the same time | Wait |
 | The money for the day is spent | Wait, or ask an administrator to [change the limit](../runbooks/stop-runs.md#change-a-limit) |
-| The repository or everything is paused | Read the reason. tada pauses a repository by itself after several failures in a row, or a run of unusual cost. **Nobody gets a message about it** |
+| The repository or everything is paused | Read the reason. tada pauses a repository by itself after several failures in a row, or a run of unusual cost. On the pilot, the server administrator gets a mail about it |
 | Ten changes of the repository are open, with runs that work and changes that wait for a decision | Merge, close or reject some |
 | The item waits for another one, or for an answer | The page of the item names it |
 | It asks something | `tada show` has the question, and [the command that answers it](#answer-a-run) |
@@ -180,7 +181,7 @@ After a pause, only an administrator can let it go on, with `tada resume`. [What
 | `in_progress`, with a change | It went well | [Decide](decide.md) |
 | `ready`, with an open request | The agent needs a decision | Answer it. After a yes, tada begins again |
 | `needs_info`, with a question | The agent cannot do the work without an answer that is more than a yes or a no | Answer it on the item (`tada item edit --help`), make the item ready, and release it or start a run. The next agent reads the question and the answer |
-| `declined`, with a reason | The agent found that nothing has to be done | Read the reason. If it is wrong, make the item ready again and say what is missing |
+| `declined`, with a reason | The agent found that nothing has to be done | Read the reason, also on the page [Waiting for me](#waiting-for-me). If it is wrong, make the item ready again and say what is missing |
 | `needs_person`, and the reason names drafts | The agent proposes to split the item into them | Make the good drafts ready, and decline the others. Decline the item too if the drafts have all of its work |
 | `needs_person`, otherwise | Three tries failed, a limit was reached, a person stopped it, or the change was rejected | See below |
 
