@@ -16,13 +16,16 @@ const steps = [
   { id: "a", name: "baseline", attempt: 1, status: "succeeded" },
   { id: "b", name: "implement", attempt: 1, status: "running", agent: { events: 3n } },
 ];
-const works: Run = { title: "The export", repository: "acme/market-radar", status: "running", item: "MR-1", canPause: true, steps };
+const works: Run = { title: "The export", repository: "acme/market-radar", status: "running", item: "MR-1", canPause: true, canTakeOver: true, steps };
 const paused: Run = { ...works, status: "waiting", canPause: false, steps: [], wait: { kind: "pause", item: "MR-1", pause: { askedBy: "mona", reason: "Wait for the <b>design</b>" } } };
+
+const taken: Run = { ...paused, wait: { kind: "takeover", item: "MR-1", pause: { askedBy: "mona", reason: "A <b>test</b> fails", takeover: true } } };
 
 let role: string;
 let run: Run;
 let refuse: ConnectError | undefined;
 let calls: unknown[];
+let listed: string;
 
 function open(address = `/runs/${id}`) {
   window.history.replaceState(null, "", address);
@@ -35,12 +38,13 @@ function open(address = `/runs/${id}`) {
   const transport = createRouterTransport(({ service }) => {
     service(SessionService, { getCaller: () => ({ person: { id: "p", login: "mona", roles: [role] } }) });
     service(ChangeService, { getChange: () => ({}) });
-    service(OverviewService, { listWaiting: () => ({ runs: [{ runId: id, repository: "acme/market-radar", item: "MR-1", title: "The export", kind: "pause" }] }) });
+    service(OverviewService, { listWaiting: () => ({ runs: [{ runId: id, repository: "acme/market-radar", item: "MR-1", title: "The export", kind: listed }] }) });
     service(RunService, {
       getRun: () => run,
       sendMessage: did("message"),
       pauseRun: did("pause", { ...works, canPause: false, pause: { askedBy: "mona", reason: "" } }),
       resumeRun: did("resume", works),
+      takeOverRun: did("take over", { ...works, canPause: false, canTakeOver: false, pause: { askedBy: "mona", reason: "", takeover: true } }),
       interruptRun: did("interrupt", { ...works, status: "failed", canPause: false, steps: [] }),
     });
   });
@@ -51,7 +55,7 @@ const button = (name: string) => screen.getByRole("button", { name }) as HTMLBut
 
 beforeEach(() => {
   window.scrollTo = () => {}; // jsdom has none
-  [role, run, refuse, calls] = ["operator", works, undefined, []];
+  [role, run, refuse, calls, listed] = ["operator", works, undefined, [], "pause"];
 });
 afterEach(cleanup);
 
@@ -113,4 +117,45 @@ test("a paused run stands on Waiting for me", async () => {
   open("/waiting");
   await screen.findByText("Paused runs: 1");
   expect(screen.getByRole("link", { name: "The export" }).getAttribute("href")).toBe(`/runs/${id}`);
+});
+
+test("a run is taken over after a second click, and it can be taken back", async () => {
+  open();
+  fireEvent.change(await screen.findByLabelText(/Why you do one of these/), { target: { value: "I know this" } });
+  fireEvent.click(button("Take the run over"));
+  expect(calls).toEqual([]);
+  fireEvent.click(button("Yes, take it over"));
+  await screen.findByText(/takes the run over/);
+  expect(calls).toEqual([["take over", id, "I know this"]]);
+  expect(screen.queryByRole("button", { name: "Take the run over" })).toBeNull();
+  fireEvent.click(button("Do not take it over"));
+  await screen.findByRole("button", { name: "Take the run over" });
+  expect(calls[1]).toEqual(["resume", id, ""]);
+});
+
+test("a run that a person has shows who, why and the commands", async () => {
+  run = taken;
+  open();
+  await screen.findByText("A person has the run");
+  expect(screen.getByText("A <b>test</b> fails")).toBeTruthy();
+  expect(screen.getByText(`tada takeover ${id}`)).toBeTruthy();
+  expect(screen.getByText(`tada hand-back ${id}`)).toBeTruthy();
+  fireEvent.click(button("Let tada go on"));
+  await screen.findByRole("button", { name: "Take the run over" });
+  expect(calls).toEqual([["resume", id, ""]]);
+});
+
+test("without the role, nobody can take a run over", async () => {
+  role = "viewer";
+  open();
+  await screen.findByText("The export");
+  expect(screen.queryByRole("button", { name: "Take the run over" })).toBeNull();
+});
+
+test("a run that a person has is work, and no quick decision", async () => {
+  listed = "takeover";
+  open("/waiting");
+  await screen.findByText("Runs that a person has: 1");
+  expect(screen.getByText("Work for a person: 1")).toBeTruthy();
+  expect(screen.queryByText(/Paused runs/)).toBeNull();
 });
