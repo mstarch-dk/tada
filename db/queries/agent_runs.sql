@@ -17,7 +17,8 @@ WHERE a.step_id = $1;
 UPDATE agent_runs SET sandbox_created_at = coalesce(sandbox_created_at, now()) WHERE step_id = $1;
 
 -- name: RequestInterrupt :execrows
-UPDATE agent_runs SET interrupt_requested_at = coalesce(interrupt_requested_at, now())
+-- Also ends the run of an agent that was only to pause.
+UPDATE agent_runs SET interrupt_requested_at = coalesce(interrupt_requested_at, now()), for_pause = false
 WHERE step_id = $1 AND reason IS NULL;
 
 -- name: AdvanceAgentRun :one

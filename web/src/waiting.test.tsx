@@ -68,17 +68,18 @@ afterEach(cleanup);
 
 test("quick decisions stand apart from the items for a person", async () => {
   waiting = {
-    runs: [{ ...plan(1), kind: "question" }, plan(2)],
+    runs: [{ ...plan(1), kind: "question" }, plan(2), { ...plan(3), kind: "pause" }],
     requests: [{ repository, request: { number: 7, version: 2, question: "May we?", askedBy: "tada", waiting: ["MR-3"] } }],
     changes: [{ runId: id(5), repository, title: "A change", needsPerson: ["the gate lint failed"] }],
+    closed: [{ runId: id(6), repository, number: "MR-6", title: "Nothing to do", reason: "It works already" }],
     items: [{ repository, number: "MR-9", title: "Buy a domain", state: "ready", forPerson: true }],
     drafts: [{ repository, drafts: 4 }],
   };
   const { container } = open();
-  await screen.findByText("Quick decisions: 4");
+  await screen.findByText("Quick decisions: 6");
   const text = container.textContent;
   const work = text.indexOf("Work for a person: 1");
-  for (const quick of ["Questions of agents: 1", "Plans: 1", "Requests: 1", "Changes: 1", "the gate lint failed"]) expect(text.indexOf(quick), quick).toBeLessThan(work);
+  for (const quick of ["Questions of agents: 1", "Plans: 1", "Paused runs: 1", "Requests: 1", "Changes: 1", "Closed without a change: 1", "the gate lint failed"]) expect(text.indexOf(quick), quick).toBeLessThan(work);
   for (const slow of ["Buy a domain", "only a person can do it", `${repository}: 4`]) expect(text.indexOf(slow), slow).toBeGreaterThan(work);
   expect(screen.getByRole("link", { name: "A change" }).getAttribute("href")).toBe(`/runs/${id(5)}`);
 });

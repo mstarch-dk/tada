@@ -12,6 +12,7 @@ You need the role operator, and to resume the role admin.
 | --- | --- |
 | `tada status` | Shows what is paused and why, where no run begins for [another reason](changes-side-by-side.md) (`HELD`), which runs work, why others wait, and which ones ask a person something |
 | `tada interrupt <run id> "why"` | Stops only the agent that works, and keeps what it changed. The run then ends, and a person gets the work item. If the agent does not stop within 2 minutes, tada ends it |
+| `tada pause run <run id> "why"` | Lets one run [stop and go on later](../guide/runs.md#pause-and-go-on). It holds no sandbox then. `tada resume run` ends this pause, and the role operator is enough for it |
 | `tada stop run <run id> "why"` | Ends one run, also one that [waits for a person](../guide/runs.md#answer-a-run) |
 | `tada stop repository <owner/name> "why"` | Ends the runs of the repository, and pauses it: new runs wait, and no released item begins |
 | `tada stop all "why"` | Ends every run, and pauses everything |

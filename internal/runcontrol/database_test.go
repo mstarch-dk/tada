@@ -344,7 +344,9 @@ func TestAttention(t *testing.T) {
 	w.admit()
 	w.spend(dear, 3*euro/2, 0)
 	require.NotEmpty(t, w.finish(dear, "succeeded"))
-	w.queue("acme/by-hand", "fake")
+	// A person pauses one run, and then its repository.
+	require.NoError(t, Hold(t.Context(), w.pool, w.queue("acme/by-hand", "fake"), By{Service: "api", Person: owner}, "evil"))
+	require.Len(t, paused(), 2)
 	for _, command := range []string{"tada stop repository", ""} {
 		_, err := Stop(t.Context(), w.pool, Target{Repository: "acme/by-hand"}, By{Service: "api", Person: owner, Command: command}, "evil")
 		require.NoError(t, err)

@@ -36,9 +36,27 @@ func (q *Queries) AnswerWait(ctx context.Context, arg AnswerWaitParams) (int64, 
 	return result.RowsAffected(), nil
 }
 
+const createHold = `-- name: CreateHold :execrows
+INSERT INTO run_holds (run_id, asked_by, reason) VALUES ($1, $2, $3) ON CONFLICT (run_id) DO NOTHING
+`
+
+type CreateHoldParams struct {
+	RunID   pgtype.UUID
+	AskedBy pgtype.UUID
+	Reason  pgtype.Text
+}
+
+func (q *Queries) CreateHold(ctx context.Context, arg CreateHoldParams) (int64, error) {
+	result, err := q.db.Exec(ctx, createHold, arg.RunID, arg.AskedBy, arg.Reason)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const createWait = `-- name: CreateWait :exec
-INSERT INTO run_waits (run_id, number, step_id, kind, questions)
-SELECT $1::uuid, 1 + coalesce(max(w.number), 0), $2::uuid, $3::text, $4::integer[] FROM run_waits w WHERE w.run_id = $1::uuid
+INSERT INTO run_waits (run_id, number, step_id, kind, questions, asked_by, reason)
+SELECT $1::uuid, 1 + coalesce(max(w.number), 0), $2::uuid, $3::text, $4::integer[], $5::uuid, $6::text FROM run_waits w WHERE w.run_id = $1::uuid
 `
 
 type CreateWaitParams struct {
@@ -46,6 +64,8 @@ type CreateWaitParams struct {
 	StepID    pgtype.UUID
 	Kind      string
 	Questions []int32
+	AskedBy   pgtype.UUID
+	Reason    pgtype.Text
 }
 
 func (q *Queries) CreateWait(ctx context.Context, arg CreateWaitParams) error {
@@ -54,6 +74,8 @@ func (q *Queries) CreateWait(ctx context.Context, arg CreateWaitParams) error {
 		arg.StepID,
 		arg.Kind,
 		arg.Questions,
+		arg.AskedBy,
+		arg.Reason,
 	)
 	return err
 }
@@ -93,12 +115,47 @@ func (q *Queries) FixOnlyPlan(ctx context.Context, arg FixOnlyPlanParams) (bool,
 	return only_plan, err
 }
 
+const getHold = `-- name: GetHold :one
+SELECT h.asked_at, coalesce(h.reason, '')::text AS reason, p.login FROM run_holds h JOIN people p ON p.id = h.asked_by WHERE h.run_id = $1
+`
+
+type GetHoldRow struct {
+	AskedAt pgtype.Timestamptz
+	Reason  string
+	Login   string
+}
+
+func (q *Queries) GetHold(ctx context.Context, runID pgtype.UUID) (GetHoldRow, error) {
+	row := q.db.QueryRow(ctx, getHold, runID)
+	var i GetHoldRow
+	err := row.Scan(&i.AskedAt, &i.Reason, &i.Login)
+	return i, err
+}
+
+const getNewestWait = `-- name: GetNewestWait :one
+SELECT kind, resumed_at FROM run_waits WHERE run_id = $1 ORDER BY number DESC LIMIT 1
+`
+
+type GetNewestWaitRow struct {
+	Kind      string
+	ResumedAt pgtype.Timestamptz
+}
+
+func (q *Queries) GetNewestWait(ctx context.Context, runID pgtype.UUID) (GetNewestWaitRow, error) {
+	row := q.db.QueryRow(ctx, getNewestWait, runID)
+	var i GetNewestWaitRow
+	err := row.Scan(&i.Kind, &i.ResumedAt)
+	return i, err
+}
+
 const getOpenWait = `-- name: GetOpenWait :one
-SELECT w.number, w.kind, w.questions, w.since, w.step_id, r.work_item_id, i.repository_id, i.number AS item, i.version AS item_version, v.content AS plan
+SELECT w.number, w.kind, w.questions, w.since, w.step_id, r.work_item_id, i.repository_id, i.number AS item, i.version AS item_version, v.content AS plan,
+       coalesce(w.reason, '')::text AS reason, coalesce(p.login, '')::text AS asked_by
 FROM run_waits w
 JOIN runs r ON r.id = w.run_id
 JOIN work_items i ON i.id = r.work_item_id
-JOIN plan_versions v ON v.step_id = w.step_id
+LEFT JOIN plan_versions v ON v.step_id = w.step_id AND w.kind <> 'pause'
+LEFT JOIN people p ON p.id = w.asked_by
 WHERE w.run_id = $1 AND w.answered_at IS NULL AND r.status = 'waiting'
 ORDER BY v.number DESC LIMIT 1
 `
@@ -114,9 +171,11 @@ type GetOpenWaitRow struct {
 	Item         string
 	ItemVersion  int32
 	Plan         []byte
+	Reason       string
+	AskedBy      string
 }
 
-// Of a run that waits for a person now.
+// Of a run that waits for a person now. A paused run has no plan here.
 func (q *Queries) GetOpenWait(ctx context.Context, runID pgtype.UUID) (GetOpenWaitRow, error) {
 	row := q.db.QueryRow(ctx, getOpenWait, runID)
 	var i GetOpenWaitRow
@@ -131,6 +190,53 @@ func (q *Queries) GetOpenWait(ctx context.Context, runID pgtype.UUID) (GetOpenWa
 		&i.Item,
 		&i.ItemVersion,
 		&i.Plan,
+		&i.Reason,
+		&i.AskedBy,
+	)
+	return i, err
+}
+
+const getPausedStep = `-- name: GetPausedStep :one
+SELECT a.for_pause, coalesce(s.only_plan, false)::boolean AS only_plan FROM agent_runs a JOIN steps s ON s.id = a.step_id WHERE a.step_id = $1
+`
+
+type GetPausedStepRow struct {
+	ForPause bool
+	OnlyPlan bool
+}
+
+func (q *Queries) GetPausedStep(ctx context.Context, stepID pgtype.UUID) (GetPausedStepRow, error) {
+	row := q.db.QueryRow(ctx, getPausedStep, stepID)
+	var i GetPausedStepRow
+	err := row.Scan(&i.ForPause, &i.OnlyPlan)
+	return i, err
+}
+
+const getRunToHold = `-- name: GetRunToHold :one
+SELECT r.status, r.work_item_id, w.repository_id, (coalesce(r.settings->>'pipeline', '') IN ('planner', 'rework'))::boolean AS plans,
+       (SELECT s.id FROM steps s WHERE s.run_id = r.id ORDER BY s.started_at DESC, s.id DESC LIMIT 1) AS step_id
+FROM runs r JOIN work_items w ON w.id = r.work_item_id
+WHERE r.id = $1
+`
+
+type GetRunToHoldRow struct {
+	Status       string
+	WorkItemID   pgtype.UUID
+	RepositoryID pgtype.UUID
+	Plans        bool
+	StepID       pgtype.UUID
+}
+
+// step_id is the newest step, if there is one.
+func (q *Queries) GetRunToHold(ctx context.Context, id pgtype.UUID) (GetRunToHoldRow, error) {
+	row := q.db.QueryRow(ctx, getRunToHold, id)
+	var i GetRunToHoldRow
+	err := row.Scan(
+		&i.Status,
+		&i.WorkItemID,
+		&i.RepositoryID,
+		&i.Plans,
+		&i.StepID,
 	)
 	return i, err
 }
@@ -138,7 +244,7 @@ func (q *Queries) GetOpenWait(ctx context.Context, runID pgtype.UUID) (GetOpenWa
 const getWaitingPoint = `-- name: GetWaitingPoint :one
 SELECT coalesce(r.mode, '')::text AS mode, coalesce(s.only_plan, false)::boolean AS only_plan,
        EXISTS (SELECT FROM run_waits w WHERE w.step_id = s.id)::boolean AS waited,
-       coalesce((SELECT w.moved IS NOT NULL FROM run_waits w WHERE w.run_id = r.id ORDER BY w.number DESC LIMIT 1), false)::boolean AS moved
+       coalesce((SELECT w.moved IS NOT NULL FROM run_waits w WHERE w.run_id = r.id AND w.kind <> 'pause' ORDER BY w.number DESC LIMIT 1), false)::boolean AS moved
 FROM steps s JOIN runs r ON r.id = s.run_id
 WHERE s.id = $1
 `
@@ -261,6 +367,79 @@ func (q *Queries) ListAskingRuns(ctx context.Context) ([]ListAskingRunsRow, erro
 	return items, nil
 }
 
+const listHoldsToSignal = `-- name: ListHoldsToSignal :many
+UPDATE run_holds h SET signalled_at = now() FROM runs r
+WHERE r.id = h.run_id AND r.status = 'running' AND (h.signalled_at IS NULL OR h.signalled_at < now() - interval '1 minute')
+RETURNING h.run_id
+`
+
+// Again after a minute: a signal can get lost when a workflow continues as new.
+func (q *Queries) ListHoldsToSignal(ctx context.Context) ([]pgtype.UUID, error) {
+	rows, err := q.db.Query(ctx, listHoldsToSignal)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []pgtype.UUID
+	for rows.Next() {
+		var run_id pgtype.UUID
+		if err := rows.Scan(&run_id); err != nil {
+			return nil, err
+		}
+		items = append(items, run_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listInterventions = `-- name: ListInterventions :many
+SELECT e.occurred_at, e.type, coalesce(p.login, '')::text AS login, e.data, coalesce(s.name, '')::text AS step, coalesce(s.attempt, 0)::integer AS attempt
+FROM events e LEFT JOIN people p ON p.id = e.person_id
+LEFT JOIN steps s ON s.run_id = e.run_id AND s.id::text = e.data->>'step_id'
+WHERE e.run_id = $1 AND e.person_id IS NOT NULL
+  AND e.type IN ('run.steered', 'run.answered', 'run.interrupted', 'run.paused', 'run.resumed', 'run.stopped')
+ORDER BY e.id LIMIT 500
+`
+
+type ListInterventionsRow struct {
+	OccurredAt pgtype.Timestamptz
+	Type       string
+	Login      string
+	Data       []byte
+	Step       string
+	Attempt    int32
+}
+
+// What people did to a run while it went on, from the audit log.
+func (q *Queries) ListInterventions(ctx context.Context, runID pgtype.UUID) ([]ListInterventionsRow, error) {
+	rows, err := q.db.Query(ctx, listInterventions, runID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListInterventionsRow
+	for rows.Next() {
+		var i ListInterventionsRow
+		if err := rows.Scan(
+			&i.OccurredAt,
+			&i.Type,
+			&i.Login,
+			&i.Data,
+			&i.Step,
+			&i.Attempt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const queueRunAgain = `-- name: QueueRunAgain :execrows
 UPDATE runs SET status = 'queued' WHERE id = $1 AND status = 'waiting'
 `
@@ -315,6 +494,39 @@ UPDATE run_waits SET resumed_at = now() WHERE run_id = $1 AND resumed_at IS NULL
 func (q *Queries) SetResumed(ctx context.Context, runID pgtype.UUID) error {
 	_, err := q.db.Exec(ctx, setResumed, runID)
 	return err
+}
+
+const stopForHold = `-- name: StopForHold :execrows
+UPDATE agent_runs a SET interrupt_requested_at = now(), for_pause = true
+FROM steps s
+WHERE a.step_id = $1 AND s.id = a.step_id AND a.reason IS NULL AND a.interrupt_requested_at IS NULL
+  AND EXISTS (SELECT FROM run_holds h WHERE h.run_id = s.run_id)
+`
+
+// Tells the agent of a step to stop if a person wants a pause of its run. An
+// interrupt that a person asked for before counts more, and ends the run.
+func (q *Queries) StopForHold(ctx context.Context, stepID pgtype.UUID) (int64, error) {
+	result, err := q.db.Exec(ctx, stopForHold, stepID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const takeHold = `-- name: TakeHold :one
+DELETE FROM run_holds WHERE run_id = $1 RETURNING asked_by, reason
+`
+
+type TakeHoldRow struct {
+	AskedBy pgtype.UUID
+	Reason  pgtype.Text
+}
+
+func (q *Queries) TakeHold(ctx context.Context, runID pgtype.UUID) (TakeHoldRow, error) {
+	row := q.db.QueryRow(ctx, takeHold, runID)
+	var i TakeHoldRow
+	err := row.Scan(&i.AskedBy, &i.Reason)
+	return i, err
 }
 
 const waitsForPlan = `-- name: WaitsForPlan :one

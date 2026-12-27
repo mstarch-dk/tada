@@ -149,6 +149,8 @@ type Outcome struct {
 	// Ended says how the plan of an agent that has finished ends the run without
 	// going on with a change. Empty for a change.
 	Ended string `json:",omitempty"`
+	// Paused: the interrupt belongs to a pause of the run. internal/bugfix sets it.
+	Paused bool `json:",omitempty"`
 }
 
 // Reason why an attempt ended.
@@ -391,7 +393,7 @@ func (r *Runner) attempt(ctx context.Context, agent executor.Executor, a Attempt
 	}
 	if asked && record.Position == "" {
 		// Perhaps it never started. If it did, its work is worth nothing now.
-		return Result{Outcome: Outcome{Reason: Interrupted, Detail: "a person stopped the run"}}, nil
+		return Result{Outcome: Outcome{Reason: Interrupted, Detail: "a person told the agent to stop"}}, nil
 	}
 	if err := agent.Start(ctx, id, job); err != nil {
 		return Result{}, err
@@ -659,7 +661,7 @@ func missing(outcome Outcome, files []executor.LeftOut) Outcome {
 func judge(result executor.Result, last Call, asked bool, limit string, a Attempt) Outcome {
 	switch {
 	case asked:
-		return Outcome{Reason: Interrupted, Detail: "a person stopped the run"}
+		return Outcome{Reason: Interrupted, Detail: "a person told the agent to stop"}
 	case result.Reason == executor.Interrupted:
 		return Outcome{Reason: OverLimit, Detail: cmp.Or(limit, fmt.Sprintf("the time limit of %s", a.MaxTime))}
 	case last.Stop == modelgateway.StopBudget:

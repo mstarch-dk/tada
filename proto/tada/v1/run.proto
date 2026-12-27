@@ -25,6 +25,15 @@ service RunService {
   // place like a new one. An assistant cannot do this. Whoever gives an answer or
   // a comment has steered the run, and a plain yes to a plan has not.
   rpc AnswerRun(AnswerRunRequest) returns (AnswerRunResponse) {}
+  // PauseRun lets a run stop as soon as its work is safe. An agent that changes
+  // code is told to stop, and its work is kept on the branch of the run. Gates and
+  // a reviewer finish their step first. A paused run holds no sandbox and no place
+  // among the runs. Nobody can pause a run that waits already, or that only plans.
+  rpc PauseRun(PauseRunRequest) returns (PauseRunResponse) {}
+  // ResumeRun lets a paused run go on: it waits for its place like a new one, and
+  // a new agent goes on with the work. A pause that is not in effect yet is taken
+  // back. Whoever gives a message has steered the run.
+  rpc ResumeRun(ResumeRunRequest) returns (ResumeRunResponse) {}
 }
 
 message CreateWorkItemRequest {
@@ -136,12 +145,40 @@ message GetRunResponse {
   // The number of the work item and its version, to change the mode.
   string item = 19;
   int32 item_version = 20;
+  // A pause that a person asked for and that is not in effect yet.
+  RunPause pause = 21;
+  // What people did to the run while it went on, the oldest first.
+  repeated Intervention interventions = 22;
+  // Whether PauseRun can do something now.
+  bool can_pause = 23;
   reserved 17;
+}
+
+message RunPause {
+  // The login.
+  string asked_by = 1;
+  string reason = 2;
+  google.protobuf.Timestamp since = 3;
+}
+
+// Intervention is an entry of the audit log.
+message Intervention {
+  google.protobuf.Timestamp at = 1;
+  // The login of the person, and the name of the assistant that acted for them.
+  string person = 2;
+  string assistant = 3;
+  // message, answer, yes, interrupt, pause, resume or stop.
+  string what = 4;
+  // Such as implement 2, or empty if no step had begun.
+  string step = 5;
+  // Empty for a message and an answer: the audit log does not have their text.
+  string reason = 6;
 }
 
 // RunWait is what a run waits for.
 message RunWait {
-  // plan: a yes to the plan. question: answers.
+  // plan: a yes to the plan. question: answers. pause: ResumeRun, and AnswerRun
+  // cannot end it.
   string kind = 1;
   google.protobuf.Timestamp since = 2;
   // The number of the work item, and its version for AnswerRun.
@@ -150,6 +187,8 @@ message RunWait {
   // From the agent. For a question, it says little more than why.
   AgentPlan plan = 5;
   repeated RunQuestion questions = 6;
+  // Only for a pause.
+  RunPause pause = 7;
 }
 
 // AgentPlan is what an agent wants to do. All of it is a claim of the agent.
@@ -274,4 +313,24 @@ message AnswerRunRequest {
 message AnswerRunResponse {
   // What the agent does not get, because the person did not see it.
   HiddenText hidden_text = 1;
+}
+
+message PauseRunRequest {
+  string run_id = 1;
+  // Can be empty.
+  string reason = 2;
+}
+
+message PauseRunResponse {}
+
+message ResumeRunRequest {
+  string run_id = 1;
+  // For the agent. Can be empty, and must be for a pause that is not in effect.
+  string message = 2;
+}
+
+message ResumeRunResponse {
+  HiddenText hidden_text = 1;
+  // The pause was not in effect yet, so the run just goes on.
+  bool taken_back = 2;
 }

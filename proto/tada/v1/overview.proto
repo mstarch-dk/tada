@@ -141,7 +141,7 @@ message RunToAnswer {
   string title = 5;
   // auto, plan or manual.
   string mode = 6;
-  // plan: a yes to the plan. question: answers.
+  // plan: a yes to the plan. question: answers. pause: somebody paused it.
   string kind = 7;
   google.protobuf.Timestamp since = 8;
 }

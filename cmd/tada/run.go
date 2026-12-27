@@ -369,6 +369,10 @@ func follow(ctx context.Context, runs tadav1connect.RunServiceClient, control ta
 					say("%s  %s", time.Now().Format(time.TimeOnly), line)
 				}
 			}
+			if p := run.Pause; p != nil && seen["pause"] == "" {
+				seen["pause"] = "wanted"
+				say("%s  %s wants the run to pause, which it does as soon as its work is safe", time.Now().Format(time.TimeOnly), oneLine(p.AskedBy))
+			}
 			switch run.Status {
 			case "queued":
 				if time.Since(begun) < 3*time.Second {

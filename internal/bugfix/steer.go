@@ -81,9 +81,9 @@ func (a API) InterruptRun(ctx context.Context, req *connect.Request[tadav1.Inter
 	if err != nil {
 		return nil, err
 	}
-	reason := strings.TrimSpace(req.Msg.Reason)
-	if len(reason) > reasonBytes || strings.ContainsRune(reason, 0) {
-		return nil, invalid("the reason can have at most 2000 bytes and no zero byte")
+	reason, err := reasonOf(req.Msg.Reason)
+	if err != nil {
+		return nil, err
 	}
 	var step uuid.UUID
 	err = pgx.BeginFunc(ctx, a.Pool, func(tx pgx.Tx) error {
@@ -93,7 +93,7 @@ func (a API) InterruptRun(ctx context.Context, req *connect.Request[tadav1.Inter
 			return err
 		}
 		step = agent.ID.Bytes
-		if agent.InterruptRequested {
+		if agent.InterruptRequested && !agent.ForPause {
 			return nil // asked already, and recorded then
 		}
 		if count, err := q.RequestInterrupt(ctx, agent.ID); err != nil {

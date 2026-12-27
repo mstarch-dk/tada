@@ -720,7 +720,7 @@ var mcpTools = []mcpTool{
 	{
 		pages: func(mcpCall, proto.Message) []mcpPage { return []mcpPage{{"All that waits", "/waiting"}} },
 		name:  "list_waiting", title: "List what waits for a person", reads: true,
-		about: "What waits for a person in all repositories. Quick decisions: runs that wait for answers or for a yes to their plan (runs), requests, and changes that need an approval. Apart from them: items that are work for a person, and how many drafts there are. closed: items of your person that an agent closed because nothing has to be done, with its reason; only your person can agree, on the page. more: a list was cut.",
+		about: "What waits for a person in all repositories. Quick decisions: runs that wait for answers or for a yes to their plan, or that somebody paused (runs), requests, and changes that need an approval. Apart from them: items that are work for a person, and how many drafts there are. closed: items of your person that an agent closed because nothing has to be done, with its reason; only your person can agree, on the page. more: a list was cut.",
 		call: func(c mcpCall) (proto.Message, error) {
 			return unpack(c.overview().ListWaiting(c, connect.NewRequest(&tadav1.ListWaitingRequest{})))
 		},
@@ -745,7 +745,7 @@ var mcpTools = []mcpTool{
 	{
 		pages: runPage,
 		name:  "read_run", title: "Read a run", reads: true,
-		about:     "One run: its status, why it ended, and for each step the agent, the results of the gates and the cost. change says what became of its change. If it waits for a person, wait has the plan of the agent and its questions; answer_run passes on the answers of your person. For the details of a gate that failed, use read_gate.",
+		about:     "One run: its status, why it ended, and for each step the agent, the results of the gates and the cost. change says what became of its change. If it waits for a person, wait has the plan of the agent and its questions; answer_run passes on the answers of your person. If wait has a pause, only your person can let the run go on, on its page. For the details of a gate that failed, use read_gate.",
 		arguments: fields((*tadav1.GetRunRequest)(nil), false, "run_id", "The id of the run"), required: []string{"run_id"},
 		call: func(c mcpCall) (proto.Message, error) {
 			r := &tadav1.GetRunRequest{}

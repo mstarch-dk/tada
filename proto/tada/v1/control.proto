@@ -111,7 +111,7 @@ message AskingRun {
   string repository = 2;
   // The number of the work item.
   string item = 3;
-  // plan or question, as in RunWait.
+  // plan, question or pause, as in RunWait.
   string kind = 4;
   google.protobuf.Timestamp since = 5;
 }

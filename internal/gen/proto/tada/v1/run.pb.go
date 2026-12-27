@@ -542,8 +542,14 @@ type GetRunResponse struct {
 	// run makes no change of code.
 	Mode string `protobuf:"bytes,18,opt,name=mode,proto3" json:"mode,omitempty"`
 	// The number of the work item and its version, to change the mode.
-	Item          string `protobuf:"bytes,19,opt,name=item,proto3" json:"item,omitempty"`
-	ItemVersion   int32  `protobuf:"varint,20,opt,name=item_version,json=itemVersion,proto3" json:"item_version,omitempty"`
+	Item        string `protobuf:"bytes,19,opt,name=item,proto3" json:"item,omitempty"`
+	ItemVersion int32  `protobuf:"varint,20,opt,name=item_version,json=itemVersion,proto3" json:"item_version,omitempty"`
+	// A pause that a person asked for and that is not in effect yet.
+	Pause *RunPause `protobuf:"bytes,21,opt,name=pause,proto3" json:"pause,omitempty"`
+	// What people did to the run while it went on, the oldest first.
+	Interventions []*Intervention `protobuf:"bytes,22,rep,name=interventions,proto3" json:"interventions,omitempty"`
+	// Whether PauseRun can do something now.
+	CanPause      bool `protobuf:"varint,23,opt,name=can_pause,json=canPause,proto3" json:"can_pause,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -711,25 +717,199 @@ func (x *GetRunResponse) GetItemVersion() int32 {
 	return 0
 }
 
+func (x *GetRunResponse) GetPause() *RunPause {
+	if x != nil {
+		return x.Pause
+	}
+	return nil
+}
+
+func (x *GetRunResponse) GetInterventions() []*Intervention {
+	if x != nil {
+		return x.Interventions
+	}
+	return nil
+}
+
+func (x *GetRunResponse) GetCanPause() bool {
+	if x != nil {
+		return x.CanPause
+	}
+	return false
+}
+
+type RunPause struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The login.
+	AskedBy       string                 `protobuf:"bytes,1,opt,name=asked_by,json=askedBy,proto3" json:"asked_by,omitempty"`
+	Reason        string                 `protobuf:"bytes,2,opt,name=reason,proto3" json:"reason,omitempty"`
+	Since         *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=since,proto3" json:"since,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RunPause) Reset() {
+	*x = RunPause{}
+	mi := &file_tada_v1_run_proto_msgTypes[8]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RunPause) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RunPause) ProtoMessage() {}
+
+func (x *RunPause) ProtoReflect() protoreflect.Message {
+	mi := &file_tada_v1_run_proto_msgTypes[8]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RunPause.ProtoReflect.Descriptor instead.
+func (*RunPause) Descriptor() ([]byte, []int) {
+	return file_tada_v1_run_proto_rawDescGZIP(), []int{8}
+}
+
+func (x *RunPause) GetAskedBy() string {
+	if x != nil {
+		return x.AskedBy
+	}
+	return ""
+}
+
+func (x *RunPause) GetReason() string {
+	if x != nil {
+		return x.Reason
+	}
+	return ""
+}
+
+func (x *RunPause) GetSince() *timestamppb.Timestamp {
+	if x != nil {
+		return x.Since
+	}
+	return nil
+}
+
+// Intervention is an entry of the audit log.
+type Intervention struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	At    *timestamppb.Timestamp `protobuf:"bytes,1,opt,name=at,proto3" json:"at,omitempty"`
+	// The login of the person, and the name of the assistant that acted for them.
+	Person    string `protobuf:"bytes,2,opt,name=person,proto3" json:"person,omitempty"`
+	Assistant string `protobuf:"bytes,3,opt,name=assistant,proto3" json:"assistant,omitempty"`
+	// message, answer, yes, interrupt, pause, resume or stop.
+	What string `protobuf:"bytes,4,opt,name=what,proto3" json:"what,omitempty"`
+	// Such as implement 2, or empty if no step had begun.
+	Step string `protobuf:"bytes,5,opt,name=step,proto3" json:"step,omitempty"`
+	// Empty for a message and an answer: the audit log does not have their text.
+	Reason        string `protobuf:"bytes,6,opt,name=reason,proto3" json:"reason,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Intervention) Reset() {
+	*x = Intervention{}
+	mi := &file_tada_v1_run_proto_msgTypes[9]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Intervention) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Intervention) ProtoMessage() {}
+
+func (x *Intervention) ProtoReflect() protoreflect.Message {
+	mi := &file_tada_v1_run_proto_msgTypes[9]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Intervention.ProtoReflect.Descriptor instead.
+func (*Intervention) Descriptor() ([]byte, []int) {
+	return file_tada_v1_run_proto_rawDescGZIP(), []int{9}
+}
+
+func (x *Intervention) GetAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.At
+	}
+	return nil
+}
+
+func (x *Intervention) GetPerson() string {
+	if x != nil {
+		return x.Person
+	}
+	return ""
+}
+
+func (x *Intervention) GetAssistant() string {
+	if x != nil {
+		return x.Assistant
+	}
+	return ""
+}
+
+func (x *Intervention) GetWhat() string {
+	if x != nil {
+		return x.What
+	}
+	return ""
+}
+
+func (x *Intervention) GetStep() string {
+	if x != nil {
+		return x.Step
+	}
+	return ""
+}
+
+func (x *Intervention) GetReason() string {
+	if x != nil {
+		return x.Reason
+	}
+	return ""
+}
+
 // RunWait is what a run waits for.
 type RunWait struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// plan: a yes to the plan. question: answers.
+	// plan: a yes to the plan. question: answers. pause: ResumeRun, and AnswerRun
+	// cannot end it.
 	Kind  string                 `protobuf:"bytes,1,opt,name=kind,proto3" json:"kind,omitempty"`
 	Since *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=since,proto3" json:"since,omitempty"`
 	// The number of the work item, and its version for AnswerRun.
 	Item        string `protobuf:"bytes,3,opt,name=item,proto3" json:"item,omitempty"`
 	ItemVersion int32  `protobuf:"varint,4,opt,name=item_version,json=itemVersion,proto3" json:"item_version,omitempty"`
 	// From the agent. For a question, it says little more than why.
-	Plan          *AgentPlan     `protobuf:"bytes,5,opt,name=plan,proto3" json:"plan,omitempty"`
-	Questions     []*RunQuestion `protobuf:"bytes,6,rep,name=questions,proto3" json:"questions,omitempty"`
+	Plan      *AgentPlan     `protobuf:"bytes,5,opt,name=plan,proto3" json:"plan,omitempty"`
+	Questions []*RunQuestion `protobuf:"bytes,6,rep,name=questions,proto3" json:"questions,omitempty"`
+	// Only for a pause.
+	Pause         *RunPause `protobuf:"bytes,7,opt,name=pause,proto3" json:"pause,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *RunWait) Reset() {
 	*x = RunWait{}
-	mi := &file_tada_v1_run_proto_msgTypes[8]
+	mi := &file_tada_v1_run_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -741,7 +921,7 @@ func (x *RunWait) String() string {
 func (*RunWait) ProtoMessage() {}
 
 func (x *RunWait) ProtoReflect() protoreflect.Message {
-	mi := &file_tada_v1_run_proto_msgTypes[8]
+	mi := &file_tada_v1_run_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -754,7 +934,7 @@ func (x *RunWait) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RunWait.ProtoReflect.Descriptor instead.
 func (*RunWait) Descriptor() ([]byte, []int) {
-	return file_tada_v1_run_proto_rawDescGZIP(), []int{8}
+	return file_tada_v1_run_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *RunWait) GetKind() string {
@@ -799,6 +979,13 @@ func (x *RunWait) GetQuestions() []*RunQuestion {
 	return nil
 }
 
+func (x *RunWait) GetPause() *RunPause {
+	if x != nil {
+		return x.Pause
+	}
+	return nil
+}
+
 // AgentPlan is what an agent wants to do. All of it is a claim of the agent.
 type AgentPlan struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
@@ -816,7 +1003,7 @@ type AgentPlan struct {
 
 func (x *AgentPlan) Reset() {
 	*x = AgentPlan{}
-	mi := &file_tada_v1_run_proto_msgTypes[9]
+	mi := &file_tada_v1_run_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -828,7 +1015,7 @@ func (x *AgentPlan) String() string {
 func (*AgentPlan) ProtoMessage() {}
 
 func (x *AgentPlan) ProtoReflect() protoreflect.Message {
-	mi := &file_tada_v1_run_proto_msgTypes[9]
+	mi := &file_tada_v1_run_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -841,7 +1028,7 @@ func (x *AgentPlan) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AgentPlan.ProtoReflect.Descriptor instead.
 func (*AgentPlan) Descriptor() ([]byte, []int) {
-	return file_tada_v1_run_proto_rawDescGZIP(), []int{9}
+	return file_tada_v1_run_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *AgentPlan) GetSummary() string {
@@ -914,7 +1101,7 @@ type PlannedCriterion struct {
 
 func (x *PlannedCriterion) Reset() {
 	*x = PlannedCriterion{}
-	mi := &file_tada_v1_run_proto_msgTypes[10]
+	mi := &file_tada_v1_run_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -926,7 +1113,7 @@ func (x *PlannedCriterion) String() string {
 func (*PlannedCriterion) ProtoMessage() {}
 
 func (x *PlannedCriterion) ProtoReflect() protoreflect.Message {
-	mi := &file_tada_v1_run_proto_msgTypes[10]
+	mi := &file_tada_v1_run_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -939,7 +1126,7 @@ func (x *PlannedCriterion) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PlannedCriterion.ProtoReflect.Descriptor instead.
 func (*PlannedCriterion) Descriptor() ([]byte, []int) {
-	return file_tada_v1_run_proto_rawDescGZIP(), []int{10}
+	return file_tada_v1_run_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *PlannedCriterion) GetCriterion() int32 {
@@ -976,7 +1163,7 @@ type PlannedTest struct {
 
 func (x *PlannedTest) Reset() {
 	*x = PlannedTest{}
-	mi := &file_tada_v1_run_proto_msgTypes[11]
+	mi := &file_tada_v1_run_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -988,7 +1175,7 @@ func (x *PlannedTest) String() string {
 func (*PlannedTest) ProtoMessage() {}
 
 func (x *PlannedTest) ProtoReflect() protoreflect.Message {
-	mi := &file_tada_v1_run_proto_msgTypes[11]
+	mi := &file_tada_v1_run_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1001,7 +1188,7 @@ func (x *PlannedTest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PlannedTest.ProtoReflect.Descriptor instead.
 func (*PlannedTest) Descriptor() ([]byte, []int) {
-	return file_tada_v1_run_proto_rawDescGZIP(), []int{11}
+	return file_tada_v1_run_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *PlannedTest) GetFile() string {
@@ -1046,7 +1233,7 @@ type RunQuestion struct {
 
 func (x *RunQuestion) Reset() {
 	*x = RunQuestion{}
-	mi := &file_tada_v1_run_proto_msgTypes[12]
+	mi := &file_tada_v1_run_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1058,7 +1245,7 @@ func (x *RunQuestion) String() string {
 func (*RunQuestion) ProtoMessage() {}
 
 func (x *RunQuestion) ProtoReflect() protoreflect.Message {
-	mi := &file_tada_v1_run_proto_msgTypes[12]
+	mi := &file_tada_v1_run_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1071,7 +1258,7 @@ func (x *RunQuestion) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RunQuestion.ProtoReflect.Descriptor instead.
 func (*RunQuestion) Descriptor() ([]byte, []int) {
-	return file_tada_v1_run_proto_rawDescGZIP(), []int{12}
+	return file_tada_v1_run_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *RunQuestion) GetNumber() int32 {
@@ -1123,7 +1310,7 @@ type Step struct {
 
 func (x *Step) Reset() {
 	*x = Step{}
-	mi := &file_tada_v1_run_proto_msgTypes[13]
+	mi := &file_tada_v1_run_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1135,7 +1322,7 @@ func (x *Step) String() string {
 func (*Step) ProtoMessage() {}
 
 func (x *Step) ProtoReflect() protoreflect.Message {
-	mi := &file_tada_v1_run_proto_msgTypes[13]
+	mi := &file_tada_v1_run_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1148,7 +1335,7 @@ func (x *Step) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Step.ProtoReflect.Descriptor instead.
 func (*Step) Descriptor() ([]byte, []int) {
-	return file_tada_v1_run_proto_rawDescGZIP(), []int{13}
+	return file_tada_v1_run_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *Step) GetId() string {
@@ -1248,7 +1435,7 @@ type Agent struct {
 
 func (x *Agent) Reset() {
 	*x = Agent{}
-	mi := &file_tada_v1_run_proto_msgTypes[14]
+	mi := &file_tada_v1_run_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1260,7 +1447,7 @@ func (x *Agent) String() string {
 func (*Agent) ProtoMessage() {}
 
 func (x *Agent) ProtoReflect() protoreflect.Message {
-	mi := &file_tada_v1_run_proto_msgTypes[14]
+	mi := &file_tada_v1_run_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1273,7 +1460,7 @@ func (x *Agent) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Agent.ProtoReflect.Descriptor instead.
 func (*Agent) Descriptor() ([]byte, []int) {
-	return file_tada_v1_run_proto_rawDescGZIP(), []int{14}
+	return file_tada_v1_run_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *Agent) GetEvents() int64 {
@@ -1354,7 +1541,7 @@ type StepGate struct {
 
 func (x *StepGate) Reset() {
 	*x = StepGate{}
-	mi := &file_tada_v1_run_proto_msgTypes[15]
+	mi := &file_tada_v1_run_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1366,7 +1553,7 @@ func (x *StepGate) String() string {
 func (*StepGate) ProtoMessage() {}
 
 func (x *StepGate) ProtoReflect() protoreflect.Message {
-	mi := &file_tada_v1_run_proto_msgTypes[15]
+	mi := &file_tada_v1_run_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1379,7 +1566,7 @@ func (x *StepGate) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StepGate.ProtoReflect.Descriptor instead.
 func (*StepGate) Descriptor() ([]byte, []int) {
-	return file_tada_v1_run_proto_rawDescGZIP(), []int{15}
+	return file_tada_v1_run_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *StepGate) GetGate() string {
@@ -1435,7 +1622,7 @@ type SendMessageRequest struct {
 
 func (x *SendMessageRequest) Reset() {
 	*x = SendMessageRequest{}
-	mi := &file_tada_v1_run_proto_msgTypes[16]
+	mi := &file_tada_v1_run_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1447,7 +1634,7 @@ func (x *SendMessageRequest) String() string {
 func (*SendMessageRequest) ProtoMessage() {}
 
 func (x *SendMessageRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_tada_v1_run_proto_msgTypes[16]
+	mi := &file_tada_v1_run_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1460,7 +1647,7 @@ func (x *SendMessageRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SendMessageRequest.ProtoReflect.Descriptor instead.
 func (*SendMessageRequest) Descriptor() ([]byte, []int) {
-	return file_tada_v1_run_proto_rawDescGZIP(), []int{16}
+	return file_tada_v1_run_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *SendMessageRequest) GetRunId() string {
@@ -1488,7 +1675,7 @@ type SendMessageResponse struct {
 
 func (x *SendMessageResponse) Reset() {
 	*x = SendMessageResponse{}
-	mi := &file_tada_v1_run_proto_msgTypes[17]
+	mi := &file_tada_v1_run_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1500,7 +1687,7 @@ func (x *SendMessageResponse) String() string {
 func (*SendMessageResponse) ProtoMessage() {}
 
 func (x *SendMessageResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_tada_v1_run_proto_msgTypes[17]
+	mi := &file_tada_v1_run_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1513,7 +1700,7 @@ func (x *SendMessageResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SendMessageResponse.ProtoReflect.Descriptor instead.
 func (*SendMessageResponse) Descriptor() ([]byte, []int) {
-	return file_tada_v1_run_proto_rawDescGZIP(), []int{17}
+	return file_tada_v1_run_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *SendMessageResponse) GetStepId() string {
@@ -1540,7 +1727,7 @@ type InterruptRunRequest struct {
 
 func (x *InterruptRunRequest) Reset() {
 	*x = InterruptRunRequest{}
-	mi := &file_tada_v1_run_proto_msgTypes[18]
+	mi := &file_tada_v1_run_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1552,7 +1739,7 @@ func (x *InterruptRunRequest) String() string {
 func (*InterruptRunRequest) ProtoMessage() {}
 
 func (x *InterruptRunRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_tada_v1_run_proto_msgTypes[18]
+	mi := &file_tada_v1_run_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1565,7 +1752,7 @@ func (x *InterruptRunRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use InterruptRunRequest.ProtoReflect.Descriptor instead.
 func (*InterruptRunRequest) Descriptor() ([]byte, []int) {
-	return file_tada_v1_run_proto_rawDescGZIP(), []int{18}
+	return file_tada_v1_run_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *InterruptRunRequest) GetRunId() string {
@@ -1591,7 +1778,7 @@ type InterruptRunResponse struct {
 
 func (x *InterruptRunResponse) Reset() {
 	*x = InterruptRunResponse{}
-	mi := &file_tada_v1_run_proto_msgTypes[19]
+	mi := &file_tada_v1_run_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1603,7 +1790,7 @@ func (x *InterruptRunResponse) String() string {
 func (*InterruptRunResponse) ProtoMessage() {}
 
 func (x *InterruptRunResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_tada_v1_run_proto_msgTypes[19]
+	mi := &file_tada_v1_run_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1616,7 +1803,7 @@ func (x *InterruptRunResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use InterruptRunResponse.ProtoReflect.Descriptor instead.
 func (*InterruptRunResponse) Descriptor() ([]byte, []int) {
-	return file_tada_v1_run_proto_rawDescGZIP(), []int{19}
+	return file_tada_v1_run_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *InterruptRunResponse) GetStepId() string {
@@ -1643,7 +1830,7 @@ type AnswerRunRequest struct {
 
 func (x *AnswerRunRequest) Reset() {
 	*x = AnswerRunRequest{}
-	mi := &file_tada_v1_run_proto_msgTypes[20]
+	mi := &file_tada_v1_run_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1655,7 +1842,7 @@ func (x *AnswerRunRequest) String() string {
 func (*AnswerRunRequest) ProtoMessage() {}
 
 func (x *AnswerRunRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_tada_v1_run_proto_msgTypes[20]
+	mi := &file_tada_v1_run_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1668,7 +1855,7 @@ func (x *AnswerRunRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AnswerRunRequest.ProtoReflect.Descriptor instead.
 func (*AnswerRunRequest) Descriptor() ([]byte, []int) {
-	return file_tada_v1_run_proto_rawDescGZIP(), []int{20}
+	return file_tada_v1_run_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *AnswerRunRequest) GetRunId() string {
@@ -1709,7 +1896,7 @@ type AnswerRunResponse struct {
 
 func (x *AnswerRunResponse) Reset() {
 	*x = AnswerRunResponse{}
-	mi := &file_tada_v1_run_proto_msgTypes[21]
+	mi := &file_tada_v1_run_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1721,7 +1908,7 @@ func (x *AnswerRunResponse) String() string {
 func (*AnswerRunResponse) ProtoMessage() {}
 
 func (x *AnswerRunResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_tada_v1_run_proto_msgTypes[21]
+	mi := &file_tada_v1_run_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1734,7 +1921,7 @@ func (x *AnswerRunResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AnswerRunResponse.ProtoReflect.Descriptor instead.
 func (*AnswerRunResponse) Descriptor() ([]byte, []int) {
-	return file_tada_v1_run_proto_rawDescGZIP(), []int{21}
+	return file_tada_v1_run_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *AnswerRunResponse) GetHiddenText() *HiddenText {
@@ -1742,6 +1929,201 @@ func (x *AnswerRunResponse) GetHiddenText() *HiddenText {
 		return x.HiddenText
 	}
 	return nil
+}
+
+type PauseRunRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	RunId string                 `protobuf:"bytes,1,opt,name=run_id,json=runId,proto3" json:"run_id,omitempty"`
+	// Can be empty.
+	Reason        string `protobuf:"bytes,2,opt,name=reason,proto3" json:"reason,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PauseRunRequest) Reset() {
+	*x = PauseRunRequest{}
+	mi := &file_tada_v1_run_proto_msgTypes[24]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PauseRunRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PauseRunRequest) ProtoMessage() {}
+
+func (x *PauseRunRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_tada_v1_run_proto_msgTypes[24]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PauseRunRequest.ProtoReflect.Descriptor instead.
+func (*PauseRunRequest) Descriptor() ([]byte, []int) {
+	return file_tada_v1_run_proto_rawDescGZIP(), []int{24}
+}
+
+func (x *PauseRunRequest) GetRunId() string {
+	if x != nil {
+		return x.RunId
+	}
+	return ""
+}
+
+func (x *PauseRunRequest) GetReason() string {
+	if x != nil {
+		return x.Reason
+	}
+	return ""
+}
+
+type PauseRunResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PauseRunResponse) Reset() {
+	*x = PauseRunResponse{}
+	mi := &file_tada_v1_run_proto_msgTypes[25]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PauseRunResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PauseRunResponse) ProtoMessage() {}
+
+func (x *PauseRunResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_tada_v1_run_proto_msgTypes[25]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PauseRunResponse.ProtoReflect.Descriptor instead.
+func (*PauseRunResponse) Descriptor() ([]byte, []int) {
+	return file_tada_v1_run_proto_rawDescGZIP(), []int{25}
+}
+
+type ResumeRunRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	RunId string                 `protobuf:"bytes,1,opt,name=run_id,json=runId,proto3" json:"run_id,omitempty"`
+	// For the agent. Can be empty, and must be for a pause that is not in effect.
+	Message       string `protobuf:"bytes,2,opt,name=message,proto3" json:"message,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ResumeRunRequest) Reset() {
+	*x = ResumeRunRequest{}
+	mi := &file_tada_v1_run_proto_msgTypes[26]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ResumeRunRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ResumeRunRequest) ProtoMessage() {}
+
+func (x *ResumeRunRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_tada_v1_run_proto_msgTypes[26]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ResumeRunRequest.ProtoReflect.Descriptor instead.
+func (*ResumeRunRequest) Descriptor() ([]byte, []int) {
+	return file_tada_v1_run_proto_rawDescGZIP(), []int{26}
+}
+
+func (x *ResumeRunRequest) GetRunId() string {
+	if x != nil {
+		return x.RunId
+	}
+	return ""
+}
+
+func (x *ResumeRunRequest) GetMessage() string {
+	if x != nil {
+		return x.Message
+	}
+	return ""
+}
+
+type ResumeRunResponse struct {
+	state      protoimpl.MessageState `protogen:"open.v1"`
+	HiddenText *HiddenText            `protobuf:"bytes,1,opt,name=hidden_text,json=hiddenText,proto3" json:"hidden_text,omitempty"`
+	// The pause was not in effect yet, so the run just goes on.
+	TakenBack     bool `protobuf:"varint,2,opt,name=taken_back,json=takenBack,proto3" json:"taken_back,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ResumeRunResponse) Reset() {
+	*x = ResumeRunResponse{}
+	mi := &file_tada_v1_run_proto_msgTypes[27]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ResumeRunResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ResumeRunResponse) ProtoMessage() {}
+
+func (x *ResumeRunResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_tada_v1_run_proto_msgTypes[27]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ResumeRunResponse.ProtoReflect.Descriptor instead.
+func (*ResumeRunResponse) Descriptor() ([]byte, []int) {
+	return file_tada_v1_run_proto_rawDescGZIP(), []int{27}
+}
+
+func (x *ResumeRunResponse) GetHiddenText() *HiddenText {
+	if x != nil {
+		return x.HiddenText
+	}
+	return nil
+}
+
+func (x *ResumeRunResponse) GetTakenBack() bool {
+	if x != nil {
+		return x.TakenBack
+	}
+	return false
 }
 
 var File_tada_v1_run_proto protoreflect.FileDescriptor
@@ -1805,7 +2187,7 @@ const file_tada_v1_run_proto_rawDesc = "" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"&\n" +
 	"\rGetRunRequest\x12\x15\n" +
-	"\x06run_id\x18\x01 \x01(\tR\x05runId\"\x8e\x05\n" +
+	"\x06run_id\x18\x01 \x01(\tR\x05runId\"\x91\x06\n" +
 	"\x0eGetRunResponse\x12 \n" +
 	"\fwork_item_id\x18\x01 \x01(\tR\n" +
 	"workItemId\x12&\n" +
@@ -1830,14 +2212,29 @@ const file_tada_v1_run_proto_rawDesc = "" +
 	"\x10withdrawn_reason\x18\x10 \x01(\tR\x0fwithdrawnReason\x12\x12\n" +
 	"\x04mode\x18\x12 \x01(\tR\x04mode\x12\x12\n" +
 	"\x04item\x18\x13 \x01(\tR\x04item\x12!\n" +
-	"\fitem_version\x18\x14 \x01(\x05R\vitemVersionJ\x04\b\x11\x10\x12\"\xe2\x01\n" +
+	"\fitem_version\x18\x14 \x01(\x05R\vitemVersion\x12'\n" +
+	"\x05pause\x18\x15 \x01(\v2\x11.tada.v1.RunPauseR\x05pause\x12;\n" +
+	"\rinterventions\x18\x16 \x03(\v2\x15.tada.v1.InterventionR\rinterventions\x12\x1b\n" +
+	"\tcan_pause\x18\x17 \x01(\bR\bcanPauseJ\x04\b\x11\x10\x12\"o\n" +
+	"\bRunPause\x12\x19\n" +
+	"\basked_by\x18\x01 \x01(\tR\aaskedBy\x12\x16\n" +
+	"\x06reason\x18\x02 \x01(\tR\x06reason\x120\n" +
+	"\x05since\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\x05since\"\xb0\x01\n" +
+	"\fIntervention\x12*\n" +
+	"\x02at\x18\x01 \x01(\v2\x1a.google.protobuf.TimestampR\x02at\x12\x16\n" +
+	"\x06person\x18\x02 \x01(\tR\x06person\x12\x1c\n" +
+	"\tassistant\x18\x03 \x01(\tR\tassistant\x12\x12\n" +
+	"\x04what\x18\x04 \x01(\tR\x04what\x12\x12\n" +
+	"\x04step\x18\x05 \x01(\tR\x04step\x12\x16\n" +
+	"\x06reason\x18\x06 \x01(\tR\x06reason\"\x8b\x02\n" +
 	"\aRunWait\x12\x12\n" +
 	"\x04kind\x18\x01 \x01(\tR\x04kind\x120\n" +
 	"\x05since\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\x05since\x12\x12\n" +
 	"\x04item\x18\x03 \x01(\tR\x04item\x12!\n" +
 	"\fitem_version\x18\x04 \x01(\x05R\vitemVersion\x12&\n" +
 	"\x04plan\x18\x05 \x01(\v2\x12.tada.v1.AgentPlanR\x04plan\x122\n" +
-	"\tquestions\x18\x06 \x03(\v2\x14.tada.v1.RunQuestionR\tquestions\"\x96\x02\n" +
+	"\tquestions\x18\x06 \x03(\v2\x14.tada.v1.RunQuestionR\tquestions\x12'\n" +
+	"\x05pause\x18\a \x01(\v2\x11.tada.v1.RunPauseR\x05pause\"\x96\x02\n" +
 	"\tAgentPlan\x12\x18\n" +
 	"\asummary\x18\x01 \x01(\tR\asummary\x12\x14\n" +
 	"\x05types\x18\x02 \x03(\tR\x05types\x125\n" +
@@ -1916,7 +2313,19 @@ const file_tada_v1_run_proto_rawDesc = "" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"I\n" +
 	"\x11AnswerRunResponse\x124\n" +
 	"\vhidden_text\x18\x01 \x01(\v2\x13.tada.v1.HiddenTextR\n" +
-	"hiddenText2\xc2\x03\n" +
+	"hiddenText\"@\n" +
+	"\x0fPauseRunRequest\x12\x15\n" +
+	"\x06run_id\x18\x01 \x01(\tR\x05runId\x12\x16\n" +
+	"\x06reason\x18\x02 \x01(\tR\x06reason\"\x12\n" +
+	"\x10PauseRunResponse\"C\n" +
+	"\x10ResumeRunRequest\x12\x15\n" +
+	"\x06run_id\x18\x01 \x01(\tR\x05runId\x12\x18\n" +
+	"\amessage\x18\x02 \x01(\tR\amessage\"h\n" +
+	"\x11ResumeRunResponse\x124\n" +
+	"\vhidden_text\x18\x01 \x01(\v2\x13.tada.v1.HiddenTextR\n" +
+	"hiddenText\x12\x1d\n" +
+	"\n" +
+	"taken_back\x18\x02 \x01(\bR\ttakenBack2\xcb\x04\n" +
 	"\n" +
 	"RunService\x12S\n" +
 	"\x0eCreateWorkItem\x12\x1e.tada.v1.CreateWorkItemRequest\x1a\x1f.tada.v1.CreateWorkItemResponse\"\x00\x12A\n" +
@@ -1924,7 +2333,9 @@ const file_tada_v1_run_proto_rawDesc = "" +
 	"\x06GetRun\x12\x16.tada.v1.GetRunRequest\x1a\x17.tada.v1.GetRunResponse\"\x00\x12J\n" +
 	"\vSendMessage\x12\x1b.tada.v1.SendMessageRequest\x1a\x1c.tada.v1.SendMessageResponse\"\x00\x12M\n" +
 	"\fInterruptRun\x12\x1c.tada.v1.InterruptRunRequest\x1a\x1d.tada.v1.InterruptRunResponse\"\x00\x12D\n" +
-	"\tAnswerRun\x12\x19.tada.v1.AnswerRunRequest\x1a\x1a.tada.v1.AnswerRunResponse\"\x00B|\n" +
+	"\tAnswerRun\x12\x19.tada.v1.AnswerRunRequest\x1a\x1a.tada.v1.AnswerRunResponse\"\x00\x12A\n" +
+	"\bPauseRun\x12\x18.tada.v1.PauseRunRequest\x1a\x19.tada.v1.PauseRunResponse\"\x00\x12D\n" +
+	"\tResumeRun\x12\x19.tada.v1.ResumeRunRequest\x1a\x1a.tada.v1.ResumeRunResponse\"\x00B|\n" +
 	"\vcom.tada.v1B\bRunProtoP\x01Z&tada/internal/gen/proto/tada/v1;tadav1\xa2\x02\x03TXX\xaa\x02\aTada.V1\xca\x02\aTada\\V1\xe2\x02\x13Tada\\V1\\GPBMetadata\xea\x02\bTada::V1b\x06proto3"
 
 var (
@@ -1939,7 +2350,7 @@ func file_tada_v1_run_proto_rawDescGZIP() []byte {
 	return file_tada_v1_run_proto_rawDescData
 }
 
-var file_tada_v1_run_proto_msgTypes = make([]protoimpl.MessageInfo, 27)
+var file_tada_v1_run_proto_msgTypes = make([]protoimpl.MessageInfo, 33)
 var file_tada_v1_run_proto_goTypes = []any{
 	(*CreateWorkItemRequest)(nil),  // 0: tada.v1.CreateWorkItemRequest
 	(*CreateWorkItemResponse)(nil), // 1: tada.v1.CreateWorkItemResponse
@@ -1949,67 +2360,83 @@ var file_tada_v1_run_proto_goTypes = []any{
 	(*StartRunResponse)(nil),       // 5: tada.v1.StartRunResponse
 	(*GetRunRequest)(nil),          // 6: tada.v1.GetRunRequest
 	(*GetRunResponse)(nil),         // 7: tada.v1.GetRunResponse
-	(*RunWait)(nil),                // 8: tada.v1.RunWait
-	(*AgentPlan)(nil),              // 9: tada.v1.AgentPlan
-	(*PlannedCriterion)(nil),       // 10: tada.v1.PlannedCriterion
-	(*PlannedTest)(nil),            // 11: tada.v1.PlannedTest
-	(*RunQuestion)(nil),            // 12: tada.v1.RunQuestion
-	(*Step)(nil),                   // 13: tada.v1.Step
-	(*Agent)(nil),                  // 14: tada.v1.Agent
-	(*StepGate)(nil),               // 15: tada.v1.StepGate
-	(*SendMessageRequest)(nil),     // 16: tada.v1.SendMessageRequest
-	(*SendMessageResponse)(nil),    // 17: tada.v1.SendMessageResponse
-	(*InterruptRunRequest)(nil),    // 18: tada.v1.InterruptRunRequest
-	(*InterruptRunResponse)(nil),   // 19: tada.v1.InterruptRunResponse
-	(*AnswerRunRequest)(nil),       // 20: tada.v1.AnswerRunRequest
-	(*AnswerRunResponse)(nil),      // 21: tada.v1.AnswerRunResponse
-	nil,                            // 22: tada.v1.RunSettings.ModelsEntry
-	nil,                            // 23: tada.v1.RunSettings.ExecutorsEntry
-	nil,                            // 24: tada.v1.RunSettings.FakeScriptsEntry
-	nil,                            // 25: tada.v1.StartRunResponse.ModelsEntry
-	nil,                            // 26: tada.v1.AnswerRunRequest.AnswersEntry
-	(*timestamppb.Timestamp)(nil),  // 27: google.protobuf.Timestamp
+	(*RunPause)(nil),               // 8: tada.v1.RunPause
+	(*Intervention)(nil),           // 9: tada.v1.Intervention
+	(*RunWait)(nil),                // 10: tada.v1.RunWait
+	(*AgentPlan)(nil),              // 11: tada.v1.AgentPlan
+	(*PlannedCriterion)(nil),       // 12: tada.v1.PlannedCriterion
+	(*PlannedTest)(nil),            // 13: tada.v1.PlannedTest
+	(*RunQuestion)(nil),            // 14: tada.v1.RunQuestion
+	(*Step)(nil),                   // 15: tada.v1.Step
+	(*Agent)(nil),                  // 16: tada.v1.Agent
+	(*StepGate)(nil),               // 17: tada.v1.StepGate
+	(*SendMessageRequest)(nil),     // 18: tada.v1.SendMessageRequest
+	(*SendMessageResponse)(nil),    // 19: tada.v1.SendMessageResponse
+	(*InterruptRunRequest)(nil),    // 20: tada.v1.InterruptRunRequest
+	(*InterruptRunResponse)(nil),   // 21: tada.v1.InterruptRunResponse
+	(*AnswerRunRequest)(nil),       // 22: tada.v1.AnswerRunRequest
+	(*AnswerRunResponse)(nil),      // 23: tada.v1.AnswerRunResponse
+	(*PauseRunRequest)(nil),        // 24: tada.v1.PauseRunRequest
+	(*PauseRunResponse)(nil),       // 25: tada.v1.PauseRunResponse
+	(*ResumeRunRequest)(nil),       // 26: tada.v1.ResumeRunRequest
+	(*ResumeRunResponse)(nil),      // 27: tada.v1.ResumeRunResponse
+	nil,                            // 28: tada.v1.RunSettings.ModelsEntry
+	nil,                            // 29: tada.v1.RunSettings.ExecutorsEntry
+	nil,                            // 30: tada.v1.RunSettings.FakeScriptsEntry
+	nil,                            // 31: tada.v1.StartRunResponse.ModelsEntry
+	nil,                            // 32: tada.v1.AnswerRunRequest.AnswersEntry
+	(*timestamppb.Timestamp)(nil),  // 33: google.protobuf.Timestamp
 }
 var file_tada_v1_run_proto_depIdxs = []int32{
 	2,  // 0: tada.v1.CreateWorkItemResponse.hidden_text:type_name -> tada.v1.HiddenText
 	4,  // 1: tada.v1.StartRunRequest.settings:type_name -> tada.v1.RunSettings
-	22, // 2: tada.v1.RunSettings.models:type_name -> tada.v1.RunSettings.ModelsEntry
-	23, // 3: tada.v1.RunSettings.executors:type_name -> tada.v1.RunSettings.ExecutorsEntry
-	24, // 4: tada.v1.RunSettings.fake_scripts:type_name -> tada.v1.RunSettings.FakeScriptsEntry
+	28, // 2: tada.v1.RunSettings.models:type_name -> tada.v1.RunSettings.ModelsEntry
+	29, // 3: tada.v1.RunSettings.executors:type_name -> tada.v1.RunSettings.ExecutorsEntry
+	30, // 4: tada.v1.RunSettings.fake_scripts:type_name -> tada.v1.RunSettings.FakeScriptsEntry
 	2,  // 5: tada.v1.StartRunResponse.hidden_text:type_name -> tada.v1.HiddenText
-	25, // 6: tada.v1.StartRunResponse.models:type_name -> tada.v1.StartRunResponse.ModelsEntry
-	13, // 7: tada.v1.GetRunResponse.steps:type_name -> tada.v1.Step
-	8,  // 8: tada.v1.GetRunResponse.wait:type_name -> tada.v1.RunWait
-	27, // 9: tada.v1.RunWait.since:type_name -> google.protobuf.Timestamp
-	9,  // 10: tada.v1.RunWait.plan:type_name -> tada.v1.AgentPlan
-	12, // 11: tada.v1.RunWait.questions:type_name -> tada.v1.RunQuestion
-	10, // 12: tada.v1.AgentPlan.criteria:type_name -> tada.v1.PlannedCriterion
-	11, // 13: tada.v1.AgentPlan.changed_tests:type_name -> tada.v1.PlannedTest
-	11, // 14: tada.v1.PlannedCriterion.tests:type_name -> tada.v1.PlannedTest
-	27, // 15: tada.v1.Step.started_at:type_name -> google.protobuf.Timestamp
-	27, // 16: tada.v1.Step.ended_at:type_name -> google.protobuf.Timestamp
-	14, // 17: tada.v1.Step.agent:type_name -> tada.v1.Agent
-	15, // 18: tada.v1.Step.gates:type_name -> tada.v1.StepGate
-	2,  // 19: tada.v1.SendMessageResponse.hidden_text:type_name -> tada.v1.HiddenText
-	26, // 20: tada.v1.AnswerRunRequest.answers:type_name -> tada.v1.AnswerRunRequest.AnswersEntry
-	2,  // 21: tada.v1.AnswerRunResponse.hidden_text:type_name -> tada.v1.HiddenText
-	0,  // 22: tada.v1.RunService.CreateWorkItem:input_type -> tada.v1.CreateWorkItemRequest
-	3,  // 23: tada.v1.RunService.StartRun:input_type -> tada.v1.StartRunRequest
-	6,  // 24: tada.v1.RunService.GetRun:input_type -> tada.v1.GetRunRequest
-	16, // 25: tada.v1.RunService.SendMessage:input_type -> tada.v1.SendMessageRequest
-	18, // 26: tada.v1.RunService.InterruptRun:input_type -> tada.v1.InterruptRunRequest
-	20, // 27: tada.v1.RunService.AnswerRun:input_type -> tada.v1.AnswerRunRequest
-	1,  // 28: tada.v1.RunService.CreateWorkItem:output_type -> tada.v1.CreateWorkItemResponse
-	5,  // 29: tada.v1.RunService.StartRun:output_type -> tada.v1.StartRunResponse
-	7,  // 30: tada.v1.RunService.GetRun:output_type -> tada.v1.GetRunResponse
-	17, // 31: tada.v1.RunService.SendMessage:output_type -> tada.v1.SendMessageResponse
-	19, // 32: tada.v1.RunService.InterruptRun:output_type -> tada.v1.InterruptRunResponse
-	21, // 33: tada.v1.RunService.AnswerRun:output_type -> tada.v1.AnswerRunResponse
-	28, // [28:34] is the sub-list for method output_type
-	22, // [22:28] is the sub-list for method input_type
-	22, // [22:22] is the sub-list for extension type_name
-	22, // [22:22] is the sub-list for extension extendee
-	0,  // [0:22] is the sub-list for field type_name
+	31, // 6: tada.v1.StartRunResponse.models:type_name -> tada.v1.StartRunResponse.ModelsEntry
+	15, // 7: tada.v1.GetRunResponse.steps:type_name -> tada.v1.Step
+	10, // 8: tada.v1.GetRunResponse.wait:type_name -> tada.v1.RunWait
+	8,  // 9: tada.v1.GetRunResponse.pause:type_name -> tada.v1.RunPause
+	9,  // 10: tada.v1.GetRunResponse.interventions:type_name -> tada.v1.Intervention
+	33, // 11: tada.v1.RunPause.since:type_name -> google.protobuf.Timestamp
+	33, // 12: tada.v1.Intervention.at:type_name -> google.protobuf.Timestamp
+	33, // 13: tada.v1.RunWait.since:type_name -> google.protobuf.Timestamp
+	11, // 14: tada.v1.RunWait.plan:type_name -> tada.v1.AgentPlan
+	14, // 15: tada.v1.RunWait.questions:type_name -> tada.v1.RunQuestion
+	8,  // 16: tada.v1.RunWait.pause:type_name -> tada.v1.RunPause
+	12, // 17: tada.v1.AgentPlan.criteria:type_name -> tada.v1.PlannedCriterion
+	13, // 18: tada.v1.AgentPlan.changed_tests:type_name -> tada.v1.PlannedTest
+	13, // 19: tada.v1.PlannedCriterion.tests:type_name -> tada.v1.PlannedTest
+	33, // 20: tada.v1.Step.started_at:type_name -> google.protobuf.Timestamp
+	33, // 21: tada.v1.Step.ended_at:type_name -> google.protobuf.Timestamp
+	16, // 22: tada.v1.Step.agent:type_name -> tada.v1.Agent
+	17, // 23: tada.v1.Step.gates:type_name -> tada.v1.StepGate
+	2,  // 24: tada.v1.SendMessageResponse.hidden_text:type_name -> tada.v1.HiddenText
+	32, // 25: tada.v1.AnswerRunRequest.answers:type_name -> tada.v1.AnswerRunRequest.AnswersEntry
+	2,  // 26: tada.v1.AnswerRunResponse.hidden_text:type_name -> tada.v1.HiddenText
+	2,  // 27: tada.v1.ResumeRunResponse.hidden_text:type_name -> tada.v1.HiddenText
+	0,  // 28: tada.v1.RunService.CreateWorkItem:input_type -> tada.v1.CreateWorkItemRequest
+	3,  // 29: tada.v1.RunService.StartRun:input_type -> tada.v1.StartRunRequest
+	6,  // 30: tada.v1.RunService.GetRun:input_type -> tada.v1.GetRunRequest
+	18, // 31: tada.v1.RunService.SendMessage:input_type -> tada.v1.SendMessageRequest
+	20, // 32: tada.v1.RunService.InterruptRun:input_type -> tada.v1.InterruptRunRequest
+	22, // 33: tada.v1.RunService.AnswerRun:input_type -> tada.v1.AnswerRunRequest
+	24, // 34: tada.v1.RunService.PauseRun:input_type -> tada.v1.PauseRunRequest
+	26, // 35: tada.v1.RunService.ResumeRun:input_type -> tada.v1.ResumeRunRequest
+	1,  // 36: tada.v1.RunService.CreateWorkItem:output_type -> tada.v1.CreateWorkItemResponse
+	5,  // 37: tada.v1.RunService.StartRun:output_type -> tada.v1.StartRunResponse
+	7,  // 38: tada.v1.RunService.GetRun:output_type -> tada.v1.GetRunResponse
+	19, // 39: tada.v1.RunService.SendMessage:output_type -> tada.v1.SendMessageResponse
+	21, // 40: tada.v1.RunService.InterruptRun:output_type -> tada.v1.InterruptRunResponse
+	23, // 41: tada.v1.RunService.AnswerRun:output_type -> tada.v1.AnswerRunResponse
+	25, // 42: tada.v1.RunService.PauseRun:output_type -> tada.v1.PauseRunResponse
+	27, // 43: tada.v1.RunService.ResumeRun:output_type -> tada.v1.ResumeRunResponse
+	36, // [36:44] is the sub-list for method output_type
+	28, // [28:36] is the sub-list for method input_type
+	28, // [28:28] is the sub-list for extension type_name
+	28, // [28:28] is the sub-list for extension extendee
+	0,  // [0:28] is the sub-list for field type_name
 }
 
 func init() { file_tada_v1_run_proto_init() }
@@ -2023,7 +2450,7 @@ func file_tada_v1_run_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_tada_v1_run_proto_rawDesc), len(file_tada_v1_run_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   27,
+			NumMessages:   33,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

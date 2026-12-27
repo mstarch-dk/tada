@@ -94,6 +94,7 @@ The page *Waiting for me* has everything that waits for a person, in all reposit
 | Questions of agents | Answer them there. The plan and the item stand next to them |
 | Plans | Say *Go*, also with what you want different. *All plans go* is one question for a whole repository, for example in the evening |
 | [Requests](backlog.md#answer-requests) | Say yes or no. tada says what a yes does |
+| [Paused runs](#pause-and-go-on) | Let them go on, on the page of the run |
 | Changes | [Approve or reject](decide.md) them on the page of the run, where you see the difference |
 | Closed without a change | You released these items or started their runs, and the agent found nothing to do. Read its reason, which nothing has checked. Click *Agreed*, or open the item and make it ready again if the reason is wrong. Only you see them, and they stay until then |
 
@@ -117,6 +118,8 @@ tada answer <run id> <version> 1="Ten items on a page" 2="No"
 
 ## Steer
 
+While a run works, its page has a form to send its agent a message, to [pause the run](#pause-and-go-on) and to interrupt the agent. *What people did* below shows each of these with the person, the time and the step. The commands do the same:
+
 ```bash
 tada message <run id> "The discount is before tax"
 ```
@@ -127,7 +130,22 @@ The agent reads it before its next step. **This counts as steering:** somebody e
 tada interrupt <run id> "It works on the wrong file"
 ```
 
-This stops the agent and keeps what it changed. The run ends, and the item goes to a person.
+This stops the agent and keeps what it changed. The run ends, and the item goes to a person. To go on later, pause the run instead.
+
+### Pause and go on
+
+```bash
+tada pause run <run id> "I want to look at the design first"
+tada resume run <run id> "Use the table that is there"
+```
+
+- **The run stops as soon as its work is safe.** An agent that changes code stops at once, and what it changed is kept on the branch of the run. The gates and the reviewer finish their step first, which can take some minutes.
+- **A paused run costs nothing,** takes no place from another run and has no time limit, like a run that waits for an answer. Its item stays `in_progress`.
+- **To let it go on,** use the page of the run or the command. It waits for a place, and a new agent then goes on with the work, on the same `main` as before. The pause does not count as a try.
+- **The message is optional.** With one, you have steered the run. A pause alone does not count as steering.
+- **A pause can be taken back** until it is in effect, with the same command and without a message.
+- **What cannot be paused:** a run that waits for you already, which holds nothing, and a run that only makes or changes a plan.
+- Only a person with the role operator can pause a run or let it go on, and no assistant.
 
 ## Stop
 

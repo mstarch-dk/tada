@@ -40,6 +40,8 @@ var rules = map[string]Action{
 	tadav1connect.RunServiceGetRunProcedure:         See,
 	tadav1connect.RunServiceSendMessageProcedure:    SteerRun,
 	tadav1connect.RunServiceInterruptRunProcedure:   StopRun,
+	tadav1connect.RunServicePauseRunProcedure:       SteerRun,
+	tadav1connect.RunServiceResumeRunProcedure:      SteerRun,
 	tadav1connect.RunServiceAnswerRunProcedure:      AnswerRun, // and SteerRun for a yes to a plan, in internal/backlog: not for assistants
 
 	tadav1connect.TranscriptServiceGetTranscriptProcedure: ReadTranscript,

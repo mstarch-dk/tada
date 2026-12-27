@@ -182,17 +182,34 @@ func (r *pipelineRun) again(step, problem string) interpreter.Result {
 
 func (r *pipelineRun) agent(ctx workflow.Context, step definition.Step, round int) (interpreter.Result, error) {
 	if slices.Contains(r.Reviewers, step.ID) {
+		if err := r.hold(ctx); err != nil {
+			return interpreter.Result{}, err
+		}
 		return r.review(ctx, step, round)
 	}
-	in := AgentInput{Step: r.Next, Commit: r.Count[stepCommit] + 1, Lost: r.Lost, Drafts: plans(r.Pipeline.Name)}
-	in.Step.Name, in.Step.Attempt, in.Step.Definition = step.ID, r.Count[step.ID]+1, step.Agent
-	in.Step.Awaits = awaited(r.Pipeline.Steps, step.ID)
-	ctx = workflow.WithChildOptions(ctx, workflow.ChildWorkflowOptions{
-		WorkflowID: fmt.Sprintf("%s-%s-%d", WorkflowID(r.Next.Run), step.ID, in.Step.Attempt),
-	})
+	var in AgentInput
 	var done AgentResult
-	if err := workflow.ExecuteChildWorkflow(ctx, AgentStep, in).Get(ctx, &done); err != nil {
-		return interpreter.Result{}, err
+	for { // a pause lets another agent go on, and that is not another try
+		if err := r.hold(ctx); err != nil {
+			return interpreter.Result{}, err
+		}
+		in = AgentInput{Step: r.Next, Commit: r.Count[stepCommit] + 1, Lost: r.Lost, Drafts: plans(r.Pipeline.Name)}
+		in.Step.Name, in.Step.Attempt, in.Step.Definition = step.ID, r.Count[step.ID]+1, step.Agent
+		in.Step.Awaits = awaited(r.Pipeline.Steps, step.ID)
+		child := workflow.WithChildOptions(ctx, workflow.ChildWorkflowOptions{
+			WorkflowID: fmt.Sprintf("%s-%s-%d", WorkflowID(r.Next.Run), step.ID, in.Step.Attempt),
+		})
+		done = AgentResult{}
+		if err := workflow.ExecuteChildWorkflow(child, AgentStep, in).Get(ctx, &done); err != nil {
+			return interpreter.Result{}, err
+		}
+		if !done.Paused {
+			break
+		}
+		r.keepPaused(in, step.ID, done)
+		if err := r.pause(ctx); err != nil {
+			return interpreter.Result{}, err
+		}
 	}
 	if in.Drafts {
 		r.Count[step.ID], r.Lost, r.Made = done.Attempt, done.Lost, done.Made
@@ -201,6 +218,9 @@ func (r *pipelineRun) agent(ctx workflow.Context, step definition.Step, round in
 	if done.Ended == endUnchanged { // the gates and the reviewer look at the same change again
 		r.Count[step.ID], r.Lost = done.Attempt, done.Lost
 		r.Next.From, r.Next.Source = "", 0
+		if r.Next.Unfinished { // not the same: an agent before the pause has changed it
+			r.Next.Unfinished, r.Next.Agent, r.Next.Review = false, step.ID, nil
+		}
 		return interpreter.Result{}, nil
 	}
 	if done.Ended != "" { // nothing was committed, and no gate has anything to judge
@@ -217,11 +237,14 @@ func (r *pipelineRun) agent(ctx workflow.Context, step definition.Step, round in
 	}
 	r.Next.Head, r.Next.Agent = done.Committed.Head, step.ID
 	r.Next.From, r.Next.Source = "", 0
-	r.Next.Review = nil
+	r.Next.Review, r.Next.Unfinished = nil, false
 	return interpreter.Result{}, nil
 }
 
-func (r *pipelineRun) gate(_ workflow.Context, step definition.Step, round int) (interpreter.Result, error) {
+func (r *pipelineRun) gate(ctx workflow.Context, step definition.Step, round int) (interpreter.Result, error) {
+	if err := r.hold(ctx); err != nil {
+		return interpreter.Result{}, err
+	}
 	verdict, err := r.judge(step, round >= rounds(r.Pipeline.Steps, step.ID))
 	switch {
 	case err != nil:
@@ -251,7 +274,10 @@ func rounds(steps []definition.Step, id string) int {
 // approve. Nobody waits here: the decision is in the database, and the next step
 // is always promote. The loop is only for histories from before every change
 // stood alone, in which staging could move: Deliver never says so any more.
-func (r *pipelineRun) approval(_ workflow.Context, approval definition.Step, _ int) (interpreter.Result, error) {
+func (r *pipelineRun) approval(ctx workflow.Context, approval definition.Step, _ int) (interpreter.Result, error) {
+	if err := r.hold(ctx); err != nil {
+		return interpreter.Result{}, err
+	}
 	var a *Activities
 	for updates := 0; ; updates++ {
 		var delivery Delivery
@@ -329,6 +355,7 @@ type AgentResult struct {
 	Committed Committed
 	Made      string `json:",omitempty"` // with Drafts, for a person
 	Ended     string `json:",omitempty"` // how the agent ended the run without a change
+	Paused    bool   `json:",omitempty"` // stopped by a pause, and Committed has its work, if it left any
 }
 
 // AgentStep lets an agent work, in a new sandbox if one is lost, and commits
@@ -346,6 +373,14 @@ func AgentStep(ctx workflow.Context, in AgentInput) (AgentResult, error) {
 		if outcome.Reason == agentrun.Finished {
 			ended = outcome.Ended
 			break
+		}
+		if outcome.Paused {
+			result := AgentResult{Attempt: step.Attempt, Lost: lost, Paused: true}
+			if outcome.Patch == "" {
+				return result, nil
+			}
+			err := commit(ctx, short, step, in.Commit, true, &result.Committed)
+			return result, err
 		}
 		if lost++; outcome.Reason != agentrun.SandboxLost || lost > maxLost {
 			problem := fmt.Sprintf("the agent did not finish (%s): %s", outcome.Reason, outcome.Detail)
@@ -366,10 +401,16 @@ func AgentStep(ctx workflow.Context, in AgentInput) (AgentResult, error) {
 		err := workflow.ExecuteActivity(short, a.Drafted, step.Run).Get(ctx, &result.Made)
 		return result, err
 	}
-	step.From, step.Source = step.Name, step.Attempt
-	step.Name, step.Attempt = stepCommit, in.Commit
-	err := workflow.ExecuteActivity(short, a.Commit, step).Get(ctx, &result.Committed)
+	err := commit(ctx, short, step, in.Commit, false, &result.Committed)
 	return result, err
+}
+
+// commit puts the work of the agent of a step on the branch of the run.
+func commit(ctx, short workflow.Context, step StepInput, attempt int, unfinished bool, committed *Committed) error {
+	var a *Activities
+	step.From, step.Source = step.Name, step.Attempt
+	step.Name, step.Attempt, step.Unfinished = stepCommit, attempt, unfinished
+	return workflow.ExecuteActivity(short, a.Commit, step).Get(ctx, committed)
 }
 
 // Drafted says which plan the agent of a run has stored. A run without one has

@@ -386,6 +386,7 @@ func StartQueued(ctx context.Context, pool *pgxpool.Pool, temporal client.Client
 			end(failed)
 			err = errors.Join(err, failed)
 		}
+		err = errors.Join(err, signalHolds(ctx, pool, temporal))
 		if err != nil && ctx.Err() == nil {
 			log.Printf("begin queued runs: %v", err)
 		}
@@ -430,6 +431,9 @@ func (a API) GetRun(ctx context.Context, req *connect.Request[tadav1.GetRunReque
 		if answer.Wait, err = waitOf(ctx, q, id); err != nil {
 			return nil, internal(err)
 		}
+	}
+	if err := steered(ctx, q, id, answer); err != nil {
+		return nil, internal(err)
 	}
 	byStep := map[uuid.UUID]*tadav1.Step{}
 	for _, s := range steps {

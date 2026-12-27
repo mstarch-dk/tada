@@ -205,25 +205,28 @@ func GiveBack(ctx context.Context, pool *pgxpool.Pool, run uuid.UUID, by By, ask
 // is an error of the caller. End the credentials of the run afterwards.
 func Wait(ctx context.Context, pool *pgxpool.Pool, run, step uuid.UUID, kind string, move func(q *db.Queries) (questions []int32, err error)) error {
 	return locked(ctx, pool, func(q *db.Queries, _ db.RunControl) error {
-		count, err := q.LetRunWait(ctx, pg.UUID(run))
-		if err != nil {
-			return err
-		}
-		if count == 0 {
-			return ErrEnded
-		}
-		questions, err := move(q)
-		if err != nil {
-			return err
-		}
-		if questions == nil {
-			questions = []int32{} // NULL is not an empty list
-		}
-		if err := q.CreateWait(ctx, db.CreateWaitParams{RunID: pg.UUID(run), StepID: pg.UUID(step), Kind: kind, Questions: questions}); err != nil {
-			return err
-		}
-		return write(ctx, q, "run.waits", By{Service: "orchestrator-worker"}, pgtype.UUID{}, pg.UUID(run), map[string]any{"for": kind, "questions": questions})
+		return wait(ctx, q, run, db.CreateWaitParams{StepID: pg.UUID(step), Kind: kind}, move)
 	})
+}
+
+func wait(ctx context.Context, q *db.Queries, run uuid.UUID, about db.CreateWaitParams, move func(q *db.Queries) (questions []int32, err error)) error {
+	count, err := q.LetRunWait(ctx, pg.UUID(run))
+	if err != nil {
+		return err
+	}
+	if count == 0 {
+		return ErrEnded
+	}
+	if about.Questions, err = move(q); err != nil {
+		return err
+	}
+	if about.RunID = pg.UUID(run); about.Questions == nil {
+		about.Questions = []int32{} // NULL is not an empty list
+	}
+	if err := q.CreateWait(ctx, about); err != nil {
+		return err
+	}
+	return write(ctx, q, "run.waits", By{Service: "orchestrator-worker"}, pgtype.UUID{}, about.RunID, map[string]any{"for": about.Kind, "questions": about.Questions})
 }
 
 // GoOn lets a run that waits for a person join those that wait for a place.
@@ -259,10 +262,13 @@ func GoOnIn(ctx context.Context, q *db.Queries, run uuid.UUID, by By, answer fun
 	}
 	// Without the text: the audit log outlives transcripts (ADR-0027).
 	kind := "run.answered"
-	if text != "" {
+	switch {
+	case text != "":
 		kind = auth.RunSteered
+	case wait.Kind == ForPause:
+		kind = "run.resumed"
 	}
-	about := map[string]any{"how": cmp.Or(by.Command, "answer"), "to": wait.Kind, "number": wait.Number, "characters": len([]rune(text))}
+	about := aboutStep(wait.StepID, map[string]any{"how": cmp.Or(by.Command, "answer"), "to": wait.Kind, "number": wait.Number, "characters": len([]rune(text))})
 	if by.Assistant != "" {
 		about["assistant"] = by.Assistant
 	}
@@ -272,6 +278,8 @@ func GoOnIn(ctx context.Context, q *db.Queries, run uuid.UUID, by By, answer fun
 // why a run has to wait, or nothing if it may begin.
 func why(c db.RunControl, use db.GetUseRow, run db.ListWaitingRunsRow) string {
 	switch {
+	case run.Held:
+		return "a person has paused it: tada resume run lets it go on"
 	case c.PausedAt.Valid:
 		return "everything is paused: " + c.PausedReason.String
 	case run.PausedAt.Valid:

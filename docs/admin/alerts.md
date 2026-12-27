@@ -175,7 +175,7 @@ Here tada did something itself, and waits for a person. These mails have only fi
 
 ### RepositoryPaused
 
-tada paused a repository, because several runs in a row failed or one run had an unusual cost. No run begins there, and no pull request opens. Runs that work go on. A pause that a person made sends no mail.
+tada paused a repository, because several runs in a row failed or one run had an unusual cost. No run begins there, and no pull request opens. Runs that work go on. A pause that a person made sends no mail, whether of a repository or of [a single run](../guide/runs.md#pause-and-go-on).
 
 1. `tada status` shows the reason, with the run that led to it.
 2. Look at that run and repair the cause, as in [the runbook](../runbooks/stop-runs.md#when-tada-paused-a-repository-itself).

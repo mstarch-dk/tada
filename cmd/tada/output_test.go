@@ -49,7 +49,7 @@ func failedRun() *tadav1.GetRunResponse {
 				{Gate: "tests", TreeHash: "t1", Outcome: "passed", Summary: "12 tests\x07", NotChecked: []string{"slow tests"}, EvidenceKey: "s1/evidence/e.json"},
 			}},
 			{Id: "s2", Name: "implement", Attempt: 1, Status: "failed", EndReason: "interrupted", CostMicroeuro: 1_230_000, Agent: &tadav1.Agent{
-				Events: 34, Reason: "interrupted", Detail: "a person stopped the run", PatchKey: "s2/patch/abc.patch", Messages: 2, UndeliveredMessages: 1, CutModelAnswers: 1, CutToolAnswers: 4,
+				Events: 34, Reason: "interrupted", Detail: "a person told the agent to stop", PatchKey: "s2/patch/abc.patch", Messages: 2, UndeliveredMessages: 1, CutModelAnswers: 1, CutToolAnswers: 4,
 			}},
 		},
 	}
@@ -67,7 +67,7 @@ func TestPrintRun(t *testing.T) {
 	for _, want := range []string{
 		"Items<U+202E> missing", "Why it ended: the agent was interrupted<U+001B>[8m", "Cost: 1.2300 EUR",
 		"gate tests: passed for the tree t1: 12 tests<U+0007>", "not checked: slow tests", "artifacts/s1/evidence/e.json",
-		"agent: 34 events, interrupted: a person stopped the run", "2 messages from people; 1 did not reach the agent",
+		"agent: 34 events, interrupted: a person told the agent to stop", "2 messages from people; 1 did not reach the agent",
 		"artifacts/s2/patch/abc.patch", "orchestrator-worker patch run-1", "34 events of the agents. tada transcript run-1",
 		"cut off at their limit: 1", "did not get as a whole: 4",
 		"The work item item-1 has the state needs_person",

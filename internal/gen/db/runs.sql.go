@@ -184,7 +184,7 @@ func (q *Queries) FindStep(ctx context.Context, arg FindStepParams) (FindStepRow
 }
 
 const findWorkingAgent = `-- name: FindWorkingAgent :one
-SELECT s.id, a.position, (a.interrupt_requested_at IS NOT NULL)::boolean AS interrupt_requested,
+SELECT s.id, a.position, (a.interrupt_requested_at IS NOT NULL)::boolean AS interrupt_requested, a.for_pause,
        w.repository_id, r.work_item_id
 FROM steps s
 JOIN agent_runs a ON a.step_id = s.id
@@ -198,6 +198,7 @@ type FindWorkingAgentRow struct {
 	ID                 pgtype.UUID
 	Position           string
 	InterruptRequested bool
+	ForPause           bool
 	RepositoryID       pgtype.UUID
 	WorkItemID         pgtype.UUID
 }
@@ -211,6 +212,7 @@ func (q *Queries) FindWorkingAgent(ctx context.Context, runID pgtype.UUID) (Find
 		&i.ID,
 		&i.Position,
 		&i.InterruptRequested,
+		&i.ForPause,
 		&i.RepositoryID,
 		&i.WorkItemID,
 	)

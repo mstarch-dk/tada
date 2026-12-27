@@ -13,7 +13,7 @@ RETURNING s.only_plan::boolean AS only_plan;
 -- What decides whether a run waits after a step.
 SELECT coalesce(r.mode, '')::text AS mode, coalesce(s.only_plan, false)::boolean AS only_plan,
        EXISTS (SELECT FROM run_waits w WHERE w.step_id = s.id)::boolean AS waited,
-       coalesce((SELECT w.moved IS NOT NULL FROM run_waits w WHERE w.run_id = r.id ORDER BY w.number DESC LIMIT 1), false)::boolean AS moved
+       coalesce((SELECT w.moved IS NOT NULL FROM run_waits w WHERE w.run_id = r.id AND w.kind <> 'pause' ORDER BY w.number DESC LIMIT 1), false)::boolean AS moved
 FROM steps s JOIN runs r ON r.id = s.run_id
 WHERE s.id = $1;
 
@@ -23,16 +23,18 @@ WHERE s.id = $1;
 UPDATE runs SET status = 'waiting', admitted_at = NULL, deadline = NULL WHERE id = $1 AND status = 'running';
 
 -- name: CreateWait :exec
-INSERT INTO run_waits (run_id, number, step_id, kind, questions)
-SELECT @run_id::uuid, 1 + coalesce(max(w.number), 0), @step_id::uuid, @kind::text, @questions::integer[] FROM run_waits w WHERE w.run_id = @run_id::uuid;
+INSERT INTO run_waits (run_id, number, step_id, kind, questions, asked_by, reason)
+SELECT @run_id::uuid, 1 + coalesce(max(w.number), 0), @step_id::uuid, @kind::text, @questions::integer[], sqlc.narg(asked_by)::uuid, sqlc.narg(reason)::text FROM run_waits w WHERE w.run_id = @run_id::uuid;
 
 -- name: GetOpenWait :one
--- Of a run that waits for a person now.
-SELECT w.number, w.kind, w.questions, w.since, w.step_id, r.work_item_id, i.repository_id, i.number AS item, i.version AS item_version, v.content AS plan
+-- Of a run that waits for a person now. A paused run has no plan here.
+SELECT w.number, w.kind, w.questions, w.since, w.step_id, r.work_item_id, i.repository_id, i.number AS item, i.version AS item_version, v.content AS plan,
+       coalesce(w.reason, '')::text AS reason, coalesce(p.login, '')::text AS asked_by
 FROM run_waits w
 JOIN runs r ON r.id = w.run_id
 JOIN work_items i ON i.id = r.work_item_id
-JOIN plan_versions v ON v.step_id = w.step_id
+LEFT JOIN plan_versions v ON v.step_id = w.step_id AND w.kind <> 'pause'
+LEFT JOIN people p ON p.id = w.asked_by
 WHERE w.run_id = $1 AND w.answered_at IS NULL AND r.status = 'waiting'
 ORDER BY v.number DESC LIMIT 1;
 
@@ -73,3 +75,48 @@ ORDER BY w.since, r.id;
 -- Whether the run waits for a yes to its plan now.
 SELECT EXISTS (SELECT FROM run_waits w JOIN runs r ON r.id = w.run_id
     WHERE w.run_id = $1 AND w.kind = 'plan' AND w.answered_at IS NULL AND r.status = 'waiting')::boolean AS waits;
+
+-- name: GetRunToHold :one
+-- step_id is the newest step, if there is one.
+SELECT r.status, r.work_item_id, w.repository_id, (coalesce(r.settings->>'pipeline', '') IN ('planner', 'rework'))::boolean AS plans,
+       (SELECT s.id FROM steps s WHERE s.run_id = r.id ORDER BY s.started_at DESC, s.id DESC LIMIT 1) AS step_id
+FROM runs r JOIN work_items w ON w.id = r.work_item_id
+WHERE r.id = $1;
+
+-- name: CreateHold :execrows
+INSERT INTO run_holds (run_id, asked_by, reason) VALUES ($1, $2, $3) ON CONFLICT (run_id) DO NOTHING;
+
+-- name: TakeHold :one
+DELETE FROM run_holds WHERE run_id = $1 RETURNING asked_by, reason;
+
+-- name: GetHold :one
+SELECT h.asked_at, coalesce(h.reason, '')::text AS reason, p.login FROM run_holds h JOIN people p ON p.id = h.asked_by WHERE h.run_id = $1;
+
+-- name: ListHoldsToSignal :many
+-- Again after a minute: a signal can get lost when a workflow continues as new.
+UPDATE run_holds h SET signalled_at = now() FROM runs r
+WHERE r.id = h.run_id AND r.status = 'running' AND (h.signalled_at IS NULL OR h.signalled_at < now() - interval '1 minute')
+RETURNING h.run_id;
+
+-- name: StopForHold :execrows
+-- Tells the agent of a step to stop if a person wants a pause of its run. An
+-- interrupt that a person asked for before counts more, and ends the run.
+UPDATE agent_runs a SET interrupt_requested_at = now(), for_pause = true
+FROM steps s
+WHERE a.step_id = $1 AND s.id = a.step_id AND a.reason IS NULL AND a.interrupt_requested_at IS NULL
+  AND EXISTS (SELECT FROM run_holds h WHERE h.run_id = s.run_id);
+
+-- name: GetPausedStep :one
+SELECT a.for_pause, coalesce(s.only_plan, false)::boolean AS only_plan FROM agent_runs a JOIN steps s ON s.id = a.step_id WHERE a.step_id = $1;
+
+-- name: GetNewestWait :one
+SELECT kind, resumed_at FROM run_waits WHERE run_id = $1 ORDER BY number DESC LIMIT 1;
+
+-- name: ListInterventions :many
+-- What people did to a run while it went on, from the audit log.
+SELECT e.occurred_at, e.type, coalesce(p.login, '')::text AS login, e.data, coalesce(s.name, '')::text AS step, coalesce(s.attempt, 0)::integer AS attempt
+FROM events e LEFT JOIN people p ON p.id = e.person_id
+LEFT JOIN steps s ON s.run_id = e.run_id AND s.id::text = e.data->>'step_id'
+WHERE e.run_id = $1 AND e.person_id IS NOT NULL
+  AND e.type IN ('run.steered', 'run.answered', 'run.interrupted', 'run.paused', 'run.resumed', 'run.stopped')
+ORDER BY e.id LIMIT 500;
