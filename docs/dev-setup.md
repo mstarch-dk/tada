@@ -279,7 +279,7 @@ In both stacks, `orchestrator-worker` looks every 2 seconds for what runs left b
 
 **A suite removes what killed suites left behind** before it starts: throwaway stacks and sandboxes whose process is gone. Otherwise their networks stay, until Docker has no addresses left and says `all predefined address pools have been fully subnetted`. By hand: `dev/staging/remove-dead.sh`. It does not touch the local stack, the cluster or the rehearsal of the pilot. After `kill -9` of a suite, its tests may still run; the next suite then takes their stack away.
 
-**`make dev-e2e` and `make kind-e2e` remove old users first:** the blocked logins, in the local Forgejo, of runs that ended more than a day ago. Without this, `orchestrator-worker` reads more of them every 2 seconds, for as long as the stack lives.
+**`make dev-e2e` and `make kind-e2e` first remove what old runs left in the local Forgejo:** the branches in `acme/go-stockroom` and the blocked logins of runs that ended more than a day ago, and the branches of the hello path. Without this they grow by hundreds a day, and `orchestrator-worker` reads them. The database keeps the runs. A branch stays if a person has taken its run over or its change is still open, and all stay while a run can log in. So do not keep work in a run branch there: a change that nobody has approved for a day loses its branch.
 
 Measured on the reference machine, 2026-12-18. The hello path itself takes about 0.5 s on both tiers.
 
