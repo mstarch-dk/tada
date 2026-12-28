@@ -1,15 +1,15 @@
 ---
 id: TASK-30.3
 title: Drafts, notes on the pull request and the overview of a night
-status: In Progress
+status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-22T21:07:52Z'
-updated_date: '2026-12-28T11:50:04Z'
+updated_date: '2026-12-28T12:10:41Z'
 field_updated_at:
-  status: '2026-12-28T09:20:04.430Z'
+  status: '2026-12-28T12:10:41.152Z'
   assignee: '2026-12-28T09:20:04.430Z'
-  content: '2026-12-28T11:50:04.688Z'
+  content: '2026-12-28T12:10:41.152Z'
 labels:
   - promotion
   - ui
@@ -31,6 +31,9 @@ workflow_history:
     status: In Progress
   - at: '2026-12-28T11:48:09Z'
     checked: {ac: [1, 2, 3, 4, 5]}
+  - at: '2026-12-28T12:10:41Z'
+    from: In Progress
+    status: Done
 ---
 
 ## Description
@@ -93,3 +96,9 @@ Migration 00056 has to follow 00055 of pull request 191.
 
 The owner accepted the wording on 2026-12-28. ADR-0026, 0037, 0040 and 0046 are changed in pull request 194.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Merged on 2026-12-28 in pull request 194. A pull request starts with what needs attention, as cleaned and scanned text of agents; unfinished work that is safe to show becomes a draft; items that were too hard no longer pause a repository, and an unusual cost only prevents another try; tada status lists the last 24 hours. Evidence is in the notes. Not run: kind-e2e and kill-test, and dev-e2e and the whole runs with drafts not again after main was merged in.
+<!-- SECTION:FINAL_SUMMARY:END -->
