@@ -199,7 +199,7 @@ deploy/pilot/pilot ssh platform 'systemctl start tada-github tada-protection; jo
 TASK-42 [Database roles and encryption] changes three things at once:
 
 - Each service has its own login in Postgres, and the shared one, `tada_service`, is closed.
-- Everything between the two servers goes through an encrypted tunnel ([ADR-0049](../adr/0049-which-connections-between-services-are-encrypted-and-who-may-use-temporal.md)). Each server makes its own key.
+- Everything between the two servers goes through an encrypted tunnel ([ADR-0049](../adr/0049-encrypt-between-servers-and-only-the-orchestrator-uses-temporal.md)). Each server makes its own key.
 - `api` has no certificate for Temporal any more.
 
 **Tried on 2026-12-27** with the steps below, on the servers of `make pilot-test`, from the version before all this and with 500 events: `setup` took 35 s and `deploy` 100 s, the events and their copies were the same, and no service used the old login. *Not done on the real servers yet.*

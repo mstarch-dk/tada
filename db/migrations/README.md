@@ -1,6 +1,6 @@
 # db/migrations/
 
-Ordered SQL migrations for the Postgres schema, run with goose ([ADR-0001](../../docs/adr/0001-use-goose-for-database-migrations.md)). sqlc reads the same files as its schema, and [the diagram of the schema](../../docs/architecture/schema.md) is made from them, so run `make generate` after adding one.
+Ordered SQL migrations for the Postgres schema, run with goose ([ADR-0009](../../docs/adr/0009-postgres-as-the-only-database.md)). sqlc reads the same files as its schema, and [the diagram of the schema](../../docs/architecture/schema.md) is made from them, so run `make generate` after adding one.
 
 ```bash
 make dev-up                         # start the local stack

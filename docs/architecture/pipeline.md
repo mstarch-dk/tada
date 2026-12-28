@@ -203,7 +203,7 @@ Each red box is a new sandbox that the agent never saw; tada judges the results 
 
 A gate has two parts ([ADR-0034](../adr/0034-a-gate-is-a-check-in-code-and-a-pass-rule-in-cel.md)): a check in tada gives a typed result, and the rule in [definitions/gates](../../definitions/gates) decides from it. A failure of a test on the quarantine list ends as `quarantined`: the change goes on, and the approver sees the test and the reason. A gate whose definition says `on_failure: warn` ends as `warned` when its rule is not met: the change goes on too, and the reviewer and the approver see why.
 
-**After the last try, a person can approve in spite of four gates** ([ADR-0046](../adr/0046-a-person-can-approve-a-change-in-spite-of-four-gates.md)). `lint`, `test_integrity`, `existing_tests` and `reproduction` say `on_failure: person`. In the last try the gates go on after such a failure, so that the person knows the rest. If nothing else failed, the change waits for the approval like every other one. The result stays `failed`. `changed_files`, `secrets`, `dependencies`, `build` and `tests` always block, and no definition can change that.
+**After the last try, a person can approve in spite of some gates** ([ADR-0046](../adr/0046-what-a-person-can-approve.md)). `lint`, `test_integrity`, `existing_tests`, `reproduction` and `unchanged_tests` say `on_failure: person`. In the last try the gates go on after such a failure, so that the person knows the rest. If nothing else failed, the change waits for the approval like every other one. The result stays `failed`. `changed_files`, `secrets`, `dependencies`, `build` and `tests` always block, and no definition can change that.
 
 **The type of the work decides which gates apply** ([ADR-0039](../adr/0039-one-general-pipeline-the-agent-chooses-how-to-work-tada-chooses-the-checks.md)). A definition can have a second rule, `when`. tada asks it without the plan of the agent and then with it, and one yes is enough, so a plan can only add a gate. The report says which gates did not apply, and why.
 
@@ -216,7 +216,7 @@ A gate has two parts ([ADR-0034](../adr/0034-a-gate-is-a-check-in-code-and-a-pas
 | `criteria`. **Only warns** | An item with acceptance criteria | Yes |
 | All others | Every type | Yes |
 
-Which gates there are, and why, is in [ADR-0023](../adr/0023-seven-gates-in-phase-1-and-three-tries-for-the-agent.md); how they work is in [internal/gates](../../internal/gates/README.md).
+Which gates there are, and why, is in [ADR-0034](../adr/0034-a-gate-is-a-check-in-code-and-a-pass-rule-in-cel.md); how they work is in [internal/gates](../../internal/gates/README.md).
 
 ## How the workflows run a pipeline
 
@@ -258,7 +258,7 @@ sequenceDiagram
   Note over I: waits for the approval,<br/>then opens the pull request
 ```
 
-The order comes from [bugfix.yaml](../../definitions/pipelines/bugfix.yaml). `Pipeline`, `AgentStep` and `ReviewStep` are workflows in Temporal, and activities do all work outside of them. The history keeps the steps of the definition, so a run keeps its order when the worker is updated; everything else in it is a reference or a short message. Steps hand their work over as typed artifacts, which the workflows never see, and the budgets of the definitions can only lower the limits of a run ([ADR-0032](../adr/0032-a-new-workflow-runs-pipelines-and-its-history-keeps-the-definition.md), [ADR-0041](../adr/0041-steps-hand-over-typed-artifacts-and-budgets-only-lower-limits.md)). `pr_followup` has a place in the [interpreter](../../internal/interpreter/README.md), and nothing does it yet: a pipeline with it is refused before the run begins. Runs from before this change end with the old workflow `BugFix`, which has the same order as fixed code.
+The order comes from [bugfix.yaml](../../definitions/pipelines/bugfix.yaml). `Pipeline`, `AgentStep` and `ReviewStep` are workflows in Temporal, and activities do all work outside of them. The history keeps the steps of the definition, so a run keeps its order when the worker is updated; everything else in it is a reference or a short message. Steps hand their work over as typed artifacts, which the workflows never see, and the budgets of the definitions can only lower the limits of a run ([ADR-0032](../adr/0032-a-new-workflow-runs-pipelines-and-its-history-keeps-the-definition.md)). `pr_followup` has a place in the [interpreter](../../internal/interpreter/README.md), and nothing does it yet: a pipeline with it is refused before the run begins. Runs from before this change end with the old workflow `BugFix`, which has the same order as fixed code.
 
 **An agent can have guides:** texts of tada with advice for a type of work, as files in the sandbox next to the repository. The task lists them, the agent decides, and no gate depends on them. So far only the agent of `work` has some.
 
@@ -485,4 +485,4 @@ This happens after the run and changes nothing in it. `orchestrator-worker` look
 
 Some ends are no failure: a proposal to split, nothing to do, and a draft. An item that was too hard is a failed run, but does not count for the pause of the repository.
 
-Sources: plan sections [3](../../plans/01-platform-plan-v3.md#3-intake-triggers-and-scope), 4, [6](../../plans/01-platform-plan-v3.md#6-verification-and-gates) and 16, [ADR-0006](../adr/0006-supported-and-refused-task-types-for-the-mvp.md), [ADR-0023](../adr/0023-seven-gates-in-phase-1-and-three-tries-for-the-agent.md), [ADR-0034](../adr/0034-a-gate-is-a-check-in-code-and-a-pass-rule-in-cel.md). How code moves between the repositories is in [promotion.md](promotion.md).
+Sources: plan sections [3](../../plans/01-platform-plan-v3.md#3-intake-triggers-and-scope), 4, [6](../../plans/01-platform-plan-v3.md#6-verification-and-gates) and 16, [ADR-0006](../adr/0006-supported-and-refused-task-types-for-the-mvp.md), [ADR-0034](../adr/0034-a-gate-is-a-check-in-code-and-a-pass-rule-in-cel.md). How code moves between the repositories is in [promotion.md](promotion.md).

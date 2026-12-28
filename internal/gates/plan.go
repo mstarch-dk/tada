@@ -175,7 +175,7 @@ func without(names, others []string) (rest []string) {
 	return rest
 }
 
-// Phase1 is the plan for a change that has none: the seven gates of ADR-0023,
+// Phase1 is the plan for a change that has none: the first seven gates (ADR-0034),
 // the one for dependencies (ADR-0044) and the one for changed tests (ADR-0045), with the definitions of this version.
 var Phase1 = sync.OnceValues(func() (*Plan, error) {
 	set, err := definition.Load(definitions.Files, definition.Known)

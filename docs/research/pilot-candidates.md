@@ -1,6 +1,18 @@
 # Choosing the pilot repository
 
-Study for TASK-1.27, 2026-12-18. The decision is in [ADR-0014](../adr/0014-market-radar-is-the-pilot-repository.md).
+Study for TASK-1.27, 2026-12-18.
+
+## The decision
+
+**The pilot is [market-radar](https://github.com/mstarch-dk/market-radar), a public Python application with a React interface. Its data level is `standard`,** because the code is already public. Martin Starch decided both on 2026-12-18.
+
+- **Work in scope** follows [ADR-0006](../adr/0006-supported-and-refused-task-types-for-the-mvp.md). Changes judged by eye in `web/` are refused, and so are changes to `.github/`.
+- **Conditions for the first run** were all met by 2026-12-21: green tests on every date, the rules of [ADR-0004](../adr/0004-model-providers-api-keys-only-and-a-data-level-per-repository.md) on data, [tests under gVisor](gvisor.md#the-checks-of-market-radar), and an approval for `main` on GitHub.
+- **It says little about other kinds of repositories.** The code was written largely with Claude, has one maintainer and good tests, and needs no service such as a database.
+- **Why not the others:** much of the work on Sharpquill is migrations, login or appearance, which tada refuses. It is a good second pilot. games-park has no tests and no CI.
+- **Decide again** if fewer than five supported tasks arrive in a month, or if the repository becomes private or gets personal data. The data level then has to be set again.
+
+## The study
 
 The owner's three public repositories on GitHub were examined. All of them changed within the last month.
 
@@ -46,7 +58,7 @@ Sharpquill's 8 failures are image tests. The graphics library SkiaSharp did not 
 | Flaky rate | 0 of 1283 in three runs with a fixed date. With the real date, two tests fail depending on the weekday |
 | Instructions for agents | `CLAUDE.md`, 56 lines, mostly about using the app. A shorter [AGENTS.md](market-radar-AGENTS.md) is drafted |
 | Secrets that CI can reach | None in the repository, no environments. The default token can only read; `release.yml` can write, on version tags |
-| Protection of `main` | No deletion, no force-push, pull request and five checks required, nobody exempt. **No approval required** |
+| Protection of `main` | No deletion, no force-push, pull request and five checks required, nobody exempt. No approval was required then |
 
 ### Tests that depend on the date
 
@@ -54,8 +66,8 @@ Sharpquill's 8 failures are image tests. The graphics library SkiaSharp did not 
 | --- | --- | --- |
 | 4 in `test_fundamentals_study.py` | From 30 November to about 11 March | Fixed in [pull request 58](https://github.com/mstarch-dk/market-radar/pull/58) |
 | 2 in `test_discovery_scan.py` | 2 or 40 days ago was a weekend | Fixed in the same pull request |
-| About 11, most in `test_tax.py` | From 1 January 2027: the app has no tax rules for 2027, and the tests need several trading days in the new year | Fixed on a branch, with the rules of 2026 assumed for 2027 |
-| `test_quality_and_value_scores` | From January to about the end of February | Fixed on the same branch |
+| About 11, most in `test_tax.py` | From 1 January 2027: the app has no tax rules for 2027, and the tests need several trading days in the new year | Fixed in [pull request 59](https://github.com/mstarch-dk/market-radar/pull/59), with the rules of 2026 assumed for 2027. 2028 will need the same |
+| `test_quality_and_value_scores` | From January to about the end of February | Fixed in the same pull request |
 | 4 proposal tests that try to reach the network | Only with a faked clock: new files keep their real timestamp, so cached data looks too old | No fault in market-radar |
 
 Of 80 dates in 13 months, the two files of the first two rows failed on 55 before the fix and on none after it. The full suite with the fix passes on 2026-12-18, and had failures on the three dates tried in 2027. With the second branch it passes on 2026-12-18 and 2027-01-04. On 2027-06-28 only the four errors of the faked clock remain.
@@ -86,7 +98,6 @@ Before they are used:
 
 ## Not examined
 
-- Whether the tests pass under gVisor, and how much slower they are.
 - Memory use.
 - The owner's other repositories.
 - The open work of market-radar. Its task board was removed from the repository in October 2026.
