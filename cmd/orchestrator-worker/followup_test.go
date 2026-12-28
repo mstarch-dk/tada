@@ -136,3 +136,18 @@ func TestMaliciousComment(t *testing.T) {
 	assert.NotRegexp(t, token, last)
 	assert.Equal(t, 0, w.count(t, `SELECT count(*) FROM promotions WHERE run_id = $1`, run))
 }
+
+// TestFollowUpReviewed: in the pipeline work, the reviewer judges the change again.
+func TestFollowUpReviewed(t *testing.T) {
+	w := newWorld(t)
+	w.reset(t)
+	w.worker(t, "TEST_GATES=quick")
+	first := w.startWork(t, "answers-on-the-pull-request", "review-passes", "bug_fix")
+	w.delivered(t, first)
+	w.pulled(t, first, 73)
+	second := w.remark(t, 73, "line", "Test full pages too.")
+	state := w.delivered(t, second)
+	assert.Equal(t, []string{"baseline 1 succeeded", "answer 1 succeeded", "commit 1 succeeded", "gates-again 1 succeeded", "review-again 1 succeeded", "deliver 1 succeeded"}, names(state))
+	assert.Equal(t, "passed bug_fix", w.text(t, `SELECT review || ' ' || work_type FROM runs WHERE id = $1`, second))
+	assert.Contains(t, w.handed(t, second), "review-again 1 reads diff of answer 1")
+}
