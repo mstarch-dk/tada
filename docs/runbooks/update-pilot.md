@@ -45,7 +45,7 @@ deploy/pilot/pilot secrets
 | 2026-12-21 | `minio/api`: `api` reads what an approver sees of a change |
 | 2026-12-22 | `protection/github_token` and `protection/forgejo_token`, for the check of the protected paths: [change-pilot-secrets.md](change-pilot-secrets.md#the-tokens-of-the-check). `deploy` does not stop without them; the check fails and `ProtectionUnknown` fires. `pilot forgejo-tokens` makes the second one, and new tokens for the other two |
 | 2026-12-27 | `postgres/tada_api`, `postgres/tada_orchestrator_worker`, `postgres/tada_model_gateway` and `postgres/tada_integrations`: [a role for each service](#roles-and-the-tunnel-for-the-first-time) |
-| TASK-21.33 [Signed definitions, pilot] | `postgres/tada_mcp_gateway`, `postgres/tada_backlog_tools`, `mcp_keys/hook.key` and `mcp_keys/backlog.key`, and in `pilot.env` the setting `FORGEJO_OWNER`: [below](#definitions-and-tools-for-the-first-time) |
+| 2026-12-28 | `postgres/tada_mcp_gateway`, `postgres/tada_backlog_tools`, `mcp_keys/hook.key` and `mcp_keys/backlog.key`, and in `pilot.env` the setting `FORGEJO_OWNER`: [below](#definitions-and-tools-for-the-first-time) |
 | 2026-12-22 | `github_app/private.pem`, and in `pilot.env` the settings `GITHUB_APP_ID` and `GITHUB_APP_INSTALLATION`, for `integrations`: [below](#integrations-for-the-first-time). `deploy` stops without them, before it changes a server |
 
 ## 1. Open the sandbox server
@@ -205,7 +205,7 @@ TASK-42 [Database roles and encryption] changes three things at once:
 - Everything between the two servers goes through an encrypted tunnel ([ADR-0049](../adr/0049-encrypt-between-servers-and-only-the-orchestrator-uses-temporal.md)). Each server makes its own key.
 - `api` has no certificate for Temporal any more.
 
-**Tried on 2026-12-27** with the steps below, on the servers of `make pilot-test`, from the version before all this and with 500 events: `setup` took 35 s and `deploy` 100 s, the events and their copies were the same, and no service used the old login. *Not done on the real servers yet.*
+**Tried on 2026-12-27** with the steps below, on the servers of `make pilot-test`, from the version before all this and with 500 events: `setup` took 35 s and `deploy` 100 s, the events and their copies were the same, and no service used the old login. **Done on the real servers on 2026-12-28,** [together with the tools](#several-first-times-at-once).
 
 **The order matters:** `setup` before `deploy`, because the services listen on the address of the tunnel; `deploy` stops before it changes anything if there is none. And `setup` must not start the services, because the images that run now do not know the new logins.
 
@@ -259,7 +259,7 @@ source dev/bind-tools.sh && export SOPS_AGE_KEY_FILE=$PILOT_DIR/operator.age.key
 
 ## Mails about pauses and blocked tools for the first time
 
-A timer looks every 2 minutes for what needs a person (TASK-40 [Messages to a person]). *Tried only in the rehearsal, not on the real servers.*
+A timer looks every 2 minutes for what needs a person (TASK-40 [Messages to a person]). **On the real servers since 2026-12-28.** No repository has been paused there since, so such a mail was seen only in the rehearsal.
 
 1. Do a normal update: [Before](#before), then `deploy`, then `setup`, which installs the timer. The old images do not have the command, so `setup` comes after `deploy`.
 2. The first prints when the timer last looked, and the second what it saw. Without a pause, that is one line with a number:
@@ -307,11 +307,21 @@ TASK-21.33 [Signed definitions, pilot] brings two things that do not need each o
 - **Tools for agents:** `agentgateway`, `mcp-gateway` and `backlog-tools`, and a fourth port for sandboxes. Every tool stays hidden until an administrator approves it.
 - **Signed definitions:** the repository `platform-config` on Forgejo, which the owner alone releases.
 
-*Tried only in the rehearsal, not on the real servers.*
+**Done on the real servers on 2026-12-28,** in another order: [several first times at once](#several-first-times-at-once).
 
 **The order matters:** `deploy` before `setup`, as `setup` starts what is in the new `compose.yaml`, and the old images do not have the programs. And `platform-config` comes after both, because only the new version tells the check of the rules who the owner is.
 
 **Update to the newest version before this one first,** with its own proof. Then this step has no migration, and going back is easy.
+
+### Several first times at once
+
+On 2026-12-28, one deployment brought the roles and the tunnel, the mails, and the tools. The tunnel then decides the order: `setup` comes before `deploy`, and nothing may start in between.
+
+1. All new secrets of [the roles](#roles-and-the-tunnel-for-the-first-time) and of [the tools](#1-prepare-on-your-own-machine).
+2. [Before](#before), with a fresh backup and no active run. It is the only way back, because there are migrations. Then [open the sandbox server](#1-open-the-sandbox-server).
+3. `TADA_NO_START=1 deploy/pilot/pilot setup`, then `TADA_NO_START=1 deploy/pilot/pilot secrets`, then `deploy/pilot/pilot deploy`.
+4. [Close, and check](#5-close-and-check), with the proof and the looks of each part.
+5. The owner's key and `FORGEJO_OWNER` may come later. Then run `pilot secrets` again, and go on with [the definitions](#3-the-definitions).
 
 ### 1. Prepare, on your own machine
 
@@ -398,9 +408,11 @@ git push origin :refs/tags/v2 && git tag --delete v2
 
 ### 4. The tools
 
+The command line needs the address of the pilot in each step: `TADA_API=http://10.78.0.254`.
+
 **From the first approval on, every agent whose definition allows the tool has it,** also in the bug-fix flow. Do this only when the owner has agreed to that.
 
-1. `tada tools` lists the tools of `backlog`. All wait for an approval.
+1. `tada tools` lists the tools of `backlog`. All wait for an approval. An agent for bug fixes can use only `search`, `read`, `ask`, `note` and `propose`; the others are for plans.
 2. An administrator who logged in a short while ago reads each one, and approves exactly this text:
 
 ```bash
@@ -411,10 +423,30 @@ tada tools show backlog/<tool>
 tada tools approve backlog/<tool> <sha256>
 ```
 
-3. Start a run on the test repository, and look at its transcript: the agent has the tools and gets an answer. This costs what a run costs, at most €2. What was called is in `tool_calls`:
+3. Let a model see the code of the test repository, whose data level is `none`:
+
+```bash
+tada repositories level mstarch-dk/tada-rehearsal eu "test run with the tools"
+```
+
+4. Start a run there with a small bug whose text also asks the agent to use the tools, and look at its transcript: the agent has the tools and gets an answer. In the mode `manual`, the run waits for your yes to the plan. This costs what a run costs, at most €2. What was called is in `tool_calls`:
+
+```bash
+tada run -pipeline bugfix -work-mode manual -model mistral-5-flash mstarch-dk/tada-rehearsal <file>
+```
 
 ```bash
 deploy/pilot/pilot ssh platform "docker exec tada-postgres-1 psql -U postgres -d tada -c 'SELECT server, tool, status, count(*) FROM tool_calls GROUP BY 1, 2, 3 ORDER BY 1, 2'"
+```
+
+5. Close the code again, also when the run failed. If agents should not have the tools yet, block each one:
+
+```bash
+tada repositories level mstarch-dk/tada-rehearsal none "the test run is over"
+```
+
+```bash
+tada tools block backlog/<tool> "the test run is over"
 ```
 
 ### The way back
@@ -453,3 +485,4 @@ deploy/pilot/pilot ssh sandbox "cat /etc/tada/proof; journalctl CONTAINER_TAG=do
 | 2026-12-22 | tada and the image of `minio`, without Debian and without opening the sandbox server | 7 minutes, of which 5 for the proof |
 | 2026-12-26 | tada with ten migrations, without Debian and without opening the sandbox server | 7 minutes, of which 5 for the proof |
 | 2026-12-26 | The pages for the first time, with `setup` and the sandbox server open | `setup` 39 s, `deploy` 65 s, the proof 6 minutes |
+| 2026-12-28 | tada with five migrations, the tunnel, the roles and the tools for the first time, with `setup` and the sandbox server open for 2 minutes | `setup` 32 s, `secrets` and `deploy` less than 2 minutes; 15 minutes from the backup to the end of the proof |

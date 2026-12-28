@@ -207,7 +207,7 @@ The mail that it is over comes a few minutes later.
 
 ### ToolBlocked
 
-An MCP server changed the name, description or schema of a tool that a person had approved, or withdrew it. No run can use the tool, and runs go on without it. The new text may try to give orders to agents ([T05](../threat-model.md#t05-mcp-tool-description-injection)). A tool that a person blocked sends no mail. The pilot gets its first MCP server, `backlog`, with TASK-21.33 [Signed definitions, pilot]. A new version of tada can change its tools; compare the text then too.
+An MCP server changed the name, description or schema of a tool that a person had approved, or withdrew it. No run can use the tool, and runs go on without it. The new text may try to give orders to agents ([T05](../threat-model.md#t05-mcp-tool-description-injection)). A tool that a person blocked sends no mail. The only MCP server of the pilot is `backlog`. A new version of tada can change its tools; compare the text then too.
 
 1. `tada tools` lists the tools of the server that the mail names, and which of them runs cannot use.
 2. `tada tools show <server>/<tool>` shows the new text next to the approved one. If you did not expect the change, ask whoever runs the server.

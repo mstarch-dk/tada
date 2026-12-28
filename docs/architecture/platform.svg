@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1700 1250" width="1700" height="1250" role="img" aria-labelledby="title desc">
   <title id="title">The platform of tada: what runs where, and how the parts talk</title>
-  <desc id="desc">Two servers at Hetzner. The platform server holds the services of tada, its data and all credentials. The sandbox server runs the agents in isolated sandboxes, which reach only four services of the platform. One of them, agentgateway, leads the agents to the shared backlog in Postgres, and is not on the pilot yet. People come in through a VPN.</desc>
+  <desc id="desc">Two servers at Hetzner. The platform server holds the services of tada, its data and all credentials. The sandbox server runs the agents in isolated sandboxes, which reach only four services of the platform. One of them, agentgateway, leads the agents to the shared backlog in Postgres. People come in through a VPN.</desc>
   <style>
     text { font-family: "Segoe UI", Helvetica, Arial, sans-serif; fill: #1f2a3a; font-size: 13px; }
     .title { font-size: 34px; font-weight: 700; } .ask { font-size: 18px; fill: #52617a; }
@@ -84,7 +84,6 @@
     <text class="tech" x="12" y="46">React, TypeScript</text>
     <text class="small" x="12" y="64">the backlog with a map,</text>
     <text class="small" x="12" y="80">runs and approval</text>
-    <rect x="36" y="-10" width="146" height="19" rx="9.5" fill="#fff" stroke="#8a94a3"/><text class="mid" x="109" y="4" style="font-size:11px;font-weight:600">not on the pilot yet</text>
   </g>
   <g class="box" transform="translate(30 680)">
     <rect class="person" width="190" height="122" rx="10"/>
@@ -196,7 +195,6 @@
     <text class="small" x="12" y="96">checked every 15 minutes</text>
   </g>
   <rect class="plain" x="728" y="668" width="212" height="150" rx="12"/>
-  <rect x="778" y="659" width="146" height="19" rx="9.5" fill="#fff" stroke="#8a94a3"/><text class="mid" x="851" y="673" style="font-size:11px;font-weight:600">not on the pilot yet</text>
   <g class="box" data-service="mcp-gateway" transform="translate(736 684)">
     <rect class="service" width="196" height="54" rx="10"/>
     <use href="#shield" x="10" y="9" width="22" height="22"/>
@@ -246,7 +244,6 @@
     <text class="tech" x="12" y="46">MCP</text>
     <text class="small" x="12" y="64">the only way to tools:</text>
     <text class="small" x="12" y="80">today, the backlog</text>
-    <rect x="42" y="-10" width="146" height="19" rx="9.5" fill="#fff" stroke="#8a94a3"/><text class="mid" x="115" y="4" style="font-size:11px;font-weight:600">not on the pilot yet</text>
   </g>
 
   <!-- Telemetry -->

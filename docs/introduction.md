@@ -35,13 +35,13 @@ Each role includes the ones before it: `viewer`, `operator`, `approver`, `admin`
 
 ## What works today
 
-*As of 2026-12-23. [User stories](user-stories.md#the-stories) has the state of each part.*
+*As of 2026-12-28. [User stories](user-stories.md#the-stories) has the state of each part.*
 
 | | |
 | --- | --- |
 | **Works in the local stack** | The backlog with its pages and command line, plans from a specification, runs that fix bugs, gates, approval, and assistants |
 | **Works for bugs only** | Only bug fixes can go to GitHub. The [general pipeline](guide/runs.md#which-pipeline) for small features, tests and refactorings is built up to the approval, but may not use a real model until its security review is done |
-| **Runs on two servers, the pilot** | The platform with its pages, the service that opens pull requests, and the sandboxes. No change of a real product so far. Tools for agents are not there yet |
+| **Runs on two servers, the pilot** | The platform with its pages, the service that opens pull requests, and the sandboxes. No change of a real product so far. Tools for agents are there, tried once, and blocked until the owner lets agents have them |
 
 ## Go on
 
