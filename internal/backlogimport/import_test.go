@@ -16,6 +16,10 @@ import (
 	"time"
 
 	"github.com/stretchr/testify/require"
+
+	"tada/internal/auth"
+	"tada/internal/backlog"
+	"tada/internal/redact"
 )
 
 var update = flag.Bool("update", false, "record again what the installed Backlog.md says about testdata/project")
@@ -250,4 +254,24 @@ func TestLongerCircle(t *testing.T) {
 	require.Equal(t, []string{"dependencies", "parentTaskId"}, slices.Sorted(maps.Keys(circles)))
 	require.Equal(t, 1, circles["parentTaskId"])
 	require.Len(t, plan.Items, 6)
+}
+
+func noQuestion([]auth.Typed) error { return nil }
+
+// A person finds the place by the names, and the texts have everything that an
+// import would store.
+func TestTexts(t *testing.T) {
+	key := "ghp_" + strings.Repeat("a", 36)
+	p := Plan{Milestones: []Goal{{Key: "m-1", Title: "Pilot"}}, Items: []Item{{
+		Number: "MR-1", Title: "One", Body: "with " + key, DoneList: []backlog.Criterion{{Number: 1, Text: key}},
+		Comments: []backlog.Comment{{Text: "fine"}, {Text: key}}, FinalSummary: key, History: []Event{{Field: "notes", After: key}},
+	}}}
+	var found []string
+	for _, text := range p.Texts() {
+		if len(redact.Find(text.Text)) > 0 {
+			found = append(found, text.Field)
+		}
+	}
+	require.Equal(t, []string{"MR-1, description", "MR-1, comments", "MR-1, definition of done", "MR-1, final summary", "MR-1, history"}, found)
+	require.Equal(t, auth.Typed{Field: "m-1, title", Text: "Pilot"}, p.Texts()[0])
 }

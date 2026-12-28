@@ -12,6 +12,7 @@ Brings a backlog of Backlog.md into the shared backlog of tada (Think, Architect
 
 - **Nothing is released by an import.**
 - **A second import of the same project changes nothing.** If an item was changed or deleted in tada since, or if the project is another one now, it is refused as a whole and names up to 20 reasons. tada does not merge two backlogs. A milestone may have got its description meanwhile.
+- **A project with a secret in it is stored only after the person confirms it,** once for the whole project ([how](../../docs/guide/commands.md#if-a-text-has-a-secret-in-it)). The trial run names the places.
 - **An export is a copy.** tada does not follow changes in it. It is what to read when the server is down, so make one from time to time and keep it where only you can read it.
 
 In a git checkout, Backlog.md mixes in what other branches and worktrees have, also when it is not committed. For exactly one commit, unpack it outside git and try that directory:

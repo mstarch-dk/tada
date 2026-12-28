@@ -5,11 +5,13 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"slices"
 	"time"
 
 	"connectrpc.com/connect"
 
+	"tada/internal/auth"
 	"tada/internal/backlog"
 	tadav1 "tada/internal/gen/proto/tada/v1"
 )
@@ -79,7 +81,9 @@ func (a API) ImportBacklog(ctx context.Context, stream *connect.ClientStream[tad
 		return nil, backlog.ForClient(err)
 	}
 	plan := Map(sent.Project, time.Now())
-	there, err := Import(ctx, a.Backlog, actor, repository.ID, plan, int(accepted))
+	there, err := Import(ctx, a.Backlog, actor, repository.ID, plan, int(accepted), func(texts []auth.Typed) error {
+		return auth.ConfirmSecrets(ctx, fmt.Appendf(nil, "%s\x00%d\x00%s", repository.ID, accepted, content.Bytes()), texts)
+	})
 	if err != nil {
 		return nil, backlog.ForClient(err)
 	}

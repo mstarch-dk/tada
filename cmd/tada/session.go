@@ -82,13 +82,14 @@ func saveSession(token string) error {
 }
 
 // connection returns what a client of an RPC service needs. The session of
-// this server goes along with each request.
+// this server goes along with each request, and a person is asked about a secret
+// in what they wrote. tada mcp does not use it: an assistant cannot confirm.
 func connection() (*http.Client, string, connect.ClientOption, error) {
 	tokens, err := readSessions()
 	if err != nil {
 		return nil, "", nil, err
 	}
-	return http.DefaultClient, apiURL(), connect.WithInterceptors(withSession(tokens[apiURL()])), nil
+	return http.DefaultClient, apiURL(), connect.WithInterceptors(confirming{}, withSession(tokens[apiURL()])), nil
 }
 
 // withSession puts a session token on each request.

@@ -69,6 +69,23 @@ tada item view GS-2
 
 `tada item create -h` shows all flags. A text of several lines comes from the standard input with `-`, such as `--description -`.
 
+## If tada finds a secret in your text
+
+**An item is no place for a password, a key or a token.** Agents and the providers of their models get the text, everybody who may read the backlog sees it, and it stays in the history. So tada looks for secrets with a known form before it stores what you write: tokens of GitHub, GitLab and Slack, keys of AWS, Google, Stripe and model providers, private keys, a password in an address, an `Authorization` header, and lines like `DB_PASSWORD=...`.
+
+If it finds one, **nothing is stored,** and tada says in which field it is and what kind it seems to be:
+
+- **On the pages,** a question opens. *Go back and take it out*, or Escape, brings you back to your text. *Store it as it is* stores exactly this text.
+- **On the command line,** `tada` asks the same. Only the word `yes` stores it. [Scripts](commands.md#if-a-text-has-a-secret-in-it) have a way of their own.
+- **Your assistant cannot confirm it.** It takes the secret out, or asks you to write the text yourself.
+
+Confirm only what is no real secret, such as an example. **If it is a real one that was stored anywhere, change it where it is used:** taking it out later leaves it in the history.
+
+- This holds for everything that you write into tada: items, comments, answers to agents, messages to a run, requests and reasons.
+- If you change a text that has a confirmed secret in it, tada asks again. Taking an entry out of a list needs no answer.
+- When you change several items at once, none is changed until you answer.
+- **tada cannot find everything:** a password in a sentence has no known form. The code that you hand back to a run is checked by the gate for secrets, and not here.
+
 ## States
 
 | State | Means | What you do |

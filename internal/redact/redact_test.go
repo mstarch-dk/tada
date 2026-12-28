@@ -39,3 +39,26 @@ func TestJSON(t *testing.T) {
 	_, err = JSON(json.RawMessage(`{`), nil)
 	require.Error(t, err)
 }
+
+// Find and Text go by the same list: what one finds, the other removes.
+func TestFind(t *testing.T) {
+	for text, kind := range map[string]string{
+		"-----BEGIN RSA PRIVATE KEY-----\nabc": "a private key",
+		"eyJhbGciOiJI.eyJzdWIiOiIx.abcdefghij": "a signed token (JWT)",
+		"sk-" + strings.Repeat("a", 20):        "an API key that begins with sk-",
+		"sk_live_" + strings.Repeat("a", 10):   "a Stripe key",
+		"ghp_" + strings.Repeat("a", 20):       "a GitHub or GitLab token",
+		"AKIA" + strings.Repeat("A", 16):       "an AWS access key",
+		"xoxb-" + strings.Repeat("1", 10):      "a Slack token",
+		"AIza" + strings.Repeat("a", 35):       "a Google API key",
+		"postgres://tada:hunter2@db/tada":      "a password in an address",
+		"Authorization: Bearer abcdef":         "the token or password of an Authorization header",
+		"DB_PASSWORD=hunter22":                 "a password, token or key in a line like NAME=value",
+	} {
+		require.Equal(t, []string{kind}, Find("before\n"+text+"\nafter"), text)
+		require.NotEqual(t, text, Text(text, nil), text)
+		require.Empty(t, Find(Text(text, nil)), "what was removed is no secret")
+	}
+	require.Empty(t, Find("Authorization: Bearer $TOKEN, and DB_PASSWORD=$OTHER"))
+	require.Equal(t, []string{"a GitHub or GitLab token", "a password in an address"}, Find("ghp_"+strings.Repeat("a", 20)+" https://a:b@c ghp_"+strings.Repeat("b", 20)))
+}

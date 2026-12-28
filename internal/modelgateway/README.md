@@ -59,6 +59,8 @@ The request is stored before the call is sent, and the answer before the agent g
 - by value: the run token, and the keys of all providers
 - by pattern: private keys, signed tokens (JWT), tokens of GitHub, GitLab, Slack, Google, AWS and Stripe, keys that start with `sk-`, passwords in addresses, `Authorization` headers, and lines such as `DB_PASSWORD=...`
 
+The same list of forms makes tada ask a person who types one (`Find` in [redact](../redact/redact.go)).
+
 **What this does not catch:** a secret without a known form, such as a Forgejo token or a password in a sentence; one that is encoded (base64) or split over several texts; names and e-mail addresses. The agent itself and the provider still see everything. [ADR-0027](../../docs/adr/0027-who-may-read-recorded-data-and-how-long-it-is-kept.md#what-redaction-does-not-catch) says what else of a run is stored as it is, who may read a recording, and when it is deleted.
 
 ## Replay

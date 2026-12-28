@@ -14,25 +14,27 @@ const Removed = "[secret removed]"
 // secretPatterns find secrets that the caller does not know. They are narrow,
 // because a wrong match changes the answer in the replay, such as the code that
 // an agent wrote. internal/modelgateway/README.md
-// says what they miss.
+// says what they miss. They are the one list for texts of agents, which Text
+// cleans, and for those of people, whom Find warns.
 var secretPatterns = []struct {
+	kind    string // for a person who wrote one
 	find    *regexp.Regexp
 	replace string
 }{
-	{regexp.MustCompile(`-----BEGIN [A-Z0-9 ]*PRIVATE KEY(?: BLOCK)?-----[\s\S]*?(?:-----END [A-Z0-9 ]*PRIVATE KEY(?: BLOCK)?-----|$)`), Removed},
-	{regexp.MustCompile(`\beyJ[\w-]{8,}\.eyJ[\w-]{8,}\.[\w-]{8,}`), Removed}, // JWT, such as a run token
-	{regexp.MustCompile(`\bsk-[\w-]{20,}`), Removed},                         // Anthropic, OpenAI
-	{regexp.MustCompile(`\b[sr]k_(?:live|test)_\w{10,}`), Removed},           // Stripe
-	{regexp.MustCompile(`\b(?:gh[pousr]_\w{20,}|github_pat_\w{20,}|glpat-[\w-]{20,})`), Removed},
-	{regexp.MustCompile(`\b(?:AKIA|ASIA)[A-Z0-9]{16}\b`), Removed},
-	{regexp.MustCompile(`\bxox[a-z]-[\w-]{10,}`), Removed},
-	{regexp.MustCompile(`\bAIza[\w-]{35}`), Removed},
+	{"a private key", regexp.MustCompile(`-----BEGIN [A-Z0-9 ]*PRIVATE KEY(?: BLOCK)?-----[\s\S]*?(?:-----END [A-Z0-9 ]*PRIVATE KEY(?: BLOCK)?-----|$)`), Removed},
+	{"a signed token (JWT)", regexp.MustCompile(`\beyJ[\w-]{8,}\.eyJ[\w-]{8,}\.[\w-]{8,}`), Removed}, // JWT, such as a run token
+	{"an API key that begins with sk-", regexp.MustCompile(`\bsk-[\w-]{20,}`), Removed},              // Anthropic, OpenAI
+	{"a Stripe key", regexp.MustCompile(`\b[sr]k_(?:live|test)_\w{10,}`), Removed},                   // Stripe
+	{"a GitHub or GitLab token", regexp.MustCompile(`\b(?:gh[pousr]_\w{20,}|github_pat_\w{20,}|glpat-[\w-]{20,})`), Removed},
+	{"an AWS access key", regexp.MustCompile(`\b(?:AKIA|ASIA)[A-Z0-9]{16}\b`), Removed},
+	{"a Slack token", regexp.MustCompile(`\bxox[a-z]-[\w-]{10,}`), Removed},
+	{"a Google API key", regexp.MustCompile(`\bAIza[\w-]{35}`), Removed},
 	// The password in an address.
-	{regexp.MustCompile(`(\b[a-zA-Z][\w+.-]*://[^\s/:@"']*:)[^\s/@"']+@`), "${1}" + Removed + "@"},
-	{regexp.MustCompile(`(?i)(\bauthorization["']?\s*[:=]\s*["']?(?:basic|bearer|token)\s+)[^\s"'$<{]+`), "${1}" + Removed},
+	{"a password in an address", regexp.MustCompile(`(\b[a-zA-Z][\w+.-]*://[^\s/:@"']*:)[^\s/@"']+@`), "${1}" + Removed + "@"},
+	{"the token or password of an Authorization header", regexp.MustCompile(`(?i)(\bauthorization["']?\s*[:=]\s*["']?(?:basic|bearer|token)\s+)[^\s"'$<{]+`), "${1}" + Removed},
 	// A line of an environment, such as DB_PASSWORD=... Not code, which has
 	// spaces or lower case, and not a reference such as $OTHER.
-	{regexp.MustCompile(`(\b[A-Z][A-Z0-9_]*(?:PASSWORD|PASSWD|SECRET|TOKEN|API_?KEY|ACCESS_KEY|PRIVATE_KEY)[A-Z0-9_]*=["']?)[^\s"'$<({\[]{6,}`), "${1}" + Removed},
+	{"a password, token or key in a line like NAME=value", regexp.MustCompile(`(\b[A-Z][A-Z0-9_]*(?:PASSWORD|PASSWD|SECRET|TOKEN|API_?KEY|ACCESS_KEY|PRIVATE_KEY)[A-Z0-9_]*=["']?)[^\s"'$<({\[]{6,}`), "${1}" + Removed},
 }
 
 // Text returns a text without the given secrets, and without those that have a
@@ -47,6 +49,19 @@ func Text(s string, secrets []string) string {
 		s = p.find.ReplaceAllString(s, p.replace)
 	}
 	return s
+}
+
+// Find returns the kinds of the secrets with a known form in a text, each once,
+// and never the secret. What Text removed before is none.
+func Find(s string) (kinds []string) {
+	// No pattern has spaces around a dollar sign.
+	s = strings.ReplaceAll(s, Removed, " $ ")
+	for _, p := range secretPatterns {
+		if p.find.MatchString(s) {
+			kinds = append(kinds, p.kind)
+		}
+	}
+	return kinds
 }
 
 // Value returns v as decoded JSON without secrets. It works on the decoded

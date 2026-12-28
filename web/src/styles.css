@@ -99,6 +99,10 @@ summary { cursor: pointer; color: var(--accent); overflow-wrap: anywhere; }
 
 .confirm { border: 1px solid var(--accent); border-radius: 8px; padding: 0.9rem; margin-top: 0.75rem; }
 .confirm label { display: block; margin: 0.6rem 0; }
+dialog { max-width: 34rem; padding: 1.25rem; border: 1px solid var(--notice); border-radius: 8px; background: var(--card); color: var(--ink); }
+dialog::backdrop { background: rgb(0 0 0 / 50%); }
+dialog ul { margin: 0; padding-left: 1.2rem; overflow-wrap: anywhere; }
+dialog .actions { margin-top: 1rem; }
 .token label input { display: block; width: 100%; max-width: 26rem; margin-top: 0.25rem; }
 textarea { display: block; width: 100%; font: inherit; margin-top: 0.25rem; padding: 0.5rem; border: 1px solid var(--line); border-radius: 6px; background: var(--page); color: var(--ink); }
 
