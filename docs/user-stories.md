@@ -101,7 +101,7 @@ How the backlog is built, and who may do what in it, is decided in [ADR-0038](ad
 *As an operator, I want to write down a bug, a small feature or an idea in my own words, so that it is not lost and tada can work on it later.*
 
 - [x] A bug is handed over as a text file, with one command
-- [ ] So is a small feature, a refactoring or a missing test. *Built and [reviewed](admin/security-review.md#the-general-pipeline), and waits for the yes of the owner before a real model may do it*
+- [ ] So is a small feature, a refactoring or a missing test. *Built and [reviewed](admin/security-review.md#the-general-pipeline). A real model may do it only in a repository that the owner names, and none is named yet*
 - [x] An item gets a short number that I can use in conversation, such as `MR-12`
 - [x] It has what a good task needs: description, acceptance criteria, plan, notes, questions with answers, labels and links
 - [x] I can do it on a page, on the command line, or by asking my assistant
@@ -169,7 +169,7 @@ How the backlog is built, and who may do what in it, is decided in [ADR-0038](ad
 
 **Today:** two runs work at a time, and released items follow by themselves. In a repository [with the permission of the owner](admin/unattended.md), each change becomes a pull request of its own without an approval in tada, and an unfinished one a draft. `tada status` shows [what the night left](guide/runs.md#after-a-night). What is still missing:
 
-- **No real model works in the pipeline for this** until the owner has said yes, after 21.24 [Security review of the pipeline].
+- **No real model works in the pipeline for this** until the owner [allows it for a repository](admin/repositories.md#a-real-model-in-the-general-pipeline).
 - **A change that no longer fits [goes to a person](../internal/promotion/README.md#limits).** The repair by an agent comes with 21.19 [PR follow-up].
 - **Nobody is told** that a run needs them. The operator has to look.
 

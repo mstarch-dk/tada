@@ -1,5 +1,5 @@
 -- name: GetRepositoryByName :one
-SELECT id, data_level FROM repositories WHERE staging_name = $1;
+SELECT id, data_level, real_model_in_work FROM repositories WHERE staging_name = $1;
 
 -- name: CreateWorkItem :one
 INSERT INTO work_items (repository_id, type, title, body, source_url, created_by)
@@ -7,7 +7,7 @@ VALUES ($1, 'bug', $2, $3, $4, $5)
 RETURNING id;
 
 -- name: LockWorkItem :one
-SELECT w.state, w.title, w.body, w.for_person, w.repository_id, r.staging_name, r.data_level
+SELECT w.state, w.title, w.body, w.for_person, w.repository_id, r.staging_name, r.data_level, r.real_model_in_work
 FROM work_items w
 JOIN repositories r ON r.id = w.repository_id
 WHERE w.id = $1

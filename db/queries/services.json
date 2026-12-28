@@ -202,6 +202,7 @@
     "SetModeOfRelease",
     "SetModeOfRun",
     "SetPlanned",
+    "SetRealModel",
     "SetRelease",
     "SetRequestWidens",
     "SetRoleModel",

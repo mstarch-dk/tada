@@ -143,9 +143,10 @@ Commands that read have `--json` for programs.
 | `tada unattended` | [Which repositories may work without an approval](../admin/unattended.md), and what is missing | viewer |
 | `tada unattended allow --exceptions-checked --token-checked <owner/name> <reason>` | Allows it, for runs in the modes `auto` and `plan` that are started from then on. You confirm two things that you looked up on GitHub | admin |
 | `tada unattended end <owner/name> <reason>` | Lets every change need an approval again | operator |
-| `tada repositories` | The repositories that tada knows, and which model providers may see the code of each | viewer |
+| `tada repositories` | The repositories that tada knows, which model providers may see the code of each, and where a real model may work in the general pipeline | viewer |
 | `tada repositories add [--forgejo <owner/name>] <owner/name on GitHub>` | [Makes a repository known](../admin/repositories.md#5-tell-tada-about-it), at the data level `none` | admin |
 | `tada repositories level <owner/name> <none, eu or standard> <reason>` | [Sets who may see its code](../admin/repositories.md#6-decide-who-may-see-its-code), from the next call of a model on | admin |
+| `tada repositories real-model <owner/name> <allow or refuse> <reason>` | [Says whether a real model may work](../admin/repositories.md#a-real-model-in-the-general-pipeline) in the general pipeline, from the next run on | admin |
 | `tada models` | The model of each role, and the models that tada knows, with the provider, the family and the data levels of each | viewer |
 | `tada models set <role> <model> [<owner/name>]` | [Sets the model of a role](../admin/models.md), for all repositories or for one | admin |
 | `tada models unset <role> [<owner/name>]` | Removes that setting | admin |

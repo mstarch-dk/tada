@@ -1,9 +1,15 @@
 ---
 id: TASK-21.35
 title: A real model in the general pipeline, for repositories that the owner names
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@claude'
 created_date: '2026-12-28T16:58:02Z'
+updated_date: '2026-12-28T17:21:34Z'
+field_updated_at:
+  status: '2026-12-28T17:21:34.713Z'
+  assignee: '2026-12-28T17:21:34.713Z'
+  content: '2026-12-28T17:21:34.713Z'
 labels: []
 dependencies:
   - TASK-21.24
@@ -17,6 +23,9 @@ ordinal: 153000
 workflow_history:
   - at: '2026-12-28T16:58:04Z'
     status: To Do
+  - at: '2026-12-28T17:21:34Z'
+    from: To Do
+    status: In Progress
 ---
 
 ## Description
@@ -33,3 +42,12 @@ The pipeline work refuses a real model everywhere (Settings.check). The canary t
 - [ ] #4 The data level, the budgets and the rule of two model families count as before
 - [ ] #5 The steps in docs/admin/security-review.md name the command
 <!-- AC:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+1. Migration 00058: repositories.real_model_in_work with who, when and why. Only tada_api may change it.
+2. tada repositories real-model <owner/name> allow|refuse <reason>: RPC SetRealModel, action ChangeRepositories (administrator, not for assistants), audit entry repository.real_model_changed.
+3. Settings.check and Obstacle ask for the decision, by hand, at auto-start, and again when tada begins an item. Data level, budgets and families stay as they are.
+4. Tests, docs, the steps in security-review.md. Propose the change of ADR-0039 to the owner.
+<!-- SECTION:PLAN:END -->

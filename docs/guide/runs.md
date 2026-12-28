@@ -25,7 +25,7 @@ A run that you start uses the general pipeline `work`. With `--type` you confirm
 
 The type decides which checks count, so choose it with care. After the checks, a reviewer of another model family looks for faults. One that blocks sends the agent back to work.
 
-**`work` runs only with a script or a recording in place of a model so far** (`--mode fake` or `replay`). tada refuses a real model until its security review is done, and a change made with a script or a recording never goes to GitHub. Until then, fix a real bug with the older pipeline, which needs no type and has no reviewer:
+**`work` uses a real model only in a repository where an administrator [has allowed it](../admin/repositories.md#a-real-model-in-the-general-pipeline).** `tada repositories` shows where. Elsewhere it runs only with a script or a recording in place of a model (`--mode fake` or `replay`), and such a change never goes to GitHub. There, fix a real bug with the older pipeline, which needs no type and has no reviewer:
 
 ```bash
 tada start --pipeline bugfix <id of the item>

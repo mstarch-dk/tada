@@ -562,9 +562,9 @@ func TestReleasedTypes(t *testing.T) {
 	require.Equal(t, []string{"bug"}, w.start())
 	require.Equal(t, 1, w.count("runs WHERE work_item_id = $1 AND coalesce(settings->>'pipeline', '') = ''", bug))
 
-	// The models of both roles must fit, and no real one works yet.
+	// The models of both roles must fit, and nobody has allowed a real one.
 	w.exec("UPDATE role_models SET model = 'claude-sonnet-5-5' WHERE role = 'reviewer'")
-	for want, args := range map[string][]string{"both of the family claude": {"pipeline=work", "mode=fake", "script=s"}, "before its security review": {"pipeline=work"}} {
+	for want, args := range map[string][]string{"both of the family claude": {"pipeline=work", "mode=fake", "script=s"}, "tada repositories real-model": {"pipeline=work"}} {
 		settings, err := ParseAutoStart(args)
 		require.NoError(t, err)
 		require.ErrorContains(t, autoStart(t.Context(), w.Pool, set, w.name, settings, by, "test"), want)

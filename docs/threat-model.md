@@ -4,7 +4,7 @@ Version 1, 2026-12-18. Status: **signed off** by the owner (see [Sign-off](#sign
 
 tada holds credentials for model providers and GitHub, runs code that nobody has reviewed, and lets agents read text that strangers wrote. This document says what can go wrong, what must stop it, and in which phase that is built. It drives the designs of the sandbox, the gateways and the protected paths.
 
-It began with the design in [plan v3](../plans/01-platform-plan-v3.md), and each threat now says what is built. **Built on 2026-12-26:** what phase 1 needs, and most of phase 2. On the pilot, agents have worked only in the rehearsal, with the pipeline for bug fixes. The general pipeline refuses a real model until the owner has approved it. The [security review](admin/security-review.md) says for each minimum control what was shown, and where. Webhooks (T21) and memory (T25) do not exist yet.
+It began with the design in [plan v3](../plans/01-platform-plan-v3.md), and each threat now says what is built. **Built on 2026-12-26:** what phase 1 needs, and most of phase 2. On the pilot, agents have worked only in the rehearsal, with the pipeline for bug fixes. The general pipeline refuses a real model in every repository for which the owner [has not allowed it](admin/repositories.md#a-real-model-in-the-general-pipeline). The [security review](admin/security-review.md) says for each minimum control what was shown, and where. Webhooks (T21) and memory (T25) do not exist yet.
 
 ## Main conclusions
 

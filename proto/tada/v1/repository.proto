@@ -13,6 +13,10 @@ service RepositoryService {
   rpc AddRepository(AddRepositoryRequest) returns (AddRepositoryResponse) {}
   // SetDataLevel counts from the next call of a model, also in active runs.
   rpc SetDataLevel(SetDataLevelRequest) returns (SetDataLevelResponse) {}
+  // SetRealModel says whether a real model may work in the general pipeline
+  // (work). It counts for runs that begin from then on, and the data level counts
+  // as well.
+  rpc SetRealModel(SetRealModelRequest) returns (SetRealModelResponse) {}
 }
 
 message Repository {
@@ -27,6 +31,12 @@ message Repository {
   string set_by = 5;
   google.protobuf.Timestamp set_at = 6;
   string reason = 7;
+  // Whether a real model may work in the general pipeline, and who said so. The
+  // name is empty if nobody has decided, so it may not.
+  bool real_model = 8;
+  string real_model_set_by = 9;
+  google.protobuf.Timestamp real_model_set_at = 10;
+  string real_model_reason = 11;
 }
 
 message ListRepositoriesRequest {}
@@ -57,4 +67,18 @@ message SetDataLevelResponse {
   Repository repository = 1;
   // The level before.
   string before = 2;
+}
+
+message SetRealModelRequest {
+  // The repository in staging.
+  string repository = 1;
+  bool allowed = 2;
+  string reason = 3;
+}
+
+message SetRealModelResponse {
+  // Whether it was allowed before.
+  bool before = 1;
+  bool allowed = 2;
+  string data_level = 3;
 }

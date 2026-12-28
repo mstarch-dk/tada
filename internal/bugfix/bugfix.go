@@ -76,8 +76,9 @@ var (
 
 // check refuses settings that cannot work, or that would send the code of a
 // repository to a model although nobody has allowed it (ADR-0004). model-gateway
-// refuses that too. choose checks the models.
-func (s Settings) check(dataLevel string) error {
+// refuses that too. choose checks the models. The last two are the decisions about
+// the repository.
+func (s Settings) check(dataLevel string, realModelInWork bool) error {
 	switch {
 	case !executorName.MatchString(s.Executor):
 		return fmt.Errorf("the executor must be openhands or fake:<script>, and not %q", s.Executor)
@@ -104,15 +105,25 @@ func (s Settings) check(dataLevel string) error {
 	case runtoken.Fake, runtoken.Replay:
 		return nil
 	case runtoken.Live, runtoken.Record:
-		if s.Pipeline == workName { // the owner's decision, until TASK-21.24
-			return errors.New("the general pipeline (work) may not use a real model before its security review. Fix a bug with --pipeline bugfix, or try this one with --mode fake")
-		}
-		if dataLevel == "none" {
-			return errors.New("no model may see this repository yet: its data level is none (docs/adr/0004)")
-		}
-		return nil
+		return s.realModel(dataLevel, realModelInWork)
 	}
 	return fmt.Errorf("there is no mode %q; there are live, record, fake and replay", s.GatewayMode)
+}
+
+// realModel says what is missing before a real model may work in a repository, or
+// nothing. The owner decides about the general pipeline for each repository.
+func (s Settings) realModel(dataLevel string, inWork bool) error {
+	var missing []string
+	if s.Pipeline == workName && !inWork {
+		missing = append(missing, "nobody has allowed a real model in the general pipeline (work) for this repository. An administrator can: tada repositories real-model <owner/name> allow <reason>. Until then, fix a bug with the pipeline bugfix")
+	}
+	if dataLevel == "none" {
+		missing = append(missing, "no model may see this repository yet: its data level is none (docs/adr/0004)")
+	}
+	if len(missing) > 0 {
+		return errors.New(strings.Join(missing, "; and "))
+	}
+	return nil
 }
 
 func (s Settings) claims(run, step uuid.UUID) runtoken.Claims {

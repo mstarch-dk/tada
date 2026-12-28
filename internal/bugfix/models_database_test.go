@@ -145,8 +145,8 @@ func TestModelsOfReleased(t *testing.T) {
 	preview := func() []string {
 		t.Helper()
 		b := w.Backlog
-		b.Obstacle = func(ctx context.Context, q *db.Queries, repository pgtype.UUID, settings []byte, level string) string {
-			return Obstacle(ctx, q, w.set, repository, settings, level)
+		b.Obstacle = func(ctx context.Context, q *db.Queries, repository pgtype.UUID, settings db.GetStartSettingsRow) string {
+			return Obstacle(ctx, q, w.set, repository, settings)
 		}
 		p, err := b.PreviewRelease(t.Context(), backlog.Person(w.operator), w.repository, []string{w.get(w.item("look", backlog.Change{})).Number})
 		require.NoError(t, err)
@@ -300,4 +300,54 @@ func TestStartMode(t *testing.T) {
 	run, err = begin("auto", "")
 	require.NoError(t, err)
 	require.Equal(t, "auto auto f", stored(run))
+}
+
+// TestModelsNeedADecision: criteria 1, 3 and 4 of TASK-21.35, by hand and when
+// tada begins by itself.
+func TestModelsNeedADecision(t *testing.T) {
+	w := newModels(t, shipped(t))
+	w.limits("runs-at-once=20")
+	w.sets("implementer", "", mistral)
+	w.sets("reviewer", "", claude)
+	decide := func(allowed bool, level string) {
+		t.Helper()
+		w.exec(`UPDATE repositories SET data_level = $2, data_level_set_by = 'x', data_level_set_at = now(), data_level_reason = 'test',
+			real_model_in_work = $3, real_model_set_by = 'x', real_model_set_at = now(), real_model_reason = 'test' WHERE id = $1`, w.repository, level, allowed)
+	}
+	live := func(s *tadav1.RunSettings) {
+		s.Executor, s.GatewayMode, s.FakeScript, s.Pipeline = "openhands", "live", "", workName
+	}
+	auto := Settings{Executor: "openhands", GatewayMode: "live", Pipeline: workName}
+	const refusal = "tada repositories real-model"
+
+	decide(false, "standard")
+	_, _, err := w.begin(live)
+	require.ErrorContains(t, err, refusal)
+	require.ErrorContains(t, autoStart(t.Context(), w.Pool, w.set, w.name, &auto, by, "test"), refusal)
+	require.Zero(t, w.count("runs"))
+
+	decide(true, "eu")
+	require.ErrorContains(t, autoStart(t.Context(), w.Pool, w.set, w.name, &auto, by, "test"), "does not allow the model "+claude)
+	decide(true, "standard")
+	w.sets("reviewer", "", mistral)
+	require.ErrorContains(t, autoStart(t.Context(), w.Pool, w.set, w.name, &auto, by, "test"), "both of the family mistral")
+	w.sets("reviewer", "", claude)
+	require.NoError(t, autoStart(t.Context(), w.Pool, w.set, w.name, &auto, by, "test"))
+
+	// Taken back after the switch and the release: nothing begins, and the page says why.
+	item := w.item("released", backlog.Change{Criteria: backlog.Checklist{Add: []string{"It works"}}})
+	w.release(w.operator, item)
+	decide(false, "standard")
+	runs, err := startReleased(t.Context(), w.Pool, w.set)
+	require.ErrorContains(t, err, refusal)
+	require.Empty(t, runs)
+	require.True(t, w.get(item).Released)
+	row, err := db.New(w.Pool).GetStartSettings(t.Context(), pgtype.UUID{Bytes: w.repository, Valid: true})
+	require.NoError(t, err)
+	require.Contains(t, Obstacle(t.Context(), db.New(w.Pool), w.set, pgtype.UUID{Bytes: w.repository, Valid: true}, row), refusal)
+
+	decide(true, "standard")
+	runs, err = startReleased(t.Context(), w.Pool, w.set)
+	require.NoError(t, err)
+	require.Len(t, runs, 1)
 }

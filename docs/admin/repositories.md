@@ -76,7 +76,19 @@ tada repositories level <owner/name> eu "<why>"
 
 - **It needs the role `admin` and a reason,** and shows the level before and the providers that may see the code now. `tada repositories` shows this for each repository, with who set it and when.
 - **It counts from the next call of a model,** also in a run that is active. What a provider has already stays there until its storage period ends.
-- **The audit log records both commands,** as `repository.added` and `repository.data_level_changed`. Without its entry, nothing changes.
+- **The audit log records this command and the one of step 5,** as `repository.data_level_changed` and `repository.added`. Without its entry, nothing changes.
+
+### A real model in the general pipeline
+
+The pipeline [`work`](../guide/runs.md#which-pipeline) needs one more decision for each repository, because it was [reviewed on its own](security-review.md#the-general-pipeline). Without it, tada refuses a real model there, and only bug fixes with the pipeline `bugfix` can use one. **This opens access, so only the owner decides it:**
+
+```bash
+tada repositories real-model <owner/name> allow "<why>"
+```
+
+- **It needs the role `admin` and a reason.** No agent and no assistant can do it. `tada repositories` shows who decided, when and why, and the audit log has each decision as `repository.real_model_changed`.
+- **The data level, the limits and the two model families count as before.** This decision does not replace them.
+- **Take it back** with `refuse` instead of `allow`. Then no new run begins with a real model in `work`, also not one of a released item. Runs that were started before go on, also those that still wait in the queue: `tada stop repository` ends them, and the data level `none` cuts off every model at once.
 
 The provider needs [a key](../runbooks/change-pilot-secrets.md#what-each-one-needs) too, with a spending limit at the provider.
 

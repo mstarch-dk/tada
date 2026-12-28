@@ -70,7 +70,7 @@ The models are those that are [set for each role](../admin/models.md). The audit
 
 **Before you choose `pipeline=work`:**
 
-- It takes no real model until its security review is done, so today it works only on a development stack, with `mode=fake` and `script=`. The command refuses the rest.
+- It takes a real model only where an administrator [has allowed it](../admin/repositories.md#a-real-model-in-the-general-pipeline). The command refuses the rest. If the decision is taken back later, no released item begins any more, and the release page says why.
 - Set a [model for the reviewer](../admin/models.md) of another family than that of the implementer.
 - It decides which types of work people can release in this repository. **If you go back to `bugfix`,** the releases of all other types end. The command names these items, and a person has to decide about them again.
 

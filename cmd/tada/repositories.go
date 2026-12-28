@@ -25,7 +25,7 @@ func repositoryService() (tadav1connect.RepositoryServiceClient, error) {
 
 func listRepositories(ctx context.Context, args []string) error {
 	if len(args) > 0 {
-		return errors.New("want tada repositories, tada repositories add or tada repositories level")
+		return errors.New("want tada repositories, tada repositories add, tada repositories level or tada repositories real-model")
 	}
 	c, err := repositoryService()
 	if err != nil {
@@ -37,6 +37,7 @@ func listRepositories(ctx context.Context, args []string) error {
 	}
 	for _, r := range answer.Msg.Repositories {
 		printRepository(stdout, r)
+		printRealModel(stdout, r)
 	}
 	if len(answer.Msg.Repositories) == 0 {
 		printLine("tada knows no repository yet.")
@@ -57,6 +58,17 @@ func printRepository(to io.Writer, r *tadav1.Repository) {
 		return
 	}
 	line("          set by %s on %s: %s", oneLine(r.SetBy), r.SetAt.AsTime().Local().Format(time.DateTime), oneLine(r.Reason))
+}
+
+func printRealModel(to io.Writer, r *tadav1.Repository) {
+	line, may := liner(to), "may not"
+	if r.RealModel {
+		may = "may"
+	}
+	line("          a real model %s work in the general pipeline", may)
+	if r.RealModelSetAt != nil {
+		line("          decided by %s on %s: %s", oneLine(r.RealModelSetBy), r.RealModelSetAt.AsTime().Local().Format(time.DateTime), oneLine(r.RealModelReason))
+	}
 }
 
 func maySee(r *tadav1.Repository) string {
@@ -107,5 +119,35 @@ func setDataLevel(ctx context.Context, args []string) error {
 	}
 	printLine(fmt.Sprintf("The data level was %s and is now %s, from the next call of a model on.", oneLine(answer.Msg.Before), oneLine(answer.Msg.Repository.DataLevel)))
 	printRepository(stdout, answer.Msg.Repository)
+	return nil
+}
+
+func setRealModel(ctx context.Context, args []string) error {
+	if args[1] != "allow" && args[1] != "refuse" {
+		return fmt.Errorf("want allow or refuse, and not %q", args[1])
+	}
+	c, err := repositoryService()
+	if err != nil {
+		return err
+	}
+	answer, err := c.SetRealModel(ctx, connect.NewRequest(&tadav1.SetRealModelRequest{Repository: args[0], Allowed: args[1] == "allow", Reason: strings.Join(args[2:], " ")}))
+	if err != nil {
+		return err
+	}
+	m := answer.Msg
+	now := "is refused"
+	if m.Allowed {
+		now = "is allowed"
+	}
+	if m.Before == m.Allowed {
+		now += ", as before"
+	}
+	printLine(fmt.Sprintf("A real model in the general pipeline %s in %s, from the next run on.", now, oneLine(args[0])))
+	switch {
+	case m.Allowed && m.DataLevel == "none":
+		printLine("The data level is still none, so no run with a real model begins: tada repositories level")
+	case !m.Allowed && m.Before:
+		printLine("Runs that were started before go on. To end them: tada stop repository. To cut off every model at once: tada repositories level <owner/name> none <reason>")
+	}
 	return nil
 }

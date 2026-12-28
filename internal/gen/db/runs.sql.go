@@ -253,18 +253,19 @@ func (q *Queries) GetFateOfChange(ctx context.Context, id pgtype.UUID) (GetFateO
 }
 
 const getRepositoryByName = `-- name: GetRepositoryByName :one
-SELECT id, data_level FROM repositories WHERE staging_name = $1
+SELECT id, data_level, real_model_in_work FROM repositories WHERE staging_name = $1
 `
 
 type GetRepositoryByNameRow struct {
-	ID        pgtype.UUID
-	DataLevel string
+	ID              pgtype.UUID
+	DataLevel       string
+	RealModelInWork bool
 }
 
 func (q *Queries) GetRepositoryByName(ctx context.Context, stagingName string) (GetRepositoryByNameRow, error) {
 	row := q.db.QueryRow(ctx, getRepositoryByName, stagingName)
 	var i GetRepositoryByNameRow
-	err := row.Scan(&i.ID, &i.DataLevel)
+	err := row.Scan(&i.ID, &i.DataLevel, &i.RealModelInWork)
 	return i, err
 }
 
@@ -570,7 +571,7 @@ func (q *Queries) ListSteps(ctx context.Context, runID pgtype.UUID) ([]ListSteps
 }
 
 const lockWorkItem = `-- name: LockWorkItem :one
-SELECT w.state, w.title, w.body, w.for_person, w.repository_id, r.staging_name, r.data_level
+SELECT w.state, w.title, w.body, w.for_person, w.repository_id, r.staging_name, r.data_level, r.real_model_in_work
 FROM work_items w
 JOIN repositories r ON r.id = w.repository_id
 WHERE w.id = $1
@@ -578,13 +579,14 @@ FOR UPDATE OF w
 `
 
 type LockWorkItemRow struct {
-	State        string
-	Title        string
-	Body         string
-	ForPerson    bool
-	RepositoryID pgtype.UUID
-	StagingName  string
-	DataLevel    string
+	State           string
+	Title           string
+	Body            string
+	ForPerson       bool
+	RepositoryID    pgtype.UUID
+	StagingName     string
+	DataLevel       string
+	RealModelInWork bool
 }
 
 func (q *Queries) LockWorkItem(ctx context.Context, id pgtype.UUID) (LockWorkItemRow, error) {
@@ -598,6 +600,7 @@ func (q *Queries) LockWorkItem(ctx context.Context, id pgtype.UUID) (LockWorkIte
 		&i.RepositoryID,
 		&i.StagingName,
 		&i.DataLevel,
+		&i.RealModelInWork,
 	)
 	return i, err
 }

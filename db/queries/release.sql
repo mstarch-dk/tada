@@ -51,7 +51,7 @@ WHERE r.id = $1 AND w.id = r.work_item_id AND w.state = 'in_progress'
   AND EXISTS (SELECT FROM actors a WHERE a.id = w.taken_by AND a.kind = 'tada');
 
 -- name: GetStartSettings :one
-SELECT p.start_settings, p.data_level, p.paused_at, p.paused_reason, c.paused_at AS all_paused_at, c.paused_reason AS all_paused_reason, p.product_name
+SELECT p.start_settings, p.data_level, p.real_model_in_work, p.paused_at, p.paused_reason, c.paused_at AS all_paused_at, c.paused_reason AS all_paused_reason, p.product_name
 FROM repositories p, run_controls c WHERE p.id = $1;
 
 -- name: SetStartSettings :execrows

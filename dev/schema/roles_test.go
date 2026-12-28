@@ -240,6 +240,7 @@ func TestEachServiceIsRefused(t *testing.T) {
 		noApproval  = "UPDATE runs SET mode = 'auto'" // then nobody has to approve the change
 		permit      = "INSERT INTO unattended_permissions DEFAULT VALUES"
 		openData    = "UPDATE repositories SET data_level = 'public'"
+		realModel   = "UPDATE repositories SET real_model_in_work = true"
 		approveTool = "UPDATE tools SET approved_id = offered_id"
 		moreMoney   = "UPDATE run_controls SET day_cost_microeuro = 1"
 		forgetCost  = "UPDATE model_calls SET cost_microeuro = 0"
@@ -252,11 +253,11 @@ func TestEachServiceIsRefused(t *testing.T) {
 	)
 	for address, attempts := range map[string][]string{
 		"API_DATABASE_URL":                 {passGate, promote, moreMoney, forgetCost, forgeRecord, deleteRun, signVersion},
-		"ORCHESTRATOR_WORKER_DATABASE_URL": {approve, promote, logIn, seeSessions, seeTokens, becomeAdmin, noApproval, permit, openData, approveTool, forgetCost, deleteItem},
-		"INTEGRATIONS_DATABASE_URL":        {approve, passGate, logIn, seeSessions, seeTokens, becomeAdmin, noApproval, permit, openData, approveTool, moreMoney, forgetCost, transcripts, deleteItem, deleteRun, signVersion},
-		"BACKLOG_TOOLS_DATABASE_URL":       {approve, passGate, promote, logIn, seeSessions, seeTokens, becomeAdmin, noApproval, permit, openData, approveTool, moreMoney, forgetCost, transcripts, readEvents, deleteItem, deleteRun, signVersion},
-		"MCP_GATEWAY_DATABASE_URL":         {approve, passGate, promote, logIn, seeSessions, seeTokens, becomeAdmin, noApproval, permit, openData, approveTool, moreMoney, forgetCost, transcripts, readEvents, deleteItem, deleteRun, signVersion, "UPDATE runs SET status = 'running'", "UPDATE work_items SET state = 'ready'", "SELECT * FROM people"},
-		"MODEL_GATEWAY_DATABASE_URL":       {approve, passGate, promote, logIn, seeSessions, seeTokens, becomeAdmin, noApproval, permit, openData, approveTool, moreMoney, transcripts, readEvents, deleteItem, deleteRun, signVersion, "UPDATE runs SET status = 'running'", "UPDATE work_items SET state = 'ready'", "SELECT * FROM people", "INSERT INTO events (type, service) VALUES ('x', 'api')"},
+		"ORCHESTRATOR_WORKER_DATABASE_URL": {approve, promote, logIn, seeSessions, seeTokens, becomeAdmin, noApproval, permit, openData, realModel, approveTool, forgetCost, deleteItem},
+		"INTEGRATIONS_DATABASE_URL":        {approve, passGate, logIn, seeSessions, seeTokens, becomeAdmin, noApproval, permit, openData, realModel, approveTool, moreMoney, forgetCost, transcripts, deleteItem, deleteRun, signVersion},
+		"BACKLOG_TOOLS_DATABASE_URL":       {approve, passGate, promote, logIn, seeSessions, seeTokens, becomeAdmin, noApproval, permit, openData, realModel, approveTool, moreMoney, forgetCost, transcripts, readEvents, deleteItem, deleteRun, signVersion},
+		"MCP_GATEWAY_DATABASE_URL":         {approve, passGate, promote, logIn, seeSessions, seeTokens, becomeAdmin, noApproval, permit, openData, realModel, approveTool, moreMoney, forgetCost, transcripts, readEvents, deleteItem, deleteRun, signVersion, "UPDATE runs SET status = 'running'", "UPDATE work_items SET state = 'ready'", "SELECT * FROM people"},
+		"MODEL_GATEWAY_DATABASE_URL":       {approve, passGate, promote, logIn, seeSessions, seeTokens, becomeAdmin, noApproval, permit, openData, realModel, approveTool, moreMoney, transcripts, readEvents, deleteItem, deleteRun, signVersion, "UPDATE runs SET status = 'running'", "UPDATE work_items SET state = 'ready'", "SELECT * FROM people", "INSERT INTO events (type, service) VALUES ('x', 'api')"},
 	} {
 		service := connect(t, address)
 		for _, sql := range attempts {

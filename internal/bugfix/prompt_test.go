@@ -129,7 +129,7 @@ func TestTaskHasTheBacklog(t *testing.T) {
 
 func TestSettings(t *testing.T) {
 	fake := Settings{Executor: "openhands", Model: "m", GatewayMode: "fake", FakeScript: "fix"}
-	require.NoError(t, fake.check("none"))
+	require.NoError(t, fake.check("none", false))
 	for name, test := range map[string]struct {
 		level  string
 		change func(*Settings)
@@ -146,8 +146,8 @@ func TestSettings(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			settings := fake
 			test.change(&settings)
-			require.Error(t, settings.check(test.level))
+			require.Error(t, settings.check(test.level, true))
 		})
 	}
-	require.NoError(t, Settings{Executor: "openhands", Model: "m", GatewayMode: "live"}.check("eu"))
+	require.NoError(t, Settings{Executor: "openhands", Model: "m", GatewayMode: "live"}.check("eu", false))
 }
