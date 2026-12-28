@@ -1,13 +1,14 @@
 ---
 id: TASK-54
 title: 'Idle load: the local stacks are quiet when no test runs'
-status: In Progress
+status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-27T21:29:08Z'
-updated_date: '2026-12-28T08:11:15Z'
+updated_date: '2026-12-28T08:15:56Z'
 field_updated_at:
-  content: '2026-12-28T08:11:15.570Z'
+  content: '2026-12-28T08:15:56.365Z'
+  status: '2026-12-28T08:15:56.365Z'
 labels: []
 dependencies: []
 priority: high
@@ -18,6 +19,9 @@ workflow_history:
     status: In Progress
   - at: '2026-12-28T08:11:15Z'
     checked: {ac: [1, 2, 3, 4, 5, 6]}
+  - at: '2026-12-28T08:15:56Z'
+    from: In Progress
+    status: Done
 ---
 
 ## Description
@@ -47,3 +51,9 @@ With no test running, the local stacks use 1.2 of 16 cores and write 0.6 MB/s (m
 <!-- SECTION:NOTES:BEGIN -->
 make check passed at 7a8ef906: dev-e2e, kind-e2e with the protected paths, kind-sandbox-test; failures-test passed too. The query: 430 ms before, 8 ms after, the same 7 failed runs in the local data. Idle: 1.21 cores before, 0.37 after. Seen by hand: a cluster stopped with its registry starts, a failed suite and Ctrl-C stop it again, two suites at the same time do not stop it under each other. A cluster from before TASK-42 has no encryption until make kind-up.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Merged with pull request 187. Without tests, the local stacks use 0.37 of 16 cores instead of 1.21, and write 92 KB/s instead of 583. ListRunsWithoutClass reads the result by key, the short intervals are on only while end-to-end tests run, and the kind cluster runs only when needed. Not seen: that Ctrl-C during the end-to-end tests sets the short intervals back.
+<!-- SECTION:FINAL_SUMMARY:END -->
