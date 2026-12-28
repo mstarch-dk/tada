@@ -5,11 +5,11 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-26T19:44:39Z'
-updated_date: '2026-12-28T09:26:43Z'
+updated_date: '2026-12-28T12:33:40Z'
 field_updated_at:
   status: '2026-12-28T09:17:27.780Z'
   assignee: '2026-12-28T09:17:27.780Z'
-  content: '2026-12-28T09:26:43.020Z'
+  content: '2026-12-28T12:33:40.388Z'
 labels:
   - phase-2
   - pilot
@@ -21,6 +21,42 @@ references:
   - docs/threat-model.md
   - >-
     docs/adr/0038-a-shared-backlog-in-postgres-for-people-their-assistants-and-tada-s-agents.md
+modified_files:
+  - cmd/mcp-gateway/main.go
+  - cmd/orchestrator-worker/control.go
+  - deploy/pilot-images.txt
+  - deploy/pilot/README.md
+  - deploy/pilot/new-secrets.sh
+  - deploy/pilot/pilot
+  - deploy/pilot/pilot.env.example
+  - deploy/pilot/pilot_test.go
+  - deploy/pilot/platform/attention.sh
+  - deploy/pilot/platform/compose.yaml
+  - deploy/pilot/platform/config/alerts-test.yaml
+  - deploy/pilot/platform/config/alerts.yaml
+  - deploy/pilot/platform/firewall.nft
+  - deploy/pilot/platform/platform-config.sh
+  - deploy/pilot/platform/secrets.sh
+  - deploy/pilot/platform/start.sh
+  - deploy/pilot/proof.sh
+  - deploy/pilot/sandbox/compose.yaml
+  - deploy/pilot/sandbox/firewall.nft
+  - deploy/pilot/test/run.sh
+  - dev/affected/rules.go
+  - docs/admin/access.md
+  - docs/admin/alerts.md
+  - docs/admin/security-review.md
+  - docs/architecture/deployment.md
+  - docs/architecture/platform.svg
+  - docs/runbooks/change-pilot-secrets.md
+  - docs/runbooks/platform-config.md
+  - docs/runbooks/protected-paths.md
+  - docs/runbooks/update-pilot.md
+  - docs/supply-chain.md
+  - docs/threat-model.md
+  - internal/mcpgateway/README.md
+  - internal/platformconfig/forgejo_test.go
+  - internal/platformconfig/metrics.go
 parent_task_id: TASK-21
 priority: high
 type: task
@@ -83,4 +119,6 @@ Phase 2, only after that yes: the roll-out by the runbook, with a question befor
 - **The owner merges alone:** nobody can approve their own pull request in Forgejo, so the owner has the right of an administrator of that repository only, and merges without an approval. The signature is the approval that counts (ADR-0036).
 - **Runs still use the definitions in the binary.** The signed versions are only named in the manifest. No task was found that changes this.
 - The steps are in `docs/runbooks/update-pilot.md`, "Definitions and tools for the first time".
+
+**Tests, 2026-12-28.** `make pilot-test` in full (171 checks) and `make bugfix-test` passed on `302448a4`; `dev-e2e`, `mcp-test`, `definitions-test` and `scan` on `b1dcb5b7`. Skipped, recommended only: `kind-e2e`, `kill-test`. The rehearsal shows that `backlog-tools` can connect to `mcp-gateway`, because a Docker network has no direction; without `hook.key` it gets no decision there. No criterion is ticked: the roll-out waits for the owner's yes.
 <!-- SECTION:NOTES:END -->
