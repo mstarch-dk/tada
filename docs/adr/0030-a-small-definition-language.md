@@ -2,8 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-12-22
-- **Changed:** 2026-12-28, TASK-34.2
-- **Not built:** the step `pr_followup` (21.19 [PR follow-up])
+- **Changed:** 2026-12-28, TASK-21.19
 - **Deciders:** Martin Starch
 
 ## Context
@@ -24,7 +23,7 @@ Adding a field later is easy; removing one is not.
 | `await_input` | Shows the plan or the questions of the agent, and lets it go on with the answers. Whether it waits depends on the mode of the run |
 | `human_approval` | Lets a person approve exactly this tree. Whether it waits depends on the mode and the permission of the repository ([ADR-0040](0040-tada-works-unattended-a-person-releases-the-work-and-merges-on-github.md)) |
 | `promote` | Opens the pull request with the judged tree |
-| `pr_followup` | Repeats its steps when a check fails or a maintainer comments on the pull request |
+| `pr_followup` | Its steps answer a failed check, a comment of somebody who may write there, or a conflict with `main`, at most `max_rounds` times. Each time is a run of its own |
 
 1. **Two checks, one result.** JSON Schemas describe the form, also for editors. [internal/definition](../../internal/definition/README.md) checks what a schema cannot express. Every error names file and line.
 2. **Steps run one after the other,** without conditions. A step that cannot go on gives the run to a person.

@@ -2,8 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-12-22
-- **Changed:** 2026-12-28, TASK-30.3
-- **Not built:** the repair of a conflict and comments as instructions (21.19 [PR follow-up])
+- **Changed:** 2026-12-28, TASK-21.19
 - **Deciders:** Martin Starch
 
 ## Context
@@ -52,7 +51,11 @@ flowchart LR
 
 ### Where a person takes part
 
-**On the item until there is a pull request, and on the pull request afterwards.** The page "Waiting for me" lists all plans, questions, requests and changes that wait. A person can also write to a running agent, pause a run, or take it over and hand it back. What they hand back passes the same gates. tada is no chat and no editor: the conversation is the one with the person's own assistant ([ADR-0050](0050-a-person-talks-to-tada-through-their-own-assistant.md)).
+**On the item until there is a pull request, and on the pull request afterwards.** The page "Waiting for me" lists all plans, questions, requests and changes that wait. A person can also write to a running agent, pause a run, or take it over and hand it back. What they hand back passes the same gates.
+
+A comment on the pull request of somebody who may push to the repository is an instruction to improve the change, and so is a failed check. tada answers a limited number of times, and closing the pull request ends it.
+
+tada is no chat and no editor: the conversation is the one with the person's own assistant ([ADR-0050](0050-a-person-talks-to-tada-through-their-own-assistant.md)).
 
 ### Notes instead of stops
 
@@ -66,7 +69,7 @@ flowchart LR
 | A criterion without a test | Noted as not shown |
 | The type does not fit | The checks of both types apply. Noted |
 | A gate or the reviewer still blocks after three tries | Opens a draft pull request that says what failed |
-| `main` moved | Tests again by itself, and lets the agent repair a conflict once. *Today a conflict waits for a person* |
+| `main` moved | Tests again by itself, and lets the agent repair a conflict once |
 
 The pull request has to answer in a minute: what changed for the user, what to look at, what was checked, and what was not. Text of an agent is plain text there and goes through the secret scan. Closing it is the rejection.
 
