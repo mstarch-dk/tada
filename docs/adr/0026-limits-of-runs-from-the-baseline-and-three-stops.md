@@ -2,6 +2,7 @@
 
 - **Status:** Proposed
 - **Date:** 2026-12-21
+- **Changed:** 2026-12-28, TASK-31.7
 - **Deciders:** Martin Starch, by merging it
 
 ## Context
@@ -26,7 +27,7 @@ The limits are for Mistral, with which the pilot begins. A merged pull request s
 | --- | --- | --- |
 | Cost of a run, all tries together | €2 | Three tries at the highest cost of Mistral are €1.20. `model-gateway` also holds back the highest possible cost of a call before it sends it, up to about €0.50 with Sonnet |
 | Unusual cost, which pauses the repository | €1 | 20 times the median of Mistral, 2.5 times its highest, and the goal for a whole pull request |
-| Cost of all runs in 24 hours | €10 | Five runs at their limit, or about 200 usual tries. What active runs may still spend counts as spent |
+| Cost of all runs and of planning in 24 hours | €10 | Five runs at their limit, or about 200 usual tries. What active runs may still spend counts as spent. Planning has a limit of its own within it ([ADR-0050](0050-planning-asks-models-without-a-run-and-has-an-account-of-its-own.md)) |
 | Runs at the same time | 2 | Each sandbox of market-radar may use 4 processors and 7.1 GB, and the server has 8 and 16 GB. See the note of 2026-12-24 |
 | Steps in a try | 150 | 1.5 times the highest. The agent counts; after a quarter more `model-gateway` refuses |
 | Time of a try | 45 min | Twice the longest of Mistral |

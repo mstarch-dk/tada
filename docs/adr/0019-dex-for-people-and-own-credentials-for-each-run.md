@@ -2,6 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-12-19
+- **Changed:** 2026-12-28, TASK-31.7
 - **Deciders:** Martin Starch
 
 ## Context
@@ -96,7 +97,7 @@ The `auth` profile of the local stack runs Dex with fixed users, so that the rea
 
 | | |
 | --- | --- |
-| **Issuer** | `orchestrator-worker`, the only service that starts runs. The key signs run tokens and nothing else. It is neither Dex's key nor the one that signs definitions |
+| **Issuer** | `orchestrator-worker`, the only service that starts runs. The key signs the tokens of runs and of planning work ([ADR-0050](0050-planning-asks-models-without-a-run-and-has-an-account-of-its-own.md)), and nothing else. It is neither Dex's key nor the one that signs definitions |
 | **Form** | JWT, signed with RS256, which the study of agentgateway used. Services get the public keys as a file, with two valid keys during a change |
 | **One per service** | Own audience for `model-gateway`, tools, artifacts and the package mirror. None is accepted by another service or by `api` |
 | **Content** | Run id, repository and expiry; for models the allowed models, for tools the allowed tools (ADR-0015). Budget and data level are *not* in it: the gateway looks them up with the run id, because they can change |
@@ -146,7 +147,7 @@ Out of scope here and part of TASK-4. One rule is fixed now: a service identifie
 - **GitHub becomes the key to everything.** Whoever takes over the owner's account can approve in tada and merge on GitHub. The separation of the two layers does not protect against that. A second person is the real remedy.
 - **The key for run tokens is worth a lot:** with it, anybody can be any active run. It stays on the platform server, encrypted with SOPS.
 - **`orchestrator-worker` holds an administrator token for Forgejo,** as ADR-0016 expected. A flaw there opens staging, but not GitHub.
-- **Every request needs the state of its run.** `model-gateway` and `mcp-gateway` read it from the database, so they stop working when the database does. agentgateway cannot check it, `mcp-gateway` does.
+- **Every request needs the state of its run, or of its planning work.** `model-gateway` and `mcp-gateway` read it from the database, so they stop working when the database does. agentgateway cannot check it, `mcp-gateway` does.
 - **Still to be shown in phase 1:** login through the real Dex and GitHub, the creation of 100 users in a row, blocking with the administrator's token (tried only with the password), and that blocking also ends a push that is under way.
 - Threats T14 and T27 get their tests from here: another audience, an expired token, an ended run, a blocked user, and a release build with `auth: dev`.
 - **On acceptance:** notes in sections 1 and 14 of plan v3 and in ADR-0012 (condition for Keycloak); O6 and T14 in the threat model; Dex and the credentials in [services.md](../architecture/services.md) and [agent-run.md](../architecture/agent-run.md); tasks for phase 1.

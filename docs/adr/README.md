@@ -69,6 +69,7 @@ An ADR records one decision about the design or direction of tada (Think, Archit
 | [0047](0047-publish-tada-under-the-functional-source-license.md) | Publish tada under the Functional Source License | Accepted |
 | [0048](0048-approve-openscale-for-the-level-standard-after-its-answers.md) | Approve OpenScale for the level standard after its answers | Proposed |
 | [0049](0049-which-connections-between-services-are-encrypted-and-who-may-use-temporal.md) | Which connections between services are encrypted, and who may use Temporal | Accepted |
+| [0050](0050-planning-asks-models-without-a-run-and-has-an-account-of-its-own.md) | Planning asks models without a run, and has an account of its own | Proposed |
 <!-- adr-index-end: make adr inserts new rows above this line -->
 
 ## Rules
