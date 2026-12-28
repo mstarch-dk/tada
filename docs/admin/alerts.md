@@ -17,7 +17,7 @@ What each alert of the pilot of tada (Think, Architect, Develop, Assure) means, 
 
 | | Alerts |
 | --- | --- |
-| **At once** | [ProtectionDiffers](#protectiondiffers), [RulesetChanged](#rulesetchanged) if it was not you, [ServerDown](#serverdown), [TunnelDown](#tunneldown), no message from the [Heartbeat](#heartbeat) |
+| **At once** | [ProtectionDiffers](#protectiondiffers), [RulesetChanged](#rulesetchanged) if it was not you, [DefinitionsChanged](#definitionschanged), [DefinitionsRefused](#definitionsrefused) if it was not you, [ServerDown](#serverdown), [TunnelDown](#tunneldown), no message from the [Heartbeat](#heartbeat) |
 | **Today** | [ServiceDown](#servicedown), [UnitFailed](#unitfailed), [DiskFillsUp](#diskfillsup), [MemoryLow](#memorylow), [BackupOld](#backupold), [AuditLogNotCopied](#auditlognotcopied), [SandboxServerOpen](#sandboxserveropen), [RepositoryPaused](#repositorypaused), [ToolBlocked](#toolblocked), [GitHubUnusable](#githubunusable), and those that end in "Unknown" or "Old": nobody sees then whether something is wrong |
 | **This week** | [CertificateEnds](#certificateends), [ClockWrong](#clockwrong) |
 
@@ -207,7 +207,7 @@ The mail that it is over comes a few minutes later.
 
 ### ToolBlocked
 
-An MCP server changed the name, description or schema of a tool that a person had approved, or withdrew it. No run can use the tool, and runs go on without it. The new text may try to give orders to agents ([T05](../threat-model.md#t05-mcp-tool-description-injection)). A tool that a person blocked sends no mail. **The pilot has no MCP servers yet,** so this alert cannot fire there today.
+An MCP server changed the name, description or schema of a tool that a person had approved, or withdrew it. No run can use the tool, and runs go on without it. The new text may try to give orders to agents ([T05](../threat-model.md#t05-mcp-tool-description-injection)). A tool that a person blocked sends no mail. The pilot gets its first MCP server, `backlog`, with TASK-21.33 [Signed definitions, pilot]. A new version of tada can change its tools; compare the text then too.
 
 1. `tada tools` lists the tools of the server that the mail names, and which of them runs cannot use.
 2. `tada tools show <server>/<tool>` shows the new text next to the approved one. If you did not expect the change, ask whoever runs the server.
@@ -223,9 +223,31 @@ tada tools block <server>/<tool> "why"
 
 If the server has the tool under a new name, block the old one, and approve the new one.
 
+### DefinitionsRefused
+
+Somebody pushed a tag `v<number>` to `platform-config` that tada did not take. Often the owner made a mistake while signing. **If it was not the owner, somebody else can push tags there** ([T17](../threat-model.md#t17-tampering-with-definitions-gates-or-eval-cases)). Nothing changed for the runs: a refused version is not stored. The mail does not name the tag, because whoever made it chose its name. This shows it, with the reason:
+
+```bash
+deploy/pilot/pilot ssh platform "docker logs --since 24h tada-orchestrator-worker-1 2>&1 | grep 'definitions:' | sort | uniq -c"
+```
+
+[The runbook](../runbooks/platform-config.md#a-version-was-refused) says what to do for each reason. The alert ends when the tag is deleted, or when the version is good.
+
+### DefinitionsChanged
+
+A version of the definitions in Postgres is not what the owner signed. **No run begins until this is repaired.** Look first whether a line is missing in `definition-signers`. If not, somebody wrote to the database: go on with [the runbook](../runbooks/platform-config.md#a-run-says-that-a-version-is-not-what-the-owner-signed).
+
+### DefinitionsUnknown
+
+For 30 minutes, nobody could compare the definitions with what the owner signed. Runs go on. Until version 1 is signed for the first time, this is normal. Otherwise Forgejo or `orchestrator-worker` does not answer, `platform-config` is gone, or `definition-signers` is missing on the server. This says which:
+
+```bash
+deploy/pilot/pilot ssh platform docker exec tada-orchestrator-worker-1 orchestrator-worker definitions
+```
+
 ### AttentionUnknown
 
-For 30 minutes, nobody knows whether one of the two above should fire. An alert that has begun goes on until somebody knows. Often `orchestrator-worker` does not run: see [ServiceDown](#servicedown). Otherwise:
+For 30 minutes, nobody knows whether a repository is paused or a tool is blocked. An alert that has begun goes on until somebody knows. Often `orchestrator-worker` does not run: see [ServiceDown](#servicedown). Otherwise:
 
 ```bash
 deploy/pilot/pilot ssh platform "systemctl list-timers tada-attention.timer; journalctl --unit tada-attention --lines 20 --no-pager"

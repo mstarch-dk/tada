@@ -38,7 +38,8 @@ const usage = `usage, for an administrator on the server:
   orchestrator-worker auto-start <owner/name in staging> on [pipeline=bugfix|work] [mode=live|record] "who you are, and why"
   orchestrator-worker auto-start <owner/name in staging> off "who you are, and why"
   orchestrator-worker patch <run id>
-  orchestrator-worker attention`
+  orchestrator-worker attention
+  orchestrator-worker definitions`
 
 // stopTime is how long a stop may take in total (ADR-0026).
 const stopTime = 30 * time.Second
@@ -85,7 +86,7 @@ func (c console) run(args []string) error {
 		if rest == 2 {
 			return errors.New(usage)
 		}
-	case at(0) == "patch" && len(args) == 2, (at(0) == "status" || at(0) == "attention") && len(args) == 1, at(0) == "limits":
+	case at(0) == "patch" && len(args) == 2, (at(0) == "status" || at(0) == "attention" || at(0) == "definitions") && len(args) == 1, at(0) == "limits":
 	default:
 		return errors.New(usage)
 	}
@@ -157,6 +158,17 @@ func (c console) run(args []string) error {
 		return c.patch(ctx, at(1))
 	case "attention": // for the timer that raises alerts: deploy/pilot/platform/attention.sh
 		metrics, err := runcontrol.Attention(ctx, c.pool, time.Now())
+		_, _ = io.WriteString(c.out, metrics)
+		return err
+	case "definitions": // the same timer
+		config, err := newDefinitions(c.pool, c.getenv)
+		if err != nil {
+			return err
+		}
+		if config.sync == nil {
+			return errors.New("DEFINITION_SIGNERS is not set, so nobody copies the definitions")
+		}
+		metrics, err := config.sync.Metrics(ctx, time.Now())
 		_, _ = io.WriteString(c.out, metrics)
 		return err
 	}

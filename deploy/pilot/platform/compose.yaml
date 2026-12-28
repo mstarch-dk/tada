@@ -10,6 +10,11 @@
 # - Secrets come from /run/tada, which secrets.sh fills from the SOPS file.
 name: tada
 
+# The MCP servers, for agentgateway and mcp-gateway: only the backlog. An
+# administrator approves its tools: internal/mcpgateway/README.md
+x-mcp-targets: &mcp-targets
+  MCP_TARGETS: '[{"name":"backlog","mcp":{"host":"http://backlog-tools:8080/mcp"},"policies":{"backendAuth":{"key":{"value":{"file":"/run/keys/backlog.key"}}}}}]'
+
 x-service: &service
   restart: unless-stopped
   security_opt: ["no-new-privileges:true"]
@@ -45,7 +50,7 @@ services:
     healthcheck:
       <<: *healthcheck
       test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres"] # over TCP: the init phase has only the socket
-    networks: [api-postgres, worker-postgres, gateway-postgres, integrations-postgres, temporal-postgres, schema-postgres, forgejo-postgres, dex-postgres, migrations-postgres, audit-postgres]
+    networks: [api-postgres, worker-postgres, gateway-postgres, mcp-postgres, tools-postgres, integrations-postgres, temporal-postgres, schema-postgres, forgejo-postgres, dex-postgres, migrations-postgres, audit-postgres]
 
   # Creates roles and databases, and sets the passwords again, so that a changed
   # one only needs start.sh. It uses the socket, where the administrator of
@@ -271,6 +276,57 @@ services:
     ports: ["10.79.0.2:8080:8080"]
     networks: [gateway-postgres, worker-gateway, out-gateway]
 
+  # The only way from a sandbox to a tool (ADR-0015). It checks the token of the
+  # run and asks mcp-gateway about everything. It reaches no database and nothing
+  # outside. No healthcheck: its image has no shell or client.
+  agentgateway:
+    <<: *service
+    image: ghcr.io/agentgateway/agentgateway:v1.8.1@sha256:d6298255637ec9712b02287d7eb097dc419dd2093b0946567714b51838b9b695
+    command: ["--file", "/etc/agentgateway/config.yaml"]
+    user: "65532:65532"
+    read_only: true
+    depends_on: {mcp-gateway: {condition: service_healthy}} # it stops when it cannot read the public keys
+    environment:
+      <<: *mcp-targets
+      MCP_GATEWAY: mcp-gateway:8080
+    volumes:
+      - ../../agentgateway:/etc/agentgateway:ro
+      - /run/tada/secrets/mcp-keys:/run/keys:ro
+    ports: ["10.79.0.2:8083:8080"]
+    networks: [tools-policy, tools-backlog, in-tools]
+
+  # Decides about each call of a tool, and records it.
+  mcp-gateway:
+    <<: *service
+    image: ${TADA_IMAGE:?deploy sets it}
+    command: [mcp-gateway]
+    read_only: true
+    depends_on: {migrations: {condition: service_completed_successfully}}
+    env_file: [{path: /run/tada/env/mcp-gateway.env, format: raw}]
+    environment:
+      <<: *mcp-targets
+      RUN_TOKEN_KEYS: /etc/run-token-keys/public.pem
+      HOOK_KEY: /run/keys/hook.key
+    volumes:
+      - /run/tada/secrets/run-token-public:/etc/run-token-keys:ro
+      - /run/tada/secrets/mcp-keys:/run/keys:ro
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "mcp-gateway", "check"]
+    networks: [mcp-postgres, tools-policy, policy-backlog]
+
+  # The MCP server with which agents read the backlog.
+  backlog-tools:
+    <<: *service
+    image: ${TADA_IMAGE:?deploy sets it}
+    command: [backlog-tools]
+    read_only: true
+    depends_on: {migrations: {condition: service_completed_successfully}}
+    env_file: [{path: /run/tada/env/backlog-tools.env, format: raw}]
+    environment: {KEY_FILE: /run/keys/backlog.key}
+    volumes: ["/run/tada/secrets/backlog-tools:/run/keys:ro"] # its own key and no other
+    networks: [tools-postgres, tools-backlog, policy-backlog]
+
   orchestrator-worker:
     <<: *service
     image: ${WORKER_IMAGE:?deploy sets it}
@@ -296,12 +352,13 @@ services:
       SANDBOX_NAMESPACE: tada
       SANDBOX_NETWORK: tada-forward
       SANDBOX_FORWARDER_IMAGE: ${TADA_IMAGE:?}
-      SANDBOX_SERVICES: model-gateway:8081=10.79.0.2:8080,forgejo:3000=10.79.0.2:3000,package-mirror:8080=10.79.0.2:8082
+      SANDBOX_SERVICES: model-gateway:8081=10.79.0.2:8080,forgejo:3000=10.79.0.2:3000,package-mirror:8080=10.79.0.2:8082,agentgateway:8082=10.79.0.2:8083
       SANDBOX_RUNTIME: runsc
     volumes:
       - /run/tada/secrets/temporal-certificates/orchestrator-worker:/run/temporal-certificate:ro
       - /run/tada/secrets/run-token-private:/run/run-token-signing-key:ro
       - /run/tada/secrets/worker-ssh:/run/ssh:ro
+      - /run/tada/secrets/definitions:/run/definitions:ro # who may sign: public keys
     networks: [worker-postgres, worker-temporal, worker-minio, worker-forgejo, worker-mirror, worker-gateway, out-worker]
 
   # The only service that can write to GitHub (ADR-0025). Nothing connects to it,
@@ -357,6 +414,7 @@ services:
     environment:
       FORGEJO_URL: http://forgejo:3000
       GITHUB_API_URL: ${GITHUB_API_URL:-https://api.github.com}
+      FORGEJO_OWNER: ${FORGEJO_OWNER:-} # who approves and merges definitions
     networks: [protection-forgejo, out-protect]
 
   prometheus:
@@ -442,6 +500,11 @@ networks:
   integrations-forgejo: *internal
   protection-forgejo: *internal
   gateway-postgres: *internal
+  mcp-postgres: *internal
+  tools-postgres: *internal
+  tools-policy: *internal
+  tools-backlog: *internal
+  policy-backlog: *internal
   audit-postgres: *internal
   audit-minio: *internal
   temporal-postgres: *internal
@@ -458,6 +521,7 @@ networks:
   # A published port, and no way out.
   in-api: {driver_opts: {com.docker.network.bridge.name: t-in-api}}
   in-forgejo: {driver_opts: {com.docker.network.bridge.name: t-in-forgejo}}
+  in-tools: {driver_opts: {com.docker.network.bridge.name: t-in-tools}}
   in-ui: {driver_opts: {com.docker.network.bridge.name: t-in-ui}}
   in-grafana: {driver_opts: {com.docker.network.bridge.name: t-in-grafana}}
   # A way out, as far as firewall.nft allows it.

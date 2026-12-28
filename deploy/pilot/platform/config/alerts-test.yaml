@@ -145,3 +145,27 @@ tests:
       - eval_time: 105m # the timer has stopped, and the last answer stays
         alertname: AttentionUnknown
         exp_alerts: [{exp_labels: {server: platform}, exp_annotations: {summary: "Nobody knows whether tada paused a repository or blocked a tool. docs/admin/alerts.md#attentionunknown"}}]
+  - interval: 1m
+    input_series:
+      # A tag that nobody signed, until somebody deletes it; a changed row; then no look any more.
+      - {series: 'tada_definitions_refused{server="platform"}', values: "0x9 1x20 0x90"}
+      - {series: 'tada_definitions_changed{server="platform"}', values: "0x39 1x10 0x70"}
+      - {series: 'tada_definitions_checked_seconds{server="platform"}', values: "0+60x60 3600x60"}
+    alert_rule_test:
+      - {eval_time: 5m, alertname: DefinitionsRefused, exp_alerts: []}
+      - eval_time: 15m
+        alertname: DefinitionsRefused
+        exp_alerts:
+          - exp_labels: {server: platform}
+            exp_annotations: {summary: "tada refused versions of the definitions in platform-config: 1. If you did not just make a mistake while signing, somebody else can push tags. docs/admin/alerts.md#definitionsrefused"}
+      - {eval_time: 35m, alertname: DefinitionsRefused, exp_alerts: []}
+      - {eval_time: 35m, alertname: DefinitionsChanged, exp_alerts: []}
+      - eval_time: 45m
+        alertname: DefinitionsChanged
+        exp_alerts:
+          - exp_labels: {server: platform}
+            exp_annotations: {summary: "Versions of the definitions in Postgres are not what the owner signed: 1. No run begins. docs/admin/alerts.md#definitionschanged"}
+      - {eval_time: 85m, alertname: DefinitionsUnknown, exp_alerts: []}
+      - eval_time: 95m
+        alertname: DefinitionsUnknown
+        exp_alerts: [{exp_labels: {server: platform}, exp_annotations: {summary: "Nobody knows whether the definitions are those that the owner signed. docs/admin/alerts.md#definitionsunknown"}}]

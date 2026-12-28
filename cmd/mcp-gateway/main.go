@@ -1,5 +1,8 @@
 // Command mcp-gateway decides which tools the agents of a run can use.
 // agentgateway asks it about each request and each result.
+//
+// "mcp-gateway check" says with its exit code whether the one in the same
+// container answers. Its image has no other program that could.
 package main
 
 import (
@@ -22,9 +25,26 @@ import (
 )
 
 func main() {
-	if err := run(); err != nil {
+	command := run
+	if len(os.Args) > 1 && os.Args[1] == "check" {
+		command = check
+	}
+	if err := command(); err != nil {
 		log.Fatal(err)
 	}
+}
+
+func check() error {
+	client := http.Client{Timeout: 3 * time.Second}
+	resp, err := client.Get("http://127.0.0.1:8080/healthz") //nolint:noctx // the client has a limit
+	if err != nil {
+		return err
+	}
+	_ = resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return fmt.Errorf("status %d", resp.StatusCode)
+	}
+	return nil
 }
 
 // run serves on port 8080 until it is told to stop.

@@ -62,8 +62,6 @@ var onlyHere = []string{
 
 // notHere are connections of the charts that the pilot does not need.
 var notHere = []string{
-	// The pilot has no tools yet (TASK-21.17).
-	"agentgateway mcp-gateway", "mcp-gateway postgres", "agentgateway backlog-tools", "mcp-gateway backlog-tools", "backlog-tools postgres",
 	"model-gateway minio",         // only for recordings
 	"postgres-databases postgres", // through a socket
 	"github-standin postgres",     // GitHub itself
@@ -129,7 +127,7 @@ func TestNetworksAreKnownToTheFirewall(t *testing.T) {
 }
 
 // TestPorts: nothing is published on every address, the sandbox server gets
-// exactly the three services of ADR-0005, and api shares its address with nobody,
+// exactly the four services that a sandbox needs, and api shares its address with nobody,
 // because a browser sends its cookie to every port there (ADR-0035).
 func TestPorts(t *testing.T) {
 	var private, pages []string
@@ -147,7 +145,7 @@ func TestPorts(t *testing.T) {
 			require.True(t, strings.HasPrefix(port, "10.78.0.1:"), "%s publishes %s", name, port)
 		}
 	}
-	require.ElementsMatch(t, []string{"model-gateway 8080", "forgejo 3000", "package-mirror 8082"}, private)
+	require.ElementsMatch(t, []string{"model-gateway 8080", "forgejo 3000", "package-mirror 8082", "agentgateway 8083"}, private)
 	require.Equal(t, []string{"api 10.78.0.254:80:8080"}, pages)
 	require.Contains(t, read(t, "common/addresses.env"), "\nPAGES_IP=10.78.0.254\n")
 }
@@ -205,6 +203,32 @@ func TestOnlyIntegrationsHasTheKeyOfTheApp(t *testing.T) {
 			require.GreaterOrEqual(t, network.Bits(), 20, "too wide for one company")
 		}
 	}
+}
+
+// TestKeysOfTheTools (T08): backlog-tools believes who has its key, and
+// mcp-gateway who has that of the hook. agentgateway, which reads what a sandbox
+// sends, reaches no database and nothing outside.
+func TestKeysOfTheTools(t *testing.T) {
+	services := load(t, "platform/compose.yaml").Services
+	for name, s := range services {
+		volumes := fmt.Sprint(s.Volumes)
+		require.Equal(t, name == "agentgateway" || name == "mcp-gateway", strings.Contains(volumes, "/secrets/mcp-keys"), name)
+		require.Equal(t, name == "backlog-tools", strings.Contains(volumes, "/secrets/backlog-tools"), name)
+	}
+	require.ElementsMatch(t, []string{"tools-policy", "tools-backlog", "in-tools"}, services["agentgateway"].Networks)
+	require.Equal(t, services["agentgateway"].Environment["MCP_TARGETS"], services["mcp-gateway"].Environment["MCP_TARGETS"])
+	for _, name := range []string{"mcp-gateway", "backlog-tools"} {
+		require.Empty(t, services[name].Ports, name)
+	}
+}
+
+// TestPortsForSandboxes: what agentgateway and the others publish for sandboxes
+// is what both firewalls let through, and what the proof expects.
+func TestPortsForSandboxes(t *testing.T) {
+	const ports = "{ 3000, 8080, 8082, 8083 }"
+	require.Contains(t, read(t, "platform/firewall.nft"), "proto-dst "+ports+" accept")
+	require.Contains(t, read(t, "sandbox/firewall.nft"), "tcp dport "+ports+" accept")
+	require.Contains(t, read(t, "proof.sh"), `"3000 8080 8082 8083 "`)
 }
 
 // TestBothSidesOfDockerProxyAgree: the worker and the proxy repeat the same

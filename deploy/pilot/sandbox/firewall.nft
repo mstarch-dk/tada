@@ -25,9 +25,9 @@ table inet tada {
   chain forward {
     type filter hook forward priority -10; policy drop;
     ct state established,related accept
-    # Forwarders, and nothing else, to the three services of the platform,
+    # Forwarders, and nothing else, to the four services of the platform,
     # and only through the tunnel.
-    iifname "tada-forward" oifname "wg-servers" ip daddr $platform tcp dport { 3000, 8080, 8082 } accept
+    iifname "tada-forward" oifname "wg-servers" ip daddr $platform tcp dport { 3000, 8080, 8082, 8083 } accept
     # Inside the network of one run. Docker keeps the networks apart.
     iifname "br-*" oifname "br-*" accept
   }

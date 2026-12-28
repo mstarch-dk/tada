@@ -35,6 +35,12 @@ if ! sha256sum --check --status /etc/tada/dex.sum 2>/dev/null; then
   docker compose restart dex
   sha256sum "$PWD/config/dex.yaml" >/etc/tada/dex.sum
 fi
+# So does agentgateway, with its configuration and its keys.
+agentgateway_files() { cat ../../agentgateway/config.yaml /run/tada/secrets/mcp-keys/*.key | sha256sum; }
+if [[ $(agentgateway_files) != "$(cat /etc/tada/agentgateway.sum 2>/dev/null)" ]]; then
+  docker compose restart agentgateway
+  agentgateway_files >/etc/tada/agentgateway.sum
+fi
 # Grafana takes the password of the environment only the first time.
 sed -n 's/^GF_SECURITY_ADMIN_PASSWORD=//p' /run/tada/env/grafana.env |
   docker compose exec --no-TTY grafana grafana cli --homepath /usr/share/grafana admin reset-admin-password --password-from-stdin >/dev/null

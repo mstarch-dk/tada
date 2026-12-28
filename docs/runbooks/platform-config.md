@@ -4,7 +4,7 @@
 
 For tada (Think, Architect, Develop, Assure): how the owner releases a version of the agents, pipelines, gates, prompts and guides in the repository `platform-config` on Forgejo, and what to do when the key changes or a version is refused. Why it works this way is in [ADR-0036](../adr/0036-the-owner-signs-each-version-of-the-definitions.md).
 
-**This runs only in the local stack so far.** The pilot has no `platform-config` yet.
+**This runs only in the local stack so far.** For the pilot it is built and rehearsed, and not there yet: [the first time](update-pilot.md#definitions-and-tools-for-the-first-time).
 
 ## Release a version
 
@@ -18,7 +18,11 @@ For tada (Think, Architect, Develop, Assure): how the owner releases a version o
    It checks the definitions, shows everything that changed since the last version, and asks. **Read the difference: your signature is the approval that counts.** Then it makes the tag `v<number>` and pushes it.
 3. **Look whether it arrived.** `orchestrator-worker` looks once a minute. Its log says `definitions: stored version 7`, or `definitions: refused v7:` with the reason.
 
+On the pilot, a refused version also [sends a mail](../admin/alerts.md#definitionsrefused).
+
 Runs do not use these versions yet. They use the definitions in the binary of tada, and their manifest names the versions with the same text.
+
+**After an update of tada that changed `definitions/`,** copy the folders `agents`, `gates`, `guides`, `pipelines` and `prompts` of that version of tada into your clone, open a pull request, and go through the same steps.
 
 **To go back to an old version,** bring its content into `main` again, and sign that with the next number. Nothing else can go back.
 
@@ -38,7 +42,11 @@ The file that `DEFINITION_SIGNERS` names has one line for each key: a name, the 
 martin 1- ssh-ed25519 AAAA...
 ```
 
-`orchestrator-worker` reads the file when it starts.
+`orchestrator-worker` reads the file when it starts. **On the pilot,** the file is `definition-signers` in your private directory, and this brings it to the server and restarts the worker:
+
+```bash
+PILOT_DIR=~/tada-pilot deploy/pilot/pilot secrets
+```
 
 ## Change the key, or replace a lost one
 
@@ -50,7 +58,7 @@ martin 1- ssh-ed25519 AAAA...
    martin 42- ssh-ed25519 AAAA...
    ```
 
-3. Deploy the file, and restart `orchestrator-worker`.
+3. Deploy the file, and restart `orchestrator-worker`. On the pilot, `pilot secrets` does both.
 
 **Keep the old line.** Without it, tada no longer trusts the versions that the old key signed, and stops the runs.
 

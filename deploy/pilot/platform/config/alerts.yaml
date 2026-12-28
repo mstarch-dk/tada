@@ -102,6 +102,18 @@ groups:
           summary: >-
             The MCP server {{ $labels.mcp_server }} changed or withdrew approved tools, so no run can use them: {{ $value }}.
             tada tools shows which. An administrator approves the new text or blocks the tool. docs/admin/alerts.md#toolblocked
+      # Versions of the definitions that the owner did not sign (T17). No mail names
+      # a tag: whoever made it chose its name.
+      - alert: DefinitionsRefused
+        expr: tada_definitions_refused > 0
+        annotations: {summary: "tada refused versions of the definitions in platform-config: {{ $value }}. If you did not just make a mistake while signing, somebody else can push tags. docs/admin/alerts.md#definitionsrefused"}
+      - alert: DefinitionsChanged
+        expr: tada_definitions_changed > 0
+        annotations: {summary: "Versions of the definitions in Postgres are not what the owner signed: {{ $value }}. No run begins. docs/admin/alerts.md#definitionschanged"}
+      - alert: DefinitionsUnknown
+        expr: time() - tada_definitions_checked_seconds > 900 or absent(tada_definitions_checked_seconds)
+        for: 15m
+        annotations: {summary: "Nobody knows whether the definitions are those that the owner signed. docs/admin/alerts.md#definitionsunknown"}
       - alert: AttentionUnknown
         expr: time() - tada_attention_checked_seconds > 900 or absent(tada_attention_checked_seconds)
         for: 15m

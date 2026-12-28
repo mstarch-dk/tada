@@ -22,6 +22,8 @@ postgres:
   tada_api: $(password)
   tada_orchestrator_worker: $(password)
   tada_model_gateway: $(password)
+  tada_mcp_gateway: $(password)
+  tada_backlog_tools: $(password)
   tada_integrations: $(password)
   temporal: $(password)
   forgejo: $(password)
@@ -31,6 +33,9 @@ minio:
   orchestrator-worker: $(password)
   audit-copier: $(password)
   api: $(password)
+mcp_keys:
+  hook.key: $(password)
+  backlog.key: $(password)
 dex_client: $(password)
 grafana_admin: $(password)
 github:

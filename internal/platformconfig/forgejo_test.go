@@ -8,12 +8,14 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/stretchr/testify/require"
@@ -129,6 +131,22 @@ func (w *world) accepts() {
 	refused, err := w.sync.Round(w.Context())
 	require.NoError(w, err)
 	require.Empty(w, refused)
+}
+
+// metrics wants what the alerts of the pilot read, and nothing that a stranger wrote.
+func (w *world) metrics(refused, changed, newest int) {
+	w.Helper()
+	text, err := w.sync.Metrics(w.Context(), time.Unix(7, 0))
+	require.NoError(w, err)
+	require.Equal(w, fmt.Sprintf(`# TYPE tada_definitions_refused gauge
+tada_definitions_refused %d
+# TYPE tada_definitions_changed gauge
+tada_definitions_changed %d
+# TYPE tada_definitions_version gauge
+tada_definitions_version %d
+# TYPE tada_definitions_checked_seconds gauge
+tada_definitions_checked_seconds 7
+`, refused, changed, newest), text)
 }
 
 func (w *world) count(sql string) (n int) {
@@ -257,6 +275,7 @@ func TestRefused(t *testing.T) {
 	refused, err := w.sync.Round(t.Context())
 	require.NoError(t, err)
 	require.Equal(t, []Refusal{{"v9", "the signature is for v3"}}, refused)
+	w.metrics(1, 0, 3)
 	git(t, w.dir, "push", "--quiet", "origin", ":refs/tags/v9")
 	require.Equal(t, 1, w.count("SELECT count(*) FROM definition_versions"))
 
@@ -268,6 +287,7 @@ func TestRefused(t *testing.T) {
 	w.refuses("v3", "exists already")
 	// Without its tag, the version stays.
 	w.accepts()
+	w.metrics(0, 0, 3)
 	current, err := w.sync.Current(t.Context())
 	require.NoError(t, err)
 	require.Equal(t, 3, current.Number)
@@ -298,6 +318,7 @@ func TestChangedInPostgres(t *testing.T) {
 	require.NoError(t, exec(w.sync.Pool, `INSERT INTO definition_versions (version, sha256, commit_sha, files, signed)
 		SELECT 2, sha256, commit_sha, files, signed FROM definition_versions`))
 	refuses()
+	w.metrics(0, 1, 2)
 	require.NoError(t, exec(w.admin, "DELETE FROM definition_versions WHERE version = 2"))
 	_, err := w.sync.Current(ctx)
 	require.NoError(t, err)

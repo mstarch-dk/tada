@@ -21,6 +21,7 @@ deploy/pilot/pilot ssh sandbox "docker ps --filter label=tada.sandbox.id --forma
 - [ ] **From a version before part 4 of TASK-30.2 [Pull requests without an approval]:** nothing to prepare, and nothing changes by itself: every change needs an approval as before. To use it, do this after the update, in this order: the rule for tags on the product, then [the permission](../admin/unattended.md#allow-it), then a run in the mode `auto` or `plan`. The way back to the older version works only until the first pull request without an approval.
 - [ ] **From a version before the modes of TASK-30.4 [Modes]:** nothing to prepare. Items that are released already get the mode `manual`, so their runs also wait after the plan and at each question. Change the mode on the page of the item if you do not want that. New releases and starts get `auto`, so **in a repository with [the permission](../admin/unattended.md), their changes go to GitHub without an approval.** Set [another default](../admin/unattended.md) right after the update if you do not want that. `tada start` has `--work-mode` instead of `--wait` and `--without-approval`, so everybody needs the new client.
 - [ ] **From a version before 2026-12-27:** the new version needs four new passwords for the database and a tunnel between the servers: [roles and the tunnel](#roles-and-the-tunnel-for-the-first-time), in place of steps 3 and 4. The way back needs the backup, because of a migration.
+- [ ] **From a version without tools for agents:** the new version needs two passwords, two keys and a file, and a rule of the firewall: [definitions and tools](#definitions-and-tools-for-the-first-time). `deploy` stops before it changes anything if you forget.
 - [ ] There is a fresh backup. This makes one now; the services stop for a minute or so:
 
 ```bash
@@ -44,6 +45,7 @@ deploy/pilot/pilot secrets
 | 2026-12-21 | `minio/api`: `api` reads what an approver sees of a change |
 | 2026-12-22 | `protection/github_token` and `protection/forgejo_token`, for the check of the protected paths: [change-pilot-secrets.md](change-pilot-secrets.md#the-tokens-of-the-check). `deploy` does not stop without them; the check fails and `ProtectionUnknown` fires. `pilot forgejo-tokens` makes the second one, and new tokens for the other two |
 | 2026-12-27 | `postgres/tada_api`, `postgres/tada_orchestrator_worker`, `postgres/tada_model_gateway` and `postgres/tada_integrations`: [a role for each service](#roles-and-the-tunnel-for-the-first-time) |
+| TASK-21.33 [Signed definitions, pilot] | `postgres/tada_mcp_gateway`, `postgres/tada_backlog_tools`, `mcp_keys/hook.key` and `mcp_keys/backlog.key`, and in `pilot.env` the setting `FORGEJO_OWNER`: [below](#definitions-and-tools-for-the-first-time) |
 | 2026-12-22 | `github_app/private.pem`, and in `pilot.env` the settings `GITHUB_APP_ID` and `GITHUB_APP_INSTALLATION`, for `integrations`: [below](#integrations-for-the-first-time). `deploy` stops without them, before it changes a server |
 
 ## 1. Open the sandbox server
@@ -97,6 +99,7 @@ Keep the list of contents with it: `make sbom`, and copy `sbom/` to your private
 - [ ] Remove `sandbox_maintenance`, `apply`.
 - [ ] `deploy/pilot/pilot proof` passes. It shows also that the sandbox server is closed. Without it no run can work.
 - [ ] No alert is firing, and all services are green in Grafana.
+- [ ] **Did anything in `definitions/` change?** Then bring it into `platform-config` and [sign a version](platform-config.md#release-a-version). Until then, manifests name no signed version for new runs.
 - [ ] Write the date and what was updated in your private directory.
 
 ## The object storage
@@ -296,6 +299,129 @@ deploy/pilot/pilot deploy
 **The way back.** Check out the commit that ran before, and run `pilot deploy` and `pilot proof`. Look first whether the new version had a migration of the database; then only the [backup](restore-pilot.md) leads back. The second address may stay, because nothing answers there then. **To close only the pages at once,** `pilot ssh platform docker stop tada-api-1`: the command line stops too, and runs go on.
 
 **Done on the real servers on 2026-12-26:** `setup` took 39 s and `deploy` 65 s. The login with GitHub worked on a computer and a phone. The page showed no evidence of gates: the storage still had the rights of an older version, because it sets them only when it starts. `tada-start` sets them each time now.
+
+## Definitions and tools for the first time
+
+TASK-21.33 [Signed definitions, pilot] brings two things that do not need each other:
+
+- **Tools for agents:** `agentgateway`, `mcp-gateway` and `backlog-tools`, and a fourth port for sandboxes. Every tool stays hidden until an administrator approves it.
+- **Signed definitions:** the repository `platform-config` on Forgejo, which the owner alone releases.
+
+*Tried only in the rehearsal, not on the real servers.*
+
+**The order matters:** `deploy` before `setup`, as `setup` starts what is in the new `compose.yaml`, and the old images do not have the programs. And `platform-config` comes after both, because only the new version tells the check of the rules who the owner is.
+
+**Update to the newest version before this one first,** with its own proof. Then this step has no migration, and going back is easy.
+
+### 1. Prepare, on your own machine
+
+Nothing changes on the servers here.
+
+1. **The owner** makes [the key](platform-config.md#make-a-key), and writes its public half into `$PILOT_DIR/definition-signers`:
+
+```bash
+echo "owner 1- $(cut -d' ' -f1,2 ~/.ssh/tada-definitions.pub)" >$PILOT_DIR/definition-signers
+```
+
+2. Write the name that the owner will have in Forgejo into `pilot.env`, as `FORGEJO_OWNER=<name>`. It must not begin with `tada-`.
+3. Two passwords and two keys. Nobody sees them:
+
+```bash
+source dev/bind-tools.sh && for secret in '["postgres"]["tada_mcp_gateway"]' '["postgres"]["tada_backlog_tools"]' '["mcp_keys"]["hook.key"]' '["mcp_keys"]["backlog.key"]'; do openssl rand -hex 24 | sed 's/.*/"&"/' | SOPS_AGE_KEY_FILE=$PILOT_DIR/operator.age.key sops set --value-stdin $PILOT_DIR/secrets.sops.yaml "$secret"; done
+```
+
+### 2. The new version
+
+1. Do [Before](#before) and [open the sandbox server](#1-open-the-sandbox-server).
+2. The secrets and settings. The version that runs now ignores the new ones:
+
+```bash
+deploy/pilot/pilot secrets
+```
+
+3. The new version. Until the next step, the firewalls let no sandbox reach the tools:
+
+```bash
+deploy/pilot/pilot deploy
+```
+
+4. The rules of both firewalls:
+
+```bash
+deploy/pilot/pilot setup
+```
+
+5. Do [Close, and check](#5-close-and-check). The proof must say `permitted: port 8082, and only with the token of a run` and `exactly four open ports`. `DefinitionsUnknown` may fire until version 1 is signed.
+
+### 3. The definitions
+
+1. **The owner** makes their user in Forgejo. The command shows a password once. Log in at `http://10.78.0.1:3000`, which asks for a new one:
+
+```bash
+deploy/pilot/pilot ssh platform docker exec --user git tada-forgejo-1 forgejo admin user create --username <name> --email <name>@tada.example --random-password --must-change-password=true
+```
+
+2. The repository with the definitions of this checkout, its rules, and the owner's rights there:
+
+```bash
+deploy/pilot/pilot platform-config
+```
+
+3. The check of the rules must find no difference:
+
+```bash
+deploy/pilot/pilot ssh platform 'systemctl start tada-protection; journalctl --unit tada-protection --since -5min --no-pager'
+```
+
+4. **The owner** clones it, reads the definitions and [signs version 1](platform-config.md#release-a-version).
+5. Within a minute it is stored. `refused` and `changed` must be 0, and `version` 1:
+
+```bash
+deploy/pilot/pilot ssh platform "systemctl start tada-attention; grep -v '^#' /var/lib/prometheus/node-exporter/tada-definitions.prom"
+```
+
+6. **The owner** shows that an unsigned version is refused, in the clone. The log then says `definitions: refused v2: it has no signature`, and a mail comes:
+
+```bash
+git tag v2 && git push origin refs/tags/v2
+```
+
+```bash
+deploy/pilot/pilot ssh platform "docker logs --since 5m tada-orchestrator-worker-1 2>&1 | grep definitions:"
+```
+
+7. Delete the tag again, or the alert stays:
+
+```bash
+git push origin :refs/tags/v2 && git tag --delete v2
+```
+
+### 4. The tools
+
+**From the first approval on, every agent whose definition allows the tool has it,** also in the bug-fix flow. Do this only when the owner has agreed to that.
+
+1. `tada tools` lists the tools of `backlog`. All wait for an approval.
+2. An administrator who logged in a short while ago reads each one, and approves exactly this text:
+
+```bash
+tada tools show backlog/<tool>
+```
+
+```bash
+tada tools approve backlog/<tool> <sha256>
+```
+
+3. Start a run on the test repository, and look at its transcript: the agent has the tools and gets an answer. This costs what a run costs, at most €2. What was called is in `tool_calls`:
+
+```bash
+deploy/pilot/pilot ssh platform "docker exec tada-postgres-1 psql -U postgres -d tada -c 'SELECT server, tool, status, count(*) FROM tool_calls GROUP BY 1, 2, 3 ORDER BY 1, 2'"
+```
+
+### The way back
+
+- **Only the tools, at once:** `tada tools block backlog/<tool> "why"` for each. Agents go on without them.
+- **Only the definitions:** remove the lines in `definition-signers` and run `pilot secrets`. Nothing is copied any more, and `DefinitionsUnknown` fires. Runs do not change, because they use the definitions in the binary.
+- **All of it:** check out the commit that ran before, open the sandbox server, then `pilot deploy`, `pilot setup`, close, `pilot proof`. The containers go, and the port closes. The new secrets can stay in the file. Delete the repository `tada/platform-config` in Forgejo too, or `ProtectionDiffers` fires: the older check does not know the owner.
 
 ## When something is wrong
 

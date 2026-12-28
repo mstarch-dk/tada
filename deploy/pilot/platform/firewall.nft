@@ -31,8 +31,8 @@ table inet tada {
     # People, to what is published on the addresses of the VPN: that of the
     # pages, and that of everything else.
     iifname "wg0" ct status dnat ct original ip daddr { $vpn, $pages } accept
-    # The sandbox server, to three services, and only through the tunnel.
-    iifname "wg-servers" ip saddr $sandbox ct status dnat ct original ip daddr $platform ct original proto-dst { 3000, 8080, 8082 } accept
+    # The sandbox server, to four services, and only through the tunnel.
+    iifname "wg-servers" ip saddr $sandbox ct status dnat ct original ip daddr $platform ct original proto-dst { 3000, 8080, 8082, 8083 } accept
     # To the sandbox server: orchestrator-worker and Prometheus.
     iifname "t-out-worker" oifname "wg-servers" ip daddr $sandbox tcp dport 22 accept
     iifname "t-monitor" oifname "wg-servers" ip daddr $sandbox tcp dport 9100 accept

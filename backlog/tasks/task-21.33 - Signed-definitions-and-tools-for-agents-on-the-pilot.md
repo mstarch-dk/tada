@@ -1,9 +1,15 @@
 ---
 id: TASK-21.33
 title: Signed definitions and tools for agents on the pilot
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@claude'
 created_date: '2026-12-26T19:44:39Z'
+updated_date: '2026-12-28T12:39:19Z'
+field_updated_at:
+  status: '2026-12-28T09:17:27.780Z'
+  assignee: '2026-12-28T09:17:27.780Z'
+  content: '2026-12-28T12:39:19.271Z'
 labels:
   - phase-2
   - pilot
@@ -15,6 +21,42 @@ references:
   - docs/threat-model.md
   - >-
     docs/adr/0038-a-shared-backlog-in-postgres-for-people-their-assistants-and-tada-s-agents.md
+modified_files:
+  - cmd/mcp-gateway/main.go
+  - cmd/orchestrator-worker/control.go
+  - deploy/pilot-images.txt
+  - deploy/pilot/README.md
+  - deploy/pilot/new-secrets.sh
+  - deploy/pilot/pilot
+  - deploy/pilot/pilot.env.example
+  - deploy/pilot/pilot_test.go
+  - deploy/pilot/platform/attention.sh
+  - deploy/pilot/platform/compose.yaml
+  - deploy/pilot/platform/config/alerts-test.yaml
+  - deploy/pilot/platform/config/alerts.yaml
+  - deploy/pilot/platform/firewall.nft
+  - deploy/pilot/platform/platform-config.sh
+  - deploy/pilot/platform/secrets.sh
+  - deploy/pilot/platform/start.sh
+  - deploy/pilot/proof.sh
+  - deploy/pilot/sandbox/compose.yaml
+  - deploy/pilot/sandbox/firewall.nft
+  - deploy/pilot/test/run.sh
+  - dev/affected/rules.go
+  - docs/admin/access.md
+  - docs/admin/alerts.md
+  - docs/admin/security-review.md
+  - docs/architecture/deployment.md
+  - docs/architecture/platform.svg
+  - docs/runbooks/change-pilot-secrets.md
+  - docs/runbooks/platform-config.md
+  - docs/runbooks/protected-paths.md
+  - docs/runbooks/update-pilot.md
+  - docs/supply-chain.md
+  - docs/threat-model.md
+  - internal/mcpgateway/README.md
+  - internal/platformconfig/forgejo_test.go
+  - internal/platformconfig/metrics.go
 parent_task_id: TASK-21
 priority: high
 type: task
@@ -22,6 +64,11 @@ ordinal: 142000
 workflow_history:
   - at: '2026-12-26T19:44:40Z'
     status: To Do
+  - at: '2026-12-28T09:17:27Z'
+    from: To Do
+    status: In Progress
+  - at: '2026-12-28T12:38:20Z'
+    checked: {ac: [1]}
 ---
 
 ## Description
@@ -39,8 +86,45 @@ The yes of the owner to the first real run excludes tools for agents (docs/admin
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 The owner has said yes to the roll-out, with a list of what it opens, adds and costs
+- [x] #1 The owner has said yes to the roll-out, with a list of what it opens, adds and costs
 - [ ] #2 The signed definitions are synced on the pilot, and an unsigned version is refused there
 - [ ] #3 A sandbox on the pilot reaches tools only through the gateway, and the backlog tools are approved and answer
 - [ ] #4 make pilot-test passed before the deployment, and the proof of the pilot covers the new services after it
 <!-- AC:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+Phase 1. Nothing changes on the pilot, GitHub or the pilot's Forgejo.
+
+1. The three services of the tools in deploy/pilot: agentgateway, mcp-gateway and backlog-tools. One published port on the tunnel address for sandboxes, a Docker network for each connection, the keys hook.key and backlog.key, two database roles that exist already, and agentgateway in SANDBOX_SERVICES of both sides.
+2. Both firewalls, and proof.sh: agentgateway answers a sandbox, only with a run token; exactly four ports are open after an escape.
+3. platform-config: a command pilot platform-config that makes the organisation and the repository on the pilot's Forgejo and protects it, FORGEJO_OWNER for the check of the rules, and the file of signers in the private directory, which reaches only orchestrator-worker.
+4. An alert for refused versions, one for a version in Postgres that is not what the owner signed, and one for when nobody looks. A command of orchestrator-worker writes the metrics; the timer tada-attention runs it.
+5. The rehearsal gets two steps: tools (a call from the sandbox server without a token, with a token before and after the approval, and after the run has ended; new keys) and definitions (repository, rules, signed version 1, an unsigned tag and one with another key are refused, alert).
+6. Runbooks update-pilot, platform-config, change-pilot-secrets and protected-paths, alerts.md, threat model, security review (controls 1 and 2), the diagrams of deployment and services. Small changes, because other sessions work on the same documents.
+7. Draft pull request at the first commit, make check once with a full pilot-test.
+8. For the owner: what it opens, adds and costs; the steps with check and way back; what only the owner can do; the new look at controls 1 and 2. Then ask for the yes of criterion 1, and stop.
+
+Phase 2, only after that yes: the roll-out by the runbook, with a question before each step that costs money, deletes something or opens access.
+<!-- SECTION:PLAN:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+**Phase 1, 2026-12-28. Nothing was changed on the servers, at GitHub or in the pilot's Forgejo.**
+
+- **A mistake in the proof, repaired:** the check of DNS took "there is no such name" for no answer (`pipefail` with a failing `nslookup`). The proofs of 2026-12-26 did not show this one point. The next proof does.
+- **The tools reach the bug-fix flow too:** every approved tool that a definition allows is there for its agents. The owner's yes to the first real run excludes tools. So the approval of the tools needs its own yes, or 12.21 [First real bug fix] comes first.
+- **The pilot runs `ac65454`.** An update to this branch also brings 42 [Database roles and encryption] and 40 [Messages to a person], with migrations. Recommended: update to `main` before this merge first, with its own proof. Then this roll-out has no migration, and its way back needs no backup.
+- **`platform-config` comes after the deployment:** the older check of the rules does not know `FORGEJO_OWNER` and would raise `ProtectionDiffers`.
+- **The owner merges alone:** nobody can approve their own pull request in Forgejo, so the owner has the right of an administrator of that repository only, and merges without an approval. The signature is the approval that counts (ADR-0036).
+- **Runs still use the definitions in the binary.** The signed versions are only named in the manifest. No task was found that changes this.
+- The steps are in `docs/runbooks/update-pilot.md`, "Definitions and tools for the first time".
+
+**Tests, 2026-12-28.** `make pilot-test` in full (171 checks) and `make bugfix-test` passed on `302448a4`; `dev-e2e`, `mcp-test`, `definitions-test` and `scan` on `b1dcb5b7`. Skipped, recommended only: `kind-e2e`, `kill-test`. The rehearsal shows that `backlog-tools` can connect to `mcp-gateway`, because a Docker network has no direction; without `hook.key` it gets no decision there. No criterion is ticked: the roll-out waits for the owner's yes.
+
+**The owner said yes on 2026-12-28** to the roll-out in this order, after the list of what it opens, adds and costs: first an update of the pilot to `main` (`efd6352b`), then the three services, the port and the signed definitions, with the tools approved only for one test run on tada-rehearsal and blocked again afterwards. Each step that opens access, costs money or deletes something is asked for again.
+
+**Changed by the owner on 2026-12-28:** no second full rehearsal; the pilot gets the commit that passed it, `302448a4`. It has `main` up to #195 and this change, so the update and the three services are one deployment. The way back is the backup from before it, because it has migrations 50, 51 and 53 to 55. Order: backup, open the sandbox server, `setup` and `secrets` with `TADA_NO_START=1`, `deploy`, close, `proof`. The secrets are in the encrypted file; nothing is on the servers yet.
+<!-- SECTION:NOTES:END -->
