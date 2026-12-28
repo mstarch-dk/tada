@@ -3,7 +3,7 @@
 - **Status:** Accepted
 - **Date:** 2026-12-22
 - **Changed:** 2026-12-28, TASK-34.2
-- **Not built:** `work` with a real model, until its security review is done (21.23 [General pipeline]), and the comparison with `bugfix` (21.28 [Comparison of the pipelines]). More reviewers by risk (21.13 [Risk tiers]). That the pull request says first if the plan names another type than the item
+- **Not built:** `work` with a real model, until its security review is done (21.23 [General pipeline]), and the comparison with `bugfix` (21.28 [Comparison of the pipelines]). That the pull request says first if the plan names another type than the item
 - **Deciders:** Martin Starch
 
 ## Context
@@ -63,6 +63,7 @@ flowchart LR
 4. **An existing test may change if the item demands it.** The plan names the test and the criterion, the reviewer judges whether the item really demands it, and the approver sees it first ([ADR-0045](0045-a-gate-on-the-tests-themselves-with-one-exception-from-the-plan.md)). A refactoring has no such exception. This is the only place where the word of an agent loosens a check, and the reason why the reviewer is required.
 5. **A finding of the reviewer that blocks counts as a failed try.**
 6. **The pull request says which checks did not apply.**
+7. **Each change has a risk tier:** documentation or tests only, low, medium or high. tada works it out from rules in the definition and from what it measured in the change, never from the word of an agent. What it cannot measure is high. A tier can ask for a second review by the same reviewer in a new sandbox. It never takes a check away, and never adds a stop for a person.
 
 Where a run waits for a person is not a part of the pipeline. It depends on the mode of the item ([ADR-0040](0040-tada-works-unattended-a-person-releases-the-work-and-merges-on-github.md)).
 
@@ -76,6 +77,7 @@ More than one pipeline stays possible where the steps themselves differ, such as
 
 - **Mixed work has a place,** and the type matters less for the work and more for the proof.
 - **A run is harder to predict.** Time and cost vary more. The limits of [ADR-0026](0026-limits-of-runs-from-the-baseline-and-three-stops.md) come from bug fixes and may be too tight for features.
+- **A high tier costs a second review,** within the same limits for the run. Both reviews come from one model, so they can miss the same fault.
 - **Much depends on the model,** so the comparison has to be repeated for each model that is used.
 - **Much depends on the criteria.** Bad ones give a well-tested wrong feature.
 - **The same agent writes the tests and the code.** The reviewer is the check against a shared misunderstanding.

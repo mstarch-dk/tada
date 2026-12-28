@@ -5,11 +5,11 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-22T07:39:36Z'
-updated_date: '2026-12-28T14:13:52Z'
+updated_date: '2026-12-28T14:18:02Z'
 field_updated_at:
   status: '2026-12-28T13:13:33.122Z'
   assignee: '2026-12-28T13:13:33.122Z'
-  content: '2026-12-28T14:13:52.672Z'
+  content: '2026-12-28T14:18:02.423Z'
 labels:
   - phase-2
   - gates
@@ -95,4 +95,6 @@ Shown by:
 - Criterion 3: TestAnotherReview and TestHighTier for the second review; TestGates with rules that call everything harmless, TestBroken with fields that would take something away, TestJudgeSecondReview and TestWhatApplied for the promotion.
 make check: on 5a27acfa all suites but migrations-test passed. That test did not know the new column; repaired, and it passed on 28291b4d. Also make kill-test RUN=TestKillReview. Not run: the rest of kill-test, and kind-e2e.
 Open: the owner's yes to the new text of ADR-0039, which stands in the pull request. The ADR is not changed yet.
+
+2026-12-28: the owner accepted the new text of ADR-0039 ("go ahead with wording", passed on by the session that started this one). The ADR is changed in pull request 197, with exactly the three proposed changes. Nothing is open any more but the merge.
 <!-- SECTION:NOTES:END -->
