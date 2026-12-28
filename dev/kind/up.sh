@@ -12,8 +12,8 @@ TIMEOUT=300s # per step that waits
 
 if cluster_exists; then
   echo "Cluster $CLUSTER exists; updating it. To change cluster.yaml, run 'make kind-down' first."
+  use_cluster # first: kind reads the kubeconfig in a node that runs
   "$KIND" export kubeconfig --name "$CLUSTER" --quiet
-  use_cluster
   kubectl get --raw /readyz >/dev/null ||
     die "the cluster does not answer; run 'make kind-down' and 'make kind-up'"
 else
