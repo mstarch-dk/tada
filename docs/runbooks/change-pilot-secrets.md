@@ -20,15 +20,16 @@ For a password that you choose freely, take `openssl rand -hex 24`. **Commit the
 
 `make pilot-test` changes these this way: the database passwords of `tada_migrator`, `tada_audit` and the role of each service, the storage key of `audit-copier`, the password of Grafana, and the key of the GitHub App.
 
-**Tried on the real server on 2026-12-21,** each with a test that the new value works and the old one is refused: all of `postgres/*` except `superuser`, `minio/*`, `dex_client`, `grafana_admin`, `forgejo/*`, `run_token/*`, `temporal_certificates/*` and `backup/password`, and both SSH keys to the sandbox server. Not tried yet: what somebody else gives out (`github/*`, `github_app/*`, `provider_keys/*`, `alerts/*`, `backup/s3_*`), and `protection/*`.
+**Tried on the real server on 2026-12-21,** each with a test that the new value works and the old one is refused: all of `postgres/*` except `superuser`, `minio/*`, `dex_client`, `grafana_admin`, `forgejo/*`, `run_token/*`, `temporal_certificates/*` and `backup/password`, and both SSH keys to the sandbox server. Not tried yet: what somebody else gives out (`github/*`, `github_app/*`, `provider_keys/*`, `alerts/*`, `backup/s3_*`), `protection/*` and `mcp_keys/*`.
 
 ## What each one needs
 
 | Secret | Where a new one comes from | What else to do |
 | --- | --- | --- |
-| `postgres/*` except `superuser` | Choose it; only letters and digits | Nothing. The role gets it in the same step. Each belongs to one service, which restarts: `tada_api`, `tada_orchestrator_worker`, `tada_model_gateway`, `tada_integrations`, and `tada_audit` to `audit-copier`. `tada_migrator` is only for migrations. After a leak, change only that one: [what it could do](../environments.md#roles-in-postgres) |
+| `postgres/*` except `superuser` | Choose it; only letters and digits | Nothing. The role gets it in the same step. Each belongs to one service, which restarts: `tada_api`, `tada_orchestrator_worker`, `tada_model_gateway`, `tada_integrations`, `tada_mcp_gateway`, `tada_backlog_tools`, and `tada_audit` to `audit-copier`. `tada_migrator` is only for migrations. After a leak, change only that one: [what it could do](../environments.md#roles-in-postgres) |
 | `postgres/superuser` | – | Never used: the superuser works only on the server itself, without a password |
 | `minio/*`, `dex_client` | Choose it | Nothing |
+| `mcp_keys/hook.key`, `mcp_keys/backlog.key` | Choose it | Nothing. With the first, `agentgateway` shows itself to `mcp-gateway`; with the second, both show themselves to `backlog-tools`. `agentgateway` restarts and the others read the file again, so a call at that moment fails. Best without an active run |
 | `grafana_admin` | Choose it | Nothing |
 | `github/*` | The OAuth app at GitHub: **Generate a new client secret** | Afterwards, delete the old one at GitHub |
 | `github_app/private.pem` | The page of the GitHub App: [github-app.md](github-app.md#change-the-key), with a command that needs no editor | Nothing restarts. Only `integrations` can read it. Look whether GitHub takes it, then delete the old one there |

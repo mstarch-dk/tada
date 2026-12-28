@@ -71,7 +71,7 @@ Everybody makes the tokens of their own assistants, on the page *Assistants* or 
 
 | Where | Who gets in |
 | --- | --- |
-| Forgejo | Users of its own. People need one only to work on `platform-config` or to repair staging |
+| Forgejo | Users of its own. People need one only to work on `platform-config` or to repair staging. In `platform-config`, only the owner has rights |
 | Grafana | The user `admin`, with the password in `secrets.sops.yaml` |
 | Temporal | Nobody logs in: its page only shows, and only the VPN leads there |
 | The servers | An SSH key, over the VPN |

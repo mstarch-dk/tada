@@ -90,7 +90,7 @@ Each change and decision is an event in the audit log: `tool.offered`, `tool.cha
 1. Write the server so that it takes run, step and repository from the headers `X-Tada-Run`, `X-Tada-Step` and `X-Tada-Repository`. agentgateway sets them from the checked token and removes what an agent sent. **Never take them from the arguments,** and refuse everybody without the server's own key.
 2. Let it answer a failure as a result with `isError`. The agent does not get [the words of a JSON-RPC error](#what-else-a-server-says), so it cannot learn from them. For a server that somebody else runs, look first at what is left over in [T04](../../docs/threat-model.md#t04-prompt-injection-through-tool-output).
 3. Say in [catalog.go](../definition/catalog.go) what each tool reads and where its arguments go. A tool that is not there counts as one that returns text of strangers.
-4. Add it to `MCP_TARGETS` in [compose.yaml](../../dev/compose/compose.yaml) and to `mcpGateway.targets` in the chart, with its key in `/run/keys` and the connections from agentgateway and `mcp-gateway` to it. The name has no underscore.
+4. Add it to `MCP_TARGETS` in [compose.yaml](../../dev/compose/compose.yaml), to `x-mcp-targets` in [the compose file of the pilot](../../deploy/pilot/platform/compose.yaml), and to `mcpGateway.targets` in the chart, with its key in `/run/keys` and the connections from agentgateway and `mcp-gateway` to it. The name has no underscore.
 5. Approve its tools.
 
 agentgateway passes on only the first page of a server's list of tools, so keep the list on one page.

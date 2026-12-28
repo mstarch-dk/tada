@@ -9,6 +9,7 @@ The two servers on which tada (Think, Architect, Develop, Assure) works on a rea
 | Order and set up the servers, with prices | [set-up-pilot.md](../../docs/runbooks/set-up-pilot.md) |
 | Update them | [update-pilot.md](../../docs/runbooks/update-pilot.md) |
 | Change a secret | [change-pilot-secrets.md](../../docs/runbooks/change-pilot-secrets.md) |
+| Release definitions, or change the key for them | [platform-config.md](../../docs/runbooks/platform-config.md) |
 | Change or revoke the key for GitHub | [github-app.md](../../docs/runbooks/github-app.md) |
 | Restore a backup | [restore-pilot.md](../../docs/runbooks/restore-pilot.md) |
 
@@ -35,6 +36,7 @@ The two servers on which tada (Think, Architect, Develop, Assure) works on a rea
 - **A new connection between two services** needs a network in `platform/compose.yaml` and a line in [services.md](../../docs/architecture/services.md#allowed-connections). `make test` compares them.
 - **A published port** is on the address of the VPN or of the tunnel. Docker ignores the rules in `input`; those in `forward` count. **The address `10.78.0.254` belongs to `api` alone,** because a browser sends the cookie of a session to every port of its address.
 - **Only `integrations` can write to GitHub.** Only its container mounts the key of the app, and `platform/firewall.nft` lets it reach the addresses in `platform/github-addresses.txt` and nothing else on the internet but DNS. Nothing connects to it, so the timer `tada-github` runs `integrations check` in its container every 5 minutes.
+- **Agents reach tools only through `agentgateway`.** It asks `mcp-gateway` about each call, and neither it nor a sandbox reaches Postgres. Only public keys of the owner are here, in `definition-signers`; the private one is on no server ([ADR-0036](../../docs/adr/0036-the-owner-signs-each-version-of-the-definitions.md)).
 - **A new secret** needs a line in `new-secrets.sh`, one in `platform/secrets.sh`, and a row in the runbook.
 
 ## Tests
@@ -74,7 +76,9 @@ To work on a step that does not fail, start with `KEEP=1 make pilot-test`. The s
 | `metrics` | Metrics, logs, and the alerts for stopped services | `tokens` |
 | `github` | The key of the app, and its change | `tokens` |
 | `protected` | The check of the protected paths | `vpn` |
-| `secret` | Changed passwords and keys | `vpn` |
+| `tools` | A call through `agentgateway`: refused without the token of a run and before an approval, answered and recorded after it | `tokens` |
+| `definitions` | `platform-config`, a signed version, refused ones, and a version that somebody wrote into Postgres | `tokens` |
+| `secret` | Changed passwords and keys | `tools` |
 | `backup` | A backup, and a start with an empty `/run` | `vpn` |
 | `restore` | Restore on an empty server. It replaces the platform server, so it does not run after any failure | all others |
 
@@ -85,7 +89,7 @@ A new step in `test/run.sh` needs its name in `steps` and what it depends on in 
 | Shown by the rehearsal | Open until the real servers |
 | --- | --- |
 | Set-up of empty servers, deployment, start after Docker restarts | Terraform creates what it plans; a reboot |
-| From a sandbox under gVisor only three services answer. After an escape, with the server's firewall off, the platform server has three open ports in the tunnel, and none on its private address | Hetzner's Cloud Firewall. A rule in the container plays its part, so closing the internet after an escape is **not** shown |
+| From a sandbox under gVisor only four services answer. After an escape, with the server's firewall off, the platform server has four open ports in the tunnel, and none on its private address | Hetzner's Cloud Firewall. A rule in the container plays its part, so closing the internet after an escape is **not** shown |
 | No sandbox starts before the proof, after a change of the firewall, after a way to the internet was open, or after a new set-up and deployment. A restart of Docker changes nothing | The same after a restart with another kernel |
 | No TCP port answers from outside; the VPN leads to the services | The same from the real internet |
 | The metadata address is blocked for everybody but root | The real metadata address |
@@ -101,6 +105,8 @@ A new step in `test/run.sh` needs its name in `steps` and what it depends on in 
 | A stopped service raises an alert; rules for disk, backup and audit log have unit tests | A mail that arrives; a disk that really fills up |
 | The check of the protected paths finds a repository on Forgejo without rules and missing rulesets on a stand-in for GitHub, raises an alert, and finds nothing once the rules are set. Its token for Forgejo cannot set them | The real GitHub, and whether the real token sees the exceptions |
 | The pages answer at an address of their own. Forgejo, Grafana, Dex and the Temporal UI do not get the cookie of a session, and a page of Forgejo cannot use it | The same in a browser |
+| A tool answers only with the token of a run, and only after an administrator approved it | An agent with a real model that uses one |
+| Only what the owner signed becomes a version of the definitions. A tag without a signature or with another key raises an alert, and `tada-bot` cannot write to the repository | The owner's real key, and the mail |
 | The login leads to GitHub | The login with GitHub |
 
 ## Open

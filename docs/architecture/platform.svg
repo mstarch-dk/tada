@@ -384,7 +384,7 @@
   <path class="line http" data-from="forwarder" data-to="package-mirror" d="M1322 586H1173" marker-end="url(#a-http)"/>
   <text class="small halo mid" x="1242" y="578">:8082 HTTP</text>
   <path class="line http" data-from="forwarder" data-to="agentgateway" d="M1322 740H1173" marker-end="url(#a-http)"/>
-  <text class="small halo mid" x="1242" y="732">MCP: backlog</text>
+  <text class="small halo mid" x="1242" y="732">:8083 MCP</text>
 
   <!-- Outside -->
   <path class="line out" d="M730 980V1022" marker-end="url(#a-out)"/>
