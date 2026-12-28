@@ -5,11 +5,11 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-26T11:02:30Z'
-updated_date: '2026-12-28T13:42:30Z'
+updated_date: '2026-12-28T14:18:30Z'
 field_updated_at:
   status: '2026-12-28T13:15:36.235Z'
   assignee: '2026-12-28T13:15:36.235Z'
-  content: '2026-12-28T13:42:30.365Z'
+  content: '2026-12-28T14:18:30.947Z'
 labels:
   - security
   - backlog
@@ -47,6 +47,7 @@ modified_files:
   - web/src/secrets.test.tsx
   - web/src/secrets.tsx
   - web/src/styles.css
+  - docs/adr/0027-who-may-read-recorded-data-and-how-long-it-is-kept.md
 priority: low
 type: feature
 ordinal: 131000
@@ -98,6 +99,8 @@ Choices: the code covers the whole request with the version of the item, so tada
 Open for the owner: ADR-0027 says that what people write is stored as it is. The pull request has the proposed text.
 
 Seen on the way, not changed: the tool ask of an agent stores question and reason without removing known secrets, unlike propose and note (internal/backlog/ask.go).
+
+The owner accepted the proposed text for ADR-0027, passed on by the session that started this one. The ADR has it now, and nothing waits for a yes any more.
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary

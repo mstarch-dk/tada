@@ -61,7 +61,7 @@ A run records a lot: what the agent said and did, its patches, the results of ga
 - **Personal data:** names, e-mail addresses, customer data in a fixture.
 - **Private code.** It is the purpose of the record, not an accident. Only access and time protect it.
 - **Patches, commits and the difference that an approver sees are not redacted,** because tada must promote exactly what was tested. A secret that the agent writes into code is in them. So is one that the repository already has, on a line next to a change. The gate for secrets stops one in a known form before a person is asked to approve the change, but the patch stays until its time is over.
-- **What people write** in a work item or as a reason is stored as it is.
+- **What a person confirms.** tada asks before it stores a text of a person with a secret of a known form. After a yes it is stored as it is.
 - **The provider has seen everything,** and tada cannot delete it there. [ADR-0004](0004-model-providers-api-keys-only-and-a-data-level-per-repository.md) covers that.
 
 ## Consequences
