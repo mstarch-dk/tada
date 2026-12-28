@@ -31,7 +31,7 @@ import (
 	"tada/internal/temporalclient"
 )
 
-// canary is in every made-up secret that the agent of TestFlow sees: one in a
+// canary is in every made-up secret that the agents of TestFlow and TestWork see: one in a
 // file of the repository, one in an environment variable, and two in the result
 // of a tool. No command has it in one piece (dev/fakes/model).
 const canary = "CANARY"

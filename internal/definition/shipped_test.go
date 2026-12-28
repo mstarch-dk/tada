@@ -5,12 +5,15 @@ import (
 	"go/parser"
 	"go/token"
 	"maps"
+	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
 	"testing"
 
+	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
 	"tada/definitions"
@@ -72,6 +75,42 @@ func TestShippedWork(t *testing.T) {
 	require.Equal(t, "implementer", agents[0].Role, "the model that is set for bug fixes counts here too")
 	require.Equal(t, definition.Optional, agents[0].Inputs[definition.ReviewFindings], "the next try gets the findings")
 	require.Contains(t, work.Steps[1].Shows, definition.ReviewFindings)
+}
+
+// TestThreatModel compares the table of the lethal trifecta in the threat model
+// with the agents: each one has one row, which says of the three parts what its
+// definition declares, and a role without an agent is marked as planned.
+func TestThreatModel(t *testing.T) {
+	set, err := definition.Load(definitions.Files, definition.Known)
+	require.NoError(t, err)
+	data, err := os.ReadFile("../../docs/threat-model.md")
+	require.NoError(t, err)
+	_, table, found := strings.Cut(string(data), "\n| Role | Private data | Untrusted content | Outbound channel |")
+	require.True(t, found, "the table is gone")
+	table, _, _ = strings.Cut(table, "\n\n")
+	rows := map[string][]string{}
+	for _, line := range strings.Split(table, "\n")[2:] {
+		cells := strings.Split(line, " | ")
+		require.GreaterOrEqual(t, len(cells), 5, line)
+		for _, name := range regexp.MustCompile("`([a-z-]+)`(?: \\(pipeline `[a-z]+`\\))?").FindAllStringSubmatch(cells[0], -1) {
+			switch {
+			case strings.Contains(cells[0], "planned"), strings.Contains(cells[0], "not an agent"):
+				continue
+			case set.Agents[name[1]].Name == "":
+				t.Errorf("there is no agent %s, so its row has to say that it is planned", name[1])
+			}
+			require.NotContains(t, rows, name[1], "two rows")
+			rows[name[1]] = cells
+		}
+	}
+	for name, agent := range set.Agents {
+		if !assert.Contains(t, rows, name, "the table has no row for the agent") {
+			continue
+		}
+		for i, declared := range []bool{agent.Trifecta.PrivateData, agent.Trifecta.UntrustedContent, agent.Trifecta.OutboundChannel} {
+			require.Equal(t, declared, strings.HasPrefix(strings.TrimLeft(rows[name][i+1], "*"), "Yes"), "%s: %s", name, rows[name][i+1])
+		}
+	}
 }
 
 // TestKnownIsComplete compares the catalog with the code that it describes.

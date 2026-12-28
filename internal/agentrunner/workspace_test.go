@@ -9,14 +9,27 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	protectedpaths "tada/definitions/protected-paths"
 	"tada/internal/executor"
 )
+
+// TestContextIsProtected: whoever changes a file that instructs an agent needs a
+// person (threat T02).
+func TestContextIsProtected(t *testing.T) {
+	list := protectedpaths.For("acme/any")
+	for _, name := range slices.Concat(contextFiles, contextDirs) {
+		for _, file := range []string{name, "web/" + name} {
+			assert.True(t, slices.ContainsFunc(list, func(pattern string) bool { return protectedpaths.Match(pattern, file) }), "%s is not in definitions/protected-paths/common.txt", file)
+		}
+	}
+}
 
 func git(t *testing.T, dir string, args ...string) string {
 	t.Helper()
