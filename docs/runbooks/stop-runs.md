@@ -116,6 +116,8 @@ orchestrator-worker limits                                   # shows them
 orchestrator-worker limits day-cost=20 "your name, and why"  # changes one or more
 ```
 
-**Lowering a limit is enough here. Raising one may not be:** the cost and time of a run, and the limits of one try, also have a budget in the definitions, and the lower one counts ([ADR-0041](../adr/0041-steps-hand-over-typed-artifacts-and-budgets-only-lower-limits.md)). To go above it, raise it in `definitions/` too.
+`planning-cost` is for questions to a model about the backlog itself, such as [acceptance criteria](../admin/models.md#let-a-model-propose-acceptance-criteria). It is a part of `day-cost`: when it is used up, only these questions stop.
+
+**Lowering a limit is enough here. Raising one may not be:** the cost and time of a run, and the limits of one try, also have a budget in the definitions, and the lower one counts ([ADR-0026](../adr/0026-limits-of-runs-from-the-baseline-and-three-stops.md)). To go above it, raise it in `definitions/` too.
 
 `make bugfix-test RUN=TestStop` tries each stop with an agent that works, with the client and with `api` and the worker down.

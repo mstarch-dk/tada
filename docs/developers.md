@@ -31,7 +31,7 @@ The [overview of internal/](../internal/README.md) has every package. These have
 - **Do the work:** [bug-fix flow](../internal/bugfix/README.md), [interpreter](../internal/interpreter/README.md), [agent step](../internal/agentrun/README.md), [artifacts](../internal/artifact/README.md), [definitions](../internal/definition/README.md), [platform-config](../internal/platformconfig/README.md)
 - **Keep it safe:** [sandbox](../internal/sandbox/README.md), [Docker proxy](../internal/dockerproxy/README.md), [model gateway](../internal/modelgateway/README.md), [MCP gateway](../internal/mcpgateway/README.md), [protected paths](../internal/protection/README.md)
 - **Check and deliver:** [environments](../internal/environment/README.md), [gates](../internal/gates/README.md), [reviewer](../internal/review/README.md), [promotion](../internal/promotion/README.md), [why runs failed](../internal/failures/README.md)
-- **Backlog:** [rules](../internal/backlog/README.md), [import and export](../internal/backlogimport/README.md), [tools for agents](../internal/backlogtools/README.md)
+- **Backlog:** [rules](../internal/backlog/README.md), [import and export](../internal/backlogimport/README.md), [tools for agents](../internal/backlogtools/README.md), [questions to a model](../internal/planning/README.md)
 - **Pages:** [web/](../web/README.md), and [what they ask api](../internal/overview/README.md)
 
 ## Other directories
@@ -67,7 +67,7 @@ Records of studies. They describe their date and are not updated.
 
 - **General pipeline:** [scenarios and cost](research/general-pipeline.md)
 - **Agents:** [baseline](research/baseline.md) with its [runner](../dev/baseline/README.md), [OpenHands](research/openhands.md), [Optio](research/optio.md)
-- **Infrastructure:** [gVisor](research/gvisor.md), [MCP gateways](research/mcp-gateways.md) with their [test setup](research/mcp-gateways-run/README.md), [object store](research/object-store-ceph-or-minio.md)
+- **Infrastructure:** [gVisor](research/gvisor.md), [MCP gateways](research/mcp-gateways.md) with their [test setup](research/mcp-gateways-run/README.md), [object store](research/object-store-ceph-or-minio.md), [Tilt, Skaffold or Make in kind](research/kind-inner-loop.md)
 - **Providers:** [terms and data handling](research/provider-terms.md)
 - **Pilot repository:** [candidates](research/pilot-candidates.md), [draft of its AGENTS.md](research/market-radar-AGENTS.md)
 - **Readiness of repositories:** [market-radar](readiness/market-radar.md), [go-stockroom](readiness/go-stockroom.md), [tada-rehearsal](readiness/tada-rehearsal.md), [go-postgres-ledger](readiness/go-postgres-ledger.md), [node-invoicing](readiness/node-invoicing.md)

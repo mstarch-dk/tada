@@ -54,15 +54,16 @@ const (
 	PullPackages Action = "let runs pull packages"
 
 	// Those of ADR-0038, for the backlog.
-	ChangeBacklog Action = "change the backlog"
-	ReleaseItem   Action = "release an item to tada"
-	MarkPublic    Action = "mark an item as public" // agents may then show it on GitHub
-	ApprovePlan   Action = "approve a plan"
-	AnswerRequest Action = "answer a request"
-	WidenRights   Action = "answer a request that widens what tada or an agent may do"
-	DeleteItem    Action = "delete an item"
-	ExportBacklog Action = "export the backlog"
-	ImportBacklog Action = "import a backlog" // sets numbers, dates and names
+	ChangeBacklog  Action = "change the backlog"
+	AskForPlanning Action = "ask a model for help with the backlog" // costs money, so not for assistants
+	ReleaseItem    Action = "release an item to tada"
+	MarkPublic     Action = "mark an item as public" // agents may then show it on GitHub
+	ApprovePlan    Action = "approve a plan"
+	AnswerRequest  Action = "answer a request"
+	WidenRights    Action = "answer a request that widens what tada or an agent may do"
+	DeleteItem     Action = "delete an item"
+	ExportBacklog  Action = "export the backlog"
+	ImportBacklog  Action = "import a backlog" // sets numbers, dates and names
 
 	ManageAssistants Action = "make or end the token of an assistant"
 )
@@ -89,6 +90,7 @@ var needs = map[Action]Role{
 	AgreeToEnd:         Operator,
 	PullPackages:       Admin,
 	ChangeBacklog:      Operator,
+	AskForPlanning:     Operator,
 	ReleaseItem:        Operator,
 	MarkPublic:         Approver,
 	ApprovePlan:        Operator,

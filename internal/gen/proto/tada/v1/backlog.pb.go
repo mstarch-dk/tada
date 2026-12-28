@@ -698,8 +698,11 @@ type ItemWork struct {
 	PullRequests []*ItemPull `protobuf:"bytes,2,rep,name=pull_requests,json=pullRequests,proto3" json:"pull_requests,omitempty"`
 	// Of the models, in all runs. tada does not know the cost of people.
 	CostMicroeuro int64 `protobuf:"varint,3,opt,name=cost_microeuro,json=costMicroeuro,proto3" json:"cost_microeuro,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	// Of models that worked on the item itself, outside of runs, such as for its
+	// criteria. It is not in cost_microeuro.
+	PlanningCostMicroeuro int64 `protobuf:"varint,4,opt,name=planning_cost_microeuro,json=planningCostMicroeuro,proto3" json:"planning_cost_microeuro,omitempty"`
+	unknownFields         protoimpl.UnknownFields
+	sizeCache             protoimpl.SizeCache
 }
 
 func (x *ItemWork) Reset() {
@@ -749,6 +752,13 @@ func (x *ItemWork) GetPullRequests() []*ItemPull {
 func (x *ItemWork) GetCostMicroeuro() int64 {
 	if x != nil {
 		return x.CostMicroeuro
+	}
+	return 0
+}
+
+func (x *ItemWork) GetPlanningCostMicroeuro() int64 {
+	if x != nil {
+		return x.PlanningCostMicroeuro
 	}
 	return 0
 }
@@ -4272,11 +4282,12 @@ const file_tada_v1_backlog_proto_rawDesc = "" +
 	"\vSimilarItem\x12\x16\n" +
 	"\x06number\x18\x01 \x01(\tR\x06number\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12\x14\n" +
-	"\x05state\x18\x03 \x01(\tR\x05state\"\x8f\x01\n" +
+	"\x05state\x18\x03 \x01(\tR\x05state\"\xc7\x01\n" +
 	"\bItemWork\x12$\n" +
 	"\x04runs\x18\x01 \x03(\v2\x10.tada.v1.ItemRunR\x04runs\x126\n" +
 	"\rpull_requests\x18\x02 \x03(\v2\x11.tada.v1.ItemPullR\fpullRequests\x12%\n" +
-	"\x0ecost_microeuro\x18\x03 \x01(\x03R\rcostMicroeuro\"\xb9\x02\n" +
+	"\x0ecost_microeuro\x18\x03 \x01(\x03R\rcostMicroeuro\x126\n" +
+	"\x17planning_cost_microeuro\x18\x04 \x01(\x03R\x15planningCostMicroeuro\"\xb9\x02\n" +
 	"\aItemRun\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x16\n" +
 	"\x06status\x18\x02 \x01(\tR\x06status\x12\x1d\n" +

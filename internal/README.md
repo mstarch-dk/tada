@@ -54,7 +54,9 @@ Planned packages (plan v1 section 11 and v2 section 12): `domain`, `store` (sqlc
 
 `gates` decides, by the rules in `definitions/gates`, whether the commit of an agent is good enough for a person to look at; see [its README](gates/README.md).
 
-`failures` says why a run failed and whose cause it was: by rules, by the proposal of a model, and by the word of a person; see [its README](failures/README.md). `orchestrator-worker` runs it, and `make failures-test` tests it on a real Postgres. `askmodel` sends one question to one model from a sandbox, for `failures` and `evals`.
+`failures` says why a run failed and whose cause it was: by rules, by the proposal of a model, and by the word of a person; see [its README](failures/README.md). `orchestrator-worker` runs it, and `make failures-test` tests it on a real Postgres. `askmodel` sends one question to one model from a sandbox, for `failures` and `evals`, and over a direct connection for `planning`.
+
+`planning` asks a model about the backlog itself, outside of runs: today for acceptance criteria that a person wants; see [its README](planning/README.md). `orchestrator-worker` runs it, `api` serves it to the pages, and `make planning-test` tests it on a real Postgres.
 
 `scoreboard` says which models did which work, how much of it was accepted, and what that cost; see [its README](scoreboard/README.md). `make scoreboard-test` tests it on a real Postgres.
 

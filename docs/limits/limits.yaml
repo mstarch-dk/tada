@@ -564,7 +564,7 @@ limits:
     protects: money
     effect: stops
     seen: 'End reason of the run: "the change was not good enough after 3 tries of the agent"'
-    why: ADR-0023
+    why: ADR-0034
   - id: answers
     area: runs
     what: Answers of a person to a run that waits, in one try
@@ -1469,7 +1469,7 @@ limits:
     effect: refuses
     message: A changed file may have at most … MB. Too large
     seen: Result of the commit or of the gate. The agent can try again
-    note: The same rule for both. The gate counts all tries together. What passes it, a person can approve (ADR-0042).
+    note: The same rule for both. The gate counts all tries together. What passes it, a person can approve (ADR-0046).
     why: The worker holds a file, its patch and what the approver sees in memory. Not measured
   - id: path-length
     area: gates
@@ -1653,7 +1653,7 @@ limits:
     protects: stability
     effect: cuts
     seen: The page and `tada review` name each file that is not shown
-    note: The shortest differences come first. For the others, and for files that are not text, the approver confirms that they were not shown, and `tada file` saves them (ADR-0042).
+    note: The shortest differences come first. For the others, and for files that are not text, the approver confirms that they were not shown, and `tada file` saves them (ADR-0046).
     why: Far more than a person reads, and a browser still shows it
   - id: explanation
     area: product
@@ -1963,7 +1963,7 @@ limits:
     effect: refuses
     seen: Error of the validator
     note: They have no effect above the row `run_controls`, because the lower one counts.
-    why: ADR-0041
+    why: ADR-0026
 
   # --- Records, pages and retention ---
   - id: transcript-events
@@ -2510,6 +2510,68 @@ limits:
     effect: cuts
     silent: true
     why: The newest results come first and say most. Not measured
+  - id: planning-cost
+    area: backlog
+    what: Cost of all planning in 24 hours
+    value: €1
+    by: model-gateway
+    set: database row
+    show: '`orchestrator-worker limits`'
+    at: ['db/migrations/00055_planning_calls.sql: planning_cost_microeuro bigint NOT NULL DEFAULT 1000000']
+    per: installation
+    protects: money
+    effect: refuses
+    message: 'the budget for planning is used up'
+    message_in: internal/planning/planning.go
+    seen: The page of the item, and `tada status`
+    note: Questions to a model about the backlog itself. A part of the cost of 24 hours, not on top of it.
+    why: Five questions at their highest cost. Not measured
+  - id: criteria-question
+    area: backlog
+    what: Question to a model for acceptance criteria
+    value: €0.20, 6,000 tokens, 2 min
+    by: orchestrator-worker
+    set: constant
+    at:
+      - 'internal/planning/keeper.go: costLimit = 200_000'
+      - 'internal/planning/criteria.go: maxTokens = 6000'
+      - 'internal/planning/keeper.go: answerTime = 2 * time.Minute'
+    per: question
+    protects: money
+    effect: stops
+    seen: The page of the item
+    note: One open question for each person. Only if a model is set for the role `criteria`.
+    why: A short answer about a few texts. Not measured
+  - id: criteria-texts
+    area: backlog
+    what: Texts of an item that a model reads for criteria
+    value: 16,000 characters of the description, 4,000 of the epic, 4,000 of the criteria
+    by: orchestrator-worker
+    set: constant
+    at:
+      - 'internal/planning/criteria.go: maxDescription = 16000'
+      - 'internal/planning/criteria.go: maxParent = 4000'
+      - 'internal/planning/criteria.go: maxCriteria = 4000'
+    per: question
+    protects: money
+    effect: cuts
+    seen: The page of the item says that a text was too long
+    why: More than a good item needs. Not measured
+  - id: criteria-answer
+    area: backlog
+    what: Proposals of a model for one item
+    value: 8 criteria, 3 questions, 600 characters each
+    by: orchestrator-worker
+    set: constant
+    at:
+      - 'internal/planning/criteria.go: mostProposals = 8'
+      - 'internal/planning/criteria.go: mostQuestions = 3'
+      - 'internal/planning/criteria.go: maxLine = 600'
+    per: question
+    protects: quality
+    effect: cuts
+    silent: true
+    why: A person reads each one. Not measured
   - id: failure-sample
     area: runs
     what: Classes of failed runs that a person confirms
@@ -3225,7 +3287,7 @@ paths:
       - {at: The promotion, limits: [open-changes, promotion-look, row-checks, row-tries, row-time, keeper-time, own-pull, github-call, github-rate, github-token]}
       - {at: After the merge, limits: [pulls-in-a-look, main-commits, merge-commits, signal-text, revert-window]}
     effective:
-      - {limit: approval-diff, why: 'It refuses nothing: the approver confirms the files that are not shown. What passes the gates can be approved (ADR-0042)'}
+      - {limit: approval-diff, why: 'It refuses nothing: the approver confirms the files that are not shown. What passes the gates can be approved (ADR-0046)'}
       - {limit: open-changes, why: 'For the number. At the limit no new item begins'}
   - id: plan
     title: A plan with many items

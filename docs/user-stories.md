@@ -142,7 +142,8 @@ How the backlog is built, and who may do what in it, is decided in [ADR-0038](ad
 
 *As an operator, I want tada to ask everything that it can foresee early, so that I can release several items at once and leave.*
 
-- [ ] tada proposes acceptance criteria, and the release confirms them
+- [x] tada proposes acceptance criteria when I ask, and I take over what fits
+- [ ] The release confirms the criteria
 - [ ] Questions about several items come together
 - [x] I see an estimate of the cost
 - [x] I release items to tada, one, many or a whole epic, and only a person can do that

@@ -253,6 +253,7 @@ func (c console) status(ctx context.Context) error {
 	}
 	c.say("%d of %d runs at once; %s of %s spent in 24 hours, and active runs may still spend %s",
 		len(s.Active), s.RunsAtOnce, runcontrol.Euro(s.Spent), runcontrol.Euro(s.DayLimit), runcontrol.Euro(s.Reserved))
+	c.say("planning, which works on the backlog itself: %s of %s of that in 24 hours", runcontrol.Euro(s.PlanningSpent), runcontrol.Euro(s.PlanningLimit))
 	return nil
 }
 

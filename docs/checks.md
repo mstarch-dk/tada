@@ -74,6 +74,6 @@ Nothing runs on `main` after a merge, so bring a branch up to date with `main` b
 
 ## The rules for `main`
 
-**GitHub protects `main`** with the ruleset of [ADR-0016](adr/0016-protected-paths-and-dogfooding-rules.md#enforcement-on-github): a pull request, the check `check`, no force push and no deletion. An approval and signed commits are off since 2026-12-19, and must be on again before anybody or anything else gets write access. The owner can bypass the rules, so for the owner a failed check is only a warning. CI of a pull request from an outside contributor starts after the owner approves it.
+**GitHub protects `main`** with the ruleset of [ADR-0025](adr/0025-a-small-private-github-app-is-tadas-only-credential-for-github.md#the-rules-on-github): a pull request, the check `check`, no force push and no deletion. An approval and signed commits are off since 2026-12-19, and must be on again before anybody or anything else gets write access. The owner can bypass the rules, so for the owner a failed check is only a warning. CI of a pull request from an outside contributor starts after the owner approves it.
 
 A secret that was committed stays in the history after it is deleted from the files: revoke it first, then clean the branch.

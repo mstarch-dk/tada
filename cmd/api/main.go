@@ -29,6 +29,7 @@ import (
 	"tada/internal/gen/proto/tada/v1/tadav1connect"
 	"tada/internal/mcpgateway"
 	"tada/internal/overview"
+	"tada/internal/planning"
 	"tada/internal/promotion"
 	"tada/internal/recordeddata"
 	"tada/internal/repositories"
@@ -126,6 +127,7 @@ func newHandler(login auth.Method, pool *pgxpool.Pool, objects *s3.Client, webDi
 	mux.Handle(tadav1connect.NewBacklogServiceHandler(items, options...))
 	mux.Handle(tadav1connect.NewReleaseServiceHandler(backlog.ReleaseAPI{API: items}, options...))
 	mux.Handle(tadav1connect.NewPlanServiceHandler(backlog.PlanAPI{API: items}, options...))
+	mux.Handle(tadav1connect.NewPlanningServiceHandler(planning.API{Backlog: items.Backlog}, options...))
 	mux.Handle(tadav1connect.NewBacklogFilesServiceHandler(backlogimport.API{Backlog: items.Backlog}, options...))
 	mux.HandleFunc("GET /healthz", func(http.ResponseWriter, *http.Request) {})
 	if (webDir == "") != (webURL == "") {

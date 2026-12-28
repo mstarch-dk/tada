@@ -2,15 +2,16 @@
 
 - **Status:** Accepted
 - **Date:** 2026-12-20
+- **Changed:** 2026-12-28, TASK-34.2
 - **Deciders:** Martin Starch
 
 ## Context
 
-[T16](../threat-model.md#t16-malicious-dependencies-of-tada) lists signed images that the cluster checks among the missing mitigations. From phase 1 on, tada's services run next to provider keys and an administrator token for Forgejo. TASK-12.19 asks whether the pilot needs signatures, or whether they wait for Kubernetes.
+[T16](../threat-model.md#t16-malicious-dependencies-of-tada) lists signed images that the cluster checks among the missing mitigations. tada's services run next to provider keys and an administrator token for Forgejo. The question is whether the pilot needs signatures, or whether they wait for Kubernetes.
 
-- The pilot is two servers with Docker ([ADR-0005](0005-run-pilot-sandboxes-with-gvisor-on-a-separate-server.md)). How its platform server runs tada's services is still open (TASK-12.15).
+- The pilot is two servers with Docker ([ADR-0005](0005-run-pilot-sandboxes-with-gvisor-on-a-separate-server.md)). Its platform server runs tada's services with Docker Compose ([ADR-0024](0024-run-the-platform-server-with-docker-compose.md)).
 - One person builds, deploys and operates tada. No image is published.
-- Every image is pinned by digest since TASK-12.19, and the chart of tada refuses an image without one. A digest is the hash of the contents: a registry cannot deliver anything else for it.
+- Every image is pinned by digest. A digest is the hash of the contents: a registry cannot deliver anything else for it.
 
 What each control stops:
 
@@ -27,7 +28,7 @@ What each control stops:
 
 Until then:
 
-1. **Digests are enforced,** by `make test` for what is in the repository and by the chart for tada's own image. If the pilot does not use the chart, TASK-12.15 must refuse an image without a digest in its own way.
+1. **Digests are enforced,** by `make test` for what is in the repository, by the chart for tada's own image, and on the pilot by the server, which starts tada's own images by digest only.
 2. **New releases wait 7 days** before they are proposed, so that a compromised one is likely to be noticed by others first.
 3. **The scan and the SBOMs** show what is inside; see [supply-chain.md](../supply-chain.md).
 
@@ -36,7 +37,6 @@ Until then:
 - No signing key to store, rotate and lose, and no check that only looks like one: Docker itself does not verify signatures when it starts a container.
 - The test "the cluster refuses an unsigned image" of T16 stays open until there is a cluster.
 - A bad release that nobody notices within 7 days still gets in. Signatures would not change that.
-- No diagram changes.
 
 ## Alternatives considered
 

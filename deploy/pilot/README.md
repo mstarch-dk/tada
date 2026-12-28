@@ -30,7 +30,7 @@ The two servers on which tada (Think, Architect, Develop, Assure) works on a rea
 ## Rules that hold it together
 
 - **The platform connects to the sandbox server, never the other way round.** It fetches metrics and logs too.
-- **Between the servers everything goes through the tunnel** `wg-servers` ([ADR-0049](../../docs/adr/0049-which-connections-between-services-are-encrypted-and-who-may-use-temporal.md)): use `PLATFORM_IP` and `SANDBOX_IP` of `common/addresses.env`. The `_PRIVATE_IP` ones are Hetzner's network, which is not encrypted; only the tunnel and SSH of the server administrator use it.
+- **Between the servers everything goes through the tunnel** `wg-servers` ([ADR-0049](../../docs/adr/0049-encrypt-between-servers-and-only-the-orchestrator-uses-temporal.md)): use `PLATFORM_IP` and `SANDBOX_IP` of `common/addresses.env`. The `_PRIVATE_IP` ones are Hetzner's network, which is not encrypted; only the tunnel and SSH of the server administrator use it.
 - **The worker's SSH key opens one socket,** that of `docker-proxy`. The server administrator's key opens everything.
 - **No sandbox before the proof.** `docker-proxy` compares the server with the [record](../../internal/dockerproxy/README.md#the-proof-of-the-server) of `proof.sh`. A new command that changes a server must call `unproven` in `pilot` first, and a new file on which the isolation depends belongs in the record.
 - **A new connection between two services** needs a network in `platform/compose.yaml` and a line in [services.md](../../docs/architecture/services.md#allowed-connections). `make test` compares them.

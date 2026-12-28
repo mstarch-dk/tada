@@ -54,7 +54,7 @@ var checks = []check{
 	},
 	{
 		name: "gateway-test", run: []string{"gateway-test"},
-		paths: []string{"internal/modelgateway/", "internal/redact/", "db/queries/model_calls.sql"},
+		paths: []string{"internal/modelgateway/", "internal/redact/", "db/queries/model_calls.sql", "db/queries/planning.sql", "db/migrations/*_planning_calls.sql"},
 	},
 	{
 		name: "mcp-test", run: []string{"mcp-test"}, image: "agentgateway/agentgateway:",
@@ -77,6 +77,10 @@ var checks = []check{
 	{
 		name: "failures-test", run: []string{"failures-test"},
 		paths: []string{"internal/failures/", "db/queries/failures.sql", "db/migrations/*_failure_classes.sql", "cmd/tada/failure*.go", "internal/runcontrol/runcontrol.go"},
+	},
+	{
+		name: "planning-test", run: []string{"planning-test"},
+		paths: []string{"internal/planning/", "internal/askmodel/", "db/queries/planning.sql", "db/migrations/*_planning_calls.sql", "internal/runcontrol/runcontrol.go"},
 	},
 	{
 		name: "scoreboard-test", run: []string{"scoreboard-test"},

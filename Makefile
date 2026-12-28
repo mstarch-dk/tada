@@ -333,6 +333,9 @@ runcontrol-test: $(GOOSE) ## Test the limits, stops and pauses of runs, with man
 failures-test: $(GOOSE) ## Test the classes of failed runs: the rules, the question to a model, the word of a person and the counts, on a throwaway Postgres
 	dev/schema/with-postgres.sh sh -c '$(MAKE) --no-print-directory migrate-up && $(GO) test -tags postgres -count=1 -race $(if $(RUN),-run "$(RUN)") ./internal/failures && $(GO) test -tags postgres -count=1 -race -run "$(or $(RUN),^TestFailures)" ./cmd/tada'
 
+planning-test: $(GOOSE) ## Test the questions to a model for acceptance criteria: who may ask, what it costs, and that nothing in the backlog changes, on a throwaway Postgres
+	dev/schema/with-postgres.sh sh -c '$(MAKE) --no-print-directory migrate-up && $(GO) test -tags postgres -count=1 -race $(if $(RUN),-run "$(RUN)") ./internal/planning'
+
 scoreboard-test: $(GOOSE) ## Test which work counts for which model, and the command that shows it, on made-up runs in a throwaway Postgres
 	dev/schema/with-postgres.sh sh -c '$(MAKE) --no-print-directory migrate-up && $(GO) test -tags postgres -count=1 -race $(if $(RUN),-run "$(RUN)") ./internal/scoreboard && $(GO) test -tags postgres -count=1 -race -run "$(or $(RUN),^TestScoreboard)" ./cmd/tada'
 

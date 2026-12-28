@@ -115,11 +115,21 @@ func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var p prepared
-	id, err := g.Store.Begin(r.Context(), claims.RunID, claims.StepID, func(run Run) (call Call, err error) {
+	var planning *Planning
+	decide := func(run Run) (call Call, err error) {
+		planning = run.Planning
 		p, call, err = g.decide(claims, run, r, body)
 		return call, err
-	})
-	who := fmt.Sprintf("call %s of run %s, step %s, mode %s", id, claims.RunID, claims.StepID, shorten(cmp.Or(claims.Mode, runtoken.Live)))
+	}
+	var id uuid.UUID
+	who := fmt.Sprintf("run %s, step %s", claims.RunID, claims.StepID)
+	if claims.PlanningID != uuid.Nil {
+		who = fmt.Sprintf("planning %s", claims.PlanningID)
+		id, err = g.Store.BeginPlanning(r.Context(), claims.PlanningID, decide)
+	} else {
+		id, err = g.Store.Begin(r.Context(), claims.RunID, claims.StepID, decide)
+	}
+	who = fmt.Sprintf("call %s of %s, mode %s", id, who, shorten(cmp.Or(claims.Mode, runtoken.Live)))
 	if refused := (refusal{}); errors.As(err, &refused) && refused.stop == StopRepeated {
 		log.Printf("%s: %s", who, refused.message)
 		select {
@@ -150,7 +160,7 @@ func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if p.repeat != "" {
 		sent = g.sent.add(id, p.repeat, r.Context())
 	}
-	traced, end := tracing.Step(r.Context(), claims.RunID, claims.StepID, "model-gateway: call", attribute.String("model", p.req.Model), attribute.String("mode", p.mode))
+	traced, end := trace(r.Context(), claims, planning, attribute.String("model", p.req.Model), attribute.String("mode", p.mode))
 	answer, result, failure := g.answer(traced, claims, token, id, p)
 	if failure != nil {
 		end(*failure)
@@ -173,6 +183,20 @@ func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		g.sent.finish(sent, answer, failure)
 	}
 	write(w, answer, failure)
+}
+
+// trace starts the span of a call. That of planning says what it was for, so
+// that the time and the calls can be counted by kind and by item.
+func trace(ctx context.Context, claims runtoken.Claims, planning *Planning, attributes ...attribute.KeyValue) (context.Context, func(error)) {
+	const name = "model-gateway: call"
+	if planning == nil {
+		return tracing.Step(ctx, claims.RunID, claims.StepID, name, attributes...)
+	}
+	attributes = append(attributes, attribute.String("budget", "planning"), attribute.String("planning.kind", planning.Kind))
+	if planning.Item != uuid.Nil {
+		attributes = append(attributes, attribute.String("item.id", planning.Item.String()))
+	}
+	return tracing.Run(ctx, claims.PlanningID, name, attributes...)
 }
 
 // write gives the agent the answer, or the reason why there is none.
@@ -245,6 +269,14 @@ func (g *Gateway) decide(claims runtoken.Claims, run Run, r *http.Request, body 
 	if !run.Active {
 		return p, call, refuse(http.StatusForbidden, "the run is not active")
 	}
+	if run.Planning != nil {
+		if run.Planning.Paused {
+			return p, call, refuse(http.StatusForbidden, "everything or the repository is paused")
+		}
+		if p.mode != runtoken.Live && p.mode != runtoken.Fake { // a recording belongs to a step
+			return p, call, refuse(http.StatusForbidden, "planning cannot use the mode %s", shorten(p.mode))
+		}
+	}
 	if !slices.Contains(g.Modes, p.mode) && (p.mode != runtoken.Live || len(g.Modes) > 0) {
 		return p, call, refuse(http.StatusForbidden, "the mode %s is not allowed in this deployment", shorten(p.mode))
 	}
@@ -286,7 +318,11 @@ func (g *Gateway) decide(claims runtoken.Claims, run Run, r *http.Request, body 
 	}
 	p.req = req
 	// Also offline, so that what the provider does not have is noticed there.
-	out, err := t.provider.Encode(req, claims.RunID.String())
+	caller := claims.RunID
+	if claims.PlanningID != uuid.Nil {
+		caller = claims.PlanningID
+	}
+	out, err := t.provider.Encode(req, caller.String())
 	if err != nil {
 		return p, call, refuse(http.StatusBadRequest, "%s", shorten(err.Error()))
 	}
@@ -321,6 +357,16 @@ func (g *Gateway) decide(claims runtoken.Claims, run Run, r *http.Request, body 
 	if run.SpentByStep+p.highest > run.StepCostLimit {
 		return p, call, refusal{status: http.StatusForbidden, stop: StopStepBudget, message: fmt.Sprintf(
 			"the budget of the step does not allow this call: spent %d, the call at most %d, limit %d (millionths of a euro)", run.SpentByStep, p.highest, run.StepCostLimit)}
+	}
+	if b := run.Planning; b != nil && !offline {
+		if b.Spent+p.highest > b.Limit {
+			return p, call, refusal{status: http.StatusForbidden, stop: StopPlanning, message: fmt.Sprintf(
+				"the budget for planning does not allow this call: spent %d in 24 hours, the call at most %d, limit %d (millionths of a euro)", b.Spent, p.highest, b.Limit)}
+		}
+		if b.DaySpent+p.highest > b.DayLimit {
+			return p, call, refusal{status: http.StatusForbidden, stop: StopPlanning, message: fmt.Sprintf(
+				"the budget of the day does not allow this call: spent or promised to runs %d, the call at most %d, limit %d (millionths of a euro)", b.DaySpent, p.highest, b.DayLimit)}
+		}
 	}
 	// An agent counts its own calls and ends in a good way. This is for one that
 	// does not, and leaves room for calls that it tried again.

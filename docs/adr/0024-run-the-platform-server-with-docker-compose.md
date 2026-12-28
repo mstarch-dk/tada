@@ -2,11 +2,12 @@
 
 - **Status:** Accepted
 - **Date:** 2026-12-20
-- **Deciders:** The owner of tada
+- **Changed:** 2026-12-28, TASK-34.2
+- **Deciders:** Martin Starch
 
 ## Context
 
-[ADR-0005](0005-run-pilot-sandboxes-with-gvisor-on-a-separate-server.md) gives the pilot two servers: one for the services and all credentials of tada (Think, Architect, Develop, Assure), one for sandboxes. It leaves open how the platform server runs the services. TASK-12.15 needs the answer.
+[ADR-0005](0005-run-pilot-sandboxes-with-gvisor-on-a-separate-server.md) gives the pilot two servers: one for the services and all credentials of tada (Think, Architect, Develop, Assure), one for sandboxes. This record says how the platform server runs the services.
 
 What the answer must do:
 
@@ -14,7 +15,7 @@ What the answer must do:
 - Keep what is already decided: digests for all images ([ADR-0020](0020-pin-images-by-digest-and-sign-them-when-a-cluster-can-check-it.md)), own credentials for each service, and [only the connections on the list](../architecture/services.md#allowed-connections).
 - Be restorable on an empty server by one person with a written procedure.
 
-Two facts limit the choice. The sandbox server uses Docker in any case. And [ADR-0012](0012-mvp-infrastructure-cut-list-and-growth-path.md) named "Helm and Make" for the deployment, when it was not known yet that sandboxes would run outside Kubernetes.
+The sandbox server uses Docker in any case.
 
 ## Decision
 
@@ -37,7 +38,6 @@ Two facts limit the choice. The sandbox server uses Docker in any case. And [ADR
 - **An update stops a service for some seconds.** There is no rolling update. Workflows wait in Temporal.
 - **No network policies.** Networks and `nftables` do that job. They know services, but no host names, just like the policies in kind.
 - **The server can read its own secrets** after a restart, without a person. So SOPS protects the copy in git and on the operator's machine, and not a server that was taken over.
-- When this ADR is accepted, the row "Deployment" of ADR-0012 gets a note.
 - Diagram: [deployment.md](../architecture/deployment.md).
 
 ## Alternatives considered
@@ -67,7 +67,7 @@ For single parts:
 
 ## Revisit trigger
 
-- A condition of ADR-0012 for Kubernetes is met, such as more runs at once than one sandbox server can hold.
+- A condition of [ADR-0012](0012-mvp-infrastructure-cut-list-and-growth-path.md) for Kubernetes is met, such as more runs at once than one sandbox server can hold.
 - The same setting was forgotten in one of the three descriptions more than twice.
 - A second person operates the platform, or it must be updated without a pause.
 - The platform server needs more than 16 GB.

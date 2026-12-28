@@ -1,12 +1,13 @@
 # ADR-0031: Eval cases live in a private repository that tada cannot read
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-22
-- **Deciders:** Martin Starch, by merging it. That new cases are in a private repository was decided on 2026-12-22
+- **Changed:** 2026-12-28, TASK-34.2
+- **Deciders:** Martin Starch. That new cases are in a private repository was decided on 2026-12-22
 
 ## Context
 
-Phase 2 is decided by [criterion 1](../research/success-criteria.md#the-criteria): how many wrong patches a review stops on a set of patches whose faults are known. An eval case is such a patch with its task, the commit it was made for, the checks that prove the fault, and the verdict.
+How good a reviewer or a gate is shows on patches whose faults are known. An eval case is such a patch with its task, the commit it was made for, the checks that prove the fault, and the verdict.
 
 Whoever knows the verdicts can pass without being good. An agent could look them up, a model could be trained on them, and a prompt could be tuned to them. That is threat [T17](../threat-model.md#t17-tampering-with-definitions-gates-or-eval-cases): agents and gates may never read eval cases. This repository is public, and so are the 17 cases of the baseline: their defects are in [baseline.md](../research/baseline.md), and the corrections are in the history of market-radar. New faults can still be kept secret, but only if they are never written down here.
 
@@ -20,7 +21,7 @@ Whoever knows the verdicts can pass without being good. An agent could look them
 | --- | --- | --- |
 | Patches, guard checks, verdicts and reasons of real cases | The private repository | The owner, and a coding session that the owner starts for this work |
 | The harness, the prompt of a reviewer, the suite on the fixture go-stockroom | This repository, `internal/evals` and `evals/` | Everybody |
-| A copy of the suites that were run, with tasks, patches, verdicts and results. Of a guard check only its command and hash | `eval_*` in the Postgres of the machine that runs the evaluation | `tada_migrator`, which is who installs. **Not `tada_service`,** so no service of tada |
+| A copy of the suites that were run, with tasks, patches, verdicts and results. Of a guard check only its command and hash | `eval_*` in the Postgres of the machine that runs the evaluation | `tada_migrator`, which is who installs. No service of tada |
 | Totals of a run against the targets | Research documents here | Everybody. No name, fault or patch of a case that is not public already |
 
 ### How an evaluation runs
@@ -28,7 +29,7 @@ Whoever knows the verdicts can pass without being good. An agent could look them
 1. `tada eval run <directory>` reads a suite from a checkout that the owner made. It is not a command of `api` or a job of the worker, because these would then need a credential for the cases. It runs on a development machine, **never on the pilot's servers.**
 2. A reviewer gets the task, the patch and the version before the patch. It never gets the name of the case or the suite, the verdict, the reason or a guard check. Its code gets them as a type without these fields.
 3. Its sandbox reaches only `model-gateway`: no internet, no git host, no package mirror. The gates as a pipeline reach none of these either: they run without the right to pull packages. So the public answers of the 17 cases are out of reach too, except for what a model learned in training.
-4. A model provider gets the task and the patch of a case when a run is live or recorded. It never gets the verdict. This is allowed only where [ADR-0017](0017-approve-mistral-for-public-and-private-code.md) and the data level allow the code itself. Recorded prompts and answers are in the object storage of the same machine.
+4. A model provider gets the task and the patch of a case when a run is live or recorded. It never gets the verdict. This is allowed only where [ADR-0004](0004-model-providers-api-keys-only-and-a-data-level-per-repository.md) and the data level allow the code itself. Recorded prompts and answers are in the object storage of the same machine.
 
 ### Credentials
 
@@ -49,11 +50,10 @@ A case is retired, and may then be described in public, when no later decision w
 ## Consequences
 
 - An evaluation needs the owner's machine and login. No schedule and no CI can run the real cases; they run only the fixture suite.
-- tada cannot turn a run into an eval case by itself, as [plan v3](../../plans/01-platform-plan-v3.md) wants for phase 4. It can prepare the files, and the owner commits them.
-- The targets of criterion 1 are in the code of the harness and not in a suite, so that a suite cannot lower them.
+- tada cannot turn a run into an eval case by itself. It can prepare the files, and the owner commits them.
+- The targets for a reviewer are in the code of the harness and not in a suite, so that a suite cannot lower them.
 - **The 17 public cases stay weak evidence.** Keeping them in the private repository puts all cases in one place, and does not make them secret.
 - The secret depends on the owner's machine. A coding agent that works there with the owner's rights can read the checkout. Keep it outside the directories of other projects.
-- Changed: [schema.md](../architecture/schema.md), [environments.md](../environments.md), and T17 in the [threat model](../threat-model.md).
 
 ## Alternatives considered
 
@@ -65,5 +65,5 @@ A case is retired, and may then be described in public, when no later decision w
 ## Revisit trigger
 
 - Somebody other than the owner has to run evaluations, or they have to run on a schedule.
-- Phase 4 builds the step from a run to an eval case.
+- tada should make eval cases from its own runs.
 - A case that was secret is found in public, or in the answer of a model.

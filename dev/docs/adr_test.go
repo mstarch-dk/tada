@@ -16,7 +16,11 @@ var (
 	adrFile   = regexp.MustCompile(`^docs/adr/(\d{4})-[a-z0-9-]+\.md$`)
 	adrTitle  = regexp.MustCompile(`(?m)^# ADR-(\d{4}): (.+)$`)
 	adrStatus = regexp.MustCompile(`(?m)^- \*\*Status:\*\* (.+)$`)
-	adrRow    = regexp.MustCompile(`(?m)^\| \[(\d{4})\]\(([^)]+)\) \| (.+) \| (\w+) \|$`)
+	// A note in italics, or one that begins with a date: "*Note 2026-12-24, ...*".
+	adrNote    = regexp.MustCompile(`(?i)\bnotes? 20\d\d-\d\d-\d\d|\*(added|decided|changed|built|answered) (on )?20\d\d-\d\d-\d\d`)
+	adrNumber  = regexp.MustCompile(`\bADR-(\d{4})\b`)
+	adrRetired = regexp.MustCompile(`(?m)^\| (\d{4}) \|`)
+	adrRow     = regexp.MustCompile(`(?m)^\| \[(\d{4})\]\(([^)]+)\) \| (.+) \| (\w+) \|$`)
 )
 
 // TestIndexOfADRs fails when docs/adr/README.md and the ADRs do not name the
@@ -65,6 +69,50 @@ func TestIndexOfADRs(t *testing.T) {
 	for file := range got {
 		if _, ok := want[file]; !ok {
 			t.Errorf("the index in docs/adr/README.md names %s, which does not exist", file)
+		}
+	}
+}
+
+// TestADRsHaveNoDatedNotes fails when somebody adds a note to an ADR instead of
+// rewriting its text.
+func TestADRsHaveNoDatedNotes(t *testing.T) {
+	for file, text := range pages(t) {
+		if !adrFile.MatchString(file) {
+			continue
+		}
+		for i, line := range strings.Split(text, "\n") {
+			if note := adrNote.FindString(line); note != "" {
+				t.Errorf("%s:%d has the dated note %q. Rewrite the text instead, and name the date in the line Changed", file, i+1, note)
+			}
+		}
+	}
+}
+
+// TestNumbersOfADRs fails when a page names an ADR that does not exist and is
+// not in the table of retired numbers, or when a retired number is used again.
+func TestNumbersOfADRs(t *testing.T) {
+	all := pages(t)
+	_, table, found := strings.Cut(all[adrs+"README.md"], "## Retired numbers\n")
+	require.True(t, found, "docs/adr/README.md has no retired numbers")
+	table, _, _ = strings.Cut(table, "\n## ")
+
+	known := map[string]bool{}
+	for file := range all {
+		if name := adrFile.FindStringSubmatch(file); name != nil {
+			known[name[1]] = true
+		}
+	}
+	for _, row := range adrRetired.FindAllStringSubmatch(table, -1) {
+		if known[row[1]] {
+			t.Errorf("ADR-%s exists, and docs/adr/README.md calls its number retired", row[1])
+		}
+		known[row[1]] = true
+	}
+	for file, text := range all {
+		for _, number := range adrNumber.FindAllStringSubmatch(text, -1) {
+			if !known[number[1]] {
+				t.Errorf("%s names ADR-%s, which does not exist", file, number[1])
+			}
 		}
 	}
 }
