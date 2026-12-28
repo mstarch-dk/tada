@@ -5,11 +5,11 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-22T07:39:39Z'
-updated_date: '2026-12-28T15:41:25Z'
+updated_date: '2026-12-28T16:28:30Z'
 field_updated_at:
   status: '2026-12-28T15:26:39.266Z'
   assignee: '2026-12-28T15:26:39.266Z'
-  content: '2026-12-28T15:41:25.037Z'
+  content: '2026-12-28T16:28:30.864Z'
 labels:
   - phase-2
   - tools
@@ -35,6 +35,8 @@ workflow_history:
   - at: '2026-12-28T15:26:39Z'
     from: To Do
     status: In Progress
+  - at: '2026-12-28T16:28:30Z'
+    checked: {ac: [1, 2, 3, 4, 5, 6]}
 ---
 
 ## Description
@@ -45,12 +47,12 @@ When CI of the product fails or a reviewer comments on a pull request, a person 
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 integrations notices a failed check or a comment of somebody with write access on each open pull request of tada, without an inbound connection
-- [ ] #2 Comments of others are ignored, and comment text reaches the agent only as data
-- [ ] #3 An agent step answers and its change passes the gates and the reviewer again; in manual a person approves the new tree, otherwise the pull request is updated, and a commit by a person on the branch is never lost
-- [ ] #4 A closed pull request ends the work on it, and is not opened again by tada
-- [ ] #5 After the last try the pull request becomes a draft that says what failed, or the item goes to a person (30.3)
-- [ ] #6 A repeated round does nothing twice, shown in make promotion-test
+- [x] #1 integrations notices a failed check or a comment of somebody with write access on each open pull request of tada, without an inbound connection
+- [x] #2 Comments of others are ignored, and comment text reaches the agent only as data
+- [x] #3 An agent step answers and its change passes the gates and the reviewer again; in manual a person approves the new tree, otherwise the pull request is updated, and a commit by a person on the branch is never lost
+- [x] #4 A closed pull request ends the work on it, and is not opened again by tada
+- [x] #5 After the last try the pull request becomes a draft that says what failed, or the item goes to a person (30.3)
+- [x] #6 A repeated round does nothing twice, shown in make promotion-test
 - [ ] #7 The threat model covers the comments, and after the owner's yes it runs on the pilot
 - [ ] #8 When an open pull request conflicts with main, tada tries once to repair it: the result passes the gates and the reviewer again and arrives as a merge commit without force and with every commit of a person; if the try fails, the pull request stays as it was and the item goes to a person
 <!-- AC:END -->
@@ -125,6 +127,15 @@ Left out
 2026-12-28: the owner wants conflicts with main repaired here (question 4), so criterion 8 and part D of the plan are new. Still open: questions 1 to 3, and the owner's yes to the whole plan with the exception in TestNothingMerges.
 
 2026-12-28: the owner said yes to the plan, with the exception in TestNothingMerges that only reads reviews. The yes came through the coordinating session. Not covered: how a conflict is repaired (part D, no code before their yes), the wording of the ADRs, the pilot and the settings at GitHub.
+
+State on 2026-12-28, pull request 199 (draft):
+- Built: parts A to C, E and H of the plan. Seen: make promotion-test (all 96 tests passed; the suite ended red only because a new unit test used an address that its guard does not know, repaired since), make bugfix-test RUN='^TestFollowUp|TestMaliciousComment', make migrations-test, make test, make lint.
+- Criteria: 1 TestAnswer, TestChecksThatFail. 2 TestAnswerStops, TestFollowUp, TestMaliciousComment. 3 TestAnswerMeetsAPerson, TestAnswerNeedsApproval, TestFollowUp, TestFollowUpReviewed. 4 TestAnswerEnds, TestFollowUp. 5 TestAnswerFails: the item goes to a person. 6 TestAnswer stops at each step.
+Left:
+- Criterion 8, the repair of conflicts: the owner has not accepted its design (plan, part D). No code for it exists.
+- Criterion 7: the threat model has the comments and the checks. The pilot waits for the owner's own yes, for the three new read permissions of the GitHub App (Checks, Actions, Commit statuses) and for a new signed version of the definitions.
+- The texts for ADR-0025, 0030, 0032 and 0040 are proposals in the pull request.
+- The full make check on the finished branch. make github-contract-test has not run with the changes: it needs the test repository at GitHub.
 <!-- SECTION:NOTES:END -->
 
 ## Questions & answers
