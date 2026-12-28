@@ -11,7 +11,7 @@ import (
 // stepGates is the step of a run with the report of the gates.
 const stepGates = "gates"
 
-// GatesOfPhase1 is the pipeline of ADR-0023 as a reviewer: it stops a patch that
+// GatesOfPhase1 is the first set of gates (ADR-0034) as a reviewer: it stops a patch that
 // a gate fails. It asks no model.
 type GatesOfPhase1 struct{ Runner *gates.Runner }
 

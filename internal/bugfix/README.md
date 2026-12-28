@@ -127,7 +127,7 @@ A person takes a run over, changes the code in their own clone and hands it back
 - **The right to pull packages** is looked up when a run begins, from the roles that its person has then. It is stored in the run, and sandboxes and gates follow it.
 - **The agent gets** the text of the item, its criteria, its parent, the results of what blocked it and the answers to its requests and questions, as they are at that moment ([what agents may read](../backlog/README.md#what-agents-may-read)). This is stored in the run, so a later edit has no effect. An agent with the [tools](../backlogtools/README.md) can look up other released and finished items, propose drafts and leave a closing note. `Deliver` puts the note of the agent that made the change into the evidence.
 - **The text is data.** The [prompt](../../definitions/prompts/implementer.yaml) says so, and [prompt.go](prompt.go) puts the text between two marks with a hash that the text cannot know, and removes characters that nobody sees. The person gets a list of those that were removed, before the run starts. This does not stop an injection; the limits of the sandbox do.
-- **A step reads only its declared inputs,** as typed artifacts that are fixed when it begins ([handover.go](handover.go), [ADR-0041](../../docs/adr/0041-steps-hand-over-typed-artifacts-and-budgets-only-lower-limits.md)). What an agent writes is marked as untrusted, and so are the results of the gates about it.
+- **A step reads only its declared inputs,** as typed artifacts that are fixed when it begins ([handover.go](handover.go), [ADR-0033](../../docs/adr/0033-a-step-gets-its-inputs-when-it-begins.md)). What an agent writes is marked as untrusted, and so are the results of the gates about it.
 - **Temporal keeps references, not contents.** Patches, results and prompts are in object storage, and no credential is ever the input or result of an activity.
 - **Every activity can be repeated.** The id of a step follows from the run, the name and the attempt, so a repeated call finds the same step, sandbox, commit and delivery. `make kill-test` kills the worker during and after each of them; [run it by hand](../../dev/bugfix/README.md#kill-test) after a change of this.
 - **The stop is checked in each activity,** every 5 seconds. After a [stop](../../docs/runbooks/stop-runs.md) no step begins, and one that works is cancelled.
@@ -160,7 +160,7 @@ The [promotion](../promotion/README.md) follows these rules, and so must everyth
 ## Change the workflow
 
 - **The fixed flow `BugFix` in [workflow.go](workflow.go) is only there for runs that began with it.** Do not change it. `workflow_test.go` runs each scenario on both workflows, and they must do the same.
-- **A definition can only have what `supported` allows,** and the run ends before it begins if there is more. ADR-0041 has the list. A new output of an agent needs code that takes it out of the sandbox, and a new input needs words in `inputText`.
+- **A definition can only have what `supported` allows,** and the run ends before it begins if there is more. A new output of an agent needs code that takes it out of the sandbox, and a new input needs words in `inputText`.
 - **`Plan.Typed` is false in runs from before artifacts and budgets.** Such a run keeps the old way to its end.
 - **After a change of the prompt `implementer`,** change the two texts in [testdata](testdata/README.md) too: a test compares them.
 

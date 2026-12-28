@@ -1,6 +1,6 @@
 # internal/gates
 
-Decides whether the commit of an agent is good enough for a person to look at, in tada (Think, Architect, Develop, Assure). A check in this package finds facts, and the rule of a [gate definition](../../definitions/gates) decides from them ([ADR-0034](../../docs/adr/0034-a-gate-is-a-check-in-code-and-a-pass-rule-in-cel.md)). Which gates there are, and why, is in [ADR-0023](../../docs/adr/0023-seven-gates-in-phase-1-and-three-tries-for-the-agent.md) and, for new packages, [ADR-0044](../../docs/adr/0044-a-gate-for-new-packages-asks-deps-dev-through-the-mirror.md) and, for tests that change, [ADR-0045](../../docs/adr/0045-a-gate-on-the-tests-themselves-with-one-exception-from-the-plan.md), the flow in [pipeline.md](../../docs/architecture/pipeline.md#gates-of-phase-1), the threat in [T18](../../docs/threat-model.md#t18-forged-gate-results).
+Decides whether the commit of an agent is good enough for a person to look at, in tada (Think, Architect, Develop, Assure). A check in this package finds facts, and the rule of a [gate definition](../../definitions/gates) decides from them ([ADR-0034](../../docs/adr/0034-a-gate-is-a-check-in-code-and-a-pass-rule-in-cel.md), which also has the list of gates). More is, for new packages, [ADR-0044](../../docs/adr/0044-a-gate-for-new-packages-asks-deps-dev-through-the-mirror.md) and, for tests that change, [ADR-0045](../../docs/adr/0045-a-gate-on-the-tests-themselves-with-one-exception-from-the-plan.md), the flow in [pipeline.md](../../docs/architecture/pipeline.md#gates-of-phase-1), the threat in [T18](../../docs/threat-model.md#t18-forged-gate-results).
 
 The [bug-fix flow](../bugfix/README.md) uses it.
 
@@ -73,7 +73,7 @@ A gate blocks: the agent tries again, and after three tries a person takes over.
 - **Use it for a rule of thumb,** where only the task says whether the change is right. `changed_lines`, `only_tests` and `criteria` warn.
 - **The reviewer gets it** with the results of the gates and [answers it](../review/README.md#the-warnings-of-the-gates), and the approver sees it before the change itself. The pull request names the gate. The agent is not asked to repair it.
 
-With `on_failure: person`, a gate sends the agent back like one that blocks. After the last try, a person can approve in spite of it, with a reason ([ADR-0046](../../docs/adr/0046-a-person-can-approve-a-change-in-spite-of-four-gates.md)). `lint`, `test_integrity`, `existing_tests`, `reproduction` and `unchanged_tests` have it.
+With `on_failure: person`, a gate sends the agent back like one that blocks. After the last try, a person can approve in spite of it, with a reason ([ADR-0046](../../docs/adr/0046-what-a-person-can-approve.md)). `lint`, `test_integrity`, `existing_tests`, `reproduction` and `unchanged_tests` have it.
 
 - **The outcome stays `failed`.** `for_person` in the report, in `gate-results` and in the row says that a person can accept it.
 - **`changed_files`, `secrets`, `dependencies`, `build` and `tests` always block.** The list `blocking` in [plan.go](plan.go) refuses a definition that says something else, and [internal/promotion](../promotion/README.md) asks it again.

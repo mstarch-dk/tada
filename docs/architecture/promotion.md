@@ -120,7 +120,7 @@ flowchart LR
 
 ## The prepared row
 
-**A person merges several changes in one sitting, and waits only for GitHub's CI.** tada puts the open changes in a row and tests in advance what `main` will be after each merge ([ADR-0010](../adr/0010-forgejo-as-staging-layer-with-github-as-product.md#note-2026-12-22-independent-changes-and-a-prepared-row-for-the-merges)).
+**A person merges several changes in one sitting, and waits only for GitHub's CI.** tada puts the open changes in a row and tests in advance what `main` will be after each merge ([ADR-0010](../adr/0010-forgejo-as-staging-layer-with-github-as-product.md#the-prepared-row)).
 
 ```mermaid
 %%{init: {"theme":"base","look":"classic","themeVariables":{"fontFamily":"arial","fontSize":"15px","primaryColor":"#e3edfb","primaryTextColor":"#1f2a3a","primaryBorderColor":"#4a7fc1","lineColor":"#7a8699","textColor":"#1f2a3a","titleColor":"#1f2a3a","clusterBkg":"#f6f8fb","clusterBorder":"#c3ccd8","edgeLabelBackground":"#eef1f5"},"flowchart":{"curve":"basis","nodeSpacing":40,"rankSpacing":50}}}%%
@@ -227,12 +227,12 @@ The plan calls the part that copies `main` the *sync controller*. It is in `inte
 
 - **Only a person with the role approver,** with a login of the last hour. The decision belongs to one tree, which the person names.
 - `tada review` and the [page of the run](../../web/README.md) show the effect in the words of the agent with an example of before and after, the difference, the gates and what they did not check, the cost, and the text of the pull request.
-- **An approval can accept a gate that failed** ([ADR-0046](../adr/0046-a-person-can-approve-a-change-in-spite-of-four-gates.md)): `lint`, `test_integrity`, `existing_tests`, `reproduction` or, for a refactoring, `unchanged_tests`, after the last try of the agent. It names exactly the gates that failed and has a reason. Both are stored, and the pull request shows them. The promotion compares the gates again.
+- **An approval can accept a gate that failed** ([ADR-0046](../adr/0046-what-a-person-can-approve.md)): `lint`, `test_integrity`, `existing_tests`, `reproduction` or, for a refactoring, `unchanged_tests`, after the last try of the agent. It names exactly the gates that failed and has a reason. Both are stored, and the pull request shows them. The promotion compares the gates again.
 - **A change of the pipeline `work` is judged by what it had to show** ([ADR-0039](../adr/0039-one-general-pipeline-the-agent-chooses-how-to-work-tada-chooses-the-checks.md)). When the run delivers the change, tada stores which gates applied, which did not and why, and that a reviewer had to look. The promotion asks for exactly these. A run of `bugfix` has no such record, and needs all nine gates.
 - **A minimum is in the code, and no definition can loosen it:** `changed_files`, `secrets`, `dependencies`, `build`, `lint`, `tests`, `existing_tests`, a reviewer, and `reproduction` for a bug fix. If one was not part of the run, nobody can approve the change.
 - **An approval can also accept a finding of the reviewer that blocks, or that no reviewer has looked,** by the same rules. The pull request says so, and names the gates that did not apply and the numbers of the criteria that the reviewer doubts. The text of a finding stays in tada: the code that writes to GitHub cannot read it.
 - **Not possible to approve:** a tree for which any other gate did not pass, and a run in which a script or a recording took the place of the model.
-- **Every type of file can be approved** ([ADR-0042](../adr/0042-a-person-can-approve-any-file-and-confirms-what-the-page-did-not-show.md)). Where the page cannot show the content, or the difference is too long, it says what it knows about the file. The person can save it with `tada file`, and must confirm it to approve. The pull request says that this happened.
+- **Every type of file can be approved** ([ADR-0046](../adr/0046-what-a-person-can-approve.md)). Where the page cannot show the content, or the difference is too long, it says what it knows about the file. The person can save it with `tada file`, and must confirm it to approve. The pull request says that this happened.
 - **A rejection needs a reason.** The change is withdrawn and the work item goes to a person. The same ends an approval that was a mistake, until the merge.
 - Before the approval, no branch of the change is on GitHub. Afterwards, each change has its own pull request, at most ten for each repository.
 

@@ -9,7 +9,7 @@ import (
 )
 
 // Mistral, approved for standard, and for eu through its EU endpoint only, which
-// costs 10 % more (ADR-0017). Mistral may train on what it gets. Terms and
+// costs 10 % more (ADR-0004). Mistral may train on what it gets. Terms and
 // prices checked on 2026-12-19 at
 // https://docs.mistral.ai/models/mistral-5-flash. Not checked: whether the EU
 // endpoint has this model. If not, calls at the level eu fail.

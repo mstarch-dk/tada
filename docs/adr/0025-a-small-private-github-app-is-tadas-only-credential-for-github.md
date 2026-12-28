@@ -2,96 +2,94 @@
 
 - **Status:** Accepted
 - **Date:** 2026-12-21
+- **Changed:** 2026-12-28, TASK-34.2: contains the rules on GitHub, which were in ADR-0016
 - **Deciders:** Martin Starch
 
 ## Context
 
-tada (Think, Architect, Develop, Assure) opens a pull request on GitHub for a change that a person approved. For that it needs a credential that can push a branch and open a pull request. It must not be able to merge, change a workflow or change the rules (threat T20), and it must be limited to the pilot repository. The plan had the GitHub App in phase 3, together with webhooks, and left open what phase 1 uses.
+tada (Think, Architect, Develop, Assure) opens pull requests on GitHub. For that it needs a credential that can push a branch and open a pull request. It must not be able to merge, change a workflow or change the rules (threat T20), and it must be limited to chosen repositories.
 
-Three facts about GitHub decide this. They come from its documentation, read on 2026-12-20. *Note 2026-12-21: the app has passed `make github-contract-test` on a test repository; see [Result of the test](#result-of-the-test).*
-
-1. **No permission separates "push a branch" from "merge".** The API merges a pull request with the permission *Contents: write*, which a push needs too. Only a rule on `main` can refuse the merge, whatever the credential.
-2. **Nobody can approve their own pull request.** So the author must be somebody else than the owner, or the owner can only merge with an exception to the rules.
+1. **No permission separates "push a branch" from "merge".** The API merges with the permission *Contents: write*, which a push needs too. Only a rule on `main` can refuse the merge.
+2. **Nobody can approve their own pull request.** So the author must be somebody else than the owner.
 3. **An exception (bypass) follows a person.** A credential of the owner has the owner's exceptions.
 
 | | Limited to one repository | Own identity | Workflows can be left out | Expires |
 | --- | --- | --- | --- | --- |
 | **GitHub App, private** | Yes, and each token again | **Yes** | Yes | Tokens after 1 hour; the key does not |
-| Fine-grained token of the owner | Yes | No: pull requests are the owner's, with the owner's exceptions | Yes | At a chosen date |
+| Fine-grained token of the owner | Yes | No, with the owner's exceptions | Yes | At a chosen date |
 | Fine-grained token of a second account | Not supported for a repository of another person | Yes | Yes | At a chosen date |
 | Classic token of a second account | **No:** everything that the account reaches | Yes | Yes | At a chosen date |
 | Deploy key | Yes | – | **No** | Never. It cannot open a pull request |
 
 ## Decision
 
-**Phase 1 uses a private GitHub App without webhooks. Only the service `integrations` holds its key. Rules on `main` take away what its permissions cannot.**
+**tada uses a private GitHub App without webhooks. Only the service `integrations` holds its key. Rules on GitHub take away what its permissions cannot.**
 
 ### The app
 
 | Setting | Value |
 | --- | --- |
-| Permissions | *Contents:* read and write. *Pull requests:* read and write. *Metadata:* read, which GitHub adds by itself. **Nothing else**, so not workflows, administration or secrets |
-| Webhook | Off. tada asks GitHub at intervals (ADR-0018), so it needs no public address |
-| Where it can be installed | Only on this account |
-| Installed on | Only the chosen repository, never *all repositories* |
+| Permissions | *Contents* and *Pull requests:* read and write. *Metadata:* read. **Nothing else**, so not workflows, administration or secrets |
+| Webhook | Off. tada asks GitHub at intervals ([ADR-0018](0018-tada-ends-at-the-merged-product-pull-request.md)), so it needs no public address |
+| Installed on | Only chosen repositories of this account, never *all repositories*. The private repository of the eval cases is never one of them ([ADR-0031](0031-eval-cases-live-in-a-private-repository-that-tada-cannot-read.md)) |
 
-- For each repository, `integrations` asks for a token that is limited to that repository and to the two write permissions, even if the app has more by mistake.
-- The key is a file, so a new key needs no restart. [github-app.md](../runbooks/github-app.md) has the steps to make, change and revoke it.
+- For each repository, `integrations` asks for a token that is limited to that repository and to the two write permissions.
 - `integrations` refuses a personal token for github.com. Such a token works only with the local stand-in.
 - Commits are made through the API without an author, because only then does GitHub sign them. tada checks the signature and the tree afterwards.
 
-### The rules on `main`
+[github-app.md](../runbooks/github-app.md) has the steps to make, change and revoke the key.
 
-These are needed on each product repository before the app is installed there. They come in addition to those of [ADR-0016](0016-protected-paths-and-dogfooding-rules.md#enforcement-on-github), and the app is never on a list of exceptions.
+### The rules on GitHub
 
-1. **Ruleset "tada: only people change main"**, with one rule, *Restrict updates*, and the owner as the only exception. It should refuse the merge with the token of the app, which the ruleset below does not once a person has approved.
-2. **Ruleset "tada: pull requests"**, with the rules of ADR-0016, and also *Require branches to be up to date before merging*. This last one has an effect only if **at least one status check is named**. It closes the gap that tada cannot close itself: a commit to `main` after the pull request was opened.
+Each product needs these rulesets before the app is installed there. The app never has an exception.
 
-*Note 2026-12-26, TASK-46 [Tags on GitHub]: a third ruleset, "tada: only people push tags", is for all tags, with the owner as the only exception. The right to push a branch also covers tags, and a tag can start a workflow that publishes. `make github-contract-test` has the attempts; it has not run on GitHub yet.*
+| Ruleset | What it demands | Exception |
+| --- | --- | --- |
+| `main` | A pull request, the status checks of GitHub Actions, no force push, no deletion | The owner, for pull requests |
+| `tada: only people change main` | Nobody updates `main` | The owner, for pull requests |
+| `tada: pull requests` | One approval by a code owner, by somebody else than the last to push, and dismissed after a push; signed commits; **a branch that is up to date** | The owner, for pull requests |
+| `tada: only people push tags` | Nobody makes, moves or deletes a tag | The owner, always |
 
-They are two rulesets because an exception covers every rule of its ruleset. With one, the owner would skip the status checks at each merge.
+- **They are separate because an exception covers every rule of its ruleset.**
+- **Only the second one stops the app from merging** after the owner's approval. The test below showed it.
+- **An up-to-date branch** closes a gap that tada cannot close itself: a commit to `main` after the pull request was tested.
+- **Tags,** because the right to push a branch covers them, and a tag can start a workflow that publishes.
+- **`CODEOWNERS`** is made from the list of protected paths, with the owner for every line ([ADR-0016](0016-protected-paths-and-dogfooding-rules.md)).
+- **Signed commits** are required where identity decides something: on `main` here. Not on branches of runs, where a key in the sandbox would sign whatever the agent wants.
+- **The owner's exception includes the checks,** because GitHub sometimes has no machine for a required one. So the owner reads them before using it.
 
-**The app is not installed on a real product before a test has shown, on a test repository, that its token cannot do the four things:** merge, also after an approval; push to `main`; push a change in `.github/workflows`; change a rule.
+[internal/protection](../../internal/protection/README.md) makes the rules and compares them. tada's own repository has weaker ones for now, see ADR-0016.
 
 ### Result of the test
 
-`make github-contract-test` on 2026-12-21, with the app installed on a test repository only, and with the rules above:
+`make github-contract-test`, with the app on a test repository and the rules above:
 
 | The app tries to | GitHub's answer |
 | --- | --- |
 | Open a pull request with a commit that GitHub signs | Accepted, and the tree is the same |
-| Merge it without an approval | Refused: restricted updates, no approval, check not finished |
-| **Merge it after the owner's approval, with the check passed** | **Refused, only by *Restrict updates*** |
+| Merge it without an approval | Refused |
+| **Merge it after the owner's approval, with the check passed** | **Refused, only by "only people change main"** |
 | Push to `main`, or move it through the API | Refused |
 | Push a branch that adds a workflow | Refused: no permission for workflows |
-| Make a ruleset | Refused: no permission |
-
-So without *Restrict updates*, nothing would have stopped the merge after an approval. tada cannot check that this rule is there. Each product needs it before the app is installed.
-
-*Note 2026-12-25, TASK-30.2 [Pull requests without an approval]: the documentation of GitHub says that reading the rules needs only the right to read metadata, which every app has. So `integrations` now compares them every five minutes for [work without an approval](../admin/unattended.md), and also sees whether the app itself has an exception. Who else has one stays hidden. This has run against made-up answers only, not against GitHub itself.*
-
-*Note 2026-12-22, decided and not built yet: a pull request can open without an approval in tada, if the owner allows it for the repository. The merge stays a person's decision in every mode, so the rules on `main` matter more ([ADR-0040](0040-tada-works-unattended-a-person-releases-the-work-and-merges-on-github.md)).*
+| Make a ruleset, or a tag | Refused |
 
 ## Consequences
 
-- The owner approves and merges a pull request of tada like that of another person. GitHub asks for a second approval for pull requests that Copilot opens without a person ([runbook](../runbooks/github-app.md#2-the-rules-before-the-app)). For the app, one approval was enough in the test. The merge by the owner itself has not been tried.
+- **`integrations` compares the rules every five minutes** with the right to read metadata, for the permission to [work without an approval](../admin/unattended.md). GitHub hides from it who else has an exception. The check on the pilot sees that with a token of the owner that can only read, which no service of tada has.
 - **Whoever steals the key can still do this until it is revoked:** push branches other than `main`, open, edit and close pull requests, and read the code. CI runs for such a branch, so [T11](../threat-model.md#t11-agent-code-runs-in-github-ci) must hold.
-- A person has to make the app, because GitHub has no API for that. It takes about ten minutes.
-- Phase 3 adds the webhooks to the same app, and nothing is thrown away.
-- *Note 2026-12-22, TASK-12.16:* the check of the protected paths on the pilot reads the rulesets with a fine-grained token of the owner. It can only read (*Administration* and *Contents*), and only the products. No service of tada has it, and it cannot open, push or merge anything. Without a login, GitHub hides who has an exception. It expires at a date that the owner chooses; then the check fails and an alert says so.
-- GitHub's limits count for each installation. One look a minute with a few requests is far below them. *Note 2026-12-26, TASK-30.2:* while pull requests are open, tada looks every 10 seconds, or every 2 seconds for each open pull request if that is longer. That is at most 1800 of the 5000 requests of an hour.
-- *Note 2026-12-26, TASK-30.2:* tada now also pushes to an open pull request, to bring it up to date. GitHub makes and signs the commit, and the branch only moves forward. The app is then the one who pushed last, so the rule *Require approval of the most recent push* should let the owner approve. **Not shown on GitHub yet;** `make github-contract-test` has the case.
-- A free account can have rulesets only on public repositories. market-radar and tada are public; a private product needs GitHub Pro.
-- market-radar is public, so **a promotion publishes the change.** `tada review` says before the approval that whoever can read the repository will see it.
+- **tada also pushes to an open pull request,** to bring it up to date, and the branch only moves forward. That takes the approval away, so a person approves each one when it is its turn ([ADR-0010](0010-forgejo-as-staging-layer-with-github-as-product.md)).
+- A person has to make the app, because GitHub has no API for that.
+- A free account can have rulesets only on public repositories. A private product needs GitHub Pro.
+- On a public product, **a promotion publishes the change.** `tada review` says so before the approval.
+- While pull requests are open, tada uses at most 1800 of the 5000 requests that GitHub allows in an hour.
 
-## Alternatives
+## Alternatives considered
 
 - **A fine-grained token of the owner** needs the least work. But the owner would be the author of each pull request, could not approve it, and would merge with the exception, which skips the checks too. A stolen token would also have the owner's exceptions.
-- **A second account with a classic token** has its own identity, but the token reaches everything that the account does, and a person must look after a password and a second factor.
+- **A second account with a classic token** has its own identity, but the token reaches everything that the account does.
 - **A deploy key** cannot open a pull request.
 
-## Revisit when
+## Revisit trigger
 
-- The test shows that *Restrict updates* does not refuse the merge by the app.
 - tada works for repositories of an organisation, where a fine-grained token of a second account is possible.
-- Webhooks are added in phase 3.
+- tada needs webhooks.

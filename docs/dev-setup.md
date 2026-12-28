@@ -494,7 +494,7 @@ make kind-dev       # deploy the services and update them after every edit; Ctrl
 make kind-dev-down  # delete what it deployed
 ```
 
-This runs [Tilt](https://tilt.dev), which needs the cluster from `make kind-up`. The sample service then answers on <http://localhost:8085>, and Tilt shows logs and build errors on <http://localhost:10350>. An edit to `dev/sample/main.go` is live after about 1.2 s. [ADR-0002](adr/0002-use-tilt-for-the-inner-loop-in-kind.md) has the comparison with Skaffold and Make.
+This runs [Tilt](https://tilt.dev), which needs the cluster from `make kind-up`. The sample service then answers on <http://localhost:8085>, and Tilt shows logs and build errors on <http://localhost:10350>. An edit to `dev/sample/main.go` is live after about 1.2 s. [kind-inner-loop.md](research/kind-inner-loop.md) has the comparison with Skaffold and Make.
 
 Tilt compiles on the host and copies the binary into the running pod. The pod uses a development image, `dev/live/kind.Dockerfile`, and not the image for production. When a service crashes, it stays down until the next edit.
 

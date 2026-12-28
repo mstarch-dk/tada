@@ -1,14 +1,13 @@
 # ADR-0008: Temporal as the workflow engine
 
 - **Status:** Accepted
-- **Date:** 2026-12-18 (recorded; decided on 2026-12-17)
+- **Date:** 2026-12-17
+- **Changed:** 2026-12-28, TASK-34.2
 - **Deciders:** Martin Starch
 
 ## Context
 
 A run takes minutes to days. It waits for people, retries failed steps, and must survive a restart of every service without losing its place or doing a step twice. Something has to keep that state.
-
-Plan v3: [section 12, Temporal design rules](../../plans/01-platform-plan-v3.md#12-temporal-design-rules) and [section 1, Architecture](../../plans/01-platform-plan-v3.md#1-architecture). This ADR records a decision from the planning session on 2026-12-17.
 
 ## Decision
 
@@ -20,17 +19,17 @@ These rules come with it, because a workflow's history is limited in size:
 2. Each agent step is a child workflow, or one long activity with heartbeats.
 3. Long loops use continue-as-new.
 4. Changes to workflow code are versioned, and replay tests against recorded histories must pass.
-5. Waiting for a person is a signal or a timer with a timeout. No sandbox is kept while waiting.
+5. A run that waits for a person keeps no sandbox. The state of the wait is in Postgres, and the workflow sleeps until a signal ([ADR-0032](0032-a-new-workflow-runs-pipelines-and-its-history-keeps-the-definition.md)).
 6. Activities can safely run twice.
 
 ## Consequences
 
 - Approvals, timeouts, retries and recovery after a crash are solved, and tested by others.
-- The hello path already uses it: `make test` replays a recorded history, and the end-to-end tests run a workflow against a real server.
+- `make test` replays recorded histories, and the end-to-end tests run workflows against a real server.
 - Workflow code must be deterministic. This is a rule that every developer must learn, and a careless change can break running workflows.
 - Temporal is one more service to operate, with its own databases and upgrades.
-- Temporal accepts every caller today, so access to it must be closed before real use (threat T24, TASK-4). *Note 2026-12-20: it now refuses callers without a [client certificate](../runbooks/change-temporal-certificates.md).*
-- Generic pipelines, defined in YAML, will be interpreted by one workflow. Changing this interpreter is the riskiest kind of change under rule 4.
+- Temporal has no rights for single callers. So it refuses everybody without a client certificate, and only the orchestrator has one ([ADR-0049](0049-encrypt-between-servers-and-only-the-orchestrator-uses-temporal.md)).
+- Pipelines are definitions that one workflow interprets. Changing this interpreter is the riskiest kind of change under rule 4.
 
 ## Alternatives considered
 

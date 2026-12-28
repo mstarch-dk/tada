@@ -1,7 +1,7 @@
 // Package gates decides whether the commit of an agent is good enough for a
 // person to look at. It runs the commands of the repository in new sandboxes
 // that the agent never saw, and judges the results outside of them (threat T18).
-// Which gates there are is decided in ADR-0023, and their rules are in
+// Which gates there are is decided in ADR-0034, and their rules are in
 // definitions/gates (ADR-0034). See README.md.
 package gates
 

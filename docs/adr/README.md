@@ -20,57 +20,66 @@ An ADR records one decision about the design or direction of tada (Think, Archit
 
 | ADR | Title | Status |
 | --- | --- | --- |
-| [0001](0001-use-goose-for-database-migrations.md) | Use goose for database migrations | Accepted |
-| [0002](0002-use-tilt-for-the-inner-loop-in-kind.md) | Use Tilt for the inner loop in kind | Accepted |
 | [0003](0003-run-agents-with-the-openhands-agent-server.md) | Run agents with the OpenHands agent server in a thin runtime layer | Accepted |
 | [0004](0004-model-providers-api-keys-only-and-a-data-level-per-repository.md) | Model providers: API keys only, and a data level per repository | Accepted |
 | [0005](0005-run-pilot-sandboxes-with-gvisor-on-a-separate-server.md) | Run pilot sandboxes with gVisor on a separate server | Accepted |
-| [0006](0006-supported-and-refused-task-types-for-the-mvp.md) | Supported and refused task types for the MVP | Accepted |
+| [0006](0006-supported-and-refused-task-types-for-the-mvp.md) | Supported and refused task types | Accepted |
 | [0007](0007-go-control-plane-with-a-react-and-typescript-ui.md) | Go control plane with a React and TypeScript UI | Accepted |
 | [0008](0008-temporal-as-the-workflow-engine.md) | Temporal as the workflow engine | Accepted |
 | [0009](0009-postgres-as-the-only-database.md) | Postgres as the only database | Accepted |
 | [0010](0010-forgejo-as-staging-layer-with-github-as-product.md) | Forgejo as staging layer with GitHub as product | Accepted |
-| [0011](0011-wrap-existing-agents-and-defer-an-own-agent-loop.md) | Wrap existing agents and defer an own agent loop | Accepted |
 | [0012](0012-mvp-infrastructure-cut-list-and-growth-path.md) | MVP infrastructure cut list and growth path | Accepted |
 | [0013](0013-four-test-tiers-with-the-inner-loop-on-one-machine.md) | Four test tiers with the inner loop on one machine | Accepted |
-| [0014](0014-market-radar-is-the-pilot-repository.md) | market-radar is the pilot repository | Accepted |
 | [0015](0015-use-agentgateway-with-a-tada-policy-service-for-mcp-tools.md) | Use agentgateway with a tada policy service for MCP tools | Accepted |
 | [0016](0016-protected-paths-and-dogfooding-rules.md) | Protected paths and dogfooding rules | Accepted |
-| [0017](0017-approve-mistral-for-public-and-private-code.md) | Approve Mistral for public and private code | Accepted |
 | [0018](0018-tada-ends-at-the-merged-product-pull-request.md) | tada ends at the merged product pull request | Accepted |
 | [0019](0019-dex-for-people-and-own-credentials-for-each-run.md) | Dex for people, and own credentials for each run | Accepted |
 | [0020](0020-pin-images-by-digest-and-sign-them-when-a-cluster-can-check-it.md) | Pin images by digest, and sign them when a cluster can check it | Accepted |
 | [0021](0021-one-package-mirror-that-fetches-on-demand-from-fixed-registries.md) | One package mirror that fetches on demand from fixed registries | Accepted |
-| [0022](0022-environment-snapshots-are-images-with-one-unopened-archive.md) | Environment snapshots are images with one unopened archive | Proposed |
-| [0023](0023-seven-gates-in-phase-1-and-three-tries-for-the-agent.md) | Seven gates in phase 1 and three tries for the agent | Proposed |
+| [0022](0022-environment-snapshots-are-images-with-one-unopened-archive.md) | Environment snapshots are images with one unopened archive | Accepted |
 | [0024](0024-run-the-platform-server-with-docker-compose.md) | Run the platform server with Docker Compose | Accepted |
 | [0025](0025-a-small-private-github-app-is-tadas-only-credential-for-github.md) | A small private GitHub App is tada's only credential for GitHub | Accepted |
-| [0026](0026-limits-of-runs-from-the-baseline-and-three-stops.md) | Limits of runs from the baseline, and three stops that need only the database | Proposed |
+| [0026](0026-limits-of-runs-from-the-baseline-and-three-stops.md) | Limits of runs from the baseline, and three stops that need only the database | Accepted |
 | [0027](0027-who-may-read-recorded-data-and-how-long-it-is-kept.md) | Who may read recorded data and how long it is kept | Accepted |
-| [0028](0028-a-job-in-the-cluster-publishes-snapshots-and-alone-may-write-them.md) | A job in the cluster publishes snapshots, and alone may write them | Proposed |
-| [0029](0029-delete-the-branches-of-deleted-runs-while-no-run-can-write.md) | Delete the branches of deleted runs while no run can write | Proposed |
-| [0030](0030-a-small-definition-language-of-four-kinds-and-seven-steps.md) | A small definition language of four kinds and seven steps | Proposed |
-| [0031](0031-eval-cases-live-in-a-private-repository-that-tada-cannot-read.md) | Eval cases live in a private repository that tada cannot read | Proposed |
-| [0032](0032-a-new-workflow-runs-pipelines-and-its-history-keeps-the-definition.md) | A new workflow runs pipelines, and its history keeps the definition | Proposed |
-| [0033](0033-a-step-gets-its-inputs-when-it-begins.md) | A step gets its inputs when it begins, and can read nothing else | Proposed |
-| [0034](0034-a-gate-is-a-check-in-code-and-a-pass-rule-in-cel.md) | A gate is a check in code and a pass rule in CEL | Proposed |
-| [0035](0035-api-serves-the-pages-and-keeps-the-session-in-a-cookie.md) | `api` serves the pages and keeps the session in a cookie | Proposed |
+| [0029](0029-delete-the-branches-of-deleted-runs-while-no-run-can-write.md) | Delete the branches of deleted runs while no run can write | Accepted |
+| [0030](0030-a-small-definition-language.md) | A small definition language | Accepted |
+| [0031](0031-eval-cases-live-in-a-private-repository-that-tada-cannot-read.md) | Eval cases live in a private repository that tada cannot read | Accepted |
+| [0032](0032-a-new-workflow-runs-pipelines-and-its-history-keeps-the-definition.md) | A new workflow runs pipelines, and its history keeps the definition | Accepted |
+| [0033](0033-a-step-gets-its-inputs-when-it-begins.md) | A step gets its inputs when it begins, and can read nothing else | Accepted |
+| [0034](0034-a-gate-is-a-check-in-code-and-a-pass-rule-in-cel.md) | A gate is a check in code and a pass rule in CEL | Accepted |
+| [0035](0035-api-serves-the-pages-and-keeps-the-session-in-a-cookie.md) | `api` serves the pages and keeps the session in a cookie | Accepted |
 | [0036](0036-the-owner-signs-each-version-of-the-definitions.md) | The owner signs each version of the definitions | Accepted |
-| [0037](0037-the-independent-reviewer-is-an-agent-on-the-code-before-the-change.md) | The independent reviewer is an agent on the code before the change | Proposed |
+| [0037](0037-the-independent-reviewer-is-an-agent-on-the-code-before-the-change.md) | The independent reviewer is an agent on the code before the change | Accepted |
 | [0038](0038-a-shared-backlog-in-postgres-for-people-their-assistants-and-tada-s-agents.md) | A shared backlog in Postgres, for people, their assistants and tada's agents | Accepted |
 | [0039](0039-one-general-pipeline-the-agent-chooses-how-to-work-tada-chooses-the-checks.md) | One general pipeline: the agent chooses how to work, tada chooses the checks | Accepted |
 | [0040](0040-tada-works-unattended-a-person-releases-the-work-and-merges-on-github.md) | tada works unattended: a person releases the work and merges on GitHub | Accepted |
-| [0041](0041-steps-hand-over-typed-artifacts-and-budgets-only-lower-limits.md) | Steps hand over typed artifacts, and the budgets of definitions only lower limits | Proposed |
-| [0042](0042-a-person-can-approve-any-file-and-confirms-what-the-page-did-not-show.md) | A person can approve any file and confirms what the page did not show | Proposed |
-| [0043](0043-the-owner-sets-a-model-for-each-role-and-the-start-fixes-them-for-the-run.md) | The owner sets a model for each role, and the start fixes them for the run | Proposed |
-| [0044](0044-a-gate-for-new-packages-asks-deps-dev-through-the-mirror.md) | A gate for new packages asks deps.dev through the mirror | Proposed |
-| [0045](0045-a-gate-on-the-tests-themselves-with-one-exception-from-the-plan.md) | A gate on the tests themselves, with one exception from the plan | Proposed |
-| [0046](0046-a-person-can-approve-a-change-in-spite-of-four-gates.md) | A person can approve a change in spite of four gates | Proposed |
+| [0043](0043-the-owner-sets-a-model-for-each-role-and-the-start-fixes-them-for-the-run.md) | The owner sets a model for each role, and the start fixes them for the run | Accepted |
+| [0044](0044-a-gate-for-new-packages-asks-deps-dev-through-the-mirror.md) | A gate for new packages asks deps.dev through the mirror | Accepted |
+| [0045](0045-a-gate-on-the-tests-themselves-with-one-exception-from-the-plan.md) | A gate on the tests themselves, with one exception from the plan | Accepted |
+| [0046](0046-what-a-person-can-approve.md) | What a person can approve | Accepted |
 | [0047](0047-publish-tada-under-the-functional-source-license.md) | Publish tada under the Functional Source License | Accepted |
 | [0048](0048-approve-openscale-for-the-level-standard-after-its-answers.md) | Approve OpenScale for the level standard after its answers | Proposed |
-| [0049](0049-which-connections-between-services-are-encrypted-and-who-may-use-temporal.md) | Which connections between services are encrypted, and who may use Temporal | Accepted |
-| [0050](0050-planning-asks-models-without-a-run-and-has-an-account-of-its-own.md) | Planning asks models without a run, and has an account of its own | Accepted |
+| [0049](0049-encrypt-between-servers-and-only-the-orchestrator-uses-temporal.md) | Encrypt between servers, and let only the orchestrator use Temporal | Accepted |
+| [0050](0050-a-person-talks-to-tada-through-their-own-assistant.md) | A person talks to tada through their own assistant | Accepted |
+| [0051](0051-a-planner-turns-a-specification-into-drafts.md) | A planner turns a specification into drafts, and may change that plan until a person approves it | Accepted |
+| [0052](0052-planning-asks-models-without-a-run-and-has-an-account-of-its-own.md) | Planning asks models without a run, and has an account of its own | Accepted |
 <!-- adr-index-end: make adr inserts new rows above this line -->
+
+## Retired numbers
+
+These ADRs are gone. Git has their text.
+
+| Number | It was about | Where it went |
+| --- | --- | --- |
+| 0001 | goose for database migrations | [0009](0009-postgres-as-the-only-database.md) |
+| 0002 | Tilt for the inner loop in kind | [0013](0013-four-test-tiers-with-the-inner-loop-on-one-machine.md), and the measurements in [kind-inner-loop.md](../research/kind-inner-loop.md) |
+| 0011 | Wrapping existing agents | [0003](0003-run-agents-with-the-openhands-agent-server.md) |
+| 0014 | market-radar as the pilot repository | [pilot-candidates.md](../research/pilot-candidates.md#the-decision) |
+| 0017 | Mistral for public and private code | [0004](0004-model-providers-api-keys-only-and-a-data-level-per-repository.md) |
+| 0023 | Seven gates in phase 1 and three tries | [0034](0034-a-gate-is-a-check-in-code-and-a-pass-rule-in-cel.md) |
+| 0028 | Publishing snapshots from a job in the cluster | [0022](0022-environment-snapshots-are-images-with-one-unopened-archive.md) |
+| 0041 | Typed artifacts between steps, and budgets | [0026](0026-limits-of-runs-from-the-baseline-and-three-stops.md) for budgets, [0032](0032-a-new-workflow-runs-pipelines-and-its-history-keeps-the-definition.md) for the workflow, [0033](0033-a-step-gets-its-inputs-when-it-begins.md) for artifacts |
+| 0042 | Approving any file | [0046](0046-what-a-person-can-approve.md) |
 
 ## Rules
 

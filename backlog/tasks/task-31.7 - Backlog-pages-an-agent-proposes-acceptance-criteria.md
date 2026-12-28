@@ -5,11 +5,11 @@ status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-23T11:40:35Z'
-updated_date: '2026-12-28T11:42:35Z'
+updated_date: '2026-12-28T11:46:26Z'
 field_updated_at:
   status: '2026-12-28T11:07:28.903Z'
   assignee: '2026-12-28T08:50:56.162Z'
-  content: '2026-12-28T11:42:35.039Z'
+  content: '2026-12-28T11:46:26.132Z'
 labels:
   - backlog
   - ui
@@ -98,6 +98,8 @@ ADRs: the owner said on 2026-12-28 to describe the separate account and leave ou
 Checks: make check on ec1868c5 passed except for backlog-test (an expected list without the new role, fixed in 542eaa03, suite passed) and TestSandboxNetwork in dev-e2e (Docker had no free address range; it passed when run again, as did the protected paths check). Skipped: kill-test. Not tried: a real model, so the quality of proposals is unknown, and the servers of the pilot.
 
 2026-12-28: the owner accepted the text of ADR-0050; its status is Accepted.
+
+2026-12-28, merge of main: the ADR on planning now has the number 0052, because main took 0050 and 0051. Its text did not change. No test ran again after this merge, as the owner asked.
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary

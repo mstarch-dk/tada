@@ -1,6 +1,6 @@
 # internal/definition
 
-Reads the definitions of tada (Think, Architect, Develop, Assure), and refuses those that are wrong or not safe. The language and what it leaves out are in [ADR-0030](../../docs/adr/0030-a-small-definition-language-of-four-kinds-and-seven-steps.md); each field is described in [definitions/schemas](../../definitions/schemas).
+Reads the definitions of tada (Think, Architect, Develop, Assure), and refuses those that are wrong or not safe. The language and what it leaves out are in [ADR-0030](../../docs/adr/0030-a-small-definition-language.md); each field is described in [definitions/schemas](../../definitions/schemas).
 
 ```go
 set, err := definition.Load(definitions.Files, definition.Known)

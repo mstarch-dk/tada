@@ -1,12 +1,13 @@
 # ADR-0029: Delete the branches of deleted runs while no run can write
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-21
+- **Changed:** 2026-12-28, TASK-34.2
 - **Deciders:** Martin Starch
 
 ## Context
 
-[ADR-0027](0027-who-may-read-recorded-data-and-how-long-it-is-kept.md) deletes a run with its evidence 180 days after its last use. Its branch `run/<run id>` stayed in staging, with every commit of the agent, and so with any secret that it wrote or copied (threat [T13](../threat-model.md#t13-secrets-and-private-code-in-recorded-data)). So did the branches `conflict/<run id>/<commit>`, which the synchronisation of before 2026-12-25 makes when a change does not fit, and which have the commits of the agent as second parent. TASK-18 [Delete branches of deleted runs] asks to delete them without a person, without weakening what keeps a run on its own branch ([ADR-0016](0016-protected-paths-and-dogfooding-rules.md), [ADR-0019](0019-dex-for-people-and-own-credentials-for-each-run.md)).
+[ADR-0027](0027-who-may-read-recorded-data-and-how-long-it-is-kept.md) deletes a run with its evidence 180 days after its last use. Its branch `run/<run id>` on Forgejo has every commit of the agent, and so any secret that it wrote or copied (threat [T13](../threat-model.md#t13-secrets-and-private-code-in-recorded-data)). Older repositories also have branches `conflict/<run id>/<commit>` with them. They should go without a person, and without weakening what keeps a run on its own branch ([ADR-0016](0016-protected-paths-and-dogfooding-rules.md), [ADR-0019](0019-dex-for-people-and-own-credentials-for-each-run.md)).
 
 What Forgejo 15.0.14 does, tried on 2026-12-21 on a throwaway instance:
 
@@ -32,7 +33,7 @@ What Forgejo 15.0.14 does, tried on 2026-12-21 on a throwaway instance:
    2. It asks Forgejo for the permission of every user who is not an administrator and not on the list of `**`. If one can write, in any way, it stops, and the next round tries again.
    3. It deletes `**`, deletes the branches with an entry `branch.deleted` in the audit log each, and puts `**` back, also after an error.
 5. **`Issue` takes the same lock** while it gives a new run access to the repository, and puts `**` back first if it is missing. A run that starts during the window waits for a few seconds. If the worker dies in the window, the lock ends with its connection, and the next run or round puts the rule back before anything else.
-6. **The rule that is put back is the one of [internal/protection](../../internal/protection/forgejo.go),** which TASK-12.16 sets and compares.
+6. **The rule that is put back is the one of [internal/protection](../../internal/protection/forgejo.go)**, which also compares it.
 7. **Forgejo runs `git gc` every night** on staging (`cron.git_gc_repos`, in dev, Helm and the pilot).
 
 ### When the commits are gone
@@ -42,26 +43,23 @@ What Forgejo 15.0.14 does, tried on 2026-12-21 on a throwaway instance:
 | The branches `run/<id>` and `conflict/<id>/…`, their rules and pull requests | Within an hour after the run is deleted, when nobody whom `**` restrains can write. Otherwise in the next quiet round |
 | Forgejo's record of the deleted branch, for a restore | The next midnight after 24 hours |
 | The commits and their files, for whoever can read the repository and knows a hash | The first nightly `git gc` that is two weeks after they became unreachable, so **at most about 15 days after the branch** |
-| The squashed change on `main` of staging and of the product, if it was promoted | Kept: it is the product |
+| The change on the product's `main`, if it was merged | Kept: it is the product |
 | Backups of the pilot | About 6 months, as for the rest of the data (ADR-0027) |
 
 ## Consequences
 
-- ADR-0027, T13 and the [runbook](../runbooks/recorded-data.md) no longer name the branches as a limit. The note in ADR-0016 that cleaning up needs a moment without `**` "while no run is active" is now this process.
-- **The token of `tada-run-admin` needs `write:issue`,** for pull requests. On the pilot, the owner makes a new one with [the runbook](../runbooks/change-pilot-secrets.md#tokens-of-forgejo); until then, a branch with a pull request stays, and the round reports the error.
+- **The token of `tada-run-admin` needs `write:issue`,** for pull requests.
 - **A repository that always has an active run never gets its branches deleted.** The log says `somebody whom the rule for all branches restrains can write`, with the name. With one person and short runs this does not happen; with many, tada must stop new runs for a moment.
 - **In dev, nothing is deleted,** because `tada-agent` can write to every repository through a team. The test takes it out of the team.
 - A run that starts while branches are deleted waits for the lock. The window lasts as long as a few calls to Forgejo.
 - `orchestrator-worker` can now take `**` away for a moment. It could always do that with the administrator's token; now it does it on purpose, and the audit log has the branches.
 - **A daily `git gc` on staging** costs a little time at night. It also removes what a deleted repository or a reset left behind.
 - The test is `make credentials-test` (`TestDeleteBranches`, `TestDeleteBranchesAfterCrash`), on the pinned Forgejo.
-- Diagrams: [agent-run.md](../architecture/agent-run.md) and [services.md](../architecture/services.md).
-
-*Note 2026-12-26, TASK-30.2:* the branch `candidate` has the commits of every change that stood in the [prepared row](../architecture/promotion.md#the-prepared-row). So when branches of deleted runs go, it goes with them, and `integrations` makes it again within a minute, without them.
+- The branch `candidate` has the commits of every change that stood in the [prepared row](../architecture/promotion.md#the-prepared-row). So when branches of deleted runs go, it goes with them, and `integrations` makes it again within a minute, without them.
 
 ## Alternatives considered
 
-- **Take `**` away while no run is active in the database, without a lock** (the note in ADR-0016). A run that starts in the same second would get access while it is away; checking afterwards still leaves a moment.
+- **Take `**` away while no run is active in the database, without a lock.** A run that starts in the same second would get access while it is away; checking afterwards still leaves a moment.
 - **Take the access of active runs away for the window.** No waiting, but a push of an agent fails in the middle of its work.
 - **A rule with a pattern that excludes the branches to delete.** Forgejo's patterns cannot say "all but"; it would take an alternative for every character of the name. And at the moment of the deletion the branch is open to every writer in any case, because no rule may match it.
 - **Rename the branch into a free name, then delete it.** Forgejo refuses to rename a protected branch.

@@ -4,7 +4,7 @@ Asks a model about the backlog of tada (Think, Architect, Develop, Assure) itsel
 
 ## Why it is built this way
 
-The decision is [ADR-0050](../../docs/adr/0050-planning-asks-models-without-a-run-and-has-an-account-of-its-own.md).
+The decision is [ADR-0052](../../docs/adr/0052-planning-asks-models-without-a-run-and-has-an-account-of-its-own.md).
 
 - **There is no run.** A question is asked before there is work, and even before the item is stored. More such questions will come, so nothing is set up for each: `orchestrator-worker` has a standing connection to model-gateway, and its token names planning work instead of a run and a step.
 - **`api` asks no model.** It is the service that the browser reaches, so it holds no key that spends money. The question and the answer go through Postgres.
