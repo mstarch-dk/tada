@@ -5,11 +5,11 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-22T07:39:39Z'
-updated_date: '2026-12-28T16:28:30Z'
+updated_date: '2026-12-28T16:49:01Z'
 field_updated_at:
   status: '2026-12-28T15:26:39.266Z'
   assignee: '2026-12-28T15:26:39.266Z'
-  content: '2026-12-28T16:28:30.864Z'
+  content: '2026-12-28T16:49:01.727Z'
 labels:
   - phase-2
   - tools
@@ -136,6 +136,8 @@ Left:
 - Criterion 7: the threat model has the comments and the checks. The pilot waits for the owner's own yes, for the three new read permissions of the GitHub App (Checks, Actions, Commit statuses) and for a new signed version of the definitions.
 - The texts for ADR-0025, 0030, 0032 and 0040 are proposals in the pull request.
 - The full make check on the finished branch. make github-contract-test has not run with the changes: it needs the test repository at GitHub.
+
+2026-12-28: the owner said yes to the repair of a conflict as in part D of the plan, in the same pull request, in this session: "Yes, build it". It is built: internal/promotion/clash.go decides what may be tried, internal/bugfix/followup.go (meetMain) merges main into the branch of the run, and internal/promotion/feedback.go puts one merge commit on the pull request.
 <!-- SECTION:NOTES:END -->
 
 ## Questions & answers
