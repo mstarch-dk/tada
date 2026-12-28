@@ -35,7 +35,7 @@ func only(set *definition.Set) Versions { return platformconfigtest.Versions{set
 
 // followed is that version.
 func followed(set *definition.Set) platformconfig.Loaded {
-	return platformconfig.Loaded{Version: platformconfig.Version{Number: 1}, Set: set}
+	return platformconfig.Loaded{Number: 1, Set: set}
 }
 
 // workflows are the fixed flow and the one that reads the definition.

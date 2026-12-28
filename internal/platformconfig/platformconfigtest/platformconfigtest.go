@@ -25,7 +25,7 @@ func (v Versions) Follow(_ context.Context, number int) (platformconfig.Loaded, 
 		return platformconfig.Loaded{}, fmt.Errorf("%w: %d", platformconfig.ErrNone, number)
 	}
 	files, err := platformconfig.Read(definitions.Files)
-	return platformconfig.Loaded{Version: platformconfig.Version{Number: number, Files: files}, Set: v[number-1]}, err
+	return platformconfig.Loaded{Number: number, Files: files, Set: v[number-1]}, err
 }
 
 // Shipped are the definitions of this checkout as version 1.

@@ -453,12 +453,9 @@ func (a *Activities) Implement(ctx context.Context, in StepInput) (outcome agent
 			return err
 		}
 		runner := *a.Runner
-		tools := agent.Tools
-		if runner.ToolGateway == "" { // the worker says so when it starts
-			tools = nil
-			if plans(settings.Pipeline) {
-				return person("this installation has no gateway for the tools of agents, and without one no agent can store a plan or change it")
-			}
+		tools, err := a.toolsOf(agent, settings)
+		if err != nil {
+			return err
 		}
 		var keep func(context.Context, []byte) (string, error)
 		var plan *agentrun.Plan
@@ -514,6 +511,18 @@ func (a *Activities) Implement(ctx context.Context, in StepInput) (outcome agent
 		return nil
 	})
 	return outcome, err
+}
+
+// toolsOf returns the tools of an agent: none without a gateway, and the worker says
+// so when it starts.
+func (a *Activities) toolsOf(agent definition.Agent, settings Settings) ([]string, error) {
+	if a.Runner.ToolGateway != "" {
+		return agent.Tools, nil
+	}
+	if plans(settings.Pipeline) {
+		return nil, person("this installation has no gateway for the tools of agents, and without one no agent can store a plan or change it")
+	}
+	return nil, nil
 }
 
 // asksInPlan says that an agent has no tool to ask: that ends the run, and a question
