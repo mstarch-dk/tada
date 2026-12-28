@@ -5,11 +5,11 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-22T21:07:52Z'
-updated_date: '2026-12-28T09:20:04Z'
+updated_date: '2026-12-28T11:48:09Z'
 field_updated_at:
   status: '2026-12-28T09:20:04.430Z'
   assignee: '2026-12-28T09:20:04.430Z'
-  content: '2026-12-28T09:20:04.430Z'
+  content: '2026-12-28T11:48:09.749Z'
 labels:
   - promotion
   - ui
@@ -29,6 +29,8 @@ workflow_history:
   - at: '2026-12-28T09:20:04Z'
     from: To Do
     status: In Progress
+  - at: '2026-12-28T11:48:09Z'
+    checked: {ac: [1, 2, 3, 4, 5]}
 ---
 
 ## Description
@@ -39,11 +41,11 @@ In auto, tada decides what it is unsure of and says so. The pull request then ha
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 The pull request shows first the assumptions, changed tests, new packages, criteria not shown and findings of the reviewer
-- [ ] #2 Text of agents appears there as plain text without links, images or HTML, marked, and after the secret scan
-- [ ] #3 After the last try, a change that is safe to show becomes a draft that says what failed; a secret, a protected path or a refused type never reaches GitHub
-- [ ] #4 Items that were too hard do not pause the repository, and an unusual cost ends only the run
-- [ ] #5 tada status lists a night: ready, drafts, left with a reason, and the cost
+- [x] #1 The pull request shows first the assumptions, changed tests, new packages, criteria not shown and findings of the reviewer
+- [x] #2 Text of agents appears there as plain text without links, images or HTML, marked, and after the secret scan
+- [x] #3 After the last try, a change that is safe to show becomes a draft that says what failed; a secret, a protected path or a refused type never reaches GitHub
+- [x] #4 Items that were too hard do not pause the repository, and an unusual cost ends only the run
+- [x] #5 tada status lists a night: ready, drafts, left with a reason, and the cost
 <!-- AC:END -->
 
 ## Implementation Plan
@@ -78,3 +80,14 @@ Decisions settled here
 - The two costs do not conflict: EUR 1.50 stops new tries, EUR 2 cuts off the model.
 - Left out: an agent that repairs conflicts, and updating the text of an open pull request. They belong to 21.19 [PR follow-up].
 <!-- SECTION:PLAN:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Pull request 194 (mstarch-dk/tada). Built as planned.
+Evidence: 1 and 2: unit tests of the notes with hostile text, TestDrafts and TestReview (whole runs), TestGates (SecretsIn). 3: TestDrafts, TestNeverADraft (14 cases that never reach the stand-in for GitHub), TestNoDraftsThere, TestOpenDraft. 4: make runcontrol-test, TestUnusualCost. 5: TestNight and the test of tada status.
+make check: all required suites passed, on 799d6200 and 12a1437e. Not run: kind-e2e, kill-test.
+Found on the way: backlog-tools ends the runs of a planner with the same query, so it has a right to runs.too_hard as well.
+Open: ADR-0026, 0037, 0040 and 0046 have sentences that this change makes untrue. The proposed wording is in the pull request. It stays a draft until the owner has accepted it.
+Migration 00056 has to follow 00055 of pull request 191.
+<!-- SECTION:NOTES:END -->
