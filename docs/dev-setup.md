@@ -278,6 +278,15 @@ The slow tests run side by side. TestFlow has one of the two places for runs, an
 
 To try something by hand without waiting, use `TADA_SHORT_INTERVALS=1 make dev-app-up`; the next `make dev-app-up` without it sets them back. Expired data and the branches of deleted runs go once an hour, as everywhere.
 
+Measured on the reference machine while no test ran, over 60 s before and 30 s after the change of 2026-12-28:
+
+| | CPU, of 16 cores | Written to disk |
+| --- | --- | --- |
+| Before: compose and the kind cluster | 1.21 cores | 583 KB/s |
+| After: compose with the profiles `obs` and `auth`, the cluster stopped | 0.37 cores | 92 KB/s |
+
+In the first minutes after a suite it is more, because Docker still cleans up.
+
 `make kind-e2e` also runs `make kind-policies`. It builds an image from the source, like production would use, and reaches the cluster through temporary port forwards. The tokens of the Forgejos in the cluster are in `dev/.env.forgejo-kind`.
 
 **Worktrees share one compose stack and one cluster.** A target that starts, changes or stops one of them waits while another worktree does the same, and says which one; after 30 minutes it gives up. The lock is in [dev/lock.sh](../dev/lock.sh). It ends with the command, so it does not protect a stack that you use by hand, and checkouts from before 2026-12-20 do not know it. The two suites have a lock each, so one worktree can use compose while another uses kind.
