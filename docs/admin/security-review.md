@@ -101,7 +101,7 @@ For 21.24 [Review of the general pipeline]. State on 2026-12-28. It covers the p
 | --- | --- | --- | --- |
 | Medium | The findings of a reviewer were stored as it wrote them | A password in the code could stand in the database, in object storage and on the page of the change. The text for GitHub had a scan of its own | Repaired: known forms of secrets, and the tokens of the run, are removed before anything is stored |
 | Low | Six names of files that instruct agents, such as `.cursorrules`, were not on the list of protected paths | An agent could change one, and only the person who approves would notice | Repaired here. The rules on the servers follow [after the update](#the-steps-on-the-pilot) |
-| Low | Planner and reworker get a login for git that they do not need | They can push to the branch of their own run. Nothing reads it | The threat model says so now. Taking the login away is a proposal |
+| Low | Planner and reworker get a login for git that they do not need | They can push to the branch of their own run. Nothing reads it | The threat model says so now. 21.36 [No git login for planner and reworker] takes the login away |
 | Known | A run follows the definitions in the binary of tada, and not the version that you signed | The signature protects the record, and not what an agent is told | 21.34 [Runs follow the signed version]. No condition for the first real run: the binary comes from a commit that you merged |
 
 ### What the tests show
@@ -121,7 +121,7 @@ You chose Claude as the reviewer in tada. **That one works only with an API key,
 
 An operator can also ask an assistant on their own machine, such as Claude Code with a subscription, to look at a change by hand: "Go through this change". It reads the change with [the tools of `tada mcp`](../assistants.md#ask-it-about-runs-plans-and-changes). tada holds no login for that and starts nothing.
 
-- **Its opinion is advice for the person.** tada does not store it, and it does not count as the review of the pipeline.
+- **Its opinion is advice for the person.** tada does not store it, and it does not count as the review of the pipeline. 21.37 [Review of your own assistant] is to change the first, and decides about the second.
 - **The data level does not limit it.** The code goes to the provider under the terms of that subscription.
 
 ### The steps on the pilot
@@ -132,7 +132,7 @@ Each step that changes something needs your yes at that moment. Do them on [tada
 | --- | --- | --- | --- |
 | 1 | Merge the change of 21.24, and [update the pilot](../runbooks/update-pilot.md). Then [sign version 2](../runbooks/platform-config.md) of the definitions | Nothing | Replaces the services. The proof passes, and the pipelines in the manifest of a run have a version again |
 | 2 | [Set the rules of Forgejo and the file `CODEOWNERS`](../runbooks/protected-paths.md) of market-radar and tada-rehearsal again, for the longer list | Nothing | Until then, an alert mails the difference. Afterwards the check finds none |
-| 3 | Decide that a real model may work in `work` on tada-rehearsal. The code refuses it today, so this needs a small change of tada and another update | Nothing | **Opens access.** Without it, the steps below cannot run: the pilot has no made-up model |
+| 3 | Decide that a real model may work in `work` on tada-rehearsal. The code refuses it today, so this needs 21.35 [Real model per repository] and another update | Nothing | **Opens access.** Without it, the steps below cannot run: the pilot has no made-up model |
 | 4 | Look whether the pilot has a key of Anthropic: `tada models` and [the secrets](../runbooks/change-pilot-secrets.md). If not, make one for tada only, with a spending limit at the provider | Nothing yet | A key on the platform server |
 | 5 | `tada models set reviewer claude-sonnet-5-5 mstarch-dk/tada-rehearsal`, and `tada models set implementer mistral-5-flash mstarch-dk/tada-rehearsal` | Nothing | `tada models` shows both. They are of two families, as the pipeline demands |
 | 6 | `tada repositories level mstarch-dk/tada-rehearsal standard "canary test of the general pipeline"` | Nothing | **Opens access:** Anthropic and Mistral may see this code. `eu` is not enough, because Claude has no address in the EU |
