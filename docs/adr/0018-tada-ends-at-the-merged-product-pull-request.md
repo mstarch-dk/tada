@@ -3,6 +3,7 @@
 - **Status:** Accepted
 - **Date:** 2026-12-19
 - **Changed:** 2026-12-28, TASK-34.2
+- **Not built:** incident labels, the alert webhook, `Caused-by` in issues, and the version of the release
 - **Deciders:** Martin Starch
 
 ## Context
@@ -27,15 +28,15 @@ A merge is not yet success. One of the [success criteria](../research/success-cr
 | Signal | How it is recognised | State | Link to the run |
 | --- | --- | --- | --- |
 | **Revert** | A commit on the product's `main` with `This reverts commit <sha>`, or a merged pull request with `Reverts #<number>`. Git and GitHub write these texts themselves | Built | **Exact:** `promotions` has the product pull request, and gets the commits that the merge put on `main` |
-| **Blame by a person** | The line `Caused-by: #<number>` in an issue or pull request, written by somebody with write access | Built for pull requests, phase 4 for issues | **Exact,** through the same table |
-| **Incident label** | An issue with the label `incident` | Phase 4 | Through `Caused-by`. Without that line: "not linked", and a person is asked |
-| **Alert webhook** | A signed request with product, version, time and severity | Phase 4, when the first product sends alerts | **Candidates only:** tada's changes between the last good version and this one. A person confirms |
+| **Blame by a person** | The line `Caused-by: #<number>` in an issue or pull request, written by somebody with write access | Built for pull requests, not for issues | **Exact,** through the same table |
+| **Incident label** | An issue with the label `incident` | Not built | Through `Caused-by`. Without that line: "not linked", and a person is asked |
+| **Alert webhook** | A signed request with product, version, time and severity | Not built, until the first product sends alerts | **Candidates only:** tada's changes between the last good version and this one. A person confirms |
 
 Rules:
 
 1. **Only a certain link counts in a metric:** an exact one, or one that a person confirmed. Candidates and signals without a link are shown and counted apart. A guess would distort the number that decides whether tada is worth it.
 2. **The link leads to a promotion, and from there to every run** that worked on it, with its manifest: model, prompt, gates and reviewer.
-3. **The window is 30 days from the merge.** It stays open for every merged change. When a release contains the change, the version is recorded too, because an unreleased change has not been tried by users. Signals after 30 days are recorded, but do not count in the revert rate.
+3. **The window is 30 days from the merge.** It stays open for every merged change. When a release contains the change, the version is to be recorded too, because an unreleased change has not been tried by users. Signals after 30 days are recorded, but do not count in the revert rate.
 4. **A revert of a revert** cancels the first one. A partial revert by hand has no fixed text, so a person marks it with `Caused-by`.
 5. **tada asks GitHub, GitHub does not call tada.** `integrations` reads `main` and merged pull requests once an hour. The platform needs no public address for this.
 6. **Signals are untrusted text.** Anybody can write an issue on a public repository. Only fixed patterns are read, and the write access of the author is checked. The text goes to no agent ([T22](../threat-model.md)).

@@ -28,7 +28,7 @@ What each control stops:
 
 Until then:
 
-1. **Digests are enforced,** by `make test` for what is in the repository by the chart, and on the pilot by the server, which starts tada's own images by digest only.
+1. **Digests are enforced,** by `make test` for what is in the repository, by the chart for tada's own image, and on the pilot by the server, which starts tada's own images by digest only.
 2. **New releases wait 7 days** before they are proposed, so that a compromised one is likely to be noticed by others first.
 3. **The scan and the SBOMs** show what is inside; see [supply-chain.md](../supply-chain.md).
 

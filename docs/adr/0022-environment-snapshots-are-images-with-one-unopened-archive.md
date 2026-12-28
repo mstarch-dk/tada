@@ -13,7 +13,7 @@ Sandboxes have a read-only root, and writable directories that start empty and a
 
 ## Decision
 
-**A snapshot is an image: a toolchain, plus one tar with the installed dependencies that tada never unpacks itself. Each run unpacks its own copy inside its sandbox. Only the job that builds snapshots may write them.**
+**A snapshot is an image: a toolchain, plus one tar with the installed dependencies that tada never unpacks itself. Each run unpacks its own copy inside its sandbox. In a cluster, only the job that builds snapshots may write them.**
 
 1. **What a repository needs is a specification in tada,** in `definitions/environments`. It is a protected path.
 2. **The job `env-builder` installs inside a sandbox,** with the package mirror as the only way out and no credentials. It clones only the default branch of the product.
@@ -24,8 +24,8 @@ Sandboxes have a read-only root, and writable directories that start empty and a
 | --- | --- | --- |
 | **Built by** | `env-builder build`, started by a person | A CronJob, `env-builder publish`, when the default branch, the specification, the toolchain or the agent changed |
 | **How the image is made** | `docker build` puts the tar into it | The job puts the layers together itself, because a cluster has no Docker to give it |
-| **Where it is** | In the Docker of the sandbox server | In an image registry of its own |
-| **Who may write** | The worker, over SSH | Only the job, with a login that no other pod has. The worker and the nodes have one that only reads |
+| **Where it is** | In the Docker of the sandbox server, which has no internet | In an image registry of its own |
+| **Who may write** | The server administrator, who builds them on their own machine and ships them. The worker can only read | Only the job, with a login that no other pod has. The worker and the nodes have one that only reads |
 
 In the registry, each snapshot gets a tag of its own, and the tag with the name of the repository moves last. So a build that fails leaves the snapshot before in use. The job installs in a namespace of its own, because the worker removes sandboxes in its namespace that it does not know.
 

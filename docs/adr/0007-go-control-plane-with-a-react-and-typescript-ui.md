@@ -18,7 +18,7 @@ The control plane is the set of tada's own services: API, orchestrator worker, g
 
 ## Consequences
 
-- Go has the official client libraries for Kubernetes, and Temporal itself is written in it. Both matter for sandboxes and workflows.
+- Temporal itself is written in Go, which matters for the workflows. For Kubernetes, tada calls the API without the official library, to keep the dependencies few ([T16](../threat-model.md)).
 - Services are single static binaries, so images are small and start fast.
 - Go's type system is less expressive than that of the alternatives. It has no sum types, so the compiler does not notice a forgotten case in a state machine. Tests and linters have to.
 - Two languages must be maintained. The generated client keeps the types of the API the same on both sides.

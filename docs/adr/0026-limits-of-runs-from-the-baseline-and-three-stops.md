@@ -51,7 +51,7 @@ The limits are for Mistral, with which the pilot begins.
 2. **A stop needs only the database.** From then on `model-gateway` refuses the run. The command on the server also removes the sandbox and blocks the Forgejo user itself. So neither `api` nor Temporal nor the worker has to run.
 3. **An operator may stop, and only an admin ends a pause.**
 4. **A run that a person stopped is no failure,** and does not end a row of failures.
-5. **tada tells about a pause where people already look,** such as `tada status`. No outside service gets anything.
+5. **tada tells about a pause where people already look,** such as `tada status`. When tada itself pauses a repository, the pilot also sends a mail ([alerts](../admin/alerts.md#repositorypaused)). A pause by a person sends none.
 
 [Stop runs](../runbooks/stop-runs.md) has the steps.
 
@@ -59,7 +59,7 @@ The limits are for Mistral, with which the pilot begins.
 
 - **Raising a limit in the database above the definitions has no effect.** Raise the budget in the definition too.
 - **GLM 5.3 reaches the limits early,** because its costliest run fits below €2 only with one try. Raise them before using it.
-- **Nobody is woken up.** A pause at night is seen in the morning.
+- **Nobody is woken up.** A pause at night is usually seen in the morning.
 - **An active run blocks up to €2 of the day** although it usually costs a few cents.
 - **A stop loses what the agent changed since the last commit.** Waiting for the patch would keep the sandbox alive.
 - **A patch above 20 MB is kept without its largest files,** and the reason names them.

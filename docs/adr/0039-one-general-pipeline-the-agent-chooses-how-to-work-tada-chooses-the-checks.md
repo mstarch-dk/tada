@@ -3,7 +3,7 @@
 - **Status:** Accepted
 - **Date:** 2026-12-22
 - **Changed:** 2026-12-28, TASK-34.2
-- **Not built:** `work` with a real model, until its security review is done (21.23 [General pipeline]), and the comparison with `bugfix` (21.28 [Comparison of the pipelines])
+- **Not built:** `work` with a real model, until its security review is done (21.23 [General pipeline]), and the comparison with `bugfix` (21.28 [Comparison of the pipelines]). More reviewers by risk (21.13 [Risk tiers]). That the pull request says first if the plan names another type than the item
 - **Deciders:** Martin Starch
 
 ## Context
@@ -59,7 +59,7 @@ flowchart LR
 
 1. **The type comes from a person** and sets the minimum. An item without one gets every gate.
 2. **tada asks each `when` twice: without the plan, and with it.** One yes is enough, so no plan can take a gate away. Several types add up.
-3. **The code has a minimum that no definition can loosen:** the gates in the first row except `test_integrity`, the reviewer, and `reproduction` for a bug fix. Without them, nobody can approve the change.
+3. **The code has a minimum that no definition can loosen:** the gates in the first row except `test_integrity`, the reviewer, and `reproduction` for a bug fix. If one of them was not part of the run, nobody can approve the change. What a person can accept when one of them fails is in [ADR-0046](0046-what-a-person-can-approve.md).
 4. **An existing test may change if the item demands it.** The plan names the test and the criterion, the reviewer judges whether the item really demands it, and the approver sees it first ([ADR-0045](0045-a-gate-on-the-tests-themselves-with-one-exception-from-the-plan.md)). A refactoring has no such exception. This is the only place where the word of an agent loosens a check, and the reason why the reviewer is required.
 5. **A finding of the reviewer that blocks counts as a failed try.**
 6. **The pull request says which checks did not apply.**
@@ -68,7 +68,7 @@ Where a run waits for a person is not a part of the pipeline. It depends on the 
 
 ### Introduction
 
-The older pipeline `bugfix` stays the default for released items until both were compared on the tasks of the baseline. On the ten bugs, `work` may give no fewer usable patches and no more wrong results, and may cost at most twice as much. Then `bugfix` goes. *These are starting values, and ten tasks show only large differences.*
+The older pipeline `bugfix` stays the default for released items until both were compared on the tasks of the baseline. On the ten bugs, `work` may give no fewer usable patches and no more wrong results, and may cost at most twice as much. Then `bugfix` goes. **Until then, a change of `bugfix` has no reviewer, and the minimum above does not count for it:** the promotion asks for a fixed list of gates. *These are starting values, and ten tasks show only large differences.*
 
 More than one pipeline stays possible where the steps themselves differ, such as a dependency upgrade on a schedule.
 

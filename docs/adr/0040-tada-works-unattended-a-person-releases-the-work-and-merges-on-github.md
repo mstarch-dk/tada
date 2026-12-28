@@ -43,7 +43,7 @@ flowchart LR
 
 1. **A person chooses it at the release,** for one item, many or an epic. Each repository has a default, so usually there is nothing to choose.
 2. **It can change at any time,** and counts from the next point where tada could wait. Only a person changes it towards fewer stops.
-3. **The mode never changes the checks.** Gates and reviewer are the same in all three.
+3. **The mode never changes the checks.** Gates and reviewer are the same in all three. (`bugfix`, still the default pipeline, [has no reviewer](0039-one-general-pipeline-the-agent-chooses-how-to-work-tada-chooses-the-checks.md#introduction).)
 4. **An item that waits blocks nobody.** It holds no sandbox and no place among the runs, and has no time limit. If `main` moved meanwhile, the agent checks its plan again.
 5. **There is no question for each command or file.** The sandbox already limits what an agent can damage.
 6. **All modes work in every repository.** Without the permission below, a change in `auto` or `plan` waits for an approval at the end. Only the way to GitHub needs the permission, not the work.
@@ -108,6 +108,7 @@ The approval still waits where a person would have to accept or confirm somethin
 - **Talk about plans on GitHub.** One place for all. But it would be public, and strangers could write there.
 - **Keep both approvals.** The safest. But the same person decides twice about the same change.
 - **Approve only in tada, and let it merge.** But the app would need the right to change `main`, and the rules on GitHub would no longer hold back a tada that was taken over.
+- **Approve in tada only for risky changes.** Sensible later, with 21.13 [Risk tiers]. Today nobody knows which changes are risky, and the merge looks at each one anyway.
 - **Ask, but go on with other items meanwhile.** The questions pile up. An assumption next to its result is easier to judge.
 - **Never show unfinished work.** Tidier. But a change that lacks one test is often worth ten minutes of a person.
 - **Release without a person,** such as every follow-up in an epic. A text that an agent wrote from untrusted content would then start work by itself. Decide after the first nights.

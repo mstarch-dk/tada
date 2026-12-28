@@ -76,7 +76,7 @@ The measure is Backlog.md 2.0.5, with which tada itself is built: what its backl
 
 1. **Always, at the start of a step:** the item, its criteria, the parent, and the results of the items that it was blocked by. An agent cannot forget to ask for these.
 2. **On demand:** search and read other items, through the gateway of [ADR-0015](0015-use-agentgateway-with-a-tada-policy-service-for-mcp-tools.md). The repository comes from the run token and never from the call (T14).
-3. **A closing note:** what was done, what was decided and why, and what was not checked. Other agents see it only after a person has approved this very text, because a note is a kind of memory (T25).
+3. **A closing note:** what was done, what was decided and why, and what was not checked. Other agents see it only after a person has approved this very text, because a note is a kind of memory (T25). So the notes of changes that went out [without an approval](../admin/unattended.md) stay hidden from them.
 4. **Follow-ups are drafts,** at most five for a run. *A starting value.* A person releases, changes or declines them.
 5. **Everything from the backlog is marked as data,** also text by people (T01, T04). An item to which an agent has written is hidden from other agents until a person has decided about it.
 

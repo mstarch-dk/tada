@@ -78,7 +78,7 @@ With `auth: dev`, a person picks one of four fixed users, one per role, without 
 | **Form** | JWT, signed with RS256. Services get the public keys as a file, with two valid keys during a change |
 | **One per service** | Own audience for `model-gateway`, tools and artifacts. None is accepted by another service or by `api` |
 | **Content** | Run, step, repository and expiry; for models the allowed models, for tools the allowed tools ([ADR-0015](0015-use-agentgateway-with-a-tada-policy-service-for-mcp-tools.md)). Budget and data level are *not* in it: the gateway looks them up, because they can change |
-| **Lifetime** | The time limit of the step, at most 2 hours. No renewal from inside the sandbox |
+| **Lifetime** | The time limit of the step plus 10 minutes, at most 2 hours. No renewal from inside the sandbox |
 | **End** | Each service checks with each request that the run and the step are active, and keeps the answer for at most 10 seconds. If the state cannot be read, the request is refused |
 
 The package mirror gets no token. The network decides which run reaches it ([ADR-0021](0021-one-package-mirror-that-fetches-on-demand-from-fixed-registries.md)).

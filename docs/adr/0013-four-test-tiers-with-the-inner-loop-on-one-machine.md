@@ -25,7 +25,7 @@ A platform for agents is slow and expensive to test if each test needs a cluster
 2. **Differences between environments are configuration,** not branches in the code. Interfaces such as `SandboxProvider` have at least two implementations.
 3. **What a tier does not prove is written down** in [dev-parity.md](../dev-parity.md).
 4. **Compose is the main stack, and kind stays beside it.** The pilot runs on compose ([ADR-0024](0024-run-the-platform-server-with-docker-compose.md)). Kubernetes is the final target, but need not work all the time.
-5. **CI on GitHub runs only the secret scan and T0.** The higher tiers run on the developer's machine.
+5. **For each change, CI on GitHub tests only with the secret scan and T0,** to save minutes, until the owner decides otherwise. The higher tiers run on the developer's machine. T1 can be started on GitHub by hand.
 6. **In kind, Tilt brings an edit into the running pod** (`make kind-dev`). In compose, [air](https://github.com/air-verse/air) does it. An edit takes about a second in both ([measurements](../research/kind-inner-loop.md)).
 
 ## Consequences

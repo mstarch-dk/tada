@@ -9,13 +9,13 @@
 
 An executor does the actual work in a sandbox: it calls a model, runs commands and edits files in a loop. tada can write this loop itself, run an existing agent, or adopt a whole platform.
 
-**Requirement from the owner:** agents must be able to run on open-weight models served in the EU, and not only on those of Anthropic. So the choice may not bind tada to one model maker.
+**Requirement from the owner:** agents must be able to run on the open-weight models of the Hetzner Inference API, and not only on those of Anthropic. So the choice may not bind tada to one model maker.
 
 Two studies give the evidence: [OpenHands](../research/openhands.md) and [Optio](../research/optio.md).
 
 ## Decision
 
-**tada runs existing agents behind its own executor interface, and writes no agent loop. The first executor is the open-source OpenHands agent server, for the models of all providers. tada builds only a thin layer around it: the sandbox, the model gateway and an adapter.**
+**tada runs existing agents behind its own executor interface, and writes no agent loop for now. One could be added later behind the same interface. The first executor is the open-source OpenHands agent server, for the models of all providers. tada builds only a thin layer around it: the sandbox, the model gateway and an adapter.**
 
 | Part | Choice |
 | --- | --- |

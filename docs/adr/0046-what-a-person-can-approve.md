@@ -56,6 +56,7 @@ A change can also contain files that tada cannot show. A game has textures, a da
 
 ## Alternatives considered
 
+- **Show images on the page.** Useful, and possible later without a change of this rule. It needs a separate origin for content of an agent.
 - **These gates only warn.** The least to build. But the agent would not repair what it can, and a weakened test would go on like a long change.
 - **A person can approve in spite of every gate.** One careless click could publish a secret, or let an agent change its own checks.
 - **A new outcome, such as `overridden`.** Results are facts about a tree, and would then depend on a later decision.

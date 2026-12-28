@@ -19,7 +19,7 @@ Some work needs checks that tada does not have: whether a migration is safe for 
 | Type | Accepted when |
 | --- | --- |
 | **Bug fix** | The wrong behaviour can be shown by an automated test |
-| **Small feature** | One repository, with acceptance criteria. At most 400 changed lines is a rule of thumb, and a larger change only gets a warning. *The number is a starting value* |
+| **Small feature** | One repository, with acceptance criteria that a person accepted at the release. At most 400 changed lines is a rule of thumb, and a larger change only gets a warning. *The number is a starting value* |
 | **Test addition** | Only test files change |
 | **Refactoring** | Behaviour stays the same, and existing tests cover the code |
 | **Dependency upgrade** | The package is already used; only its version changes, with the code changes that this needs |
@@ -53,11 +53,12 @@ Some work needs checks that tada does not have: whether a migration is safe for 
 
 It needs a change of this ADR, accepted by the owner, that shows all of these:
 
-1. **The risk has a gate.** For each reason in the table there is a check that would catch it, with a bad example that it has stopped. A model's opinion alone is not enough.
+1. **The risk has a gate.** For each reason in the table there is a check that would catch it, with a bad example that it has stopped. A model's opinion alone is not enough. Agents cannot see the hidden checks.
 2. **Evaluation cases:** at least 20 frozen tasks from real history, including some that must be refused or fail.
 3. **Results:** three runs per case. The success rate is not lower than that of the weakest supported type, and no bad example passes all gates.
 4. **A trial without publishing,** on real tasks and read by a person.
-5. **Removal is easy:** one setting turns the type off, per repository.
+5. **A budget per task, an approval by a person for each change, and a way to undo a bad merge.**
+6. **Removal is easy:** one setting turns the type off, per repository.
 
 *The numbers are starting values.* R6 is never added.
 

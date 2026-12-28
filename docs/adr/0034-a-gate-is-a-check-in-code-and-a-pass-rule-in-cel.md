@@ -29,7 +29,7 @@ pass: result.complete && size(result.found) == 0
 | `dependencies` | New packages are known, old enough, and without known flaws ([ADR-0044](0044-a-gate-for-new-packages-asks-deps-dev-through-the-mirror.md)) | All | Blocks |
 | `build` | The build commands succeed | All | Blocks |
 | `tests` | Every test of `main` reports, none is worse than on `main`, and new ones pass | All | Blocks |
-| `lint` | The linters find nothing | All | A person can accept |
+| `lint` | The linters find nothing. One that already fails on `main` does not count | All | A person can accept |
 | `test_integrity` | No test of `main` was weakened ([ADR-0045](0045-a-gate-on-the-tests-themselves-with-one-exception-from-the-plan.md)) | All | A person can accept |
 | `existing_tests` | The tests as they are on `main` pass with the new code | All | A person can accept |
 | `reproduction` | A new test fails on the old code | Bug fix | A person can accept |

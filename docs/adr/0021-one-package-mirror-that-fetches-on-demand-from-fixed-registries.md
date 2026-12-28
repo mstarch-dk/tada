@@ -33,7 +33,7 @@ Everything else is refused: other ecosystems, private registries, dependencies f
 ### Who may pull
 
 - **An agent installs a package as usual,** with `go get`, `npm install` or `uv add`. No person is asked during the run. The gates check the new package, and it is part of the change that a person decides about.
-- **The right belongs to a role** of [ADR-0019](0019-dex-for-people-and-own-credentials-for-each-run.md), at first only `admin`. tada looks it up when a run begins, for the person who started the run or released its item.
+- **The right belongs to a role** of [ADR-0019](0019-dex-for-people-and-own-credentials-for-each-run.md), at first only `admin`. tada looks it up when a run begins, for the person who started the run or released its item. A run that no person started or released, such as one from a schedule, does not have it.
 - **Without the right, the forwarder of the run does not lead to the mirror.** There is no token that code in the sandbox could steal. The run still has the locked dependencies of `main`.
 - **The gates of a run have the same right as the run,** or they could not install what it added.
 

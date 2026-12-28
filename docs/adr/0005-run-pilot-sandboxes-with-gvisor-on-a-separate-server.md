@@ -31,7 +31,7 @@ flowchart LR
   end
   subgraph P["Platform server: all credentials"]
     G["model-gateway"]
-    T["agentgateway"]
+    T["agentgateway<br/>(not on the pilot yet)"]
     J["Forgejo"]
     M["package-mirror"]
     W["Worker"]
@@ -48,7 +48,7 @@ flowchart LR
 
 1. **gVisor is required.** If the runtime `runsc` is missing, the run fails. There is no fallback.
 2. **Each run gets its own sandbox,** never shared or reused: not root, no capabilities, a read-only root, limits on processors, memory and processes, no Docker socket and no host mounts.
-3. **The platform connects to the sandbox server, never the other way round.** The worker uses Docker over SSH. Its key gives full control of the sandbox server, and stays on the platform server.
+3. **Only the platform controls the sandbox server.** The worker uses Docker over SSH. Its key opens only the socket of `docker-proxy`, which allows nothing but sandboxes ([internal/dockerproxy](../../internal/dockerproxy/README.md)). In the other direction only the forwarder connects, to the ports of the services that it leads to.
 
 ### Egress, denied by default
 

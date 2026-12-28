@@ -25,6 +25,7 @@ tada stores work items, definitions, runs, gate results, approvals and an audit 
 
 - One system to operate, back up and secure. Related changes are one transaction.
 - **When this server is down, everything is down,** and a busy Temporal slows tada.
+- **The pilot is backed up once a night,** so up to a day can be lost. Archiving the WAL would shorten that, and is not built.
 - **Postgres and object storage share no transaction.** Writers store the file first and the row second, and something must clean up after a crash.
 - **Nothing warns about an unsafe migration,** such as a long table lock. Reviewers have to look for those.
 - Two branches can pick the same number for a migration. The second one to merge has to renumber.

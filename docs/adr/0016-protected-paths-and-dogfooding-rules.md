@@ -35,7 +35,7 @@ Forgejo has four properties that its documentation does not mention. We found th
 - CI configuration, and `CODEOWNERS` in any directory
 - instructions and settings that agents load, such as `AGENTS.md` or `.claude`
 - the environment of agents and gates, package sources, and the configuration of tests, linters and git
-- in tada's own repository also the code of gates, policy and promotion, `/evals`, `/dev`, `/deploy`, `/db/migrations`, `/docs/adr`, `/plans` and `/backlog`
+- in tada's own repository also code that holds credentials or judges agents, such as the gates, `/evals`, `/dev`, `/deploy`, `/db/migrations`, `/docs/adr`, `/plans` and `/backlog`
 
 **Not on the list, although they can influence a gate:** `package.json`, `pyproject.toml`, `go.mod`, lock files and the tests themselves, because supported work changes them. The gates `dependencies` ([ADR-0044](0044-a-gate-for-new-packages-asks-deps-dev-through-the-mirror.md)) and `test_integrity` ([ADR-0045](0045-a-gate-on-the-tests-themselves-with-one-exception-from-the-plan.md)) cover them.
 
@@ -74,7 +74,7 @@ The copy of the product's `main` does *not* refuse protected files, because tada
 4. **A run never uses a person's credentials.** A coding assistant that a person steers on their own machine, with their login, counts as that person, who answers for a change to a protected path.
 5. **A person approves every promotion in tada,** in every mode. The permission of [ADR-0040](0040-tada-works-unattended-a-person-releases-the-work-and-merges-on-github.md) to work without that approval is refused for this repository.
 6. **No answers within reach.** An agent can read the whole repository it works on. So hidden checks live where runs cannot read ([ADR-0031](0031-eval-cases-live-in-a-private-repository-that-tada-cannot-read.md)), and `dev/fixtures/` keeps only what may be known.
-7. **Results on tada's own repository are reported apart.**
+7. **Results on tada's own repository are reported apart,** and are no evidence for tada's success criteria.
 8. **A protected change by a run on any branch that counts stops all runs on the repository** until a person has found the cause.
 
 **The rules on GitHub are relaxed for tada itself since 2026-12-19:** no approval, no review from code owners and no signed commits. A pull request and the check are still required. Today only the owner can write, and nobody can approve their own pull request. *They must be on before anybody or anything else gets write access, tada's app included.*

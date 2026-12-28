@@ -39,6 +39,8 @@ tada sends source code to model providers from automated runs. Three things must
 
 **The row in tada's database is the source of the level,** so that a stricter one counts from the next call. In the signed definitions ([ADR-0036](0036-the-owner-signs-each-version-of-the-definitions.md)) it would first need a merge, a signature and a synchronisation. The price: whoever takes over a service that can write to the database can raise a level.
 
+Setting a level needs no login of the last hour, unlike an approval, because a session ends after 12 hours anyway.
+
 ### Approved providers
 
 | Provider | Levels | Conditions |
@@ -50,7 +52,7 @@ tada sends source code to model providers from automated runs. Three things must
 
 Each needs a key made for tada and an accepted data processing agreement. [ADR-0048](0048-approve-openscale-for-the-level-standard-after-its-answers.md) proposes OpenScale.
 
-**The owner accepted the training by Mistral on 2026-12-19, also for private code,** because Mistral 5 Flash gave a usable patch for all twelve tasks of the [baseline](../research/baseline.md#comparison-of-the-models) at a fraction of the price of the others.
+**The owner accepted the training by Mistral on 2026-12-19, also for private code,** because Mistral 5 Flash gave a usable patch for all twelve tasks of the [baseline](../research/baseline.md#comparison-of-the-models) at a fraction of the price of the others. Four of them needed a correction.
 
 ### Use of outputs
 

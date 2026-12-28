@@ -21,7 +21,7 @@ An earlier plan needed about 20 infrastructure components before the first real 
 | Postgres | One instance, with backups to object storage | CloudNativePG | Restoring from a backup takes longer than the pilot can wait |
 | Login | Dex ([ADR-0019](0019-dex-for-people-and-own-credentials-for-each-run.md)) | Keycloak | More than 10 people, a customer who brings their own login, or roles that must be managed outside tada |
 | Secrets | SOPS with age | OpenBao | Secrets must be changed automatically, or more people need different access |
-| Telemetry | OpenTelemetry Collector, Prometheus, Loki, Grafana | Tempo. The local profile `obs` already has it | A problem in a deployment cannot be found without traces |
+| Telemetry | Prometheus, Alertmanager, Loki, Alloy and Grafana. The local stack has the OpenTelemetry Collector | Tempo. The local profile `obs` already has it | A problem in a deployment cannot be found without traces |
 | Image registry | None on the pilot: images are copied to the server | Forgejo's own, then Harbor | With Kubernetes. Harbor when scanning or signing is needed that Forgejo does not offer |
 | Environments | Development and pilot | A separate staging cluster | Before the first production use |
 

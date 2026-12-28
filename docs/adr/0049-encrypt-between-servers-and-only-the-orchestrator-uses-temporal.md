@@ -15,7 +15,7 @@ Two gaps in the protection of internal services ([T24](../threat-model.md#t24-mi
 
 ## Decision
 
-1. **Pilot: WireGuard between the two servers,** which already runs there for people. Inside the platform server nothing is encrypted. Only SSH of the server administrator stays outside the tunnel, so that a broken tunnel can be repaired.
+1. **Pilot: WireGuard between the two servers,** which already runs there for people. Inside the platform server nothing changes: only connections to Temporal are encrypted there. Only SSH of the server administrator stays outside the tunnel, so that a broken tunnel can be repaired.
 2. **Cluster: WireGuard between the nodes, in Cilium.** It is one setting for all services. What leaves the cluster uses TLS and checks the certificate.
 3. **Temporal: no authoriser, and as few certificates as possible.** Only `orchestrator-worker`, which needs all rights anyway, the job that makes the namespace, and the UI, which can only show, have one. `api` has no certificate and no way there.
 

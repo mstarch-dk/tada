@@ -20,7 +20,7 @@ The reviewer reads text of whoever wrote the change. That text can try to talk i
 3. **The only service that the sandbox reaches is `model-gateway`.** The reviewer cannot push, approve or read anything else.
 4. **Text of others stands between marks that it cannot end,** with invisible characters written out.
 5. **An answer without a usable form is no review, and never a pass.**
-6. **Findings are untrusted text.** tada shows them with control characters written out. The code that writes to GitHub cannot read them, and a test guards that. The pull request says only that the reviewer blocked or did not look.
+6. **Findings are untrusted text.** tada shows them with control characters written out. The code that writes to GitHub cannot read them, and a test guards that. The pull request says only that the reviewer blocked or did not look, and the numbers of the criteria whose tests it doubts.
 7. **It must be of another family than the implementer.** The start checks the models that the run will really use ([ADR-0043](0043-the-owner-sets-a-model-for-each-role-and-the-start-fixes-them-for-the-run.md)). The definition proposes `claude-sonnet-5-5`, because Mistral wrote nearly all patches so far.
 
 [internal/review](../../internal/review/README.md) has the code. A recording of the public suite runs in `make test`, without a sandbox or costs.
