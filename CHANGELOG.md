@@ -4,5 +4,6 @@ Changes of tada (Think, Architect, Develop, Assure) that its users notice, newes
 
 ## Unreleased
 
+- tada asks before it stores a text in which you typed a secret of a known form, on the pages and on the command line. An assistant cannot confirm it. Scripts repeat the command with `TADA_CONFIRM_SECRET`.
 - tada has a licence: the [Functional Source License 1.1 with Apache 2.0 as future licence](LICENSE.md) (FSL-1.1-ALv2). Before, all rights were reserved.
 - Contributions are welcome. [CONTRIBUTING.md](CONTRIBUTING.md) says how.

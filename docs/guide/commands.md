@@ -11,6 +11,19 @@ All commands of the client of tada (Think, Architect, Develop, Assure), by what 
 | --- | --- |
 | `TADA_API` | The address of the server |
 | `TADA_REPOSITORY`, or `--repo <owner/name>` | The repository for commands about the backlog. In a checkout, the remote `origin` counts without it |
+| `TADA_CONFIRM_SECRET` | [Confirms a secret](#if-a-text-has-a-secret-in-it) in one text, for scripts |
+
+## If a text has a secret in it
+
+Every command that stores your text asks first when it [seems to have a secret in it](backlog.md#if-tada-finds-a-secret-in-your-text). Without a terminal, nobody can be asked. Then the command fails, stores nothing, and its error has a code. If the text is right as it is, repeat exactly the same command with it:
+
+```bash
+TADA_CONFIRM_SECRET=<code> tada item create "Example of a key" -d -
+```
+
+- **The code counts for exactly this request and your session.** After any other change of the text or the item, the error has a new code.
+- `tada backlog import` asks once for the whole project. `--trial` lists the places before that, without a server.
+- An assistant gets no code, and one from you does not work for it.
 
 ## Log in
 
