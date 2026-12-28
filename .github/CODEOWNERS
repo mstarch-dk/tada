@@ -76,6 +76,8 @@ ruff.toml @mstarch-dk
 /internal/environment @mstarch-dk
 /internal/gates @mstarch-dk
 /internal/definition @mstarch-dk
+/internal/promotion @mstarch-dk
+/internal/review @mstarch-dk
 /internal/platformconfig @mstarch-dk
 /internal/protection @mstarch-dk
 /cmd/orchestrator-worker/definitions.go @mstarch-dk
