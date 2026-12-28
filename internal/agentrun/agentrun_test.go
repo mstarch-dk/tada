@@ -579,6 +579,28 @@ func TestOutput(t *testing.T) {
 	}
 }
 
+// TestOutputSecrets: what an agent wrote is kept without secrets, those of its
+// run and those that it found in the code.
+func TestOutputSecrets(t *testing.T) {
+	found := "ghp_" + strings.Repeat("a1B2", 9)
+	w := newWorld()
+	w.machine.output = `{"summary": "The code has ` + found + ` and I have model-tok\u0065n."}`
+	a := attempt()
+	a.Repository, a.Commit, a.Branch, a.Environment.Copy = "", "", "", executor.Repo
+	var kept string
+	a.Output = &Output{File: "/workspace/out.json", Take: func(_ context.Context, content []byte) (string, error) {
+		kept = string(content)
+		return "", nil
+	}}
+	outcome, err := w.Run(t.Context(), a)
+	require.NoError(t, err)
+	assert.Equal(t, Outcome{Reason: Finished}, outcome)
+	assert.NotContains(t, kept, found)
+	assert.NotContains(t, kept, "model-token")
+	assert.Contains(t, kept, "The code has ")
+	assert.True(t, json.Valid([]byte(kept)), kept)
+}
+
 // TestOutputTool: an agent that stores its result with a tool needs no change,
 // and one that it makes is not kept.
 func TestOutputTool(t *testing.T) {

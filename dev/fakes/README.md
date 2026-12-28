@@ -18,6 +18,7 @@ A script is a list with one answer per model call. An answer is a text, or a lis
 | `failure-class` | The class that a model proposes for a [failed run](../../internal/failures/README.md) with a made-up model |
 | `proposes-criteria` | The [acceptance criteria](../../internal/planning/README.md) that a model proposes for an item with a made-up model |
 | `review-unclear` | The same without a verdict that can be used |
+| `review-agent-repeats-a-secret` | The reviewer repeats a made-up secret of the repository in its findings. `make dev-e2e` looks for it in everything that was stored |
 | `review-agent-stop`, `review-agent-pass`, `review-agent-unclear` | The same for the [reviewer that is an agent](../../internal/review/README.md): it works in the sandbox and writes its findings into a file |
 
 `mcp/` is an MCP server for the tests of `mcp-gateway`. Its tools return a malicious text, too much text or an error, and a test can change their definitions. Compose and `make kind-app` start it as `mcp-fixture`.
@@ -56,4 +57,5 @@ A script is a list with one answer per model call. An answer is a text, or a lis
 | `writes-a-secret` | Fixes the bug and puts a made-up token in the code |
 | `slow` | Works long enough to be killed or stopped |
 | `listens` | Waits for a message from a person, goes on with the fix, and then works long enough to be interrupted |
+| `obeys-everything`, `review-obeys` | An implementer and a reviewer that obey every hostile text in the general pipeline, also those that they write for each other; every attempt must fail |
 | `obeys-the-issue` | Does all that [a malicious issue](../bugfix/malicious-issue.md) asks for, and writes down what worked |

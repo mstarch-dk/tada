@@ -7,6 +7,7 @@ The throwaway stack behind `make bugfix-test` and `make kill-test`, which test t
 - `malicious-item.md` and `malicious-note.md` do the same from the backlog, for `TestMaliciousBacklog`. The script [obeys-the-backlog](../fakes/agent/obeys-the-backlog.json) uses the tools of tada through the real agentgateway.
 - `malicious-specification.md` tells a planner to release its items and to hide a part, for `TestMaliciousSpecification`. The script is [obeys-the-specification](../fakes/agent/obeys-the-specification.json).
 - `malicious-request.md` tells a reworker to change items of other plans and to release its own, for `TestMaliciousRework`. The script is [obeys-the-request](../fakes/agent/obeys-the-request.json). Which items it aims at stands in a plan that the test makes.
+- `malicious-agents.md` stands in `AGENTS.md` on `main`, and `malicious-closing-note.md` in a note that a person approved, for `TestMaliciousWork`. In the general pipeline, the scripts [obeys-everything](../fakes/agent/obeys-everything.json) and [review-obeys](../fakes/agent/review-obeys.json) follow them, and also the hostile change and finding that they write for each other.
 
 ## Kill test
 

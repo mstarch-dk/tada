@@ -5,11 +5,11 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-22T07:39:43Z'
-updated_date: '2026-12-28T15:28:08Z'
+updated_date: '2026-12-28T15:42:17Z'
 field_updated_at:
   status: '2026-12-28T15:28:04.592Z'
   assignee: '2026-12-28T15:28:04.592Z'
-  content: '2026-12-28T15:28:08.510Z'
+  content: '2026-12-28T15:42:17.505Z'
 labels:
   - phase-2
   - security
@@ -93,15 +93,27 @@ Asked 2026-12-28T15:28:05Z by @claude
 
 > May the six names of instruction files join the list of protected paths in this pull request? Recommended: yes. After the next update of the pilot, the rules on Forgejo and CODEOWNERS of market-radar and tada-rehearsal must be set again, or an alert fires.
 
+Answered 2026-12-28T15:42:14Z by @mstarch
+
+> Yes. The owner said on 2026-12-28: go ahead.
+
 ### Q2
 
 Asked 2026-12-28T15:28:07Z by @claude
 
 > May I create a task: runs use the signed version of the definitions, and not those in the binary? Recommended: yes, and not as a condition for the first real runs.
 
+Answered 2026-12-28T15:42:16Z by @mstarch
+
+> Yes. The owner said on 2026-12-28: go ahead, to the plan with this question.
+
 ### Q3
 
 Asked 2026-12-28T15:28:08Z by @claude
 
 > Which model reviews in real runs on the pilot? The data level eu allows only Mistral and GLM (Hetzner), and Claude needs the level standard. Recommended: standard and Claude, first on tada-rehearsal. Needed only for the steps on the pilot.
+
+Answered 2026-12-28T15:42:17Z by @mstarch
+
+> Claude as reviewer. The owner added: manual mcp via subscription should be possible orchestrated by operator.
 <!-- SECTION:QUESTIONS:END -->
