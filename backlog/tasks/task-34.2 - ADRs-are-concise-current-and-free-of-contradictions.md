@@ -1,13 +1,14 @@
 ---
 id: TASK-34.2
 title: ADRs are concise, current and free of contradictions
-status: In Progress
+status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-28T09:07:39Z'
-updated_date: '2026-12-28T10:54:28Z'
+updated_date: '2026-12-28T16:37:44Z'
 field_updated_at:
-  content: '2026-12-28T10:54:28.697Z'
+  content: '2026-12-28T16:37:44.088Z'
+  status: '2026-12-28T16:37:44.088Z'
 labels:
   - architecture
   - adr
@@ -23,6 +24,9 @@ workflow_history:
     status: In Progress
   - at: '2026-12-28T09:31:06Z'
     checked: {ac: [1, 2, 3, 4]}
+  - at: '2026-12-28T16:37:44Z'
+    from: In Progress
+    status: Done
 ---
 
 ## Description
@@ -56,4 +60,14 @@ Accepted by the owner on 2026-12-28.
 2026-12-28: the owner accepted the 14 ADRs before pull request 193 was merged, so their statuses are in it and there is no third pull request.
 
 2026-12-28: the owner dropped the idea of the tool pull_package. ADR-0021 has it as a rejected alternative.
+
+2026-12-28: the owner put internal/promotion and internal/review on the list of protected paths of tada itself (pull request 195). No question of this task is open.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+The ADRs were reviewed as a whole and rewritten in place: 42 instead of 49, and the retired numbers are in a table in docs/adr/README.md. The rules and CLAUDE.md now say that an ADR is concise and shows the system as it is, and that every change to one needs the acceptance of the owner first. The owner accepted 14 proposed ADRs; 0048 (OpenScale) stays Proposed. TestADRsHaveNoDatedNotes, TestNumbersOfADRs and the comparison of the index with the files keep it that way.
+
+Pull requests 190, 193 and 195 were merged on 2026-12-28, with their required suites passed. Two independent readings compared the ADRs with each other and with the code. Left for TASK-34.1: a check that the GitHub App of tada cannot reach tada-evals, on which ADR-0031 relies.
+<!-- SECTION:FINAL_SUMMARY:END -->
