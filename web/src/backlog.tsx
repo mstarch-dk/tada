@@ -1,6 +1,7 @@
 import { ConnectError } from "@connectrpc/connect";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useLoad, type Api } from "./api";
+import { BulkForm, countOf, SelectAll, SelectionBar } from "./bulk";
 import { types } from "./edit";
 import type { BacklogItem, BacklogRequest, Milestone } from "./gen/tada/v1/backlog_pb";
 import { BacklogMap } from "./map";
@@ -59,7 +60,7 @@ export function BacklogPage({ api, repository, query, roles }: { api: Api; repos
           )}
         </div>
       </div>
-      {list ? <ItemList api={api} repository={repository} query={query} address={address} canChange={mayChange(roles)} /> : <MapPage api={api} repository={repository} query={query} address={address} roles={roles} />}
+      {list ? <ItemList key={repository} api={api} repository={repository} query={query} address={address} canChange={mayChange(roles)} /> : <MapPage api={api} repository={repository} query={query} address={address} roles={roles} />}
     </>
   );
 }
@@ -279,6 +280,22 @@ function ItemList({ api, repository, query, address, canChange }: View & { canCh
   const items = loaded.data ?? [];
   const { names, error: noNames, ask } = useNames(api, repository);
   const active = describe(filters, milestones.data ?? []);
+  const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
+  const [changing, setChanging] = useState(false);
+  const [changed, setChanged] = useState(0);
+  const form = useRef<HTMLHeadingElement>(null);
+  const opener = useRef<HTMLButtonElement>(null);
+  const all = useRef<HTMLInputElement>(null);
+  const done = useRef<HTMLParagraphElement>(null);
+  // Only what the list shows is changed: nobody changes what they do not see.
+  const chosenItems = items.filter((item) => selected.has(item.number));
+  const select = (numbers: Iterable<string>) => {
+    setChanged(0);
+    setSelected(new Set(numbers));
+  };
+  useEffect(() => {
+    if (changed > 0) done.current?.focus();
+  }, [changed]);
   // A move is about the neighbours, so all of them must be there.
   const canOrder = canChange && active.length === 0;
 
@@ -312,15 +329,54 @@ function ItemList({ api, repository, query, address, canChange }: View & { canCh
       <p className="note" role="status">
         {!loaded.data ? !loaded.error && "Loading" : items.length === 0 ? nothing(active.map(({ name }) => name)) : (
           <>
-            {items.length === 1 ? "1 item" : `${items.length} items`}, what should be done first at the top: by priority, then by hand.
+            {countOf(items.length)}, what should be done first at the top: by priority, then by hand.
             {canChange && !canOrder && " Remove the filters to change the order."}
           </>
         )}
       </p>
+      <p ref={done} className="note" role="status" tabIndex={-1}>
+        {changed > 0 && `${countOf(changed)} ${changed === 1 ? "was" : "were"} changed.`}
+      </p>
+      {canChange && changing && (
+        <BulkForm
+          api={api} repository={repository} items={chosenItems} milestones={milestones.data ?? []} names={names} busy={busy || loaded.loading} heading={form} onShow={loaded.reload}
+          onKeep={(kept) => select(kept.map((item) => item.number))}
+          onSaved={(count) => {
+            setChanging(false);
+            setSelected(new Set());
+            setChanged(count);
+            loaded.reload();
+          }}
+          onClose={() => {
+            setChanging(false);
+            (opener.current ?? all.current)?.focus();
+          }}
+        />
+      )}
+      {canChange && (
+        <SelectionBar
+          count={chosenItems.length} hidden={loaded.data ? selected.size - chosenItems.length : 0} button={opener}
+          onOpen={() => {
+            ask();
+            setChanged(0);
+            setChanging(true);
+            form.current?.focus(); // when it is open already
+          }}
+          onClear={() => {
+            select([]);
+            all.current?.focus();
+          }}
+        />
+      )}
       {items.length > 0 && (
         <table>
           <thead>
             <tr>
+              {canChange && (
+                <th className="select">
+                  <SelectAll count={chosenItems.length} all={items.length} box={all} onChange={(on) => select(on ? items.map((item) => item.number) : [])} />
+                </th>
+              )}
               {canOrder && <th>Order</th>}
               <th>Item</th>
               <th>State</th>
@@ -335,7 +391,15 @@ function ItemList({ api, repository, query, address, canChange }: View & { canCh
               const last = !items[i + 1] || !samePriority(items[i + 1]!, item);
               const wait = busy || loaded.loading;
               return (
-                <tr key={item.number}>
+                <tr key={item.number} className={selected.has(item.number) ? "selected" : undefined}>
+                  {canChange && (
+                    <td className="select">
+                      <input
+                        type="checkbox" aria-label={plain(`Select ${item.number} ${item.title}`)} checked={selected.has(item.number)}
+                        onChange={(e) => select(e.target.checked ? [...selected, item.number] : [...selected].filter((number) => number !== item.number))}
+                      />
+                    </td>
+                  )}
                   {canOrder && (
                     <td className="moves">
                       <button aria-label={`Move ${plain(item.number)} up`} disabled={first || wait} onClick={() => void move(item, (at) => at - 1)}>

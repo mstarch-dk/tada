@@ -109,6 +109,22 @@ On the command line, `tada item list --ready`, `tada item list --blocked` and `t
 - **The address of the page has the filters,** so you can keep it or send it to somebody. *My work* shows each person their own.
 - You can change the order by hand only without filters, because a move is about the neighbours of an item.
 
+## Change several items at once
+
+In the list (*List and order*), an operator can set the milestone, the priority or the labels of several items together:
+
+1. **Tick the items,** or the box above them for the whole list. With the keyboard, go to a box with Tab and press the space bar.
+2. **Choose *Change them together*** at the bottom of the window. In the form, set what all of them should get. Everything else stays as it is in each item.
+3. **Read what will happen.** Above the button it says how many items change, and what each choice replaces in how many of them.
+4. **Press *Change … items*.** Either all of them are changed, or none.
+
+- **Somebody was faster?** Then nothing is saved. The page names the item, who changed it and what. Your selection and your choices stay. *Show it as it is now* loads the list again.
+- **At most 100 items at once.** With more, the page offers to keep the first 100.
+- **Only items that the list shows are changed.** If a filter hides an item that you ticked, the page says so.
+- *Remove labels* takes a label from those items that have it.
+
+On the command line: `tada item edit GS-3 GS-4 --priority high --add-label ui`.
+
 ## Work on an item yourself
 
 Take it, so that neither tada nor somebody else begins it:

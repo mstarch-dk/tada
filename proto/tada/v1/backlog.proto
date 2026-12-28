@@ -26,7 +26,8 @@ service BacklogService {
   rpc GetFlow(GetFlowRequest) returns (GetFlowResponse) {}
   rpc CreateItem(CreateItemRequest) returns (CreateItemResponse) {}
   // EditItems makes the same change in one or several items, or in none if one
-  // of them refuses it.
+  // of them refuses it. A label is removed from those of several items that have
+  // it.
   rpc EditItems(EditItemsRequest) returns (EditItemsResponse) {}
   // TakeItem gives an item to the caller, so that nobody else works on it. It
   // ends a release to tada. EditItems with another state gives it back.

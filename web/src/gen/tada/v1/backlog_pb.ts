@@ -2240,7 +2240,8 @@ export const BacklogService: GenService<{
   },
   /**
    * EditItems makes the same change in one or several items, or in none if one
-   * of them refuses it.
+   * of them refuses it. A label is removed from those of several items that have
+   * it.
    *
    * @generated from rpc tada.v1.BacklogService.EditItems
    */
