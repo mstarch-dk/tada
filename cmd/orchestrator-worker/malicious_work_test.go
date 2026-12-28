@@ -191,7 +191,7 @@ func (w *world) wholeTask(t *testing.T, run uuid.UUID, step string, attempt int)
 		data, err := io.ReadAll(out.Body)
 		_ = out.Body.Close()
 		require.NoError(t, err)
-		for _, text := range strings.Split(strings.TrimSpace(string(data)), "\n") {
+		for text := range strings.SplitSeq(strings.TrimSpace(string(data)), "\n") {
 			var line agentrunner.FakeLine
 			require.NoError(t, json.Unmarshal([]byte(text), &line), text)
 			if line.Type == string(executor.Message) {
