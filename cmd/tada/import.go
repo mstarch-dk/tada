@@ -13,9 +13,11 @@ import (
 
 	"connectrpc.com/connect"
 
+	"tada/internal/auth"
 	"tada/internal/backlogimport"
 	tadav1 "tada/internal/gen/proto/tada/v1"
 	"tada/internal/gen/proto/tada/v1/tadav1connect"
+	"tada/internal/redact"
 )
 
 // importBacklog brings a project of Backlog.md into the shared backlog
@@ -50,10 +52,11 @@ func importBacklog(ctx context.Context, args []string) error {
 	for _, l := range plan.Losses {
 		value := ""
 		if l.Value != "" {
-			value = " " + oneLine(shortened(l.Value))
+			value = " " + oneLine(shortened(redact.Text(l.Value, nil)))
 		}
 		say("  %s  %s%s\n        %s", oneLine(l.Where), oneLine(l.Field), value, oneLine(l.Why))
 	}
+	sayPlaces(plan.Texts())
 	if *trial {
 		say("\nNothing was written.")
 	}
@@ -70,7 +73,11 @@ func importBacklog(ctx context.Context, args []string) error {
 	if err != nil {
 		return err
 	}
-	answer, err := backlogimport.Send(ctx, client.ImportBacklog, name, *accepted, project)
+	var answer *tadav1.ImportBacklogResponse
+	err = confirmed(ctx, func(ctx context.Context) (err error) {
+		answer, err = backlogimport.Send(ctx, client.ImportBacklog, name, *accepted, project)
+		return err
+	})
 	if err != nil {
 		return err
 	}
@@ -114,6 +121,27 @@ func exportBacklog(ctx context.Context, args []string) error {
 	}
 	say("\nThis is a copy: tada does not follow changes in it. It has texts of agents and of strangers. Read it before you put it where others see it, such as a public repository.")
 	return nil
+}
+
+// sayPlaces lists the texts in which a secret seems to be, without the secret.
+func sayPlaces(texts []auth.Typed) {
+	const most = 20
+	var places []string
+	for _, t := range texts {
+		for _, kind := range redact.Find(t.Text) {
+			places = append(places, oneLine(redact.Text(t.Field, nil))+" ("+kind+")")
+		}
+	}
+	if len(places) == 0 {
+		return
+	}
+	say("\nThese seem to have a secret in them. Take it out in Backlog.md, or confirm it when you import:")
+	for _, p := range places[:min(most, len(places))] {
+		say("  %s", p)
+	}
+	if more := len(places) - most; more > 0 {
+		say("  and %d more", more)
+	}
 }
 
 func repositoryFlag(flags *flag.FlagSet) *string {

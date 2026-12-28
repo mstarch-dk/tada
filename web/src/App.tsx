@@ -8,6 +8,7 @@ import { PlanPage } from "./planpage";
 import { ReleasePage } from "./release";
 import { RunPage } from "./run";
 import { Scoreboard } from "./scoreboard";
+import { SecretQuestion } from "./secrets";
 import { Text } from "./text";
 import { Waiting } from "./waiting";
 import { Link, loginAddress, Problem, useAddress } from "./ui";
@@ -100,6 +101,7 @@ export function App({ api }: { api: Api }) {
           <p>There is no such page.</p>
         )}
       </main>
+      <SecretQuestion />
     </>
   );
 }

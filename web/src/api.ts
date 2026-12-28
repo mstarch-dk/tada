@@ -11,6 +11,7 @@ import { PlanningService } from "./gen/tada/v1/planning_pb";
 import { ReleaseService } from "./gen/tada/v1/release_pb";
 import { RunService } from "./gen/tada/v1/run_pb";
 import { ScoreboardService } from "./gen/tada/v1/scoreboard_pb";
+import { asking } from "./secrets";
 
 /** The services that the pages use. */
 export interface Api {
@@ -27,7 +28,8 @@ export interface Api {
 }
 
 /** The API is on the same site, so the browser sends the cookie of the session. */
-export function connect(transport: Transport = createConnectTransport({ baseUrl: window.location.origin })): Api {
+export function connect(to: Transport = createConnectTransport({ baseUrl: window.location.origin })): Api {
+  const transport = asking(to);
   return {
     session: createClient(SessionService, transport),
     assistants: createClient(AssistantService, transport),

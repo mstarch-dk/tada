@@ -32,7 +32,8 @@ type Typed struct{ Field, Text string }
 // stores says whether the text of a request can be kept. What only reads or logs
 // in keeps nothing. Every other RPC counts, also one that is new.
 func stores(procedure string) bool {
-	return !slices.Contains([]Action{everybody, See, ReadTranscript}, rules[procedure])
+	action, known := rules[procedure]
+	return !known || !slices.Contains([]Action{everybody, See, ReadTranscript}, action)
 }
 
 // confirmer knows whether the sender of a request has confirmed what is in it.

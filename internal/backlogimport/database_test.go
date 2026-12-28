@@ -123,7 +123,7 @@ func (w world) export() Out {
 }
 
 func (w world) load(p Plan) (bool, error) {
-	return Import(w.Context(), w.Backlog, w.admin, w.repository, p, len(p.Losses))
+	return Import(w.Context(), w.Backlog, w.admin, w.repository, p, len(p.Losses), noQuestion)
 }
 
 // comparable takes away what differs on purpose. Everything else must be the
@@ -333,7 +333,7 @@ func TestRightsOfFiles(t *testing.T) {
 	plan := Map(project(t), now)
 	agent := backlog.Run(uuid.New())
 	for name, who := range map[string]backlog.Actor{"viewer": w.viewer, "operator": w.operator, "assistant of an admin": w.assistant, "run": agent, "tada": backlog.Tada()} {
-		_, err := Import(t.Context(), w.Backlog, who, w.repository, plan, len(plan.Losses))
+		_, err := Import(t.Context(), w.Backlog, who, w.repository, plan, len(plan.Losses), noQuestion)
 		require.ErrorIs(t, err, backlog.ErrForbidden, name)
 	}
 	for name, who := range map[string]backlog.Actor{"viewer": w.viewer, "assistant of an admin": w.assistant, "run": agent, "tada": backlog.Tada()} {
@@ -342,7 +342,7 @@ func TestRightsOfFiles(t *testing.T) {
 	}
 	require.Equal(t, [2]int{}, w.count())
 
-	_, err := Import(t.Context(), w.Backlog, w.admin, w.repository, plan, len(plan.Losses)-1)
+	_, err := Import(t.Context(), w.Backlog, w.admin, w.repository, plan, len(plan.Losses)-1, noQuestion)
 	require.ErrorContains(t, err, "values of the project have no place in tada, and you accepted")
 	require.Equal(t, [2]int{}, w.count())
 

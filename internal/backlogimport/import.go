@@ -6,14 +6,17 @@ import (
 	"encoding/json"
 	"fmt"
 	"maps"
+	"regexp"
 	"slices"
 	"strings"
 
 	"github.com/google/uuid"
 
+	"tada/internal/auth"
 	"tada/internal/backlog"
 	"tada/internal/gen/db"
 	"tada/internal/pg"
+	"tada/internal/redact"
 )
 
 // Import stores a plan in the backlog of a repository, or nothing. Only a
@@ -23,7 +26,10 @@ import (
 // A second import of the same project changes nothing, and there is true. It is
 // refused if an item was changed or deleted in tada since, or if the project is
 // another one now: tada does not merge two backlogs.
-func Import(ctx context.Context, b backlog.Backlog, who backlog.Actor, repository uuid.UUID, p Plan, accepted int) (there bool, err error) {
+//
+// confirm gets the texts just before they would be stored, and its error stops
+// the import: a person has to confirm secrets in them.
+func Import(ctx context.Context, b backlog.Backlog, who backlog.Actor, repository uuid.UUID, p Plan, accepted int, confirm func([]auth.Typed) error) (there bool, err error) {
 	err = b.Import(ctx, who, repository, func(q *db.Queries) (int, error) {
 		if accepted != len(p.Losses) {
 			return 0, backlog.Refuse(backlog.ErrRefused, "%d values of the project have no place in tada, and you accepted %d. Nothing was imported", len(p.Losses), accepted)
@@ -40,6 +46,9 @@ func Import(ctx context.Context, b backlog.Backlog, who backlog.Actor, repositor
 			return 0, err
 		}
 		if fresh(p, used, now) {
+			if err := confirm(p.Texts()); err != nil {
+				return 0, err
+			}
 			return len(p.Items), Write(ctx, q, repository, p)
 		}
 		if differences := since(p, used, now); len(differences) > 0 {
@@ -160,4 +169,41 @@ func fieldsOf(i Item) map[string]string {
 		}
 	}
 	return texts
+}
+
+// Texts are those that an import would store, by the item and the field.
+func (p Plan) Texts() []auth.Typed {
+	var texts []auth.Typed
+	for _, g := range p.Milestones {
+		texts = append(texts, auth.Typed{Field: g.Key + ", title", Text: g.Title})
+	}
+	for _, i := range p.Items {
+		fields := fieldsOf(i)
+		for _, name := range slices.Sorted(maps.Keys(fields)) {
+			var value any
+			if json.Unmarshal([]byte(fields[name]), &value) != nil {
+				continue // cannot happen: fieldsOf wrote it
+			}
+			var all []string
+			redact.MapStrings(value, func(s string) string {
+				all = append(all, s)
+				return s
+			})
+			texts = append(texts, auth.Typed{Field: i.Number + ", " + named(name), Text: strings.Join(all, "\n")})
+		}
+	}
+	return texts
+}
+
+var capital = regexp.MustCompile(`\B[A-Z]`)
+
+// named has the name of a field of Item for a person.
+func named(field string) string {
+	switch field {
+	case "Body":
+		return "description"
+	case "DoneList":
+		return "definition of done"
+	}
+	return strings.ToLower(capital.ReplaceAllString(field, " $0"))
 }
