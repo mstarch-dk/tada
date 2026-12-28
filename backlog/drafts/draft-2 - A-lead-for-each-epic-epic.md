@@ -4,7 +4,7 @@ title: A lead for each epic (epic)
 status: Draft
 assignee: []
 created_date: '2026-12-28T16:09:00Z'
-updated_date: '2026-12-28T16:09:21Z'
+updated_date: '2026-12-28T19:35:14Z'
 labels:
   - epic
   - research
@@ -25,7 +25,7 @@ Today the planner cuts a specification into items once, and no agent may change 
 Features to refine into sub-tasks:
 - B1 (S, useful alone): the planner names the places that each item will touch, and which item decides a question that several share. Code warns if two items without an order overlap.
 - B2 (M, needs A1): after each finished item, the lead proposes changes to items that are not released. A person accepts them.
-- B3 (L, can come without B2): test the parts together, and show each criterion of the epic as met, not met or not checked. User story 13, and candidate 1 of docs/research/product-owner-review.md.
+- B3 (check at the end that the goal is reached) is an epic of its own since 2026-12-28: DRAFT-6 [Know when a goal is reached].
 
 The owner decides first: may an agent propose changes to an approved plan (recommended: not yet, decide after the first plans of a real model)? B2 changes ADR-0051 and perhaps ADR-0052.
 
@@ -37,5 +37,5 @@ The research suggests this epic as the last of the four.
 <!-- AC:BEGIN -->
 - [ ] #1 Each feature is a sub-task that is done, or declined with a reason
 - [ ] #2 The owner's decision is recorded, and the ADR says what holds
-- [ ] #3 For one real epic, each criterion is shown as met, not met or not checked, after its parts were tested together
+- [ ] #3 In one real epic, a proposal of the lead after a finished item was accepted or declined by a person, or B2 is declined with a reason
 <!-- AC:END -->

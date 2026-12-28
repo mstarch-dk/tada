@@ -370,6 +370,8 @@ WSL2 resource limits (document `.wslconfig`); Docker socket exposure (proxy); co
 
 *(Note 2026-12-19, TASK-8: the model-gateway supports Mistral as a third provider in phase 1. See [ADR-0004](../docs/adr/0004-model-providers-api-keys-only-and-a-data-level-per-repository.md).)*
 
+*(Note 2026-12-28: phases 3 to 6 are no longer the order of work. Parts of phases 3 and 4 were built early. What comes after the pilot, and what is left out, is in [beyond-the-pilot.md](../docs/research/beyond-the-pilot.md).)*
+
 **MVP:** end of phase 3. **First real value:** phase 1 (about week 4–5). **Gate for continuing past phase 1:** the pilot shows at least baseline-level outcomes at comparable or lower human review time; otherwise reconsider build vs adopt.
 
 **Success criteria (relative to baseline, adjust after baseline data):** by end of phase 4 on the pilot repo, versus the phase 0.5 baseline: merged-PR rate not lower, revert rate lower or equal and under 5%, human edits per merged PR lower, reviewer minutes per PR lower, cost per merged PR within the agreed per-type budget, seeded-defect catch rate (reviewers combined) above an agreed threshold, and ≥ 50% of low-tier PRs merged without human code edits.
