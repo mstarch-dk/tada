@@ -1,6 +1,6 @@
 # Pipeline of tada (Think, Architect, Develop, Assure)
 
-**What happens between a work item and a merged pull request, and where do people decide?** The poster [The way of the work](overview.md#the-way-of-the-work) shows the whole way at a glance, and this file has the details. Built is the way from a work item to a pull request: agent, gates and a limited number of tries ([internal/bugfix](../../internal/bugfix/README.md)), in the order of a [definition](#how-the-workflows-run-a-pipeline), then the approval by a person and the [promotion](promotion.md). Triage and the follow-up on a pull request are planned. The general pipeline [work](../../definitions/pipelines/work.yaml) also has an independent [reviewer](../../internal/review/README.md) after the gates. It leads all four types of work to a pull request, but refuses a real model until 21.24 [Security review]. [How to read the diagrams](README.md#how-to-read-them).
+**What happens between a work item and a merged pull request, and where do people decide?** The poster [The way of the work](overview.md#the-way-of-the-work) shows the whole way at a glance, and this file has the details. Built is the way from a work item to a pull request: agent, gates and a limited number of tries ([internal/bugfix](../../internal/bugfix/README.md)), in the order of a [definition](#how-the-workflows-run-a-pipeline), then the approval by a person and the [promotion](promotion.md). After that, a comment or a failed check on the pull request [starts the work again](#when-somebody-comments-on-the-pull-request). Triage is planned. The general pipeline [work](../../definitions/pipelines/work.yaml) also has an independent [reviewer](../../internal/review/README.md) after the gates. It leads all four types of work to a pull request, but refuses a real model until 21.24 [Security review]. [How to read the diagrams](README.md#how-to-read-them).
 
 ## Bug fix: intake
 
@@ -60,7 +60,7 @@ flowchart TB
   staging --> approve
   approve --> promote
   promote --> ci
-  ci -->|"failed: follow-up"| fix
+  ci -->|"a check failed, or<br/>somebody comments:<br/>at most 5 times"| fix
   ci -->|"green"| merged
   gates -->|"give up"| person
   gates -->|"give up, but<br/>safe to show"| draft
@@ -75,16 +75,16 @@ flowchart TB
   class gates,staging,promote service
   class reproduce,fix,review sandbox
   class ci,merged,draft external
-  class reproduce,ci planned
+  class reproduce planned
 ```
 
-Yellow boxes are people, red ones are agents in a sandbox. The ways from the gates and from the reviewer back to `implementer` are open twice together, so an agent has three tries in a run. How often the follow-up repeats is not decided. Only the pipeline `work` has the reviewer; in `bugfix`, a change that passed the gates goes straight to the person who approves.
+Yellow boxes are people, red ones are agents in a sandbox. The ways from the gates and from the reviewer back to `implementer` are open twice together, so an agent has three tries in a run. A pull request can come back at most five times. Only the pipeline `work` has the reviewer; in `bugfix`, a change that passed the gates goes straight to the person who approves.
 
 **The type of work chooses the gates.** The person who releases an item, or starts a run by hand, confirms it. An administrator chooses for each repository whether released items go through `bugfix`, which does only bug fixes, or through `work`, which does all four types ([how](../runbooks/stop-runs.md#let-tada-start-released-items)).
 
 **The reviewer never lets a change pass by accident.** A finding that blocks is a failed try, and the next agent gets it. It can also leave its change as it is and say in its plan why the finding is wrong; then the gates and the reviewer look again. If the reviewer leaves nothing that tada can use, it works once more in a new sandbox. After the last try, or without a usable review, the change still goes on to the person, and the run keeps `blocked` or `none` instead of `passed`. A person can [approve such a change](promotion.md#who-decides-and-on-what) only by naming that, with a reason.
 
-**A person takes over** when no tries are left and a gate failed that nobody can accept ([which ones](#gates-of-phase-1)), when the diff contains files of a refused type, or when the approval is rejected. The PR follow-up also handles review comments and merge conflicts, and its changes pass the gates again. In the modes `auto` and `plan`, a change that is not finished but safe to show becomes [a draft](promotion.md#without-an-approval), and the same goes for one with a finding that blocks or without a review. tada's responsibility ends at the merge: release and deployment stay with the product.
+**A person takes over** when no tries are left and a gate failed that nobody can accept ([which ones](#gates-of-phase-1)), when the diff contains files of a refused type, or when the approval is rejected. After a comment or a failed check, the new change passes the gates and the reviewer again. A merge conflict still goes to a person. In the modes `auto` and `plan`, a change that is not finished but safe to show becomes [a draft](promotion.md#without-an-approval), and the same goes for one with a finding that blocks or without a review. tada's responsibility ends at the merge: release and deployment stay with the product.
 
 | Step | Phase 1 | From phase 2 |
 | --- | --- | --- |
@@ -94,7 +94,7 @@ Yellow boxes are people, red ones are agents in a sandbox. The ways from the gat
 | Gates | [Ten](#gates-of-phase-1), including the checks of changed files, new packages, changed tests and the test of each acceptance criterion | The full set |
 | Independent reviewer | – | Yes, in the pipeline `work` |
 | Approval | Always | May be skipped for low-risk changes of a repository with a good record, with random audits |
-| PR follow-up | – | Yes |
+| PR follow-up | Yes, for comments and failed checks | Also for conflicts with `main` |
 
 **Runs do not wait for each other.** Each change is made and judged on the product's `main` alone, and has [its own pull request](promotion.md#each-change-stands-alone). At most ten are open in a repository; then no new item begins. After its run, the gates also test each change together with those that will be merged before it, in the [prepared row](promotion.md#the-prepared-row).
 
@@ -305,11 +305,59 @@ sequenceDiagram
   Note over I: waits for the approval,<br/>then opens the pull request
 ```
 
-The order comes from [bugfix.yaml](../../definitions/pipelines/bugfix.yaml). `Pipeline`, `AgentStep` and `ReviewStep` are workflows in Temporal, and activities do all work outside of them. The history keeps the steps of the definition, so a run keeps its order when the worker is updated; everything else in it is a reference or a short message. Steps hand their work over as typed artifacts, which the workflows never see, and the budgets of the definitions can only lower the limits of a run ([ADR-0032](../adr/0032-a-new-workflow-runs-pipelines-and-its-history-keeps-the-definition.md)). `pr_followup` has a place in the [interpreter](../../internal/interpreter/README.md), and nothing does it yet: a pipeline with it is refused before the run begins. Runs from before this change end with the old workflow `BugFix`, which has the same order as fixed code.
+The order comes from [bugfix.yaml](../../definitions/pipelines/bugfix.yaml). `Pipeline`, `AgentStep` and `ReviewStep` are workflows in Temporal, and activities do all work outside of them. The history keeps the steps of the definition, so a run keeps its order when the worker is updated; everything else in it is a reference or a short message. Steps hand their work over as typed artifacts, which the workflows never see, and the budgets of the definitions can only lower the limits of a run ([ADR-0032](../adr/0032-a-new-workflow-runs-pipelines-and-its-history-keeps-the-definition.md)). The steps of `pr_followup` belong to [another run](#when-somebody-comments-on-the-pull-request): no workflow waits for GitHub. Runs from before this change end with the old workflow `BugFix`, which has the same order as fixed code.
 
 **An agent can have guides:** texts of tada with advice for a type of work, as files in the sandbox next to the repository. The task lists them, the agent decides, and no gate depends on them. So far only the agent of `work` has some.
 
 **The agent leaves a plan next to its change:** the types of its work, which test shows each criterion or why none does, its assumptions, the existing tests that it changed, and what it did not do. tada reads it while the agent works and keeps each version with the time. A plan is a claim. It can add gates, and allow a test to change that it names with a criterion. One that is missing or wrong is replaced by an empty one, so it takes no check away. An agent can also end the run without a change, with a question, a proposal to split the item, or the reason why nothing has to be done ([ADR-0039](../adr/0039-one-general-pipeline-the-agent-chooses-how-to-work-tada-chooses-the-checks.md), [internal/bugfix](../../internal/bugfix/README.md#the-plan-of-the-agent)).
+
+## When somebody comments on the pull request
+
+```mermaid
+%%{init: {"theme":"base","look":"classic","themeVariables":{"fontFamily":"arial","fontSize":"15px","primaryColor":"#e3edfb","primaryTextColor":"#1f2a3a","primaryBorderColor":"#4a7fc1","lineColor":"#7a8699","textColor":"#1f2a3a","titleColor":"#1f2a3a","clusterBkg":"#f6f8fb","clusterBorder":"#c3ccd8","edgeLabelBackground":"#eef1f5","signalColor":"#7a8699","signalTextColor":"#738298","loopTextColor":"#738298","actorLineColor":"#a9b3c1","labelBoxBkgColor":"#eef1f5","labelBoxBorderColor":"#c3ccd8","labelTextColor":"#1f2a3a","sequenceNumberColor":"#ffffff","noteBkgColor":"#fff3d6","noteBorderColor":"#d19a1d","noteTextColor":"#1f2a3a"},"flowchart":{"curve":"basis","nodeSpacing":40,"rankSpacing":50}}}%%
+flowchart LR
+  subgraph github["GitHub: product"]
+    says["Comment, or<br/>failed check"]
+    pull["Pull request"]
+  end
+  integrations["integrations<br/>may the author write?"]
+  subgraph postgres["postgres"]
+    feedback[("pull_feedback")]
+  end
+  worker["orchestrator-worker<br/>starts a run"]
+  agent["agent<br/>answers each point"]
+  gates{"Gates and<br/>reviewer"}
+  answer["integrations<br/>adds a commit,<br/>writes a comment"]
+  person["Person"]
+
+  says --> integrations
+  integrations --> feedback
+  feedback -->|"five minutes<br/>of quiet"| worker
+  worker --> agent
+  agent -->|"a change"| gates
+  gates -->|"passed"| answer
+  agent -->|"only an answer"| answer
+  answer --> pull
+  gates -->|"three tries,<br/>or five runs"| person
+
+  classDef person fill:#fff3d6,stroke:#d19a1d,color:#1f2a3a
+  classDef service fill:#e3edfb,stroke:#4a7fc1,color:#1f2a3a
+  classDef store fill:#e2f4ea,stroke:#3f9a68,color:#1f2a3a
+  classDef external fill:#eceff3,stroke:#8a94a3,color:#1f2a3a
+  classDef sandbox fill:#fde8e1,stroke:#cf6a45,color:#1f2a3a
+  class integrations,worker,answer,gates service
+  class feedback store
+  class says,pull external
+  class agent sandbox
+  class person person
+```
+
+- **Only people who may push to the repository count.** tada asks GitHub when it reads the comment. A check counts if it failed on the newest commit, all checks have ended, and it does not fail on `main` too. On a draft, only comments count.
+- **All that was said goes into one run,** after five minutes in which nobody added anything. What comes while a run works waits for the next one.
+- **The run is one of its own on the same item,** with the models, the mode and the limits of the first one. It begins at the newest commit of the pull request, so it keeps commits of people, and its gates judge everything that differs from `main`.
+- **The change waits for an approval or not, like the first one.** With the permission of the owner and in `auto` or `plan`, it goes to the pull request by itself.
+- **The agent can also only answer** or ask something back. tada writes that in one comment for each run.
+- **It ends when somebody merges or closes the pull request,** also in the middle of a run. After five runs, or when a run fails, the item goes to a person and the pull request stays open.
 
 ## When a run waits for a person
 

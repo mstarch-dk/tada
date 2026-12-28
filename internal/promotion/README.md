@@ -17,6 +17,8 @@ go run ./cmd/tada outcomes [owner/name]          # the revert rate within 30 day
 | [keeper.go](keeper.go) | `integrations` | Copies the product's `main` to Forgejo, promotes, and follows every open pull request. Once a minute for each repository, and every 10 seconds or so while it has an open pull request |
 | [row.go](row.go) | `integrations` | Makes the [prepared row](../../docs/architecture/promotion.md#the-prepared-row), publishes it as `candidate`, and brings the next pull request up to date |
 | [github.go](github.go) | `integrations` | The few calls to GitHub that a promotion needs |
+| [remarks.go](remarks.go) | `integrations` | Reads comments, reviews and checks, and writes a comment |
+| [feedback.go](feedback.go) | `integrations` | Decides which of them count, keeps them for the worker, and puts the change of a follow-up on the pull request |
 | [change.go](change.go) | both | `Load` decides whether a change may be promoted |
 | [required.go](required.go) | all three | What a change of the pipeline `work` had to show, the minimum that no definition can loosen, and what a person can accept |
 | [review.go](review.go) | `api` | The result of the reviewer, without its words |
@@ -59,6 +61,18 @@ go run ./cmd/tada outcomes [owner/name]          # the revert rate within 30 day
 - **The agent's explanation is shown to the person, with the note that nobody has checked it.** It is not in the pull request, where its text could mention people or close issues.
 
 - **A look at the conditions stops nothing.** If it fails, the last one gets too old, and [the permission](../../docs/admin/unattended.md) does not count any more.
+
+## Follow-up
+
+What people and CI say about an open pull request becomes work ([picture](../../docs/architecture/pipeline.md#when-somebody-comments-on-the-pull-request)). [internal/bugfix](../bugfix/README.md#a-follow-up-on-a-pull-request) starts the run, and the two meet in the tables `pull_watch`, `pull_followups` and `pull_feedback`.
+
+- **`listen` runs for each open pull request in each round.** It reads the comments only when the pull request has changed, and the checks of a new commit once a minute until they have all ended.
+- **Nothing of a stranger is stored but the number of the comment.** Postgres refuses a text in a row that does not count.
+- **`PullRef` is where Forgejo has the newest commit.** It is a hidden reference and no branch, because the rule for all branches lets nobody delete one. The run compares the commit.
+- **`renew` adds the change:** the tree of the run, on `pull_followups.head_commit`. If the pull request has another end by then, `tooLate` withdraws the change.
+- **`tell` writes one comment for each run.** It begins with a hidden mark, and tada looks for the mark first, so a repeated round writes nothing twice.
+- **The token that reads checks is another one** than that for promotions ([App.Reader](github.go)). Without the rights for it, tada answers comments only, and `integrations check` says so.
+- **`TestNothingMerges` allows one line with the address of the reviews,** and only with GET. With POST, that address approves.
 
 ## What a change had to show
 
@@ -107,7 +121,11 @@ The evidence has each acceptance criterion of the item with its tests and their 
 
 ## Limits
 
-- **A change that is left out of the row waits for a person.** Only `tada status` says why; the pull request does not. The repair by an agent comes with TASK-21.19 [PR follow-up].
+- **A change that is left out of the row waits for a person.** Only `tada status` says why; the pull request does not. No agent repairs a conflict yet.
+- **A failed check that somebody repeats** within the five minutes, and that passes then, still starts a run.
+- **`code_edited` is about the last change of tada.** A commit of a person that a follow-up built on does not count as an edit.
+- **A person of GitHub is not matched to one of tada.** The run after a comment belongs to who started the first one, and its input names the login at GitHub.
+- **More than 1000 comments of one kind** on a pull request are not read.
 - **A person's push to the pull request is tested, and the approval in tada does not notice it.** The rules on GitHub have to dismiss the approval there.
 - **GitHub's CI does not run in advance.** It is what a person still waits for after each merge.
 - A partial revert by hand has no fixed text; a person marks it with `Caused-by`. A bad change that is quietly repaired stays invisible.
@@ -125,6 +143,7 @@ make promotion-test RUN=TestSideBySide  # several pull requests, merged one afte
 make promotion-test RUN=TestRow         # the prepared row; the answers of the gates are made up
 make promotion-test RUN='TestWithoutApproval|TestNeedsPerson|TestPermissionEnds|TestGroundOfAPromotion'  # without an approval
 make promotion-test RUN='TestDraftOnGitHub|TestNeverADraft|TestNoDraftsThere'  # drafts
+make promotion-test RUN='^TestAnswer|TestChecksThatFail'  # comments and failed checks
 make promotion-test RUN=TestItems       # pull requests of people that complete items
 make promotion-test RUN=TestOutcomes    # merges in three ways, reverts and blames
 make github-contract-test               # by hand: a test repository at GitHub, with the app

@@ -47,7 +47,7 @@ GitHub switches on one more setting by itself: *Require an additional approval f
 
 1. Name: any that is free, such as `tada-` and your account. Homepage: the address of the tada repository.
 2. *Webhook → Active*: **off**.
-3. *Repository permissions*: *Contents* **Read and write**, *Pull requests* **Read and write**. *Metadata* is set to read by itself. Everything else stays *No access*, above all *Workflows* and *Administration*.
+3. *Repository permissions*: *Contents* **Read and write**, *Pull requests* **Read and write**. *Checks*, *Actions* and *Commit statuses* **Read-only**, so that tada can [answer a failed check](../guide/decide.md#ask-for-a-change). *Metadata* is set to read by itself. Everything else stays *No access*, above all *Workflows* and *Administration*.
 4. *Where can this GitHub App be installed?* **Only on this account**.
 5. *Create*. Note the **Client ID**.
 6. *Private keys → Generate a private key*. The browser downloads a `.pem` file. Never paste it into a chat or a ticket. Move it out of the downloads, to a place outside every repository that only you can read:
@@ -96,6 +96,16 @@ source dev/bind-tools.sh && jq -Rs . <downloaded file>.pem | SOPS_AGE_KEY_FILE=$
 
 Then delete the downloaded file: `shred -u <downloaded file>.pem`. The encrypted file is the only copy, and GitHub makes a new key at any time. [update-pilot.md](update-pilot.md#integrations-for-the-first-time) has the deployment.
 
+## Let tada read checks, for an app from before 2026-12-28
+
+Without these three rights, everything else works, but tada answers only comments and no failed check. `integrations check` then says `tada cannot answer failed checks`. *Nobody has done this with the real app yet.*
+
+1. On the page of the app, under *Permissions & events → Repository permissions*, set *Checks*, *Actions* and *Commit statuses* to **Read-only**. Change nothing else, and save.
+2. GitHub asks the owner of the installation to accept: *Settings of your account → Applications → Installed GitHub Apps → Review request*. Until then, the app keeps its old rights.
+3. Wait ten minutes. The line is gone from `integrations check`.
+
+**On the pilot, the end of a log is missing** in what the agent gets, because the firewall lets `integrations` reach only GitHub itself, and GitHub keeps logs elsewhere. The agent still sees the name of the check, the step that failed and the messages at the lines.
+
 ## Change the key
 
 Once a year, and when somebody who had access leaves.
@@ -127,6 +137,7 @@ PILOT_DIR=~/tada-pilot deploy/pilot/pilot ssh platform journalctl --unit tada-gi
 | `suspended since` | Somebody suspended the app. If it was not you, see below |
 | `status 422` or `404` for one repository | The app is not installed on it: *Configure → Only select repositories* |
 | `the key of the GitHub App cannot be read` | `github_app/private.pem` is not a whole PEM file: step 5 again |
+| `tada cannot answer failed checks` | No fault, and no alert: [three rights are missing](#let-tada-read-checks-for-an-app-from-before-2026-12-28) |
 | `i/o timeout` or `context deadline exceeded` | GitHub is down ([githubstatus.com](https://www.githubstatus.com/)), or **it has new addresses.** The firewall lets `integrations` reach only those in [github-addresses.txt](../../deploy/pilot/platform/github-addresses.txt). Make that file again with the command in it, in a pull request. Until then, put the missing ones in `pilot.env`, such as `GITHUB_MORE_ADDRESSES=192.0.2.1,198.51.100.0/24`. Both need [`pilot setup` and the proof](update-pilot.md#3-docker-gvisor-sops) |
 | `container ... is not running` | `ServiceDown` fires too: `docker logs tada-integrations-1` says why |
 

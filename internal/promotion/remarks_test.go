@@ -135,7 +135,7 @@ func TestReader(t *testing.T) {
 		_, _ = w.Write([]byte(`{"token": "reads", "expires_at": "2099-01-01T00:00:00Z"}`))
 	}))
 	defer server.Close()
-	app := &App{API: server.URL, Key: func() ([]byte, error) { return encoded, nil }}
+	app := &App{API: server.URL, ID: "client", Installation: "7", Key: func() ([]byte, error) { return encoded, nil }}
 	for range 2 {
 		_, err = app.Reader(t.Context(), "acme/one")
 		require.ErrorIs(t, err, ErrNoChecks)

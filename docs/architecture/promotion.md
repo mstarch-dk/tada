@@ -164,7 +164,7 @@ flowchart LR
 - **A result belongs to a tree and the environment,** so it still counts after a merge or a squash, and in another order.
 - **Only the next pull request is updated,** with a merge commit and never by force. If somebody pushed to it at that moment, their commit stays, and the row is made again with it.
 - **The approval in tada stays,** because the update adds only what `main` has already. GitHub removes the approval that somebody gave there before.
-- **A change that conflicts, or that the gates refuse twice together with others, is left out.** Its pull request stays as it is, and the row goes on without it. A person decides; the repair by an agent comes with TASK-21.19 [PR follow-up].
+- **A change that conflicts, or that the gates refuse twice together with others, is left out.** Its pull request stays as it is, and the row goes on without it. A person decides. An agent does not repair a conflict yet.
 - **`candidate` is the presumed `main`,** for looking and trying. No run starts there, and nothing is promoted from there. It can have changes that nobody has approved, so it stays on Forgejo.
 - **Any other event makes only what follows it new:** a commit on `main`, a merge in another order, a rejection. Those states are then tested once more.
 
@@ -222,6 +222,16 @@ If the branch of the run or the branch on GitHub has something else than the app
 Webhooks come in phase 3. Until then, tada asks GitHub once a minute, and every 10 seconds while a pull request is open, or less often with more than five.
 
 The plan calls the part that copies `main` the *sync controller*. It is in `integrations`, because only this service may hold the credential for GitHub.
+
+## A comment on the pull request
+
+A comment by somebody who may push there, or a failed check, starts [another run](pipeline.md#when-somebody-comments-on-the-pull-request). What it changes becomes one more commit on the same pull request:
+
+- **On top of what was there when the run began,** and never by force. If somebody pushed meanwhile, their commit stays, the change of tada does not go there, and a comment says so. The next run begins at their commit.
+- **The new change takes the place of the old one.** Its row in `promotions` takes over the number of the pull request, and the old row becomes `replaced`. So the approval, the gates and the numbers belong to what is there now.
+- **While a run works on it,** the pull request stays out of the prepared row. The others go on.
+- **Each run writes at most one comment:** what changed, the answer or question of the agent, or why nothing came of it. [Texts of agents](../../internal/promotion/README.md#texts-of-agents-on-the-pull-request) in it are cleaned like those on the pull request.
+- **`integrations` only reads and writes at GitHub.** It cannot start a run, and `orchestrator-worker` cannot reach GitHub.
 
 ## Who decides, and on what
 
@@ -311,7 +321,8 @@ This is the goal. The merge queue is not built.
 | Event | Effect |
 | --- | --- |
 | A commit to GitHub's `main` | The row is made again on it, and the gates run for each state that is new |
-| A person pushes to the pull request | The gates run for the row with their commit. After the merge, tada records in `outcome_metrics.code_edited` that the code was edited |
+| A person comments, or a check fails on GitHub | Another run works on it, and its change passes all gates and the reviewer |
+| A person pushes to the pull request | The gates run for the row with their commit, and the next run of tada begins there. After the merge, tada records in `outcome_metrics.code_edited` that the code was edited |
 | A rebase in the merge queue | Only the result on the rebased tip counts |
 | A conflict in the merge queue | Back to the agent a limited number of times, then to a person |
 | A conflict with a commit on GitHub's `main` | Before the pull request, the change goes to a person. Afterwards it is left out of the row |
@@ -320,7 +331,7 @@ This is the goal. The merge queue is not built.
 
 ## After the merge
 
-tada's job ends here: it does not release, deploy or roll back. It watches whether the change was bad, and links what it finds to the promotion and its run ([ADR-0018](../adr/0018-tada-ends-at-the-merged-product-pull-request.md)). A signal never starts a run, and its text reaches no agent.
+tada's job ends here: it does not release, deploy or roll back. It watches whether the change was bad, and links what it finds to the promotion and its run ([ADR-0018](../adr/0018-tada-ends-at-the-merged-product-pull-request.md)). A signal after the merge never starts a run, and its text reaches no agent.
 
 ```mermaid
 %%{init: {"theme":"base","look":"classic","themeVariables":{"fontFamily":"arial","fontSize":"15px","primaryColor":"#e3edfb","primaryTextColor":"#1f2a3a","primaryBorderColor":"#4a7fc1","lineColor":"#7a8699","textColor":"#1f2a3a","titleColor":"#1f2a3a","clusterBkg":"#f6f8fb","clusterBorder":"#c3ccd8","edgeLabelBackground":"#eef1f5","signalColor":"#7a8699","signalTextColor":"#738298","loopTextColor":"#738298","actorLineColor":"#a9b3c1","labelBoxBkgColor":"#eef1f5","labelBoxBorderColor":"#c3ccd8","labelTextColor":"#1f2a3a","sequenceNumberColor":"#ffffff","noteBkgColor":"#fff3d6","noteBorderColor":"#d19a1d","noteTextColor":"#1f2a3a"},"flowchart":{"curve":"basis","nodeSpacing":40,"rankSpacing":50}}}%%

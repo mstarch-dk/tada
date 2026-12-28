@@ -194,7 +194,7 @@ Left out on purpose: the quality of tada's own code, which is not a capability; 
 
 *Does an approved change reach `main` safely?* **Score 4.**
 
-**Today:** [promotion](../../internal/promotion/README.md) compares the approved tree at the last moment, keeps staging and product in step, and records merges and reverts. It was tested against a stand-in and never against GitHub itself, and the service `integrations` runs on the pilot without a repository so far.
+**Today:** [promotion](../../internal/promotion/README.md) compares the approved tree at the last moment, keeps staging and product in step, answers comments and failed checks, and records merges and reverts. It was tested against a stand-in and never against GitHub itself, and the service `integrations` runs on the pilot without a repository so far.
 
 | Level | Means |
 | --- | --- |
@@ -203,7 +203,7 @@ Left out on purpose: the quality of tada's own code, which is not a capability; 
 | 8 | A merge queue handles several changes at once in several repositories |
 | 10 | Conflicts and changes by people are resolved without help, and signals from production flow back |
 
-- **To 6:** 12.20 [Integrations on the pilot], 21.19 [PR follow-up].
+- **To 6:** 12.20 [Integrations on the pilot], and 21.19 [PR follow-up] there too: it is built, and works against the stand-in.
 - **To 8:** merge queue (phase 3, no task yet).
 
 ## Operation and learning

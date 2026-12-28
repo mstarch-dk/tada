@@ -195,8 +195,9 @@
     <use href="#person" x="10" y="9" width="22" height="22"/>
     <text class="name" x="36" y="25">A person merges</text>
     <text class="small" x="12" y="46">the pull request</text>
-    <text class="small" x="12" y="62">on GitHub. tada</text>
-    <text class="small" x="12" y="78">never can</text>
+    <text class="small" x="12" y="62">on GitHub; tada cannot.</text>
+    <text class="small" x="12" y="78">After a comment there,</text>
+    <text class="small" x="12" y="94">tada works on it again</text>
   </g>
   <g class="box" transform="translate(1494 340)">
     <rect class="external" width="176" height="126" rx="10"/>
