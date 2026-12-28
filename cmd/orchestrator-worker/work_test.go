@@ -198,7 +198,7 @@ func TestDrafts(t *testing.T) {
 		"finished": {"fixes-after-a-review", "review-passes", "", []string{"its gates let it pass"}, ""},
 		"a test fails": {"breaks-a-test", "review-passes", "draft", []string{
 			"**This is a draft, because tada could not finish it.**", "These gates failed: `", "`existing_tests`", "No reviewer has looked at it.",
-			"- `(at) mona (look)(https: evil.example/x) fixes no. 1 (img src=x)`\n", "- left out, because it looks like it has a secret; tada shows it\n", "What the agent did not do:\n\n- `The report`",
+			"- `(at) mona (look)(https: evil.example/x) fixes no. 1 (img src=x)`\n", "- `The token is (secret removed)`\n", "What the agent did not do:\n\n- `The report`",
 		}, ""},
 		"a finding stands": {"keeps-its-change", "review-blocks", "draft", []string{"findings that block it", "What the reviewer found:\n\n- **Blocks:** `"}, ""},
 		"no review":        {"fixes-after-a-review", "review-writes-nothing", "draft", []string{"- No reviewer has looked at it."}, ""},
@@ -242,7 +242,7 @@ func TestDrafts(t *testing.T) {
 		}
 		assert.Equal(t, []string{"A script or a recording did a part of this work, and not a model. Such a run is only a test."}, change.Problems, name)
 		if name == "a finding stands" {
-			assert.Contains(t, change.PullRequestBody, "Slice(entries, 2, 2) of three entries has no test.")
+			assert.Contains(t, change.PullRequestBody, "Count(5, 0) divides by zero.")
 		}
 	}
 	assert.Empty(t, w.text(t, "SELECT coalesce(paused_reason, '') FROM repositories WHERE id = $1", repo), "nothing is paused")
