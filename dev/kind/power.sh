@@ -29,7 +29,7 @@ start_cluster() {
 }
 
 wait_cluster() {
-  local until=$((SECONDS + 240)) pod workload
+  local until=$((SECONDS + 240)) pod waiting
   until kubectl get --raw /readyz >/dev/null 2>&1; do
     ((SECONDS < until)) || die "the cluster does not answer; run 'make kind-down' and 'make kind-up'"
     sleep 1
@@ -43,11 +43,23 @@ wait_cluster() {
     done
   done
   kubectl wait --for=condition=Ready nodes --all --timeout=120s >/dev/null || die "the nodes are not ready"
-  kubectl --namespace kube-system rollout status deployment/coredns --timeout=120s >/dev/null || die "the DNS of the cluster is not ready"
-  for workload in $(kubectl --namespace "$DEPS_NAMESPACE" get statefulsets,deployments --output name); do
-    kubectl --namespace "$DEPS_NAMESPACE" rollout status "$workload" --timeout=240s >/dev/null ||
-      die "$workload did not become ready after the start of the cluster"
+  until waiting=$(not_restarted) && [[ -z $waiting ]]; do
+    ((SECONDS < until)) || die "not ready after the start of the cluster: ${waiting//$'\n'/ }"
+    sleep 1
   done
+}
+
+# not_restarted : the pods of services that are not ready since the start of
+# their cluster. "Ready" alone can still be from before the stop.
+not_restarted() {
+  local since namespace
+  since=$(docker container inspect --format '{{.State.StartedAt}}' "$CLUSTER-control-plane") || return
+  for namespace in kube-system "$DEPS_NAMESPACE"; do
+    kubectl --namespace "$namespace" get pods --output 'jsonpath={range .items[*]}{.metadata.ownerReferences[0].kind} {.metadata.name}{range .status.containerStatuses[*]} {.ready}={.state.running.startedAt}{end}{"\n"}{end}' || return
+  done | awk -v since="${since:0:19}" '
+    $1 != "ReplicaSet" && $1 != "StatefulSet" { next } # a job, or a part of the cluster itself
+    { ok = NF > 2; for (i = 3; i <= NF; i++) if ($i !~ /^true=/ || substr($i, 6, 19) < since) ok = 0 }
+    !ok { print $2 }'
 }
 
 stop_cluster() {
