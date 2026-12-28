@@ -1,6 +1,6 @@
 # internal/modelgateway/
 
-The only way from a run to a model. The binary is `cmd/model-gateway`. Why it exists: [ADR-0003](../../docs/adr/0003-run-agents-with-the-openhands-agent-server.md), [ADR-0004](../../docs/adr/0004-model-providers-api-keys-only-and-a-data-level-per-repository.md) and threats T07 and T09.
+The only way to a model, for the steps of runs and for [planning](../planning/README.md). The binary is `cmd/model-gateway`. Why it exists: [ADR-0003](../../docs/adr/0003-run-agents-with-the-openhands-agent-server.md), [ADR-0004](../../docs/adr/0004-model-providers-api-keys-only-and-a-data-level-per-repository.md) and threats T07 and T09.
 
 Agents send `POST /v1/messages` in Anthropic's Messages format, whatever the model is. With OpenHands, the model is `anthropic/<name>`, the address is that of the gateway, and the key is the run token.
 

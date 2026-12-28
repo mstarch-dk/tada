@@ -34,6 +34,10 @@
 /internal/gates
 /internal/definition
 
+# What a change must show before it can be approved and promoted, and the reviewer
+/internal/promotion
+/internal/review
+
 # Who may release definitions, and what checks the signature
 /internal/platformconfig
 /internal/protection

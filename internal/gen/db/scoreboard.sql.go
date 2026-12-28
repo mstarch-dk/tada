@@ -21,7 +21,9 @@ SELECT c.provider, coalesce(c.model, '')::text AS model, coalesce(c.model_versio
        sum(c.input_tokens + c.cache_read_tokens + c.cache_write_tokens)::bigint AS input_tokens, sum(c.cache_read_tokens)::bigint AS cached_tokens,
        sum(c.output_tokens)::bigint AS output_tokens, sum(c.cost_microeuro)::bigint AS cost_microeuro
 FROM model_calls c
-JOIN steps s ON s.id = c.step_id JOIN runs r ON r.id = s.run_id JOIN work_items w ON w.id = r.work_item_id JOIN repositories p ON p.id = w.repository_id
+LEFT JOIN steps s ON s.id = c.step_id LEFT JOIN runs r ON r.id = s.run_id LEFT JOIN work_items w ON w.id = r.work_item_id
+LEFT JOIN planning_work b ON b.id = c.planning_id
+JOIN repositories p ON p.id = coalesce(w.repository_id, b.repository_id)
 WHERE c.status IN ('succeeded', 'failed') AND c.provider NOT IN ('', 'fake', 'replay') AND c.started_at > $1
   AND ($2::text = '' OR p.staging_name = $2 OR p.product_name = $2)
 GROUP BY GROUPING SETS ((c.provider), (c.provider, c.model, c.model_version))
@@ -50,7 +52,7 @@ type ListUseOfProvidersRow struct {
 }
 
 // The calls that reached a provider: a line for each provider, and below it one
-// for each model and version. Here evaluations and questions of tada count too,
+// for each model and version. Here evaluations, planning and questions of tada count too,
 // because they say as much about a provider. An outage is what the rule
 // provider-outage of internal/failures takes for one.
 func (q *Queries) ListUseOfProviders(ctx context.Context, arg ListUseOfProvidersParams) ([]ListUseOfProvidersRow, error) {

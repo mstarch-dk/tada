@@ -69,6 +69,7 @@ func status(ctx context.Context, _ []string) error {
 	printNight(stdout, s.Ended, s.MoreEnded)
 	printf("%d of %d runs at once; %.2f of %.2f EUR spent in 24 hours, and active runs may still spend %.2f EUR\n",
 		len(s.Active), s.RunsAtOnce, float64(s.SpentMicroeuro)/1e6, float64(s.DayLimitMicroeuro)/1e6, float64(s.ReservedMicroeuro)/1e6)
+	printf("planning, which works on the backlog itself: %.2f of %.2f EUR of that in 24 hours\n", float64(s.PlanningSpentMicroeuro)/1e6, float64(s.PlanningLimitMicroeuro)/1e6)
 	return nil
 }
 

@@ -292,6 +292,7 @@
   <path class="line grpc" data-from="temporal-ui" data-to="temporal" d="M508 260H521" marker-end="url(#a-grpc)"/>
   <path class="line grpc" data-from="orchestrator-worker" data-to="temporal" d="M720 260H733" marker-end="url(#a-grpc)" marker-start="url(#a-grpc)"/>
   <path class="line http" data-from="api" data-to="dex" d="M508 430H521" marker-end="url(#a-http)"/>
+  <path class="line http" data-from="orchestrator-worker" data-to="model-gateway" d="M932 262H972" marker-end="url(#a-http)"/>
   <path class="line git" data-from="orchestrator-worker" data-to="forgejo" d="M932 290H944V405H972" marker-end="url(#a-git)"/>
   <path class="line http" data-from="orchestrator-worker" data-to="package-mirror" d="M932 310H956V570H972" marker-end="url(#a-http)"/>
   <path class="line git" data-from="integrations" data-to="forgejo" d="M932 440H972" marker-end="url(#a-git)"/>

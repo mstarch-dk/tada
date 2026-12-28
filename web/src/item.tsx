@@ -10,6 +10,7 @@ import { Created, newItemAddress, origins, type Origin } from "./newitem";
 import { isOpen, know, personReasons } from "./plan";
 import { planAddress } from "./planpage";
 import { QuickAdd } from "./quickadd";
+import { Proposals } from "./proposals";
 import { ModeControl } from "./mode";
 import { releaseAddress } from "./release";
 import { RequestEntry, type SendAnswer } from "./requests";
@@ -134,7 +135,11 @@ export function ItemPage({ api, repository, number, person }: { api: Api; reposi
       <SimilarItems repository={repository} details={details} />
       {save && <State {...part} save={save} take={take} login={person.login} />}
       <LongText {...part} title="Description" value={details.description} change={(description) => ({ description })} />
-      <Checklist {...part} title="Acceptance criteria" list={details.acceptanceCriteria} change={(acceptanceCriteria) => ({ acceptanceCriteria })} />
+      <Checklist {...part} title="Acceptance criteria" list={details.acceptanceCriteria} change={(acceptanceCriteria) => ({ acceptanceCriteria })}>
+        {save && isOpen(item) && (
+          <Proposals api={api} repository={repository} about={() => ({ number })} reads="the title, the description, the criteria and the epic, as they are saved" busy={busy} onTake={(text) => save({ acceptanceCriteria: { add: [text] } })} />
+        )}
+      </Checklist>
       <Checklist {...part} title="Definition of done" list={details.definitionOfDone} change={(definitionOfDone) => ({ definitionOfDone })} />
       <Links {...part} {...suggests} repository={repository} details={details} />
       <Requests {...part} repository={repository} details={details} roles={person.roles} onAnswer={save && answer} />
@@ -236,6 +241,7 @@ function Facts({ item, save, busy, details, milestones, mode, ...suggests }: Edi
         </Field>
         <Field name="Labels">{item.labels.length > 0 ? <Text>{item.labels.join(", ")}</Text> : "none"}</Field>
         <Field name="Cost of the models">{euro(details.work?.costMicroeuro ?? 0n)}</Field>
+        {(details.work?.planningCostMicroeuro ?? 0n) > 0n && <Field name="Cost of planning it">{euro(details.work!.planningCostMicroeuro)}</Field>}
         {item.released && (
           <Field name="Release">
             <Text>{item.releaseType.replaceAll("_", " ")}</Text>
@@ -414,7 +420,7 @@ function LongText({ title, value, change, save, busy }: Editable & { title: stri
   );
 }
 
-function Checklist({ title, list, change, save, busy }: Editable & { title: string; list: Criterion[]; change: (c: { add?: string[]; remove?: number[]; check?: number[]; uncheck?: number[] }) => Change }) {
+function Checklist({ title, list, change, save, busy, children }: Editable & { children?: ReactNode; title: string; list: Criterion[]; change: (c: { add?: string[]; remove?: number[]; check?: number[]; uncheck?: number[] }) => Change }) {
   if (list.length === 0 && !save) return null;
   return (
     <Section title={list.length > 0 ? `${title}: ${list.filter((c) => c.met).length} of ${list.length} met` : title}>
@@ -434,6 +440,7 @@ function Checklist({ title, list, change, save, busy }: Editable & { title: stri
         ))}
       </ul>
       {save && <Add name="New criterion" busy={busy} onSave={(text) => save(change({ add: [text] }))} />}
+      {children}
     </Section>
   );
 }

@@ -31,7 +31,10 @@ type Status struct {
 	Unattended []Unattended
 	// In millionths of a euro, for the last 24 hours.
 	Spent, Reserved, DayLimit int64
-	RunsAtOnce                int32
+	// Of that, what planning has spent and may spend: models that work on the
+	// backlog itself, outside of runs.
+	PlanningSpent, PlanningLimit int64
+	RunsAtOnce                   int32
 	// Ended are the runs of the last 24 hours, the newest first. MoreEnded: there
 	// were more.
 	Ended     []Ended
@@ -146,6 +149,10 @@ func GetStatus(ctx context.Context, pool *pgxpool.Pool) (s Status, err error) {
 			return err
 		}
 		s = Status{Spent: use.SpentMicroeuro, Reserved: use.ReservedMicroeuro, DayLimit: c.DayCostMicroeuro, RunsAtOnce: c.RunsAtOnce}
+		if s.PlanningSpent, err = q.GetSpentByPlanning(ctx); err != nil {
+			return err
+		}
+		s.PlanningLimit = c.PlanningCostMicroeuro
 		if c.PausedAt.Valid {
 			s.Pauses = append(s.Pauses, Pause{Since: c.PausedAt.Time, Reason: c.PausedReason.String})
 		}
@@ -244,7 +251,8 @@ var limits = func() []limit {
 	return []limit{
 		add("run-cost", "euros that one run may cost", euro)(big(func(c *db.RunControl) *int64 { return &c.RunCostMicroeuro })),
 		add("unusual-cost", "euros of one run after which it begins no other try", euro)(big(func(c *db.RunControl) *int64 { return &c.UnusualCostMicroeuro })),
-		add("day-cost", "euros of all runs in 24 hours", euro)(big(func(c *db.RunControl) *int64 { return &c.DayCostMicroeuro })),
+		add("day-cost", "euros of all runs and of planning in 24 hours", euro)(big(func(c *db.RunControl) *int64 { return &c.DayCostMicroeuro })),
+		add("planning-cost", "of these, euros for planning: proposals of a model for the backlog", euro)(big(func(c *db.RunControl) *int64 { return &c.PlanningCostMicroeuro })),
 		add("runs-at-once", "runs that work at the same time", 1)(small(func(c *db.RunControl) *int32 { return &c.RunsAtOnce })),
 		add("steps", "calls of the model in one try of the agent", 1)(small(func(c *db.RunControl) *int32 { return &c.StepLimit })),
 		add("try-minutes", "of one try of the agent", minutes)(small(func(c *db.RunControl) *int32 { return &c.TrySeconds })),
@@ -295,10 +303,14 @@ func SetLimits(ctx context.Context, pool *pgxpool.Pool, changes []string, by By,
 		if c.DayCostMicroeuro < c.RunCostMicroeuro {
 			return errors.New("day-cost must allow at least one run: run-cost is higher")
 		}
+		if c.PlanningCostMicroeuro > c.DayCostMicroeuro {
+			return errors.New("planning-cost is a part of day-cost, so it cannot be higher")
+		}
 		if err := q.SetLimits(ctx, db.SetLimitsParams{
 			RunCostMicroeuro: c.RunCostMicroeuro, UnusualCostMicroeuro: c.UnusualCostMicroeuro, DayCostMicroeuro: c.DayCostMicroeuro,
 			RunsAtOnce: c.RunsAtOnce, StepLimit: c.StepLimit, TrySeconds: c.TrySeconds, QuietSeconds: c.QuietSeconds,
 			RunSeconds: c.RunSeconds, LostSeconds: c.LostSeconds, FailuresInARow: c.FailuresInARow,
+			PlanningCostMicroeuro: c.PlanningCostMicroeuro,
 		}); err != nil {
 			return err
 		}

@@ -1,8 +1,9 @@
 import { Code, ConnectError } from "@connectrpc/connect";
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import { useLoad, type Api } from "./api";
 import { Buttons, Choice, isTooLate, lines, priorities, types } from "./edit";
 import type { BacklogItem, BacklogItemDetails, Milestone } from "./gen/tada/v1/backlog_pb";
+import { Proposals } from "./proposals";
 import { chosen as picked, milestoneOptions, NoNames, Several, useNames, valueIn, valuesOf, type Chosen } from "./suggest";
 import { Text } from "./text";
 import { backlogAddress, go, ItemLink, Link, mayChange, Problem } from "./ui";
@@ -63,6 +64,20 @@ function Form({ api, repository, milestones, as, from }: { api: Api; repository:
   const phases = milestoneOptions(milestones);
   const [error, setError] = useState<ConnectError>();
   const [busy, setBusy] = useState(false);
+  const form = useRef<HTMLFormElement>(null);
+  const criteria = useRef<HTMLTextAreaElement>(null);
+  const questions = useRef<string[]>([]); // that a model was asked for this item
+
+  const about = () => {
+    const written = new FormData(form.current!);
+    const text = (name: string) => String(written.get(name) ?? "").trim();
+    return { title: text("title"), description: text("description"), parent: valueIn(fields.parent, "item", names.items), criteria: lines(text("criteria")) };
+  };
+  const takeOver = (criterion: string) => {
+    const field = criteria.current!;
+    field.value = [field.value.trimEnd(), criterion].filter(Boolean).join("\n");
+    return true;
+  };
 
   const create = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -92,6 +107,8 @@ function Form({ api, repository, milestones, as, from }: { api: Api; repository:
       setBusy(false);
       return;
     }
+    // Their cost then counts for the item. Without it, only the item does not show it: the budget does.
+    if (questions.current.length > 0) await api.planning.tiePlanningToItem({ repository, number, ids: questions.current }).catch(() => undefined);
     if (!from || !as) return go(backlogAddress(repository, number));
     // The item exists from here on, so this form must not stay: whoever sends it again gets a second one.
     const refused = as === "blocks" ? await block(api, repository, from, number) : undefined;
@@ -106,7 +123,7 @@ function Form({ api, repository, milestones, as, from }: { api: Api; repository:
       </div>
       {from && as && <Purpose repository={repository} as={as} from={from} />}
       <section>
-        <form className="fields" onSubmit={(e) => void create(e)}>
+        <form ref={form} className="fields" onSubmit={(e) => void create(e)}>
           <label className="whole">
             Title
             <input name="title" required maxLength={500} autoFocus />
@@ -117,8 +134,11 @@ function Form({ api, repository, milestones, as, from }: { api: Api; repository:
           </label>
           <label className="whole">
             Acceptance criteria <span className="note">One in each line: how somebody sees that it is done</span>
-            <textarea name="criteria" rows={4} />
+            <textarea ref={criteria} name="criteria" rows={4} />
           </label>
+          <div className="whole">
+            <Proposals api={api} repository={repository} about={about} reads="the title, the description, the criteria and the epic" busy={busy} onTake={takeOver} onAsked={(id) => questions.current.push(id)} />
+          </div>
           <Choice name="Type" value={chosen.type} options={types} empty="Not set" onChange={(type) => setChosen({ ...chosen, type })} />
           <Choice name="Priority" value={chosen.priority} options={priorities} empty="Not set (as medium)" onChange={(priority) => setChosen({ ...chosen, priority })} />
           <Several single name="Milestone" kind="known" field={fields.milestone} options={phases} onChange={set("milestone")} />

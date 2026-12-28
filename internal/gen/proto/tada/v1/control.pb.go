@@ -179,6 +179,10 @@ type GetStatusResponse struct {
 	// The open changes of each repository, in the order in which tada expects them
 	// to be merged.
 	Row []*RowPlace `protobuf:"bytes,11,rep,name=row,proto3" json:"row,omitempty"`
+	// What planning has spent of spent_microeuro, and may spend: models that work
+	// on the backlog itself, outside of runs.
+	PlanningSpentMicroeuro int64 `protobuf:"varint,12,opt,name=planning_spent_microeuro,json=planningSpentMicroeuro,proto3" json:"planning_spent_microeuro,omitempty"`
+	PlanningLimitMicroeuro int64 `protobuf:"varint,13,opt,name=planning_limit_microeuro,json=planningLimitMicroeuro,proto3" json:"planning_limit_microeuro,omitempty"`
 	// The runs that ended in the last 24 hours, the newest first.
 	Ended []*EndedRun `protobuf:"bytes,14,rep,name=ended,proto3" json:"ended,omitempty"`
 	// There were more than ended has.
@@ -292,6 +296,20 @@ func (x *GetStatusResponse) GetRow() []*RowPlace {
 		return x.Row
 	}
 	return nil
+}
+
+func (x *GetStatusResponse) GetPlanningSpentMicroeuro() int64 {
+	if x != nil {
+		return x.PlanningSpentMicroeuro
+	}
+	return 0
+}
+
+func (x *GetStatusResponse) GetPlanningLimitMicroeuro() int64 {
+	if x != nil {
+		return x.PlanningLimitMicroeuro
+	}
+	return 0
 }
 
 func (x *GetStatusResponse) GetEnded() []*EndedRun {
@@ -1439,7 +1457,7 @@ const file_tada_v1_control_proto_rawDesc = "" +
 	"\x15tada/v1/control.proto\x12\atada.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\f\n" +
 	"\n" +
 	"Everything\"\x12\n" +
-	"\x10GetStatusRequest\"\xbb\x04\n" +
+	"\x10GetStatusRequest\"\xaf\x05\n" +
 	"\x11GetStatusResponse\x12&\n" +
 	"\x06pauses\x18\x01 \x03(\v2\x0e.tada.v1.PauseR\x06pauses\x12*\n" +
 	"\x06active\x18\x02 \x03(\v2\x12.tada.v1.ActiveRunR\x06active\x12-\n" +
@@ -1455,7 +1473,9 @@ const file_tada_v1_control_proto_rawDesc = "" +
 	"unattended\x12+\n" +
 	"\x04held\x18\n" +
 	" \x03(\v2\x17.tada.v1.HeldRepositoryR\x04held\x12#\n" +
-	"\x03row\x18\v \x03(\v2\x11.tada.v1.RowPlaceR\x03row\x12'\n" +
+	"\x03row\x18\v \x03(\v2\x11.tada.v1.RowPlaceR\x03row\x128\n" +
+	"\x18planning_spent_microeuro\x18\f \x01(\x03R\x16planningSpentMicroeuro\x128\n" +
+	"\x18planning_limit_microeuro\x18\r \x01(\x03R\x16planningLimitMicroeuro\x12'\n" +
 	"\x05ended\x18\x0e \x03(\v2\x11.tada.v1.EndedRunR\x05ended\x12\x1d\n" +
 	"\n" +
 	"more_ended\x18\x0f \x01(\bR\tmoreEnded\"\xcb\x03\n" +

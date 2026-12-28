@@ -24,6 +24,7 @@ import (
 	tadav1 "tada/internal/gen/proto/tada/v1"
 	"tada/internal/modelgateway"
 	"tada/internal/pg"
+	"tada/internal/planning"
 	"tada/internal/runcontrol"
 	"tada/internal/runtoken"
 )
@@ -177,7 +178,7 @@ func (a ModelAPI) roles() []string {
 
 // optional are the roles in which tada asks a model by itself, without an agent. No
 // run needs them, so nothing has to be set.
-var optional = []string{failures.Role}
+var optional = []string{failures.Role, planning.Role}
 
 // settable are the roles that can have a model.
 func (a ModelAPI) settable() []string {

@@ -34,7 +34,7 @@ func (q *Queries) AdmitRun(ctx context.Context, arg AdmitRunParams) (int64, erro
 }
 
 const getControls = `-- name: GetControls :one
-SELECT one, run_cost_microeuro, unusual_cost_microeuro, day_cost_microeuro, runs_at_once, step_limit, try_seconds, quiet_seconds, run_seconds, lost_seconds, failures_in_a_row, paused_at, paused_reason FROM run_controls
+SELECT one, run_cost_microeuro, unusual_cost_microeuro, day_cost_microeuro, runs_at_once, step_limit, try_seconds, quiet_seconds, run_seconds, lost_seconds, failures_in_a_row, paused_at, paused_reason, planning_cost_microeuro FROM run_controls
 `
 
 func (q *Queries) GetControls(ctx context.Context) (RunControl, error) {
@@ -54,6 +54,7 @@ func (q *Queries) GetControls(ctx context.Context) (RunControl, error) {
 		&i.FailuresInARow,
 		&i.PausedAt,
 		&i.PausedReason,
+		&i.PlanningCostMicroeuro,
 	)
 	return i, err
 }
@@ -439,7 +440,7 @@ func (q *Queries) ListWaitingRuns(ctx context.Context) ([]ListWaitingRunsRow, er
 }
 
 const lockControls = `-- name: LockControls :one
-SELECT one, run_cost_microeuro, unusual_cost_microeuro, day_cost_microeuro, runs_at_once, step_limit, try_seconds, quiet_seconds, run_seconds, lost_seconds, failures_in_a_row, paused_at, paused_reason FROM run_controls FOR UPDATE
+SELECT one, run_cost_microeuro, unusual_cost_microeuro, day_cost_microeuro, runs_at_once, step_limit, try_seconds, quiet_seconds, run_seconds, lost_seconds, failures_in_a_row, paused_at, paused_reason, planning_cost_microeuro FROM run_controls FOR UPDATE
 `
 
 // Whoever lets a run begin, stops runs or pauses something holds this row, so
@@ -461,6 +462,7 @@ func (q *Queries) LockControls(ctx context.Context) (RunControl, error) {
 		&i.FailuresInARow,
 		&i.PausedAt,
 		&i.PausedReason,
+		&i.PlanningCostMicroeuro,
 	)
 	return i, err
 }
@@ -556,20 +558,21 @@ func (q *Queries) ResumeRepository(ctx context.Context, id pgtype.UUID) (int64, 
 
 const setLimits = `-- name: SetLimits :exec
 UPDATE run_controls SET run_cost_microeuro = $1, unusual_cost_microeuro = $2, day_cost_microeuro = $3, runs_at_once = $4,
-    step_limit = $5, try_seconds = $6, quiet_seconds = $7, run_seconds = $8, lost_seconds = $9, failures_in_a_row = $10
+    step_limit = $5, try_seconds = $6, quiet_seconds = $7, run_seconds = $8, lost_seconds = $9, failures_in_a_row = $10, planning_cost_microeuro = $11
 `
 
 type SetLimitsParams struct {
-	RunCostMicroeuro     int64
-	UnusualCostMicroeuro int64
-	DayCostMicroeuro     int64
-	RunsAtOnce           int32
-	StepLimit            int32
-	TrySeconds           int32
-	QuietSeconds         int32
-	RunSeconds           int32
-	LostSeconds          int32
-	FailuresInARow       int32
+	RunCostMicroeuro      int64
+	UnusualCostMicroeuro  int64
+	DayCostMicroeuro      int64
+	RunsAtOnce            int32
+	StepLimit             int32
+	TrySeconds            int32
+	QuietSeconds          int32
+	RunSeconds            int32
+	LostSeconds           int32
+	FailuresInARow        int32
+	PlanningCostMicroeuro int64
 }
 
 func (q *Queries) SetLimits(ctx context.Context, arg SetLimitsParams) error {
@@ -584,6 +587,7 @@ func (q *Queries) SetLimits(ctx context.Context, arg SetLimitsParams) error {
 		arg.RunSeconds,
 		arg.LostSeconds,
 		arg.FailuresInARow,
+		arg.PlanningCostMicroeuro,
 	)
 	return err
 }

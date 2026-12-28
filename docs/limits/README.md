@@ -378,6 +378,7 @@ In the order of the alphabet. … stands for what differs.
 | `` the answer is too long `` | [Answer of agent-runner: 64 MiB, within 10 min](#runner-output) |
 | `` The answer was too long `` | [Answer of a tool to the assistant of a person: 48,000 characters](#assistant-answer) |
 | `` the arguments have … bytes, and … are allowed `` | [Arguments of a call: 256 KiB](#tool-arguments) |
+| `` the budget for planning is used up `` | [Cost of all planning in 24 hours: €1](#planning-cost) |
 | `` the change has … MB `` | [Change that leaves the sandbox: 20 MiB](#patch) |
 | `` The command has no new output after 30 seconds `` | [Time without new output of a command: 30 s](#terminal-quiet) |
 | `` The commit changes … files, and at most … are allowed. `` | [Files in a change: 2000](#gate-files) |
@@ -465,6 +466,7 @@ No page, command, log or record of tada shows that one of these was reached. Som
 | [History of a workflow that has ended: 72 h](#temporal-retention) | Deletes. Look at the attempts of a failed run before that. |
 | [Logs and metrics of the pilot: logs 30 days, metrics 60 days or 5 GB, journal 2 GB](#logs-pilot) | Deletes. Older lines are gone when somebody looks for a cause. |
 | [Texts about a failed run that a model reads: 16,000 characters, 2,000 of each](#failure-texts) | Cuts. |
+| [Proposals of a model for one item: 8 criteria, 3 questions, 600 characters each](#criteria-answer) | Cuts. |
 | [Requests that tada foresees for an item: 5](#foreseen) | Cuts. The others are not shown at the release. |
 | [Text of an item with its faults: 65,536 characters](#plan-faults) | Cuts. The new faults are not written, and the older ones stay in the text. The page of the plan has the new ones. |
 
@@ -676,6 +678,10 @@ Nothing here is decided: each change is a decision of its own.
 
 | Limit | Value, for each | Applied by, set | When it is reached | Where to look | Protects, and why this value | Paths |
 | --- | --- | --- | --- | --- | --- | --- |
+| <a id="planning-cost"></a>Cost of all planning in 24 hours | **€1**, installation | `model-gateway`, database row: [00055_planning_calls.sql](../../db/migrations/00055_planning_calls.sql) | refuses: `` the budget for planning is used up ``<br/>Questions to a model about the backlog itself. A part of the cost of 24 hours, not on top of it. | The page of the item, and `tada status`<br/>Value in force: `orchestrator-worker limits` | money. Five questions at their highest cost. Not measured |  |
+| <a id="criteria-question"></a>Question to a model for acceptance criteria | **€0.20, 6,000 tokens, 2 min**, question | `orchestrator-worker`, constant: [keeper.go](../../internal/planning/keeper.go), [criteria.go](../../internal/planning/criteria.go) | stops<br/>One open question for each person. Only if a model is set for the role `criteria`. | The page of the item | money. A short answer about a few texts. Not measured |  |
+| <a id="criteria-texts"></a>Texts of an item that a model reads for criteria | **16,000 characters of the description, 4,000 of the epic, 4,000 of the criteria**, question | `orchestrator-worker`, constant: [criteria.go](../../internal/planning/criteria.go) | cuts | The page of the item says that a text was too long | money. More than a good item needs. Not measured |  |
+| <a id="criteria-answer"></a>Proposals of a model for one item | **8 criteria, 3 questions, 600 characters each**, question | `orchestrator-worker`, constant: [criteria.go](../../internal/planning/criteria.go) | cuts | **tada shows nothing** | quality. A person reads each one. Not measured |  |
 | <a id="search-results"></a>Items that a search of an agent returns | **20**, call | `backlog-tools`, constant: [agent.go](../../internal/backlog/agent.go) | cuts | The agent: "These are 20 of ... items. Add a word to find fewer." | quality, money. No reason is written down | [Answer of a tool](#path-tool-answer) |
 | <a id="search-query"></a>Search of an agent | **10 words, 500 characters**, call | `backlog-tools`, constant: [agent.go](../../internal/backlog/agent.go) | refuses: `` the query has too many words: at most … `` | The agent | stability. No reason is written down |  |
 | <a id="backlog-start"></a>Backlog that an agent gets at its start | **10,000 characters of a text, 262,144 in all**, run | `orchestrator-worker`, constant: [agent.go](../../internal/backlog/agent.go) | cuts | A note in the prompt tells the agent, and nobody else | quality, money. No reason is written down | [A plan with many items](#path-plan) |

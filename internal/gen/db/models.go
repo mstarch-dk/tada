@@ -129,6 +129,18 @@ type BacklogHistory struct {
 	Imported     bool
 }
 
+// Questions of people for acceptance criteria, and what a model proposed. Deleted after a day
+type CriteriaQuestion struct {
+	PlanningID pgtype.UUID
+	PersonID   pgtype.UUID
+	Given      []byte
+	AskedAt    pgtype.Timestamptz
+	TakenAt    pgtype.Timestamptz
+	EndedAt    pgtype.Timestamptz
+	Answer     []byte
+	Problem    pgtype.Text
+}
+
 // Who may read the transcripts of a repository, and after how many days transcripts and runs are deleted
 type DataRule struct {
 	RepositoryID   pgtype.UUID
@@ -372,6 +384,7 @@ type ModelCall struct {
 	StopReason       pgtype.Text
 	// As the provider names it in its catalog when the call begins. Empty: it does not say, or tada could not ask
 	ModelVersion string
+	PlanningID   pgtype.UUID
 }
 
 type OnlyPublicItem struct {
@@ -481,6 +494,17 @@ type PlanVersion struct {
 	Sha256  string
 	Content []byte
 	Problem pgtype.Text
+}
+
+// Work of a model on the backlog itself, outside of runs. It has the cost, and never a text
+type PlanningWork struct {
+	ID                 pgtype.UUID
+	RepositoryID       pgtype.UUID
+	ItemID             pgtype.UUID
+	Kind               string
+	CostLimitMicroeuro int64
+	CreatedAt          pgtype.Timestamptz
+	EndedAt            pgtype.Timestamptz
 }
 
 // Whether a repository on GitHub meets the conditions for unattended work, as integrations saw it last
@@ -706,6 +730,8 @@ type RunControl struct {
 	FailuresInARow       int32
 	PausedAt             pgtype.Timestamptz
 	PausedReason         pgtype.Text
+	// For all planning in 24 hours. It counts in day_cost_microeuro too
+	PlanningCostMicroeuro int64
 }
 
 type RunEnd struct {

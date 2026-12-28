@@ -171,6 +171,9 @@ message ItemWork {
   repeated ItemPull pull_requests = 2;
   // Of the models, in all runs. tada does not know the cost of people.
   int64 cost_microeuro = 3;
+  // Of models that worked on the item itself, outside of runs, such as for its
+  // criteria. It is not in cost_microeuro.
+  int64 planning_cost_microeuro = 4;
 }
 
 message ItemRun {

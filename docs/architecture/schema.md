@@ -70,6 +70,8 @@ erDiagram
   row_checks
   run_holds
   takeovers
+  planning_work
+  criteria_questions
   people ||--o{ role_bindings : "person_id, granted_by"
   people |o--o{ work_items : "created_by, released_by"
   people ||--o{ runs : "started_by"
@@ -90,6 +92,7 @@ erDiagram
   people |o--o{ run_waits : "answered_by, asked_by"
   people ||--o{ unattended_permissions : "allowed_by"
   people ||--o{ run_holds : "asked_by"
+  people ||--o{ criteria_questions : "person_id"
   repositories ||--o{ work_items : "repository_id"
   repositories ||--o{ promotions : "repository_id"
   repositories |o--o{ events : "repository_id"
@@ -109,6 +112,7 @@ erDiagram
   repositories ||--o| product_looks : "repository_id"
   repositories ||--o{ unattended_permissions : "repository_id"
   repositories ||--o{ row_places : "repository_id"
+  repositories ||--o{ planning_work : "repository_id"
   work_items |o--o{ work_items : "parent_id"
   work_items ||--o{ runs : "work_item_id"
   work_items ||--o{ item_relations : "item_id, other_id"
@@ -121,6 +125,7 @@ erDiagram
   work_items |o--o{ backlog_history : "item_id"
   work_items ||--o{ run_notes : "item_id"
   work_items ||--o{ plans : "epic_id, specification_id"
+  work_items |o--o{ planning_work : "item_id"
   runs ||--o{ steps : "run_id"
   runs ||--o{ approvals : "run_id"
   runs ||--o{ promotions : "run_id, run_id"
@@ -132,7 +137,7 @@ erDiagram
   runs ||--o{ row_checks : "run_id"
   runs ||--o| run_holds : "run_id"
   steps ||--o| run_manifests : "step_id"
-  steps ||--o{ model_calls : "step_id"
+  steps |o--o{ model_calls : "step_id"
   steps ||--o{ recorded_activities : "step_id"
   steps ||--o{ artifacts : "step_id"
   steps ||--o{ gate_results : "step_id"
@@ -174,6 +179,8 @@ erDiagram
   failure_classes ||--o{ run_classifications : "class"
   run_waits ||--o{ takeovers : "run_id"
   unattended_permissions |o--o{ promotions : "permission_id"
+  planning_work |o--o{ model_calls : "planning_id"
+  planning_work ||--o| criteria_questions : "planning_id"
 ```
 
 | Table | What it holds | Columns |
@@ -186,7 +193,7 @@ erDiagram
 | `runs` | One way from a work item to a promotion, with its text and cost limit | **id**, work_item_id → work_items, status, title, body, base_commit, cost_limit_microeuro, started_by → people, end_reason, created_at, ended_at, settings, staging_commit, staging_tree, withdrawn_at, withdrawn_reason, admitted_at, deadline, step_limit, try_seconds, quiet_seconds, transcript_deleted_at, backlog, pull_packages, end_kind, work_type, review, requirements, mode, reads_elsewhere, without_approval, notes, too_hard |
 | `steps` | One attempt at one step of a run. Each new sandbox is a new attempt | **id**, run_id → runs, name, attempt, status, end_reason, started_at, ended_at, untrusted, cost_limit_microeuro, call_limit, only_plan |
 | `run_manifests` | Everything that decided how an agent step behaved: versions, model, hashes | **step_id** → steps, tada_version, executor, executor_version, model, gateway_mode, data_level, image_digest, environment_sha256, prompt_sha256, agents_md_sha256, tool_versions, created_at, definitions |
-| `model_calls` | Tokens, cost and settings of each model call, from model-gateway and not from the agent | **id**, step_id → steps, provider, endpoint, model, status, error, retries, input_tokens, output_tokens, cache_read_tokens, cache_write_tokens, cost_microeuro, settings, started_at, ended_at, stop_reason, model_version |
+| `model_calls` | Tokens, cost and settings of each model call, from model-gateway and not from the agent | **id**, step_id → steps, provider, endpoint, model, status, error, retries, input_tokens, output_tokens, cache_read_tokens, cache_write_tokens, cost_microeuro, settings, started_at, ended_at, stop_reason, model_version, planning_id → planning_work |
 | `recorded_activities` | Where the redacted prompts, answers and agent events are, for replay and transcripts | **id**, step_id → steps, model_call_id → model_calls, kind, object_key, sha256, size_bytes, created_at, match_sha256 |
 | `artifacts` | What a step produced: patches, reports, evidence. Never changed. The content is in object storage | **id**, step_id → steps, type, schema_version, object_key, sha256, size_bytes, created_at, untrusted |
 | `gate_results` | The result of one gate for one tree, with its evidence and what it did not check | **id**, step_id → steps, gate, tree_hash, outcome, summary, not_checked, evidence_artifact_id → artifacts, created_at, for_person |
@@ -197,7 +204,7 @@ erDiagram
 | `sessions` | Who is logged in. Ends 12 hours after the login or 1 hour after the last use | **token_sha256**, person_id → people, logged_in_at, last_used_at |
 | `agent_runs` | How far the agent of a step was followed, and why it stopped | **step_id** → steps, executor, position, event_count, sandbox_created_at, interrupt_requested_at, reason, detail, patch_artifact_id → artifacts, ended_at, progress_at, output_file, output_tool, ended_with, for_pause |
 | `agent_events` | What an agent said and did, shortened. Claims of the agent, not evidence | **step_id** → agent_runs, **number**, type, occurred_at, data |
-| `run_controls` | One row with the limits for runs, and the pause of everything. Whoever lets a run begin locks it | **one**, run_cost_microeuro, unusual_cost_microeuro, day_cost_microeuro, runs_at_once, step_limit, try_seconds, quiet_seconds, run_seconds, lost_seconds, failures_in_a_row, paused_at, paused_reason |
+| `run_controls` | One row with the limits for runs, and the pause of everything. Whoever lets a run begin locks it | **one**, run_cost_microeuro, unusual_cost_microeuro, day_cost_microeuro, runs_at_once, step_limit, try_seconds, quiet_seconds, run_seconds, lost_seconds, failures_in_a_row, paused_at, paused_reason, planning_cost_microeuro |
 | `data_rules` | Who may read the transcripts of a repository, and after how many days transcripts and runs are deleted | repository_id → repositories, transcript_role, transcript_days, run_days |
 | `outcome_signals` | Reverts and blames found on the product, with the promotion they are linked to; no text of them | **id**, repository_id → repositories, kind, commit_sha, pull_request_number, commits, target_commits, target_pulls, author, author_can_write, occurred_at, event_id → events, link, link_reason, promotion_id → promotions |
 | `outcome_watch` | Up to which commit and time integrations has read the main branch and the pull requests of a product | **repository_id** → repositories, main_commit, pulls_until, watched_at |
@@ -241,6 +248,8 @@ erDiagram
 | `row_checks` | What the gates said about a change on a foreseen main | **id**, run_id → runs, number, base_commit, base_tree, commit_hash, tree_hash, image, environment, status, reason, started_at, ended_at |
 | `run_holds` | A pause or a takeover that a person asked for and that is not in effect yet: the run still does its step. Then it becomes a row of run_waits | **run_id** → runs, asked_by → people, reason, asked_at, signalled_at, takeover |
 | `takeovers` | The change of a run that a person has taken over (run_waits), and the one that they handed back. Neither is trusted | **run_id** → run_waits, **number**, signalled_at, ready_at, base_commit, tree, change, handed, handed_tree, landed_at |
+| `planning_work` | Work of a model on the backlog itself, outside of runs. It has the cost, and never a text | **id**, repository_id → repositories, item_id → work_items, kind, cost_limit_microeuro, created_at, ended_at |
+| `criteria_questions` | Questions of people for acceptance criteria, and what a model proposed. Deleted after a day | **planning_id** → planning_work, person_id → people, given, asked_at, taken_at, ended_at, answer, problem |
 
 **Bold** columns are the primary key, and an arrow names the table that a column points to. Types, limits and rules are in [db/migrations/](../../db/migrations/README.md).
 

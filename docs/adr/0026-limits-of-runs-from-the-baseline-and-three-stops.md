@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-12-21
-- **Changed:** 2026-12-28, TASK-30.3
+- **Changed:** 2026-12-28, TASK-30.3, TASK-31.7
 - **Deciders:** Martin Starch
 
 ## Context
@@ -27,7 +27,7 @@ The limits are for Mistral, with which the pilot begins.
 | --- | --- | --- |
 | Cost of a run, all tries together | €2 | Three tries at the highest cost of Mistral are €1.20. `model-gateway` also holds back the highest possible cost of a call before it sends it |
 | Unusual cost, after which the run begins no other try | €1.50 | A run with two reviews can cost €1 without any fault ([estimate](../research/general-pipeline.md#what-a-run-costs)) |
-| Cost of all runs in 24 hours | €10 | Five runs at their limit. What active runs may still spend counts as spent |
+| Cost of all runs and of planning in 24 hours | €10 | Five runs at their limit. What active runs may still spend counts as spent. Planning has a limit of its own within it ([ADR-0052](0052-planning-asks-models-without-a-run-and-has-an-account-of-its-own.md)) |
 | Runs at the same time | 2 | A sandbox of market-radar may use 7.1 GB, and the server has 16 |
 | Calls of the model in a try | 150 | 1.5 times the highest |
 | Time of a try | 45 min | Twice the longest of Mistral |
