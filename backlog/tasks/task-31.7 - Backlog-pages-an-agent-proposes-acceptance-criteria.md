@@ -5,11 +5,11 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-23T11:40:35Z'
-updated_date: '2026-12-28T08:50:59Z'
+updated_date: '2026-12-28T09:02:27Z'
 field_updated_at:
   status: '2026-12-28T08:50:56.162Z'
   assignee: '2026-12-28T08:50:56.162Z'
-  content: '2026-12-28T08:50:59.662Z'
+  content: '2026-12-28T09:02:27.500Z'
 labels:
   - backlog
   - ui
@@ -53,27 +53,25 @@ To decide before the work begins: whether the agent also reads the code of the r
 ## Implementation Plan
 
 <!-- SECTION:PLAN:BEGIN -->
-State: phase 1. No code before the owner has answered the three questions below. The plan follows the recommendations and changes with the answers.
+Revised on 2026-12-28 after the answers of the owner. It replaces the plan with a sandbox and a made-up run for each question.
 
-What exists (read on 2026-12-28 at 8fde8319)
-- api still has no way to model-gateway. The table of allowed connections in docs/architecture/services.md has none, and only orchestrator-worker signs run tokens.
-- tada already asks a model without an agent: internal/failures. The worker takes a row from Postgres, makes a small run for the question in a repository that is only in the database, and sends it with internal/askmodel from a sandbox that reaches only model-gateway. The run gives it a cost limit, a data level, a record in model_calls and the pause of everything.
-- That sandbox needs a snapshot of the environment of the repository. Without one there is no question.
-
-Not shared with 29.10 [Backlog planner]: the planner is an agent with the code and tools, in a run of up to 45 minutes and 2 euros, and it writes drafts. This is one question without tools, and its answer is stored nowhere in the backlog. They get separate prompts. What is shared is the way of 21.22 [Failure classification]: askmodel, the run for a question and the marks around texts of others.
+Design
+- A standing way to the models. orchestrator-worker calls model-gateway directly, over a connection that is always open. Nothing is set up for a question: no run, no step, no sandbox, no environment. The worker signs run tokens already, so no key moves and api gets nothing new. A token for planning is good only for model-gateway and names a piece of planning work instead of a run and a step.
+- A bucket for planning. The table planning_work has one row for each piece of work: the repository, the item (the attribute that ties the cost to the task), its kind (criteria is the first) and its limit. model_calls belongs either to a step or to such a row. The new limit planning-cost, 1 euro in 24 hours to begin with, is for all planning together and lies within day-cost, so planning can never use up the money of the runs. model-gateway enforces it, and also the limit of the work, the data level and the pauses. orchestrator-worker limits changes it, tada status shows it, and the item shows what its planning cost.
+- A later central planner uses the same: a row in planning_work for each item, and internal/planning. It is not built here.
+- A new item has no number while somebody asks. The cost is tied to it when the form is saved, and stays only in the bucket if it never is.
+- Texts only: title, description, parent, and the criteria that exist, so that nothing is proposed twice.
+- Not shared with 29.10 [Backlog planner], which is an agent with the code and tools that writes drafts.
 
 Steps
-1. Migration: a table for the requests for proposals (repository, person, item if there is one, the texts as they were sent, state, answer, problem, run with the cost), and the rights of api and the worker. Old rows are deleted.
-2. The parts of internal/failures that make and end the run of a question move to a place that both use, without a change in what they do.
-3. A package for the question: the prompt, reading the answer into known fields (criterion, how somebody sees that it is met, or a question to the person), limits for number and length. Hidden characters are shown and known secrets removed.
-4. The worker takes a request within a second or two. A new role for the model, set with tada models set. No model set, a pause, a spent budget, a data level that forbids the model or no snapshot: the page says which.
-5. api: ask for proposals, and read what came of it. Only for who may change the backlog, only their own requests, and one open request for each person. The texts come from the form, so it also works before the item exists; api reads the parent itself.
-6. web: a part of its own, used by the form for a new item and by the criteria on the page of an item. A button that names the highest cost, then each proposal with take over, change and drop, the questions, and the cost. Taking over only adds to the criteria. Shown with Text. The list page is not touched (31.6 [Change several items at once]).
-7. A script for the fake model, and a test on compose. No paid calls.
-8. Docs: docs/guide/backlog.md, docs/admin/models.md, docs/limits, docs/user-stories.md, web/README.md, the architecture (services, and the diagrams if a connection changes) and the threat model (a new reader of untrusted text without tools).
+1. Migration 00055 with rights, queries, limit and status.
+2. runtoken and model-gateway: the planning token, the checks and the record.
+3. internal/planning: the client for a question, the prompt, reading the answer, the worker that takes questions, and PlanningService in api (what it may cost or why it is off, ask, read, tie to the item).
+4. web: proposals in the form of a new item and at the criteria of an item. Not the list page.
+5. Script for the fake model, end-to-end test on compose.
+6. ADR, diagrams, threat model, limits, guide, admin pages; the connection in the chart, on compose and in the files of the pilot (its servers are not touched).
 
-Tests by criterion
-1: api and web tests with title, description and parent, for a new and an existing item. 2: the database has the same criteria before and after a request; web tests for take over, change and drop next to existing criteria. 3: tests of the prompt and of reading the answer; an answer with a question. 4: limit, spent budget, pause, and no request without a click. 5: a hostile item and a hostile answer, on the server and on the page. 6: make dev-e2e.
+Tests by criterion: 1 and 2 on the server with a database and on the page; 3 prompt and reading of the answer; 4 budget, pause, no model set, nothing without a click; 5 hostile item and hostile answer; 6 dev-e2e.
 <!-- SECTION:PLAN:END -->
 
 ## Implementation Notes
@@ -97,6 +95,10 @@ Asked 2026-12-28T08:50:57Z by @claude
 >
 > Why A: the person who writes the item is there and can answer, and the acceptance criteria of this task name only the texts.
 
+Answered 2026-12-28T09:00:46Z by @owner
+
+> A. Only the title, the description and the parent.
+
 ### Q2
 
 Asked 2026-12-28T08:50:58Z by @claude
@@ -109,6 +111,10 @@ Asked 2026-12-28T08:50:58Z by @claude
 >
 > In each case an administrator first sets a model for this role with tada models set. Without one the button is off and nothing can cost money.
 
+Answered 2026-12-28T09:00:47Z by @owner
+
+> None of the three as written. In the words of the owner on 2026-12-28: "keep a separate (global?) budget/accounting of planning time. it is likely that a setup will be adopted where a central planner is responsible for several overlapping tasks, all of which will consume ai spend, and is worth keeping track of. create a bucket within this across-task budget related to planning / task refinement. keep a metric attribute (or similar suitable thing) for tying to the task id being worked on"
+
 ### Q3
 
 Asked 2026-12-28T08:50:59Z by @claude
@@ -118,4 +124,8 @@ Asked 2026-12-28T08:50:59Z by @claude
 > A. orchestrator-worker, from a small sandbox, as for the question why a run failed (recommended). api writes the request into Postgres, the worker takes it, and the page waits for the answer. Consequence: no new connection between services and no new key. It takes some seconds longer, because a sandbox has to start (not measured), and the repository needs an environment.
 > B. api asks model-gateway itself. The fastest, and it works without an environment. Consequence: a new connection, and api, which the browser reaches, needs a way to sign run tokens. Today only the worker can do that, so a break-in at api could then spend money at the providers.
 > C. orchestrator-worker asks model-gateway directly, without a sandbox. No key moves and no environment is needed. Consequence: a new connection, and the worker, which holds the most credentials, talks to the gateway itself, which it does nowhere today.
+
+Answered 2026-12-28T09:00:48Z by @owner
+
+> Left to the plan, with a condition. In the words of the owner on 2026-12-28: "make a plan that makes sense, taking into account that there are going to be recurring model calls from the central planner to models, so the connection should not require per-run setup, but should be assumed recurringly active"
 <!-- SECTION:QUESTIONS:END -->
