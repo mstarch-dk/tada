@@ -631,15 +631,21 @@ func (q *Queries) ListRunsToAskAbout(ctx context.Context, arg ListRunsToAskAbout
 }
 
 const listRunsWithoutClass = `-- name: ListRunsWithoutClass :many
-SELECT r.run_id FROM run_results r
-LEFT JOIN failure_checks c ON c.run_id = r.run_id
-WHERE r.result = 'failed' AND (c.run_id IS NULL OR c.rules_sha256 <> $1::text)
-  AND NOT EXISTS (SELECT FROM run_classifications k WHERE k.run_id = r.run_id)
-ORDER BY r.ended_at, r.run_id
+WITH waiting AS MATERIALIZED (
+    SELECT f.id, f.ended_at FROM runs f
+    LEFT JOIN failure_checks c ON c.run_id = f.id
+    WHERE f.status = 'failed' AND (c.run_id IS NULL OR c.rules_sha256 <> $1::text)
+      AND NOT EXISTS (SELECT FROM run_classifications k WHERE k.run_id = f.id)
+)
+SELECT w.id AS run_id FROM waiting w
+WHERE (SELECT r.result FROM run_results r WHERE r.run_id = w.id) = 'failed'
+ORDER BY w.ended_at, w.id
 LIMIT 100
 `
 
 // Failed runs that these rules have not looked at. The oldest first.
+// run_results is read for each of these runs alone. Postgres cannot guess how
+// many runs have a result, and compared all of them with all items in a join.
 func (q *Queries) ListRunsWithoutClass(ctx context.Context, rulesSha256 string) ([]pgtype.UUID, error) {
 	rows, err := q.db.Query(ctx, listRunsWithoutClass, rulesSha256)
 	if err != nil {

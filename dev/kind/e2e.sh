@@ -25,7 +25,15 @@ if [[ ${TESTS:-} != no ]]; then
   # that it does not know.
   sandboxes=sbx-e2e-$$
   access=$(mktemp -d)
+  # intervals <clean-up> <others> : how often the services look for something;
+  # empty is as in production
+  intervals() {
+    "$HELM" upgrade tada ../../deploy/helm/tada --reuse-values --set "orchestratorWorker.cleanUpInterval=$1" \
+      --set "mcpGateway.lookInterval=$2" --set "integrations.interval=$2" \
+      --kube-context "$CONTEXT" --namespace "$DEPS_NAMESPACE" --wait --timeout 5m >/dev/null
+  }
   remove_sandboxes() {
+    intervals '' '' || echo "$0: the short intervals are still on; make kind-app sets them back" >&2
     # What TestFlow leaves behind when it is killed: it cuts the stack off from outside.
     kubectl --namespace "$DEPS_NAMESPACE" delete ciliumnetworkpolicy/e2e-no-outside pod/e2e-outside-probe --ignore-not-found --wait=false >/dev/null || true
     "$HELM" uninstall "$sandboxes" --kube-context "$CONTEXT" --namespace "$DEPS_NAMESPACE" >/dev/null || true
@@ -33,6 +41,7 @@ if [[ ${TESTS:-} != no ]]; then
     stop_forwards
   }
   trap remove_sandboxes EXIT
+  intervals 2s 5s # so that the tests do not wait
   "$HELM" install "$sandboxes" ../../deploy/helm/tada-sandboxes --values ../../deploy/helm/values-kind.yaml --set "namespace=$sandboxes" \
     --kube-context "$CONTEXT" --namespace "$DEPS_NAMESPACE" >/dev/null
   worker_access "$DEPS_NAMESPACE" "$access"

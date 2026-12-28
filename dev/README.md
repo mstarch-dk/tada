@@ -10,7 +10,7 @@ Local development environment (plan v3 section 15):
 - `docs/`: the tool behind `make docs-site`, which writes the documentation as a site, also for <https://mstarch-dk.github.io/tada/>, and the tests that every link leads somewhere and that every page can be reached from [docs/README.md](../docs/README.md).
 - `doctor/`: the check behind `make doctor`. `ports.go` is the list of host ports the stack uses; take the port for a new service from there.
 - `e2e/`: the end-to-end test behind `make dev-e2e` and `make kind-e2e`; see [docs/dev-setup.md](../docs/dev-setup.md#end-to-end-test).
-- `kind/`: the local Kubernetes cluster with Cilium, behind `make kind-up`, `make kind-down`, `make kind-test`, `make kind-policies`, `make kind-sandbox-test`, `make kind-snapshots`, `make kind-deps`, `make kind-app` and `make kind-dev`; see [docs/dev-setup.md](../docs/dev-setup.md#run-the-kubernetes-cluster).
+- `kind/`: the local Kubernetes cluster with Cilium, behind `make kind-up`, `make kind-stop`, `make kind-down`, `make kind-test`, `make kind-policies`, `make kind-sandbox-test`, `make kind-snapshots`, `make kind-deps`, `make kind-app` and `make kind-dev`; see [docs/dev-setup.md](../docs/dev-setup.md#run-the-kubernetes-cluster).
 - `live/`: development images that restart a Go service after an edit, with air in compose and with Tilt in kind; see [Hot reload](../docs/dev-setup.md#hot-reload) and [Live update in the cluster](../docs/dev-setup.md#live-update-in-the-cluster).
 - `sample/`: a small HTTP service that shows both.
 - `fixtures/`: small repositories with known bugs, flaky tests, conflicts and bad diffs; see [fixtures/README.md](fixtures/README.md).

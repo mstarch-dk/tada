@@ -4,6 +4,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 source ./lib.sh
+source ./power.sh
 
 CILIUM_VERSION=1.20.6
 REGISTRY_IMAGE=registry:3.1.4@sha256:5899cc96578f6bebce9d7cf8a910ced5f15b42ca5914544d2552ba8e89cfb92a
@@ -11,10 +12,12 @@ TIMEOUT=300s # per step that waits
 
 if cluster_exists; then
   echo "Cluster $CLUSTER exists; updating it. To change cluster.yaml, run 'make kind-down' first."
+  use_cluster # first: kind reads the kubeconfig in a node that runs
   "$KIND" export kubeconfig --name "$CLUSTER" --quiet
   kubectl get --raw /readyz >/dev/null ||
-    die "the cluster does not answer, perhaps after a restart of Docker; run 'make kind-down' and 'make kind-up'"
+    die "the cluster does not answer; run 'make kind-down' and 'make kind-up'"
 else
+  rm -f "$WOKEN"
   # No --wait: nodes become ready only once Cilium runs.
   "$KIND" create cluster --config cluster.yaml
 fi

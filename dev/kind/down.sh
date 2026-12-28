@@ -4,8 +4,10 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 source ./lib.sh
+source ./power.sh
 
 "$KIND" delete cluster --name "$CLUSTER"
+rm -f "$WOKEN"
 for registry in "$REGISTRY" "$SNAPSHOTS_STORE" "$SNAPSHOTS"; do
   if docker container inspect "$registry" >/dev/null 2>&1; then
     docker rm --force --volumes "$registry" >/dev/null

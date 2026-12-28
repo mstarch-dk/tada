@@ -40,7 +40,6 @@ web: {url: "http://localhost:8080"}
 # agent can use.
 mcpGateway:
   enabled: true
-  lookInterval: 5s
   targets:
     - name: backlog
       mcp: {host: "http://backlog-tools:8080/mcp"}
@@ -58,7 +57,6 @@ modelGateway:
   modes: live,record,fake,replay
 
 orchestratorWorker:
-  cleanUpInterval: 2s
   sandboxes:
     namespace: tada-sandboxes
     allowWithoutGVisor: true
@@ -79,7 +77,6 @@ envBuilder:
 
 integrations:
   enabled: true
-  interval: 5s # so that a person who tries it does not wait
   github: {api: "http://github-standin:3000/api/v1", git: "http://github-standin:3000", tokenSecret: github-standin-bot}
 
 # Of the chart tada-sandboxes. There is no gVisor in kind (docs/dev-parity.md).
