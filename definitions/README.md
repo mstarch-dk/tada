@@ -17,3 +17,22 @@ What tada (Think, Architect, Develop, Assure) may do, and how it is judged. The 
 `products/` says for each product on GitHub what its branch rules need to know: owner and required checks. [internal/protection](../internal/protection/README.md) makes the rules.
 
 `protected-paths/` lists the files that no agent may change: `common.txt` in every repository, `tada.txt` also in this one. After a change, run `make codeowners`, which writes `.github/CODEOWNERS`; `make test` fails when that was forgotten. See [ADR-0016](../docs/adr/0016-protected-paths-and-dogfooding-rules.md).
+
+## Risk tiers
+
+`tiers` in `pipelines/bugfix.yaml` and `pipelines/work.yaml` says how much attention a change needs. A person who approves sees the tier and the rule that set it, and so do the readers of the pull request.
+
+```yaml
+tiers:
+  another_review: [high]
+  rules:
+    - {name: more_than_50_lines, tier: medium, when: change.lines > 50}
+    - {name: sensitive_names, tier: high, paths: ["auth*", "payment*"]}
+```
+
+- **A rule has either `when` or `paths`.** `when` is CEL over what tada measures: `files`, `tests`, `docs`, `code`, `lines`, `packages`, `steering` (files that can change what the gates run, such as a `Makefile`) and `altered_tests`. `paths` are patterns like those of the protected paths.
+- **The highest tier that matches counts.** If none matches, or a rule cannot be worked out, the tier is `high`.
+- **`another_review` names the tiers that get a second review.** It only adds. No field takes a gate, the reviewer or an approval away, and tada refuses a field that it does not know.
+- **Both pipelines have the same rules.** Change them together; `make test` compares them.
+- **The numbers and names are starting values,** and the names fit no repository exactly. Watch which changes get which tier, and correct them.
+- **An older version of the definitions has no rules.** Then every change is `high`, and none gets a second review.

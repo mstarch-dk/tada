@@ -629,6 +629,22 @@ limits:
     effect: remarks
     seen: The change goes on without a review, runs.review is none, and a person can approve it only in spite of that, with a reason
     why: The owner decided it for 21.23. Once can be chance; more often costs money and rarely helps
+  - id: tier-of-a-change
+    area: gates
+    what: Size from which a change has a higher risk tier
+    value: medium over 50 lines or 5 files, high over 400 lines
+    brief: 'Risk tier: medium over 50 lines, high over 400'
+    by: orchestrator-worker
+    set: definition
+    at:
+      - 'definitions/pipelines/work.yaml: when: change.lines > 50}'
+      - 'definitions/pipelines/work.yaml: when: change.code > 5}'
+      - 'definitions/pipelines/work.yaml: when: change.lines > 400}'
+    per: change
+    protects: quality
+    effect: remarks
+    seen: The page of the run, tada review and the pull request. In the pipeline work, high also asks for a second review
+    why: 400 is from ADR-0006. The others are values to start with
   - id: activity-attempts
     area: runs
     what: Attempts at a step of the workflow

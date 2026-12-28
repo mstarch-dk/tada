@@ -107,14 +107,15 @@ func (g quickGates) Judge(ctx context.Context, change bugfix.Change) (bugfix.Ver
 	if err != nil {
 		return bugfix.Verdict{}, err
 	}
-	files, err := g.git(ctx, change, "ls-tree", "--name-only", change.Commit)
+	files, err := g.git(ctx, change, "ls-tree", "-r", "--name-only", change.Commit)
 	if err != nil {
 		return bugfix.Verdict{}, err
 	}
-	if !strings.Contains(page, "(total + size - 1) / size") && !strings.Contains(files, "NOTES.md") {
+	sensitive := strings.Contains(files, "internal/session/") // as the rules of the real tier say
+	if !strings.Contains(page, "(total + size - 1) / size") && !strings.Contains(files, "NOTES.md") && !sensitive {
 		return bugfix.Verdict{Tree: tree, Summary: missing}, g.judged(ctx, change, tree, false)
 	}
-	return bugfix.Verdict{Passed: true, Tree: tree}, g.judged(ctx, change, tree, true)
+	return bugfix.Verdict{Passed: true, Tree: tree, AnotherReview: sensitive}, g.judged(ctx, change, tree, true)
 }
 
 // quickCriteria has the criteria of the item that each tree was judged with.

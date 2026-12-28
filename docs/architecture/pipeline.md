@@ -218,6 +218,53 @@ A gate has two parts ([ADR-0034](../adr/0034-a-gate-is-a-check-in-code-and-a-pas
 
 Which gates there are, and why, is in [ADR-0034](../adr/0034-a-gate-is-a-check-in-code-and-a-pass-rule-in-cel.md); how they work is in [internal/gates](../../internal/gates/README.md).
 
+## The risk tier of a change
+
+```mermaid
+%%{init: {"theme":"base","look":"classic","themeVariables":{"fontFamily":"arial","fontSize":"15px","primaryColor":"#e3edfb","primaryTextColor":"#1f2a3a","primaryBorderColor":"#4a7fc1","lineColor":"#7a8699","textColor":"#1f2a3a","titleColor":"#1f2a3a","clusterBkg":"#f6f8fb","clusterBorder":"#c3ccd8","edgeLabelBackground":"#eef1f5","signalColor":"#7a8699","signalTextColor":"#738298","loopTextColor":"#738298","actorLineColor":"#a9b3c1","labelBoxBkgColor":"#eef1f5","labelBoxBorderColor":"#c3ccd8","labelTextColor":"#1f2a3a","sequenceNumberColor":"#ffffff","noteBkgColor":"#fff3d6","noteBorderColor":"#d19a1d","noteTextColor":"#1f2a3a"},"flowchart":{"curve":"basis","nodeSpacing":40,"rankSpacing":50}}}%%
+flowchart LR
+  tree["Tree of the change"]
+  measure["tada measures it:<br/>files, lines, packages,<br/>altered tests"]
+  rules["Rules in the pipeline,<br/>kept by a person"]
+  tier{"Highest tier<br/>that matches"}
+  high["high"]
+  other["docs_test_only,<br/>low, medium"]
+  first["Reviewer"]
+  second["Second review,<br/>in a new sandbox"]
+  approve["Person decides, sees<br/>tier and rule"]
+
+  tree -->|"after the gates"| measure
+  measure --> tier
+  rules --> tier
+  tier -->|"no rule, or<br/>not measurable"| high
+  tier --> high
+  tier --> other
+  high --> first
+  other --> first
+  first -->|"passed, and high"| second
+  first -->|"passed, others"| approve
+  second -->|"passed"| approve
+
+  classDef person fill:#fff3d6,stroke:#d19a1d,color:#1f2a3a
+  classDef service fill:#e3edfb,stroke:#4a7fc1,color:#1f2a3a
+  classDef sandbox fill:#fde8e1,stroke:#cf6a45,color:#1f2a3a
+  classDef external fill:#eceff3,stroke:#8a94a3,color:#1f2a3a
+  class rules,approve person
+  class measure,tier,high,other service
+  class first,second sandbox
+  class tree external
+```
+
+The tier says how much attention a change needs. The rules are `tiers` in [the pipeline](../../definitions/pipelines/work.yaml), and `bugfix` has the same ones.
+
+- **Nothing that an agent says counts.** The rules read numbers that tada measured, and patterns of names.
+- **What cannot be known is high:** no rule matches, a rule ends with an error, or a gate did not measure the change.
+- **It belongs to one tree.** Each time the gates judge, tada works it out again.
+- **It takes no check away.** It comes after the gates, no gate can read it, the language has no field for it, and the promotion asks for the same gates and reviewer in every tier. All that a tier can do is to ask for a second review.
+- **The second review adds no stop for a person.** It is the same reviewer without the findings of the first, and only after that one passed. If it finds a fault that blocks, that is a failed try. If it cannot be used, the change is not finished: a draft in `auto` and `plan`, and a decision with a reason in `manual`.
+- **The pipeline `bugfix` has no reviewer,** so there the tier only informs.
+- The person sees tier and rule on the page of the run, with `tada review` and on the pull request.
+
 ## How the workflows run a pipeline
 
 ```mermaid
@@ -245,7 +292,7 @@ sequenceDiagram
     P->>W: step gate: Judge, with the gates of the step
     Note over W: reads diff,<br/>writes gate-results
     W-->>P: verdict
-    opt only work, and the gates passed
+    opt only work, and the gates passed.<br/>Twice if the tier asks for it and the first one passes
       P->>R: step agent of the reviewer
       R->>W: Review, once more without a usable review
       Note over W: reads diff, gate-results and plan,<br/>writes review-findings

@@ -71,7 +71,9 @@ go run ./cmd/tada outcomes [owner/name]          # the revert rate within 30 day
 
 - **The minimum goes by the check and not by the name of the gate,** and by `runs.work_type`, which a person confirmed. An unknown type counts as a bug fix.
 - **A record that this code cannot read is an error,** and never a reason to ask for less.
-- **`reviewer:blocked` and `reviewer:missing`** stand in `Open` with the gates that failed, so the same exact list covers them. They differ, so a yes to one is no yes to the other.
+- **`Reviews` and `Reviewed`** count how many reviews the tier of the change asks for and how many there are. More can only be asked for: with `Reviews` 0 or 1, a review must still have passed.
+- **`judge` does not get the tier** ([tier.go](tier.go)), so no tier can loosen it. The page and the pull request show the tier. One of another tree is a problem and is not shown; a run without one is from before 21.13 [Risk tiers].
+- **`reviewer:blocked`, `reviewer:missing` and `reviewer:second`** stand in `Open` with the gates that failed, so the same exact list covers them. They differ, so a yes to one is no yes to another.
 - **This package never reads a finding or a plan** (threat T20). [review.ChangeAPI](../review/show.go) adds the words for the person, in the service `api` only. `TestNoWayToGitHub` guards it.
 
 ## Texts of agents on the pull request

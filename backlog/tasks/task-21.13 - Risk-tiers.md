@@ -5,11 +5,11 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-22T07:39:36Z'
-updated_date: '2026-12-28T13:16:14Z'
+updated_date: '2026-12-28T13:32:16Z'
 field_updated_at:
   status: '2026-12-28T13:13:33.122Z'
   assignee: '2026-12-28T13:13:33.122Z'
-  content: '2026-12-28T13:16:14.496Z'
+  content: '2026-12-28T13:32:16.228Z'
 labels:
   - phase-2
   - gates
@@ -65,4 +65,17 @@ Tests: unit tests of the rules, of the validator, of the workflow with one and t
 
 <!-- SECTION:NOTES:BEGIN -->
 2026-12-23: no longer needed before 21.23. The criterion that no tier skips the approval of a person is dropped, because the mode decides about that.
+
+2026-12-28, choices and their reasons:
+- **The rules are the field `tiers` of a pipeline definition,** and no new kind of definition. ADR-0030 with its five kinds stays true, a run keeps its own rules in its workflow history, and on the pilot they come with the signed version of the pipelines.
+- **Only measured numbers and names are inputs.** Not the plan, the item or its type. So nobody can talk a change into a lower tier.
+- **High is the answer to every doubt:** no rules, no match, a rule that ends with an error, changed_files not passed, test_integrity without a result.
+- **Another reviewer is the same reviewer again,** in a new sandbox, after the first one passed and without its findings. Not a person: mode auto would get a stop. Not another model: ADR-0043 has one model for each role. It is the same model, so both can miss the same fault. The limits of a run stay as they are; if they end the second review, it counts as missing.
+- **A missing second review** is a draft in auto and plan, and an approval with a reason in manual (`reviewer:second`, a new name, so that a yes to it is no yes to `reviewer:missing`).
+- **Two reviews are put together with care:** all findings, and the answer that doubts counts.
+- **The tier belongs to one tree** (`runs.tier`, migration 00057). One of another tree is not shown and stops the change. In the prepared row it is only in the report of the gates.
+- **Never takes a check away:** the tier is worked out after the gates, a rule `when` cannot read it, the schema has no field for it, and `judge` of the promotion does not get it.
+- **Older runs and definitions:** a run from before has no tier and shows none. A definition without rules makes each change high and asks for no second review. The recorded histories still replay.
+- **The pilot:** its runs use the definitions in the binary, so the rules come with the next update of tada. Afterwards the owner copies `pipelines` into `platform-config` and signs, as docs/runbooks/platform-config.md says. In that order: an older tada refuses the new field. Nothing was changed there.
+- **Starting values:** 50 and 400 lines, 5 files and the list of names. 400 is from ADR-0006.
 <!-- SECTION:NOTES:END -->
