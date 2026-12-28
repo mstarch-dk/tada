@@ -1,13 +1,13 @@
 ---
 id: TASK-45
 title: tada warns a person who writes a secret into an item or an answer
-status: In Progress
+status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-26T11:02:30Z'
-updated_date: '2026-12-28T14:18:30Z'
+updated_date: '2026-12-28T15:12:27Z'
 field_updated_at:
-  status: '2026-12-28T13:15:36.235Z'
+  status: '2026-12-28T15:12:27.214Z'
   assignee: '2026-12-28T13:15:36.235Z'
   content: '2026-12-28T14:18:30.947Z'
 labels:
@@ -59,6 +59,9 @@ workflow_history:
     status: In Progress
   - at: '2026-12-28T13:42:30Z'
     checked: {ac: [1, 2, 3]}
+  - at: '2026-12-28T15:12:27Z'
+    from: In Progress
+    status: Done
 ---
 
 ## Description

@@ -1,15 +1,15 @@
 ---
 id: TASK-21.13
 title: Risk tiers
-status: In Progress
+status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-22T07:39:36Z'
-updated_date: '2026-12-28T14:18:02Z'
+updated_date: '2026-12-28T15:12:34Z'
 field_updated_at:
-  status: '2026-12-28T13:13:33.122Z'
+  status: '2026-12-28T15:12:28.452Z'
   assignee: '2026-12-28T13:13:33.122Z'
-  content: '2026-12-28T14:18:02.423Z'
+  content: '2026-12-28T15:12:34.962Z'
 labels:
   - phase-2
   - gates
@@ -42,6 +42,9 @@ workflow_history:
     status: In Progress
   - at: '2026-12-28T14:13:52Z'
     checked: {ac: [1, 2, 3]}
+  - at: '2026-12-28T15:12:28Z'
+    from: In Progress
+    status: Done
 ---
 
 ## Description
@@ -98,3 +101,9 @@ Open: the owner's yes to the new text of ADR-0039, which stands in the pull requ
 
 2026-12-28: the owner accepted the new text of ADR-0039 ("go ahead with wording", passed on by the session that started this one). The ADR is changed in pull request 197, with exactly the three proposed changes. Nothing is open any more but the merge.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Each change gets a tier from rules in the pipeline definition and from what tada measured: documentation or tests only, low, medium or high. What it cannot measure is high. The tier and its rule are on the page of the run, in tada review and on the pull request. In work, a high tier asks for a second review in a new sandbox; bugfix has no reviewer, so there it only informs. No check is taken away. ADR-0039 is updated. Merged with #197. make check passed over 5a27acfa and 28291b4d; kind-e2e and most of kill-test were not run, no real model has used it, and the page was not looked at in a browser. On the pilot, update tada before signing the new definitions.
+<!-- SECTION:FINAL_SUMMARY:END -->
