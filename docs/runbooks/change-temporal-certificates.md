@@ -13,7 +13,7 @@ Temporal has no logins of its own in our set-up. Instead, **every one of its por
 | `temporal-ui` | the UI, which can only show | the same |
 | `temporal-namespace` | the set-up job, and a person with the `temporal` command | the same |
 
-**A certificate gives all rights in Temporal:** which service it belongs to is not checked. So give one only to a service that needs Temporal, and never to a sandbox, `api` or `model-gateway` ([ADR-0049](../adr/0049-which-connections-between-services-are-encrypted-and-who-may-use-temporal.md)).
+**A certificate gives all rights in Temporal:** which service it belongs to is not checked. So give one only to a service that needs Temporal, and never to a sandbox, `api` or `model-gateway` ([ADR-0049](../adr/0049-encrypt-between-servers-and-only-the-orchestrator-uses-temporal.md)).
 
 ## Make them
 

@@ -1,6 +1,6 @@
 # internal/interpreter
 
-Does the steps of a pipeline definition in their order, inside a Temporal workflow of tada (Think, Architect, Develop, Assure). Why it is built this way is in [ADR-0032](../../docs/adr/0032-a-new-workflow-runs-pipelines-and-its-history-keeps-the-definition.md), and the language in [ADR-0030](../../docs/adr/0030-a-small-definition-language-of-four-kinds-and-seven-steps.md).
+Does the steps of a pipeline definition in their order, inside a Temporal workflow of tada (Think, Architect, Develop, Assure). Why it is built this way is in [ADR-0032](../../docs/adr/0032-a-new-workflow-runs-pipelines-and-its-history-keeps-the-definition.md), and the language in [ADR-0030](../../docs/adr/0030-a-small-definition-language.md).
 
 It knows only the order. What a step does is a `Handler` for its kind; [internal/bugfix](../bugfix/README.md) has those of the bug-fix flow.
 
@@ -18,7 +18,7 @@ It knows only the order. What a step does is a `Handler` for its kind; [internal
 ## What to know
 
 - **Handlers run in the workflow,** so they must be deterministic: no clock, no random numbers, and no loop over a map.
-- **It never sees contents.** What steps hand to each other are artifacts in the database, and the handlers do not pass them on ([ADR-0041](../../docs/adr/0041-steps-hand-over-typed-artifacts-and-budgets-only-lower-limits.md)).
+- **It never sees contents.** What steps hand to each other are artifacts in the database, and the handlers do not pass them on ([ADR-0032](../../docs/adr/0032-a-new-workflow-runs-pipelines-and-its-history-keeps-the-definition.md)).
 - **It continues as new only at the start of a round,** after `Rounds` rounds in one execution. `Run` then returns a `Position`, and the caller starts the next execution with it and its own state.
 - **A change of the order of calls can break runs under way.** `TestReplay` in `internal/bugfix` finds out.
 

@@ -564,7 +564,7 @@ limits:
     protects: money
     effect: stops
     seen: 'End reason of the run: "the change was not good enough after 3 tries of the agent"'
-    why: ADR-0023
+    why: ADR-0034
   - id: answers
     area: runs
     what: Answers of a person to a run that waits, in one try
@@ -1469,7 +1469,7 @@ limits:
     effect: refuses
     message: A changed file may have at most … MB. Too large
     seen: Result of the commit or of the gate. The agent can try again
-    note: The same rule for both. The gate counts all tries together. What passes it, a person can approve (ADR-0042).
+    note: The same rule for both. The gate counts all tries together. What passes it, a person can approve (ADR-0046).
     why: The worker holds a file, its patch and what the approver sees in memory. Not measured
   - id: path-length
     area: gates
@@ -1653,7 +1653,7 @@ limits:
     protects: stability
     effect: cuts
     seen: The page and `tada review` name each file that is not shown
-    note: The shortest differences come first. For the others, and for files that are not text, the approver confirms that they were not shown, and `tada file` saves them (ADR-0042).
+    note: The shortest differences come first. For the others, and for files that are not text, the approver confirms that they were not shown, and `tada file` saves them (ADR-0046).
     why: Far more than a person reads, and a browser still shows it
   - id: explanation
     area: product
@@ -1963,7 +1963,7 @@ limits:
     effect: refuses
     seen: Error of the validator
     note: They have no effect above the row `run_controls`, because the lower one counts.
-    why: ADR-0041
+    why: ADR-0026
 
   # --- Records, pages and retention ---
   - id: transcript-events
@@ -3225,7 +3225,7 @@ paths:
       - {at: The promotion, limits: [open-changes, promotion-look, row-checks, row-tries, row-time, keeper-time, own-pull, github-call, github-rate, github-token]}
       - {at: After the merge, limits: [pulls-in-a-look, main-commits, merge-commits, signal-text, revert-window]}
     effective:
-      - {limit: approval-diff, why: 'It refuses nothing: the approver confirms the files that are not shown. What passes the gates can be approved (ADR-0042)'}
+      - {limit: approval-diff, why: 'It refuses nothing: the approver confirms the files that are not shown. What passes the gates can be approved (ADR-0046)'}
       - {limit: open-changes, why: 'For the number. At the limit no new item begins'}
   - id: plan
     title: A plan with many items
