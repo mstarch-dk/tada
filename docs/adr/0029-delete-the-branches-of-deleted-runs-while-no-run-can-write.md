@@ -1,6 +1,6 @@
 # ADR-0029: Delete the branches of deleted runs while no run can write
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-21
 - **Changed:** 2026-12-28, TASK-34.2
 - **Deciders:** Martin Starch

@@ -1,6 +1,6 @@
 # ADR-0045: A gate on the tests themselves, with one exception from the plan
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-24
 - **Changed:** 2026-12-28, TASK-34.2
 - **Deciders:** Martin Starch

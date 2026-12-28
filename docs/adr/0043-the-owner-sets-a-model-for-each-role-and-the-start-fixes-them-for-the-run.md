@@ -1,6 +1,6 @@
 # ADR-0043: The owner sets a model for each role, and the start fixes them for the run
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-23
 - **Changed:** 2026-12-28, TASK-34.2
 - **Deciders:** Martin Starch

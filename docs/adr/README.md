@@ -36,27 +36,27 @@ An ADR records one decision about the design or direction of tada (Think, Archit
 | [0019](0019-dex-for-people-and-own-credentials-for-each-run.md) | Dex for people, and own credentials for each run | Accepted |
 | [0020](0020-pin-images-by-digest-and-sign-them-when-a-cluster-can-check-it.md) | Pin images by digest, and sign them when a cluster can check it | Accepted |
 | [0021](0021-one-package-mirror-that-fetches-on-demand-from-fixed-registries.md) | One package mirror that fetches on demand from fixed registries | Accepted |
-| [0022](0022-environment-snapshots-are-images-with-one-unopened-archive.md) | Environment snapshots are images with one unopened archive | Proposed |
+| [0022](0022-environment-snapshots-are-images-with-one-unopened-archive.md) | Environment snapshots are images with one unopened archive | Accepted |
 | [0024](0024-run-the-platform-server-with-docker-compose.md) | Run the platform server with Docker Compose | Accepted |
 | [0025](0025-a-small-private-github-app-is-tadas-only-credential-for-github.md) | A small private GitHub App is tada's only credential for GitHub | Accepted |
-| [0026](0026-limits-of-runs-from-the-baseline-and-three-stops.md) | Limits of runs from the baseline, and three stops that need only the database | Proposed |
+| [0026](0026-limits-of-runs-from-the-baseline-and-three-stops.md) | Limits of runs from the baseline, and three stops that need only the database | Accepted |
 | [0027](0027-who-may-read-recorded-data-and-how-long-it-is-kept.md) | Who may read recorded data and how long it is kept | Accepted |
-| [0029](0029-delete-the-branches-of-deleted-runs-while-no-run-can-write.md) | Delete the branches of deleted runs while no run can write | Proposed |
-| [0030](0030-a-small-definition-language.md) | A small definition language | Proposed |
-| [0031](0031-eval-cases-live-in-a-private-repository-that-tada-cannot-read.md) | Eval cases live in a private repository that tada cannot read | Proposed |
-| [0032](0032-a-new-workflow-runs-pipelines-and-its-history-keeps-the-definition.md) | A new workflow runs pipelines, and its history keeps the definition | Proposed |
-| [0033](0033-a-step-gets-its-inputs-when-it-begins.md) | A step gets its inputs when it begins, and can read nothing else | Proposed |
-| [0034](0034-a-gate-is-a-check-in-code-and-a-pass-rule-in-cel.md) | A gate is a check in code and a pass rule in CEL | Proposed |
-| [0035](0035-api-serves-the-pages-and-keeps-the-session-in-a-cookie.md) | `api` serves the pages and keeps the session in a cookie | Proposed |
+| [0029](0029-delete-the-branches-of-deleted-runs-while-no-run-can-write.md) | Delete the branches of deleted runs while no run can write | Accepted |
+| [0030](0030-a-small-definition-language.md) | A small definition language | Accepted |
+| [0031](0031-eval-cases-live-in-a-private-repository-that-tada-cannot-read.md) | Eval cases live in a private repository that tada cannot read | Accepted |
+| [0032](0032-a-new-workflow-runs-pipelines-and-its-history-keeps-the-definition.md) | A new workflow runs pipelines, and its history keeps the definition | Accepted |
+| [0033](0033-a-step-gets-its-inputs-when-it-begins.md) | A step gets its inputs when it begins, and can read nothing else | Accepted |
+| [0034](0034-a-gate-is-a-check-in-code-and-a-pass-rule-in-cel.md) | A gate is a check in code and a pass rule in CEL | Accepted |
+| [0035](0035-api-serves-the-pages-and-keeps-the-session-in-a-cookie.md) | `api` serves the pages and keeps the session in a cookie | Accepted |
 | [0036](0036-the-owner-signs-each-version-of-the-definitions.md) | The owner signs each version of the definitions | Accepted |
-| [0037](0037-the-independent-reviewer-is-an-agent-on-the-code-before-the-change.md) | The independent reviewer is an agent on the code before the change | Proposed |
+| [0037](0037-the-independent-reviewer-is-an-agent-on-the-code-before-the-change.md) | The independent reviewer is an agent on the code before the change | Accepted |
 | [0038](0038-a-shared-backlog-in-postgres-for-people-their-assistants-and-tada-s-agents.md) | A shared backlog in Postgres, for people, their assistants and tada's agents | Accepted |
 | [0039](0039-one-general-pipeline-the-agent-chooses-how-to-work-tada-chooses-the-checks.md) | One general pipeline: the agent chooses how to work, tada chooses the checks | Accepted |
 | [0040](0040-tada-works-unattended-a-person-releases-the-work-and-merges-on-github.md) | tada works unattended: a person releases the work and merges on GitHub | Accepted |
-| [0043](0043-the-owner-sets-a-model-for-each-role-and-the-start-fixes-them-for-the-run.md) | The owner sets a model for each role, and the start fixes them for the run | Proposed |
-| [0044](0044-a-gate-for-new-packages-asks-deps-dev-through-the-mirror.md) | A gate for new packages asks deps.dev through the mirror | Proposed |
-| [0045](0045-a-gate-on-the-tests-themselves-with-one-exception-from-the-plan.md) | A gate on the tests themselves, with one exception from the plan | Proposed |
-| [0046](0046-what-a-person-can-approve.md) | What a person can approve | Proposed |
+| [0043](0043-the-owner-sets-a-model-for-each-role-and-the-start-fixes-them-for-the-run.md) | The owner sets a model for each role, and the start fixes them for the run | Accepted |
+| [0044](0044-a-gate-for-new-packages-asks-deps-dev-through-the-mirror.md) | A gate for new packages asks deps.dev through the mirror | Accepted |
+| [0045](0045-a-gate-on-the-tests-themselves-with-one-exception-from-the-plan.md) | A gate on the tests themselves, with one exception from the plan | Accepted |
+| [0046](0046-what-a-person-can-approve.md) | What a person can approve | Accepted |
 | [0047](0047-publish-tada-under-the-functional-source-license.md) | Publish tada under the Functional Source License | Accepted |
 | [0048](0048-approve-openscale-for-the-level-standard-after-its-answers.md) | Approve OpenScale for the level standard after its answers | Proposed |
 | [0049](0049-encrypt-between-servers-and-only-the-orchestrator-uses-temporal.md) | Encrypt between servers, and let only the orchestrator use Temporal | Accepted |

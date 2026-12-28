@@ -1,6 +1,6 @@
 # ADR-0022: Environment snapshots are images with one unopened archive
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-20
 - **Changed:** 2026-12-28, TASK-34.2: with ADR-0028
 - **Deciders:** Martin Starch

@@ -1,6 +1,6 @@
 # ADR-0044: A gate for new packages asks deps.dev through the mirror
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-24
 - **Changed:** 2026-12-28, TASK-34.2
 - **Deciders:** Martin Starch

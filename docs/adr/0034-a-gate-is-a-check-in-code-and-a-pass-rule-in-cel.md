@@ -1,6 +1,6 @@
 # ADR-0034: A gate is a check in code and a pass rule in CEL
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-22
 - **Changed:** 2026-12-28, TASK-34.2: with ADR-0023
 - **Deciders:** Martin Starch

@@ -1,6 +1,6 @@
 # ADR-0032: A new workflow runs pipelines, and its history keeps the definition
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-22
 - **Changed:** 2026-12-28, TASK-34.2: with parts of ADR-0041
 - **Deciders:** Martin Starch

@@ -1,6 +1,6 @@
 # ADR-0031: Eval cases live in a private repository that tada cannot read
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-22
 - **Changed:** 2026-12-28, TASK-34.2
 - **Deciders:** Martin Starch. That new cases are in a private repository was decided on 2026-12-22

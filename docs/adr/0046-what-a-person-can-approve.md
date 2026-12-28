@@ -1,6 +1,6 @@
 # ADR-0046: What a person can approve
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-25
 - **Changed:** 2026-12-28, TASK-34.2: with ADR-0042
 - **Deciders:** Martin Starch

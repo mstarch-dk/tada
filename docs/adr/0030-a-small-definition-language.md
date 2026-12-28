@@ -1,6 +1,6 @@
 # ADR-0030: A small definition language
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-22
 - **Changed:** 2026-12-28, TASK-34.2
 - **Not built:** the step `pr_followup` (21.19 [PR follow-up])

@@ -1,6 +1,6 @@
 # ADR-0026: Limits of runs from the baseline, and three stops that need only the database
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-21
 - **Changed:** 2026-12-28, TASK-34.2: with the budgets of ADR-0041
 - **Not built:** that hard items and an unusual cost no longer pause a repository ([ADR-0040](0040-tada-works-unattended-a-person-releases-the-work-and-merges-on-github.md), 30.3 [Drafts and notes])

@@ -1,6 +1,6 @@
 # ADR-0035: `api` serves the pages and keeps the session in a cookie
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-22
 - **Changed:** 2026-12-28, TASK-34.2
 - **Deciders:** Martin Starch

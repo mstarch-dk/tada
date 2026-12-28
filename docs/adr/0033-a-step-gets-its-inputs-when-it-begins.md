@@ -1,6 +1,6 @@
 # ADR-0033: A step gets its inputs when it begins, and can read nothing else
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-22
 - **Changed:** 2026-12-28, TASK-34.2: with parts of ADR-0041
 - **Deciders:** Martin Starch

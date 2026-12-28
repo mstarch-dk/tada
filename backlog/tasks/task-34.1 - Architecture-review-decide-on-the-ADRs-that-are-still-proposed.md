@@ -4,9 +4,9 @@ title: 'Architecture review: decide on the ADRs that are still proposed'
 status: To Do
 assignee: []
 created_date: '2026-12-23T19:49:50Z'
-updated_date: '2026-12-28T09:31:10Z'
+updated_date: '2026-12-28T10:52:47Z'
 field_updated_at:
-  content: '2026-12-28T09:31:10.334Z'
+  content: '2026-12-28T10:52:47.707Z'
 labels:
   - architecture
   - adr
@@ -38,6 +38,8 @@ ordinal: 108000
 workflow_history:
   - at: '2026-12-23T19:49:51Z'
     status: To Do
+  - at: '2026-12-28T10:52:47Z'
+    checked: {ac: [1, 2, 3]}
 ---
 
 ## Description
@@ -57,9 +59,9 @@ Decide on 0026 after TASK-33.1 [No model call paid twice], which may change its 
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 The owner has a short summary of each of the thirteen ADRs, with a recommendation and what is still open
-- [ ] #2 The owner has decided on each one, and its status and the index of the ADRs say so
-- [ ] #3 For ADR-0029, the decision says whether the short window without the rule is accepted or an alternative is wanted
+- [x] #1 The owner has a short summary of each of the thirteen ADRs, with a recommendation and what is still open
+- [x] #2 The owner has decided on each one, and its status and the index of the ADRs say so
+- [x] #3 For ADR-0029, the decision says whether the short window without the rule is accepted or an alternative is wanted
 - [ ] #4 It is checked that the GitHub App of tada has no access to tada-evals
 - [ ] #5 Changes that follow from a decision are tasks of their own
 <!-- AC:END -->
@@ -70,4 +72,6 @@ Decide on 0026 after TASK-33.1 [No model call paid twice], which may change its 
 2026-12-28: the list above is out of date. Also Proposed: 0042, 0043, 0044, 0045, 0046 and 0048. After the merges of the clean-up (its own sub-task), 14 remain besides 0048: 0022, 0026, 0029, 0030, 0031, 0032, 0033, 0034, 0035, 0037, 0043, 0044, 0045 and 0046. The owner wants to decide on them one by one, with a summary in the pull request.
 
 2026-12-28: the summaries of these 14 are in pull request 193, with a recommendation for each. The references of this task name them.
+
+2026-12-28: the owner accepted all 14: 0022, 0026, 0029, 0030, 0031, 0032, 0033, 0034, 0035, 0037, 0043, 0044, 0045 and 0046. For 0029 this includes the short window without the branch rule. The statuses are in pull request 193. 0048 stays Proposed until OpenScale has answered. Open: criterion 4, that the GitHub App of tada has no access to tada-evals. Only the owner can see that on GitHub.
 <!-- SECTION:NOTES:END -->
