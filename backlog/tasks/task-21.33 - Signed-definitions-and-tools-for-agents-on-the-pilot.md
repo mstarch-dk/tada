@@ -5,11 +5,11 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-26T19:44:39Z'
-updated_date: '2026-12-28T12:56:52Z'
+updated_date: '2026-12-28T16:17:15Z'
 field_updated_at:
   status: '2026-12-28T09:17:27.780Z'
   assignee: '2026-12-28T09:17:27.780Z'
-  content: '2026-12-28T12:56:52.486Z'
+  content: '2026-12-28T16:17:15.499Z'
 labels:
   - phase-2
   - pilot
@@ -71,6 +71,8 @@ workflow_history:
     checked: {ac: [1]}
   - at: '2026-12-28T12:56:52Z'
     checked: {ac: [4]}
+  - at: '2026-12-28T16:17:15Z'
+    checked: {ac: [2]}
 ---
 
 ## Description
@@ -89,7 +91,7 @@ The yes of the owner to the first real run excludes tools for agents (docs/admin
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
 - [x] #1 The owner has said yes to the roll-out, with a list of what it opens, adds and costs
-- [ ] #2 The signed definitions are synced on the pilot, and an unsigned version is refused there
+- [x] #2 The signed definitions are synced on the pilot, and an unsigned version is refused there
 - [ ] #3 A sandbox on the pilot reaches tools only through the gateway, and the backlog tools are approved and answer
 - [x] #4 make pilot-test passed before the deployment, and the proof of the pilot covers the new services after it
 <!-- AC:END -->
@@ -133,4 +135,6 @@ Phase 2, only after that yes: the roll-out by the runbook, with a question befor
 **Rolled out on 2026-12-28, first part.** The owner allowed it to go on without them, with the backup, the opening and closing of the sandbox server and the deployment. Both servers went from `ac65454` to `302448a4` (branch of pull request 192, merged as `472fd9f`). Backup 12:41:34 UTC; the internet access of the sandbox server was open from 12:41:59 to 12:43:48; `setup` with `TADA_NO_START=1` 32 s; `secrets` and `deploy` less than 2 minutes; Terraform shows no difference. All services run, 22 audit copies equal those in the database, nobody uses the login `tada_service`, and GitHub answers. **The proof passed at 12:56:25 UTC with 48 checks:** port 8082 of the forwarder asks for the token of a run, four open ports, and nobody answers DNS.
 
 `mcp-gateway` knows the 11 tools of the backlog, and none is approved. **Open, each with the owner:** the signing key and the user in Forgejo, `platform-config` with version 1, an unsigned version that is refused, and the approval of the tools for one test run. `DefinitionsUnknown` fires until version 1 is signed. Then the documents that say "not on the servers yet" have to change, also for 42 [Database roles and encryption].
+
+**Signed definitions on the pilot, 2026-12-28, with the owner.** The owner made the key and the user in Forgejo; `platform-config` was made at 16:08 UTC and the check of the rules ran without an error. The owner signed version 1, which was stored at 16:12:23 UTC; its five folders equal those of `302448a4`, and `DefinitionsUnknown` ended. The owner then pushed a tag `v2` without a signature: `definitions: refused v2: it has no signature` at 16:15:23 UTC, only version 1 stayed in Postgres, `DefinitionsRefused` fired, and the owner got its mail. The tag is deleted, and the server counts no refused version any more. Open: the test run with the tools.
 <!-- SECTION:NOTES:END -->
