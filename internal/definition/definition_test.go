@@ -230,6 +230,7 @@ func TestBroken(t *testing.T) {
 		{name: "a loop without a gate", file: pipeline, old: "      - id: gates\n        kind: gate\n        stages: [[secrets], [tests]]\n      - id: review\n        kind: agent\n        agent: reviewer\n      - id: verdict\n        kind: gate\n        stages: [[review]]\n  - id: approve\n    kind: human_approval\n    shows: [diff, gate-results, review-findings]", new: "  - id: approve\n    kind: human_approval\n    shows: [diff]", want: []string{
 			"pipelines/bugfix.yaml:24: flow: a loop without a gate never repeats",
 			"pipelines/bugfix.yaml:29: flow: no gate has judged the newest change",
+			"pipelines/bugfix.yaml:49: tier: the pipeline has no reviewer, so there can be no second review",
 		}},
 		{name: "a follow-up that ends before the pull request", file: pipeline, old: "      - id: promote-again\n        kind: promote\n", want: []string{
 			"pipelines/bugfix.yaml:45: flow: the last step must be promote, or the new change never reaches the pull request",
@@ -286,6 +287,28 @@ func TestBroken(t *testing.T) {
 		}},
 		{name: "rule 4: the output of an agent is not trusted", file: planner, old: "untrusted_content: true", new: "untrusted_content: false", want: []string{
 			"agents/planner.yaml:23: trifecta-4: untrusted_content must be true: it reads reproduction-test of another agent, which can repeat what an outsider wrote",
+		}},
+
+		{name: "a tier that does not exist", file: pipeline, old: "tier: medium", new: "tier: none", want: []string{
+			"pipelines/bugfix.yaml:61: schema: tiers.rules.1.tier: value must be one of 'docs_test_only', 'low', 'medium', 'high'",
+		}},
+		{name: "a rule for tiers that is not CEL", file: pipeline, old: "change.lines > 50", new: "change.lines >", want: []string{
+			"pipelines/bugfix.yaml:61: tier: Syntax error: mismatched input '<EOF>' expecting {'[', '{', '(', '.', '-', '!', 'true', 'false', 'null', NUM_FLOAT, NUM_INT, NUM_UINT, STRING, BYTES, IDENTIFIER}",
+		}},
+		{name: "a rule for tiers that reads what an agent says", file: pipeline, old: "change.lines > 50", new: "work.type == 'bug_fix'", want: []string{
+			"pipelines/bugfix.yaml:61: tier: undeclared reference to 'work'",
+		}},
+		{name: "two rules for tiers with one name", file: pipeline, old: "name: large", new: "name: code", want: []string{
+			"pipelines/bugfix.yaml:61: name: there are two rules for tiers with the name code",
+		}},
+		{name: "a tier that takes gates away", file: pipeline, old: "  another_review: [high]", new: "  another_review: [high]\n  skip_gates: [low]", want: []string{
+			`pipelines/bugfix.yaml:59: schema: tiers: "skip_gates" is not allowed here`,
+		}},
+		{name: "a rule for a tier that takes the reviewer away", file: pipeline, old: "tier: medium,", new: "tier: medium, reviewer: false,", want: []string{
+			`pipelines/bugfix.yaml:61: schema: tiers.rules.1: "reviewer" is not allowed here`,
+		}},
+		{name: "a gate that asks for the tier", file: "gates/tests.yaml", old: "paths.code > 0", new: "change.lines > 0", want: []string{
+			"gates/tests.yaml:6: when: undeclared reference to 'change'",
 		}},
 	} {
 		t.Run(test.name, func(t *testing.T) {

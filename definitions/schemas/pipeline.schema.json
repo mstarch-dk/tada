@@ -32,6 +32,27 @@
       "description": "All agents of the pipeline together.",
       "$ref": "common.schema.json#/$defs/trifecta"
     },
+    "tiers": {
+      "description": "How a change gets its risk tier, and what a tier asks for in addition. No field here takes a check or the approval of a person away. Without tiers, every change has the tier high and nothing in addition.",
+      "type": "object",
+      "required": ["rules"],
+      "additionalProperties": false,
+      "properties": {
+        "rules": {
+          "description": "The highest tier of all rules that match counts. If none matches or one cannot be evaluated, the change has the tier high.",
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 50,
+          "items": {"$ref": "#/$defs/tier_rule"}
+        },
+        "another_review": {
+          "description": "Changes of these tiers need a second look by the reviewer, in a new sandbox and without the findings of the first. It never is a person.",
+          "type": "array",
+          "uniqueItems": true,
+          "items": {"$ref": "#/$defs/tier"}
+        }
+      }
+    },
     "steps": {
       "type": "array",
       "minItems": 1,
@@ -39,6 +60,31 @@
     }
   },
   "$defs": {
+    "tier": {"enum": ["docs_test_only", "low", "medium", "high"]},
+    "tier_rule": {
+      "type": "object",
+      "required": ["name", "tier"],
+      "oneOf": [{"required": ["when"]}, {"required": ["paths"]}],
+      "additionalProperties": false,
+      "properties": {
+        "name": {"$ref": "common.schema.json#/$defs/name"},
+        "tier": {"$ref": "#/$defs/tier"},
+        "when": {
+          "description": "The rule matches if this is true: an expression in CEL over what tada measured. change.files, change.tests, change.docs and change.code are numbers of changed files, and each file is in one of the last three. change.lines are the changed lines of the files in change.code. change.packages and change.steering are files that name packages or can change what the gates run. change.altered_tests are tests of the product that the change alters.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        },
+        "paths": {
+          "description": "The rule matches if one changed file is covered by one of these patterns, as in definitions/protected-paths/common.txt.",
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 100,
+          "uniqueItems": true,
+          "items": {"type": "string", "minLength": 1, "maxLength": 200, "pattern": "^[A-Za-z0-9_./*-]+$"}
+        }
+      }
+    },
     "step": {
       "type": "object",
       "required": ["id", "kind"],

@@ -276,7 +276,65 @@ func (a *Activities) reviewed(ctx context.Context, in StepInput, step uuid.UUID)
 	if in.Review == nil || in.Review.Missing != "" || review.Tree != in.Review.Tree { // it judged an earlier try
 		return artifact.ReviewFindings{}, nil
 	}
-	return review, nil
+	if in.Review.Another.done(review.Tree) == 0 {
+		return review, nil
+	}
+	// The newest one is the second. What the first one said counts as much.
+	row, err := a.find(ctx, in.Run, in.Review.Step, in.Review.Attempt)
+	if err != nil {
+		return review, err
+	}
+	var first artifact.ReviewFindings
+	if content, err = a.artifacts().Written(ctx, row.ID.Bytes, definition.ReviewFindings); err != nil {
+		return review, err
+	}
+	if err := json.Unmarshal(content, &first); err != nil {
+		return review, err
+	}
+	if first.Tree != review.Tree {
+		return review, fmt.Errorf("the two reviews are about the trees %s and %s", first.Tree, review.Tree)
+	}
+	return both(first, review), nil
+}
+
+// both puts two reviews of one tree together. Each finding stays, and where the two
+// differ about a criterion or a warning, the one that doubts counts. An answer that
+// only one of them gave is an answer.
+func both(first, second artifact.ReviewFindings) artifact.ReviewFindings {
+	all := artifact.ReviewFindings{
+		Tree:       first.Tree,
+		Summary:    shorten("First reviewer: "+first.Summary, 4900) + "\n\n" + shorten("Second reviewer: "+second.Summary, 4900),
+		Findings:   slices.Concat([]artifact.Finding{}, first.Findings, second.Findings),
+		NotChecked: slices.Concat([]string{}, first.NotChecked, second.NotChecked),
+		Criteria:   slices.Clone(first.Criteria), Warnings: slices.Clone(first.Warnings),
+	}
+	for _, c := range second.Criteria {
+		at := slices.IndexFunc(all.Criteria, func(f artifact.CriterionReview) bool { return f.Criterion == c.Criterion })
+		switch {
+		case at < 0:
+			all.Criteria = append(all.Criteria, c)
+		case all.Criteria[at].Fits && !c.Fits:
+			all.Criteria[at] = c
+		}
+	}
+	for _, w := range second.Warnings {
+		at := slices.IndexFunc(all.Warnings, func(f artifact.WarningReview) bool { return f.Gate == w.Gate })
+		switch {
+		case at < 0:
+			all.Warnings = append(all.Warnings, w)
+		case all.Warnings[at].Acceptable && !w.Acceptable:
+			all.Warnings[at] = w
+		}
+	}
+	return all
+}
+
+// tierOf is the tier for the promotion. Nil: the gates ran before there were tiers.
+func tierOf(tree string, found *gates.Tier) *promotion.Tier {
+	if found == nil {
+		return nil
+	}
+	return &promotion.Tier{Tree: tree, Tier: *found}
 }
 
 // required is what a change of the pipeline work had to show, for the promotion
@@ -297,6 +355,12 @@ func (a *Activities) required(in StepInput, run db.GetRunRow, found gates.Findin
 	r = &promotion.Requirements{Tree: in.Tree, Unaccepted: unaccepted, Gates: []promotion.RequiredGate{}, Reviewer: in.Review != nil || len(flow.Reviewers) > 0}
 	if r.Reviewer && (in.Review == nil || in.Review.Tree != in.Tree) { // it judged nothing, or another change
 		verdict = reviewNone
+	}
+	if r.Reviewer { // from the report of the gates for this tree, and not from the workflow
+		r.Reviews, r.Reviewed = 1, in.Review.done(in.Tree)
+		if found.Tier != nil && found.Tier.AnotherReview {
+			r.Reviews = 2
+		}
 	}
 	for _, g := range found.Applied {
 		r.Gates = append(r.Gates, promotion.RequiredGate{Gate: string(g.Gate), Check: string(g.Check)})

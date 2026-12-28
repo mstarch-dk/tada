@@ -107,6 +107,5 @@ Three checks help:
 
 | Diagram | When |
 | --- | --- |
-| Gates and risk tiers | Phase 2 starts |
 | Telemetry | Services send telemetry from a deployed environment |
 | Evaluation and improvement | Phase 4 or 5 starts |

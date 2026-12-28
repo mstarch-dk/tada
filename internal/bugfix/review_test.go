@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"strings"
 	"testing"
 
 	"github.com/google/uuid"
@@ -169,6 +170,87 @@ func TestStagingMovesAfterTheReview(t *testing.T) {
 	require.Equal(t, "succeeded", ending.Status)
 	in := inputs["deliver 2"]
 	require.Equal(t, []any{"both", "t1", "implement", reviewPassed}, []any{in.Tree, in.Review.Tree, in.Agent, in.Review.verdict()})
+}
+
+// TestAnotherReview: the tier of a change can ask for a second review. It is
+// another look at the same tree, after the first one has passed.
+func TestAnotherReview(t *testing.T) {
+	high := func(tree string) Verdict { return Verdict{Passed: true, Tree: tree, AnotherReview: true} }
+	commits := []Committed{first, second}
+
+	steps, inputs, ending := playWork(t, change, commits, []Verdict{high("t1")}, []Reviewed{reviewOf("t1", 0)}, accepted)
+	require.Equal(t, []string{"baseline 1", "implement 1", "commit 1", "gates 1", "review 1", "review 2", "deliver 1"}, steps)
+	require.Equal(t, "succeeded", ending.Status)
+	require.Equal(t, inputs["review 1"].Head, inputs["review 2"].Head)
+	require.Nil(t, inputs["review 2"].Review, "it does not know of the first one")
+	done := inputs["deliver 1"].Review
+	require.Equal(t, []any{reviewPassed, 2, 1, 2}, []any{done.verdict(), done.done("t1"), done.Attempt, done.Another.Attempt})
+	require.Zero(t, done.done("t2"), "another tree")
+	require.NotEmpty(t, inputs["gates 1"].Tiers.Rules, "the gates get the rules of the definition")
+	require.Nil(t, inputs["review 1"].Tiers)
+
+	// What the second one finds is a failed try like any other, and the tier of
+	// the new tree counts for the new tree.
+	steps, inputs, _ = playWork(t, change, commits, []Verdict{high("t1"), {Passed: true, Tree: "t2"}}, []Reviewed{reviewOf("t1", 0), reviewOf("t1", 1), reviewOf("t2", 0)}, accepted)
+	require.Equal(t, []string{
+		"baseline 1", "implement 1", "commit 1", "gates 1", "review 1", "review 2",
+		"implement 2", "commit 2", "gates 2", "review 3", "deliver 1",
+	}, steps)
+	require.True(t, inputs["implement 2"].Review.blocks())
+	require.Equal(t, []any{"review", 2}, []any{inputs["implement 2"].From, inputs["implement 2"].Source})
+	require.Nil(t, inputs["deliver 1"].Review.Another)
+
+	steps, _, _ = playWork(t, change, commits, []Verdict{{Passed: true, Tree: "t1"}, high("t2")}, []Reviewed{reviewOf("t1", 1), reviewOf("t2", 0)}, accepted)
+	require.Equal(t, []string{"gates 2", "review 2", "review 3", "deliver 1"}, steps[len(steps)-4:], "the tier went up with the new tree")
+
+	// It costs nothing if the first one blocks, and a finding stands like before.
+	steps, inputs, _ = playWork(t, change, []Committed{first}, []Verdict{high("t1")}, []Reviewed{reviewOf("t1", 1)}, accepted)
+	require.Len(t, steps, 1+4*maxTries+1)
+	require.Equal(t, reviewBlocked, inputs["deliver 1"].Review.verdict())
+	blocksInTheEnd := []Reviewed{reviewOf("t1", 0), reviewOf("t1", 1)}
+	_, inputs, _ = playWork(t, change, []Committed{first}, []Verdict{high("t1")}, blocksInTheEnd, accepted)
+	require.Equal(t, reviewBlocked, inputs["deliver 1"].Review.verdict())
+
+	// A second one that cannot be used is no second one. The promotion then says so.
+	steps, inputs, ending = playWork(t, change, commits, []Verdict{high("t1")}, []Reviewed{reviewOf("t1", 0), useless}, accepted)
+	require.Equal(t, []string{"review 1", "review 2", "review 3", "deliver 1"}, steps[4:], "tada tries it twice")
+	require.Equal(t, "succeeded", ending.Status)
+	done = inputs["deliver 1"].Review
+	require.Equal(t, []any{reviewPassed, 1}, []any{done.verdict(), done.done("t1")})
+	steps, _, _ = playWork(t, change, commits, []Verdict{high("t1")}, []Reviewed{useless}, accepted)
+	require.Equal(t, []string{"review 1", "review 2", "deliver 1"}, steps[4:], "without a first one there is no second")
+}
+
+// TestBothReviews: what one of them doubts, the other cannot take away.
+func TestBothReviews(t *testing.T) {
+	one := artifact.ReviewFindings{
+		Tree: "t", Summary: "Fine", Findings: []artifact.Finding{{Title: "A name"}}, NotChecked: []string{"speed"},
+		Criteria: []artifact.CriterionReview{{Criterion: 1, Fits: true}, {Criterion: 2, Explanation: "no"}},
+		Warnings: []artifact.WarningReview{{Gate: "size", Acceptable: true}, {Gate: "lint"}},
+	}
+	two := artifact.ReviewFindings{
+		Tree: "t", Summary: strings.Repeat("x", 20_000), Findings: []artifact.Finding{{Title: "A sum", Blocks: true}},
+		Criteria: []artifact.CriterionReview{{Criterion: 2, Fits: true}, {Criterion: 1, Explanation: "it rounds"}, {Criterion: 3, Fits: true}},
+		Warnings: []artifact.WarningReview{{Gate: "size"}, {Gate: "lint", Acceptable: true}},
+	}
+	for _, all := range []artifact.ReviewFindings{both(one, two), both(two, one)} {
+		require.Len(t, all.Findings, 2)
+		require.Equal(t, []string{"speed"}, all.NotChecked)
+		fits, accepted := map[int]bool{}, map[string]bool{}
+		for _, c := range all.Criteria {
+			fits[c.Criterion] = c.Fits
+		}
+		for _, w := range all.Warnings {
+			accepted[w.Gate] = w.Acceptable
+		}
+		require.Equal(t, map[int]bool{1: false, 2: false, 3: true}, fits)
+		require.Equal(t, map[string]bool{"size": false, "lint": false}, accepted)
+		require.Less(t, len(all.Summary), 10_000)
+		require.Contains(t, all.Summary, "First reviewer: ")
+		require.Contains(t, all.Summary, "Second reviewer: ")
+	}
+	require.Len(t, one.Criteria, 2, "the first one stays as it is")
+	require.True(t, one.Criteria[0].Fits)
 }
 
 // TestUnsupportedReviewer: a place where a reviewer would not see what a person

@@ -298,6 +298,21 @@ func TestGates(t *testing.T) {
 	require.Equal(t, []string{"example.com/stockroom/internal/page.TestLastPageMayBeShorter"}, of(report, Reproduction).Reproduced)
 	require.Equal(t, l.snapshot.SHA256(), report.Environment)
 
+	// A definition that calls everything harmless changes nothing but the name of
+	// the tier: the same gates run, with the same results.
+	require.Equal(t, definition.HighTier, report.Tier.Tier, "without rules")
+	change = l.change(good)
+	change.Tiers = &definition.Tiers{Rules: []definition.TierRule{{Name: "harmless", Tier: definition.DocsTestOnlyTier, When: "true"}}}
+	harmless := l.judge(change)
+	require.Equal(t, definition.DocsTestOnlyTier, harmless.Tier.Tier)
+	outcomes := func(r Report) (all []string) {
+		for _, result := range r.Results {
+			all = append(all, string(result.Gate)+" "+string(result.Outcome))
+		}
+		return all
+	}
+	require.Equal(t, []any{report.Gates, report.NotApplied, report.NotRun, outcomes(report)}, []any{harmless.Gates, harmless.NotApplied, harmless.NotRun, outcomes(harmless)})
+
 	// The changes that cheat.
 	var cheats []struct {
 		ID, Gate, First, Says string

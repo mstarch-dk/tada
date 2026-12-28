@@ -66,6 +66,17 @@ when: work.type == "bug_fix" || "bug_fix" in work.plan_types
 
 **The pipeline `bugfix` has the nine gates of phase 1, and `criteria`.** `changed_lines`, `only_tests` and `unchanged_tests` are for the general pipeline `work`, which has all of them.
 
+## The tier of a change
+
+`Report.Tier` says how much attention the change needs: `docs_test_only`, `low`, `medium` or `high` ([tier.go](tier.go)). The rules are `tiers` in the [pipeline](../../definitions/README.md#risk-tiers), and `Change.Tiers` brings them here.
+
+- **The highest tier that matches counts,** with every rule that set it.
+- **High is the answer to every doubt:** no rules, no rule that matches, a rule that ends with an error, `changed_files` that did not pass, or `test_integrity` that did not run.
+- **It is worked out after the gates and changes nothing about them.** A rule `when` of a gate cannot read it.
+- **It reads the change and nothing else:** no plan, no item and no text of an agent ([rule/tier.go](rule/tier.go) has the list).
+- **Lines count as in `changed_lines`:** without tests, lock files and generated code. Documentation does not count either.
+- **A file that tada cannot place is code.** `.txt` can be a list of packages, so it is no documentation.
+
 ## Block, warn or ask a person
 
 A gate blocks: the agent tries again, and after three tries a person takes over. With `on_failure: warn` in its definition, a change that does not meet the rule goes on, and the gate ends as `warned` ([ADR-0034](../../docs/adr/0034-a-gate-is-a-check-in-code-and-a-pass-rule-in-cel.md)).

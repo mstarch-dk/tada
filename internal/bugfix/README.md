@@ -43,6 +43,8 @@ The step `review` is an agent that judges the change and makes none ([review.go]
 | Nothing that tada can use: any outcome other than `finished` | The reviewer works once more in a new sandbox. Then the run goes on to `deliver`, and the implementer does not work again | `none` |
 
 - **Only `passed` speaks for the change.** With `blocked` and `none`, [internal/promotion](../promotion/README.md) needs an approval that names this, with a reason.
+- **The tier of a change can ask for another review** ([rules](../gates/README.md#the-tier-of-a-change)). The same reviewer then works again in a new sandbox, after the first one passed and without its findings. `Review.Another` has the result. A finding that blocks counts like one of the first. If it cannot be used, `runs.review` stays `passed` and `Requirements` says that one of two is there: that is not finished either.
+- **`deliver` puts both reviews together:** all findings, and the answer that doubts where they differ.
 - **An agent can find the reviewer wrong.** It leaves its change as it is and says why in its plan. This try ends as `unchanged`: nothing is committed, and the gates and the reviewer look at the same change again, with the new plan.
 - **Old findings are marked.** If the gates sent back a newer change, the next agent still gets the last findings, with a line that they are about the work before.
 - **The run keeps which tree the reviewer saw.** When `main` moves, neither the gates nor the reviewer look again, because the change stays as it is. If a run waited meanwhile and goes on from a newer `main`, its earlier review no longer counts.

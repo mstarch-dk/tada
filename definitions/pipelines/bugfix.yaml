@@ -10,6 +10,25 @@ description: One agent reproduces and fixes a bug. Ten gates judge the change, a
 task_types: [bug_fix]
 budget: {cost_eur: 2, minutes: 240} # ADR-0026
 trifecta: {private_data: true, untrusted_content: true, outbound_channel: false}
+# How much attention a change needs, from what tada measured in it. The highest
+# tier that matches counts, and high if none does. A tier only adds: no field
+# takes a gate, the reviewer or an approval away. The numbers are starting values.
+# bugfix and work have the same rules; a unit test compares them.
+tiers:
+  rules:
+    - {name: only_docs_or_tests, tier: docs_test_only, when: change.code == 0}
+    - {name: some_code, tier: low, when: change.code > 0}
+    - {name: more_than_50_lines, tier: medium, when: change.lines > 50}
+    - {name: more_than_5_files, tier: medium, when: change.code > 5}
+    - {name: more_than_400_lines, tier: high, when: change.lines > 400} # ADR-0006
+    - {name: packages, tier: high, when: change.packages > 0}
+    - {name: what_the_gates_run, tier: high, when: change.steering > 0}
+    - {name: altered_tests, tier: high, when: change.altered_tests > 0}
+    # Names that often belong to code in which a mistake lets somebody in or costs
+    # money. No list is complete. R5 of ADR-0006 is refused before this.
+    - name: sensitive_names
+      tier: high
+      paths: ["auth", "auth.*", "auth_*", "authentication*", "authorization*", "oauth*", "login*", "password*", "session", "sessions", "session.*", "permission*", "security*", "secrets*", "credentials*", "token.*", "tokens*", "payment*", "billing*"]
 steps:
   - id: fix
     kind: loop_until

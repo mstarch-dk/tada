@@ -62,11 +62,12 @@ func TestWork(t *testing.T) {
 	for work, c := range map[string]struct {
 		agent string
 		gates []string // those that are only for this type
+		tier  string   // with the rule that set it
 	}{
-		"bug_fix":       {"fixes-after-a-review", []string{"reproduction"}},
-		"small_feature": {"adds-a-feature", []string{"changed_lines"}},
-		"test_addition": {"adds-a-test", []string{"only_tests"}},
-		"refactoring":   {"refactors", []string{"unchanged_tests"}},
+		"bug_fix":       {"fixes-after-a-review", []string{"reproduction"}, "low some_code"},
+		"small_feature": {"adds-a-feature", []string{"changed_lines"}, "low some_code"},
+		"test_addition": {"adds-a-test", []string{"only_tests"}, "docs_test_only only_docs_or_tests"},
+		"refactoring":   {"refactors", []string{"unchanged_tests"}, "low some_code"},
 	} {
 		t.Run(work, func(t *testing.T) {
 			w.reset(t)
@@ -84,6 +85,10 @@ func TestWork(t *testing.T) {
 			assert.Equal(t, "passed", change.Review.GetResult())
 			assert.Equal(t, w.text(t, "SELECT staging_tree FROM runs WHERE id = $1", run), change.Review.GetTree(), "the findings are stored")
 			assert.Empty(t, change.Review.GetInSpiteOf())
+			require.Len(t, change.Tier.GetRules(), 1)
+			assert.Equal(t, c.tier, change.Tier.Tier+" "+change.Tier.Rules[0].Name)
+			assert.Contains(t, change.PullRequestBody, "**Risk tier: ")
+			assert.Contains(t, change.PullRequestBody, "Set by the rule `"+change.Tier.Rules[0].Name+"`")
 			var not []string
 			for _, g := range change.NotApplied {
 				not = append(not, g.Gate)
@@ -105,6 +110,28 @@ func TestWork(t *testing.T) {
 			w.onlyReferences(t, run, issue, "I found nothing wrong")
 		})
 	}
+}
+
+// TestHighTier: a change of the highest tier gets a second review, whatever its
+// agent says about the risk, and every check like any other change.
+func TestHighTier(t *testing.T) {
+	w := newWorld(t)
+	w.reset(t)
+	w.worker(t)
+	run := w.startWork(t, "adds-a-sensitive-file", "review-passes", "small_feature")
+	state := w.delivered(t, run)
+	assert.Equal(t, []string{
+		"baseline 1 succeeded", "implement 1 succeeded", "commit 1 succeeded", "gates 1 succeeded", "review 1 succeeded", "review 2 succeeded", "deliver 1 succeeded",
+	}, names(state))
+	change := w.change(t, run)
+	require.Len(t, change.Tier.GetRules(), 1)
+	assert.Equal(t, []any{"high", "sensitive_names", true}, []any{change.Tier.Tier, change.Tier.Rules[0].Name, change.Tier.AnotherReview})
+	assert.Contains(t, change.PullRequestBody, "**Risk tier: high.** Set by the rule `sensitive_names`")
+	assert.Equal(t, []any{"passed", "", int32(2), int32(2)}, []any{change.Review.Result, change.Review.InSpiteOf, change.Review.Wanted, change.Review.Done})
+	assert.Equal(t, "First reviewer: I found nothing wrong.\n\nSecond reviewer: I found nothing wrong.", change.Review.Summary)
+	assert.Equal(t, w.text(t, "SELECT staging_tree FROM runs WHERE id = $1", run), w.text(t, "SELECT tier->>'tree' FROM runs WHERE id = $1", run))
+	assert.NotContains(t, w.handed(t, run), "review 2 reads review-findings of review 1")
+	assert.Equal(t, 9, w.count(t, "SELECT count(*) FROM gate_results g JOIN steps s ON s.id = g.step_id WHERE s.run_id = $1 AND g.outcome = 'passed'", run), "the same gates as for a small feature")
 }
 
 // TestReview is what a reviewer can do to a run.

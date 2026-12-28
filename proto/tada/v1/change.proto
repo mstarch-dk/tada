@@ -69,6 +69,28 @@ message GetChangeResponse {
   repeated SkippedGate not_applied = 22;
   // Not set: the mode of the run asks for an approval.
   WithoutApproval without_approval = 23;
+  // How much attention the change needs. A client shows it near the top. Not set:
+  // the run is from before there were tiers.
+  RiskTier tier = 24;
+}
+
+// RiskTier is worked out by tada from the change itself, for exactly the tree of
+// the change. It has no text of an agent.
+message RiskTier {
+  // docs_test_only, low, medium or high.
+  string tier = 1;
+  // The rules of the definition that set it. Empty: none could, and why says it.
+  repeated TierRule rules = 2;
+  // What the rules read.
+  string why = 3;
+  // The tier asks for a second review.
+  bool another_review = 4;
+}
+
+message TierRule {
+  string name = 1;
+  // What the rule asks.
+  string when = 2;
 }
 
 // WithoutApproval is for a run in the mode auto or plan (ADR-0040).
@@ -92,8 +114,12 @@ message Review {
   // One for each gate that warned.
   repeated WarningAnswer warnings = 6;
   // What an approval has to name in in_spite_of, together with the open gates.
-  // Empty: the review passed, or nobody can approve the change.
+  // Empty: the review passed, or nobody can approve the change. reviewer:second
+  // means that this review passed, and a second one is missing.
   string in_spite_of = 7;
+  // How many reviewers had to look, and how many did. 0: a run from before this.
+  int32 wanted = 8;
+  int32 done = 9;
 }
 
 // ReviewFinding is a fault that the reviewer sees.
@@ -286,8 +312,8 @@ message Decision {
   google.protobuf.Timestamp decided_at = 4;
   // The person started or steered the run (ADR-0019).
   bool exception = 5;
-  // What the approver accepted: gates that failed, and reviewer:blocked or
-  // reviewer:missing.
+  // What the approver accepted: gates that failed, and reviewer:blocked,
+  // reviewer:missing or reviewer:second.
   repeated string in_spite_of = 6;
 }
 

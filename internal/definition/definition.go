@@ -194,6 +194,55 @@ type Pipeline struct {
 	Budget    PipelineBudget `yaml:"budget"`
 	Trifecta  Trifecta       `yaml:"trifecta"`
 	Steps     []Step         `yaml:"steps"`
+	// Tiers can be missing: then every change has the most cautious tier.
+	Tiers *Tiers `yaml:"tiers" json:",omitempty"`
+}
+
+// Tier says how much attention a change needs.
+type Tier string
+
+// The tiers, from the least to the most attention.
+const (
+	DocsTestOnlyTier Tier = "docs_test_only"
+	LowTier          Tier = "low"
+	MediumTier       Tier = "medium"
+	HighTier         Tier = "high"
+)
+
+var tiers = []Tier{DocsTestOnlyTier, LowTier, MediumTier, HighTier}
+
+// Known says whether there is such a tier.
+func (t Tier) Known() bool { return slices.Contains(tiers, t) }
+
+// Rank orders the tiers. It is 0 for one that does not exist, and higher for more
+// attention.
+func (t Tier) Rank() int { return slices.Index(tiers, t) + 1 }
+
+// Tiers says how a change of a pipeline gets its tier (ADR-0039), and what a tier
+// asks for in addition. There is no field that takes something away.
+type Tiers struct {
+	Rules []TierRule `yaml:"rules"`
+	// AnotherReview are the tiers whose changes need a second look by the reviewer.
+	AnotherReview []Tier `yaml:"another_review"`
+}
+
+// TierRule gives a change a tier. The highest tier of all rules that match counts.
+type TierRule struct {
+	Name string `yaml:"name"`
+	Tier Tier   `yaml:"tier"`
+	// When is a rule in CEL over what tada measured in the change: rule.Change.
+	When string `yaml:"when" json:",omitempty"`
+	// Paths are patterns as in definitions/protected-paths. One changed file that
+	// one of them covers is enough. A rule has either When or Paths.
+	Paths []string `yaml:"paths" json:",omitempty"`
+}
+
+// Text says what the rule asks, for people.
+func (r TierRule) Text() string {
+	if len(r.Paths) > 0 {
+		return "a changed file is one of " + strings.Join(r.Paths, ", ")
+	}
+	return r.When
 }
 
 // PipelineBudget is for a whole run.

@@ -618,7 +618,7 @@ func (q *Queries) ReleaseWorkItem(ctx context.Context, id pgtype.UUID) error {
 }
 
 const setStaging = `-- name: SetStaging :exec
-UPDATE runs SET staging_commit = $2, staging_tree = $3, review = $4, requirements = $5, notes = $6 WHERE id = $1 AND ended_at IS NULL
+UPDATE runs SET staging_commit = $2, staging_tree = $3, review = $4, requirements = $5, notes = $6, tier = $7 WHERE id = $1 AND ended_at IS NULL
 `
 
 type SetStagingParams struct {
@@ -628,6 +628,7 @@ type SetStagingParams struct {
 	Review        pgtype.Text
 	Requirements  []byte
 	Notes         []byte
+	Tier          []byte
 }
 
 // The change of the run: the end of its branch on Forgejo.
@@ -639,6 +640,7 @@ func (q *Queries) SetStaging(ctx context.Context, arg SetStagingParams) error {
 		arg.Review,
 		arg.Requirements,
 		arg.Notes,
+		arg.Tier,
 	)
 	return err
 }

@@ -312,7 +312,8 @@ func (a *Activities) RowJudge(ctx context.Context, id uuid.UUID) (result RowResu
 		if err != nil {
 			return err
 		}
-		change.Last = true // nobody repairs the change here, so all of it is worth knowing
+		change.Tiers = flow.Tiers // for the report; the pull request keeps the tier of its own tree
+		change.Last = true        // nobody repairs the change here, so all of it is worth knowing
 		verdict, err := a.Gates.Judge(ctx, change)
 		if err != nil {
 			return err

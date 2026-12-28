@@ -50,6 +50,25 @@ func TestShippedReviewer(t *testing.T) {
 	require.NoError(t, withReviewer(t, "", ""), "the model of the implementer is not known yet, so Independent decides at the start")
 }
 
+// TestTiersOfPipeline: both pipelines for changes have the same rules, and a second
+// review needs a reviewer.
+func TestTiersOfPipeline(t *testing.T) {
+	set, err := Load(definitions.Files, Known)
+	require.NoError(t, err)
+	fix, work := set.Pipelines["bugfix"].Tiers, set.Pipelines["work"].Tiers
+	require.NotEmpty(t, fix.Rules)
+	require.Equal(t, work.Rules, fix.Rules)
+	require.Empty(t, fix.AnotherReview)
+	require.Equal(t, []Tier{HighTier}, work.AnotherReview)
+
+	files := good(t)
+	files["pipelines/bugfix.yaml"].Data = []byte(strings.NewReplacer(
+		"      - id: review\n        kind: agent\n        agent: reviewer\n      - id: verdict\n        kind: gate\n        stages: [[review]]\n", "",
+		"gate-results, review-findings", "gate-results").Replace(string(files["pipelines/bugfix.yaml"].Data)))
+	_, err = Load(files, forTests)
+	require.ErrorContains(t, err, "tier: the pipeline has no reviewer, so there can be no second review")
+}
+
 func TestIndependent(t *testing.T) {
 	implementer := Agent{Role: "implementer"}
 	reviewer := Agent{Role: "reviewer", Independence: Independence{OtherModelFamilyThan: []string{"implementer"}}}

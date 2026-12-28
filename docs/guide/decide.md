@@ -19,12 +19,13 @@ The page of the run has everything in this order. `tada review` shows the same f
 | Part | Ask yourself |
 | --- | --- |
 | **Cannot be approved** | If this is there, stop. It says why |
+| **Risk tier** | How much attention the change needs: *only documentation or tests*, *low*, *medium* or *high*, with the rule that set it. tada measured this in the change, and no agent has a say in it. Take more time for a high one. A low one is no proof: a small change can be wrong too. Older runs have no tier |
 | **Look here first: these gates failed** | Only there if the agent had three tries and one of four checks still fails. Each says what it found and what a yes accepts. Is the check wrong about this change? [How to accept it](#accept-a-check-that-failed) |
-| **Look here first: the reviewer has findings that block**, or **no reviewer has looked** | Only there if a finding still stands after three tries, or if no review could be used. [What a yes means](#accept-what-the-reviewer-says) |
+| **Look here first: the reviewer has findings that block**, **no reviewer has looked**, or **the second review is missing** | Only there if a finding still stands after three tries, or if a review could not be used. [What a yes means](#accept-what-the-reviewer-says) |
 | **Look here first: tests of the product that this change alters** | Only there if the agent changed a test that existed, and said which acceptance criterion asks for it. tada checked that the criterion exists, not that it fits. Read the criterion: does it really ask for this? If not, reject. A test marked *deleted* is gone: what did it show, and does that still matter? |
 | **New names in the tests of the product** | Only there if the change renamed something in the product, and its tests use the new name. tada compared the tests: nothing else in them differs. Is each new name a good one, and did the item need it? |
 | **Warnings of the gates** | Only there if a gate found something that it leaves to you, such as a change that is larger than usual. It is no error. Is there a good reason for it in this task? |
-| **The reviewer** | Only in the pipeline `work`. A second agent of another model family looked for faults. Read its findings, also those that do not block, and its answer to each warning. *Not checked* means that it gave no answer. It can be wrong in both directions |
+| **The reviewer** | Only in the pipeline `work`. A second agent of another model family looked for faults. Read its findings, also those that do not block, and its answer to each warning. *Not checked* means that it gave no answer. It can be wrong in both directions. A change with the tier *high* gets a second review of the same kind: the page then shows what both found, and where they differ, the one that doubts counts |
 | **What was asked for, and the tests that show it** | Each acceptance criterion of the item, with the tests that the agent named for it. tada checked that they exist and passed, not that they prove the criterion. Read the test: would it fail if the criterion were not met? For a criterion that is **not shown**, follow it by hand through the difference, or reject |
 | **Effect, in the words of the agent** | Is this what the item asked for? Nobody has checked these words, so compare them with the difference |
 | **Closing note of the agent** | What did it decide by itself, and what did it not check? After your approval, later agents read exactly this text. If it is wrong, reject |
@@ -86,6 +87,7 @@ The reviewer is an agent and can be wrong, or no review could be used. You can a
 | --- | --- | --- |
 | `reviewer:blocked` | A finding that blocks still stands after the last try | The change goes to the product with this finding |
 | `reviewer:missing` | No reviewer has looked at this change | Only the checks and you have judged it. Read it with more care |
+| `reviewer:second` | One reviewer passed it. Its risk tier asks for two, and the second review could not be used | One independent look is enough for you |
 
 ```bash
 tada approve --in-spite-of reviewer:blocked <run id> <tree> "The case that it names cannot happen: the caller refuses it"

@@ -90,7 +90,7 @@ Left out on purpose: the quality of tada's own code, which is not a capability; 
 
 *Can people approve, stop and redirect at the right moment?* **Score 5.**
 
-**Today:** a person approves exactly one tree before anything reaches GitHub ([promotion](../../internal/promotion/README.md)). There are roles, limits and three stops ([ADR-0026](../adr/0026-limits-of-runs-from-the-baseline-and-three-stops.md)). An operator can send a message to a working agent, interrupt it, pause a run and let it go on, or take it over, change the code themselves and hand it back to the same gates and reviewer. Every change needs the same attention.
+**Today:** a person approves exactly one tree before anything reaches GitHub ([promotion](../../internal/promotion/README.md)). There are roles, limits and three stops ([ADR-0026](../adr/0026-limits-of-runs-from-the-baseline-and-three-stops.md)). An operator can send a message to a working agent, interrupt it, pause a run and let it go on, or take it over, change the code themselves and hand it back to the same gates and reviewer. The approver sees a risk tier for each change and the rule that set it (21.13 [Risk tiers]).
 
 | Level | Means |
 | --- | --- |
@@ -99,7 +99,7 @@ Left out on purpose: the quality of tada's own code, which is not a capability; 
 | 8 | Rules per repository decide who must approve; a limit on open reviews protects the reviewer |
 | 10 | Low-risk changes skip the review after a good record, with random audits |
 
-- **To 6:** 21.13 [Risk tiers].
+- **To 6:** 21.13 [Risk tiers] is built. The score is from before it.
 - **To 8:** a limit on open reviews (phase 4, no task yet).
 
 ## Agent capability

@@ -88,6 +88,50 @@ func TestJudgeReview(t *testing.T) {
 	require.Empty(t, open)
 }
 
+// TestJudgeSecondReview: a tier can only add. A change that lacks its second review
+// is not finished, and with one it needs all that it needed before.
+func TestJudgeSecondReview(t *testing.T) {
+	two := func(done int) *Requirements {
+		r := record(always...)
+		r.Reviews, r.Reviewed = 2, done
+		return r
+	}
+	problems, open := judge(two(2), aTree, "refactoring", reviewPassed, passedGates(always...))
+	require.Empty(t, problems)
+	require.Empty(t, open)
+	for _, done := range []int{0, 1} {
+		problems, open = judge(two(done), aTree, "refactoring", reviewPassed, passedGates(always...))
+		require.Empty(t, problems)
+		require.Equal(t, []string{inSpiteOfNoSecond}, open)
+		require.Equal(t, inSpiteOfNoSecond, openReview(open))
+	}
+	require.ErrorContains(t, accepts(open, []string{inSpiteOfNoReview}, "why"), "the second review that its risk tier asks for is missing (reviewer:second)")
+	require.NoError(t, accepts(open, []string{inSpiteOfNoSecond}, "why"))
+	require.Contains(t, pullInSpiteOf(open, "x"), "The second review that the risk tier of this change asks for is missing, and a person accepted that")
+
+	// Nothing that a record says about reviews makes up for a gate or a finding.
+	for _, reviews := range []int{-1, 0, 1, 2} {
+		r := two(5)
+		r.Reviews = reviews
+		for _, gate := range always {
+			problems, _ = judge(r, aTree, "refactoring", reviewPassed, passedGates(without(always, gate)...))
+			require.Len(t, problems, 1, gate)
+			less := record(without(always, gate)...)
+			less.Reviews, less.Reviewed = reviews, 5
+			problems, _ = judge(less, aTree, "refactoring", reviewPassed, passedGates(always...))
+			require.NotEmpty(t, problems, gate)
+		}
+		for review, want := range map[string]string{reviewBlocked: inSpiteOfFinding, reviewNone: inSpiteOfNoReview, "": inSpiteOfNoReview} {
+			_, open = judge(r, aTree, "refactoring", review, passedGates(always...))
+			require.Equal(t, []string{want}, open)
+		}
+	}
+	require.Equal(t, []string{"Its risk tier asks for a second review, and there is only one."}, unfinished(two(1), reviewPassed, passedGates(always...)))
+	require.Empty(t, unfinished(two(2), reviewPassed, passedGates(always...)))
+	shown := reviewMessage(two(1), reviewPassed, nil, []string{inSpiteOfNoSecond})
+	require.Equal(t, []any{reviewPassed, inSpiteOfNoSecond, int32(2), int32(1)}, []any{shown.Result, shown.InSpiteOf, shown.Wanted, shown.Done})
+}
+
 func TestJudgeOpenGates(t *testing.T) {
 	failed := func(gate gates.Gate, forPerson bool) []db.ListResultsForTreeRow {
 		return append(passedGates(without(always, gate)...), db.ListResultsForTreeRow{Gate: string(gate), Outcome: string(gates.Failed), ForPerson: forPerson})

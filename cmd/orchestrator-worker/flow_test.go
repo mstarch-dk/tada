@@ -1645,7 +1645,7 @@ func TestHistory(t *testing.T) {
 	}
 	for name, agents := range map[string][2]string{
 		"review-passes": {"fixes-after-a-review", "review-passes"}, "review-blocks-once": {"fixes-after-a-review", "review-blocks-once"},
-		"review-stands": {"keeps-its-change", "review-blocks"}, "review-missing": {"fixes-after-a-review", "review-writes-nothing"},
+		"review-stands": {"keeps-its-change", "review-blocks"}, "review-missing": {"fixes-after-a-review", "review-writes-nothing"}, "review-twice": {"adds-a-sensitive-file", "review-passes"},
 	} {
 		w.reset(t)
 		run := w.startWork(t, agents[0], agents[1], "bug_fix")

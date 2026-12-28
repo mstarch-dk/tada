@@ -10,6 +10,7 @@ export const accepting = (gate: string) =>
   ({
     "reviewer:blocked": "the change goes to the product with these findings. Whoever can read it sees that there were some, and not what they say.",
     "reviewer:missing": "only the gates and you have judged the change.",
+    "reviewer:second": "one reviewer has looked, and its risk tier asks for two.",
     unchanged_tests: "tests that were there changed, although the work is a refactoring. A fault can hide behind that.",
     lint: "the findings of the linters go to the product with the change.",
     test_integrity: "the change to the tests that were there goes to the product. A fault can hide behind it.",
@@ -19,7 +20,7 @@ export const accepting = (gate: string) =>
 
 /** What an approval can name, in words. */
 const named = (name: string) =>
-  ({ "reviewer:blocked": "the reviewer has findings that block", "reviewer:missing": "no reviewer has looked" })[name] ?? `the gate ${name.replaceAll("_", " ")} failed`;
+  ({ "reviewer:blocked": "the reviewer has findings that block", "reviewer:missing": "no reviewer has looked", "reviewer:second": "the second review is missing" })[name] ?? `the gate ${name.replaceAll("_", " ")} failed`;
 
 /**
  * Approves or rejects the tree that this page shows, and no other: the tree

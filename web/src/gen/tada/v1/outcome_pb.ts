@@ -67,7 +67,7 @@ export type GetOutcomesResponse = Message<"tada.v1.GetOutcomesResponse"> & {
 
   /**
    * The gates that failed on a change that a person could still approve, and
-   * reviewer:blocked and reviewer:missing.
+   * reviewer:blocked, reviewer:missing and reviewer:second.
    *
    * @generated from field: repeated tada.v1.OpenGate open_gates = 5;
    */

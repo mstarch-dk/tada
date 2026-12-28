@@ -90,7 +90,10 @@ JOIN LATERAL (
 JOIN LATERAL (
     SELECT o.gate FROM gate_results o WHERE o.step_id = last.id AND o.tree_hash = r.staging_tree AND o.for_person
     UNION ALL
-    SELECT CASE r.review WHEN 'blocked' THEN 'reviewer:blocked' ELSE 'reviewer:missing' END WHERE r.review IN ('blocked', 'none')) g ON true
+    SELECT CASE r.review WHEN 'blocked' THEN 'reviewer:blocked' ELSE 'reviewer:missing' END WHERE r.review IN ('blocked', 'none')
+    UNION ALL
+    -- The first review passed, and the second one that the tier asks for is missing.
+    SELECT 'reviewer:second' WHERE r.review = 'passed' AND (r.requirements->>'reviews')::integer > coalesce((r.requirements->>'reviewed')::integer, 0)) g ON true
 LEFT JOIN approvals a ON a.run_id = r.id AND a.tree_hash = r.staging_tree
 WHERE r.status = 'succeeded' AND (@repository::text = '' OR p.staging_name = @repository OR p.product_name = @repository)
 GROUP BY g.gate ORDER BY g.gate;

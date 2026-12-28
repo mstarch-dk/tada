@@ -5,7 +5,7 @@ import { AnswerRun } from "./answer";
 import { accepting, Decision } from "./decision";
 import { Diff } from "./diff";
 import { Evidence } from "./evidence";
-import type { ChangedFile, ChangedTests, Criteria, Dependencies, GetChangeResponse, Review } from "./gen/tada/v1/change_pb";
+import type { ChangedFile, ChangedTests, Criteria, Dependencies, GetChangeResponse, Review, RiskTier } from "./gen/tada/v1/change_pb";
 import type { GetRunResponse, Step } from "./gen/tada/v1/run_pb";
 import { ModeControl } from "./mode";
 import { Interventions, ResumeRun, Steer } from "./steer";
@@ -368,11 +368,46 @@ function Skipped({ change }: { change: GetChangeResponse }) {
   );
 }
 
+const tiers: Record<string, string> = { docs_test_only: "only documentation or tests" };
+
+/** How much attention the change needs. tada measured it; no agent has a say in it. */
+function Tier({ tier, review }: { tier: RiskTier; review?: Review }) {
+  return (
+    <Section title={`Risk tier: ${tiers[tier.tier] ?? tier.tier}`} note="tada measured this in the change itself. A tier takes no check away.">
+      {tier.rules.length > 0 && (
+        <ul>
+          {tier.rules.map((r) => (
+            <li key={r.name}>
+              Set by the rule{" "}
+              <strong>
+                <Text>{r.name.replaceAll("_", " ")}</Text>
+              </strong>
+              :{" "}
+              <code>
+                <Text>{r.when}</Text>
+              </code>
+            </li>
+          ))}
+        </ul>
+      )}
+      <p>
+        <Text>{tier.why}</Text>
+      </p>
+      {tier.anotherReview && (
+        <p>
+          This tier asks for two reviews{review && review.wanted > 0 ? `, and there ${review.done === 1 ? "is 1" : `are ${review.done}`}` : ""}.
+        </p>
+      )}
+    </Section>
+  );
+}
+
 function Change({ run, change }: { run: string; change: GetChangeResponse }) {
   const warned = change.gates.filter((gate) => gate.outcome === "warned" && !(gate.gate === "criteria" && change.criteria)); // it has its own section
   const open = change.gates.filter((gate) => change.openGates.includes(gate.gate));
   return (
     <>
+      {change.tier && <Tier tier={change.tier} review={change.review} />}
       {open.length > 0 && (
         <Section title="Look here first: these gates failed, and an approval accepts that" note="The agent had its last try. The other gates let the change go on.">
           <ul>
@@ -393,7 +428,9 @@ function Change({ run, change }: { run: string; change: GetChangeResponse }) {
           title={
             change.review.result === "blocked"
               ? "Look here first: the reviewer has findings that block, and an approval accepts that"
-              : "Look here first: no reviewer has looked at this change, and an approval accepts that"
+              : change.review.inSpiteOf === "reviewer:second"
+                ? "Look here first: the second review that the risk tier asks for is missing, and an approval accepts that"
+                : "Look here first: no reviewer has looked at this change, and an approval accepts that"
           }
           note={change.review.result === "blocked" ? "The agent had its last try. The reviewer is an agent too, and can be wrong." : undefined}
         >

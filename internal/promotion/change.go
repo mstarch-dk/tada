@@ -52,6 +52,8 @@ type Change struct {
 	// required is what the change had to show. Nil: the fixed list of gates.
 	required *Requirements
 	notes    *Notes
+	// tier of exactly this tree. Nil: the run is from before there were tiers.
+	tier *Tier
 	// judged are those of the problems that a draft may have.
 	judged []string
 }
@@ -91,6 +93,13 @@ func Load(ctx context.Context, q *db.Queries, run uuid.UUID) (Change, error) {
 	}
 	if c.notes, err = readNotes(c.Notes); err != nil {
 		return c, err
+	}
+	if c.tier, err = readTier(c.Tier); err != nil {
+		return c, err
+	}
+	if c.tier != nil && c.tier.Tree != c.StagingTree.String {
+		c.tier = nil
+		problem("tada stored the risk tier of another tree than this one.")
 	}
 	c.judged, c.Open = judge(c.required, c.StagingTree.String, c.WorkType, c.Review.String, c.Results)
 	c.Problems = append(c.Problems, c.judged...)
@@ -259,6 +268,7 @@ func pullRequest(c Change) (title, body string) {
 	default:
 		b.WriteString(made + ", and a person approved exactly this tree in tada.\n\n")
 	}
+	b.WriteString(pullTier(c.tier))
 	var withTest, without, tests, names, early string
 	quoted := strings.NewReplacer("`", "'", "\n", " ", "\r", " ")
 	for _, result := range c.Results {

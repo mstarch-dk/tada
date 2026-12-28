@@ -132,6 +132,32 @@ func TestPrintReview(t *testing.T) {
 	assert.NotContains(t, show(), "== The reviewer")
 }
 
+// TestPrintTier: the tier and its rule are near the top, before the change.
+func TestPrintTier(t *testing.T) {
+	c := &tadav1.GetChangeResponse{
+		Tree: "abc", Review: &tadav1.Review{Result: "passed", InSpiteOf: "reviewer:second", Wanted: 2, Done: 1},
+		Tier: &tadav1.RiskTier{Tier: "high", Why: "Changed files: 3.", AnotherReview: true, Rules: []*tadav1.TierRule{{Name: "packages\x1b", When: "change.packages > 0"}}},
+	}
+	show := func() string {
+		var b strings.Builder
+		printChange(&b, "run-1", c)
+		return b.String()
+	}
+	text := show()
+	for _, want := range []string{
+		"== Risk tier: high", "Set by the rule packages<U+001B>: change.packages > 0", "Changed files: 3.", "asks for two reviews. Reviews of this tree: 1",
+		"LOOK HERE FIRST: the second review", "If you approve: one reviewer has looked", "--in-spite-of reviewer:second run-1",
+	} {
+		assert.Contains(t, text, want)
+	}
+	assert.Less(t, strings.Index(text, "== Risk tier"), strings.Index(text, "LOOK HERE FIRST"))
+	assert.NotContains(t, text, "no reviewer has looked")
+	c.Tier = &tadav1.RiskTier{Tier: "docs_test_only"}
+	assert.Contains(t, show(), "== Risk tier: only documentation or tests")
+	c.Tier = nil
+	assert.NotContains(t, show(), "Risk tier", "a run from before")
+}
+
 // TestPrintCriteria: each criterion has its test and the result of it, and the
 // command that approves says what no test shows.
 func TestPrintCriteria(t *testing.T) {
