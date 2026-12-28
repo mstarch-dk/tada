@@ -5,11 +5,11 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-22T07:39:39Z'
-updated_date: '2026-12-28T16:49:01Z'
+updated_date: '2026-12-28T17:56:01Z'
 field_updated_at:
   status: '2026-12-28T15:26:39.266Z'
   assignee: '2026-12-28T15:26:39.266Z'
-  content: '2026-12-28T16:49:01.727Z'
+  content: '2026-12-28T17:56:01.666Z'
 labels:
   - phase-2
   - tools
@@ -37,6 +37,8 @@ workflow_history:
     status: In Progress
   - at: '2026-12-28T16:28:30Z'
     checked: {ac: [1, 2, 3, 4, 5, 6]}
+  - at: '2026-12-28T17:56:01Z'
+    checked: {ac: [8]}
 ---
 
 ## Description
@@ -54,7 +56,7 @@ When CI of the product fails or a reviewer comments on a pull request, a person 
 - [x] #5 After the last try the pull request becomes a draft that says what failed, or the item goes to a person (30.3)
 - [x] #6 A repeated round does nothing twice, shown in make promotion-test
 - [ ] #7 The threat model covers the comments, and after the owner's yes it runs on the pilot
-- [ ] #8 When an open pull request conflicts with main, tada tries once to repair it: the result passes the gates and the reviewer again and arrives as a merge commit without force and with every commit of a person; if the try fails, the pull request stays as it was and the item goes to a person
+- [x] #8 When an open pull request conflicts with main, tada tries once to repair it: the result passes the gates and the reviewer again and arrives as a merge commit without force and with every commit of a person; if the try fails, the pull request stays as it was and the item goes to a person
 <!-- AC:END -->
 
 ## Implementation Plan
@@ -138,6 +140,13 @@ Left:
 - The full make check on the finished branch. make github-contract-test has not run with the changes: it needs the test repository at GitHub.
 
 2026-12-28: the owner said yes to the repair of a conflict as in part D of the plan, in the same pull request, in this session: "Yes, build it". It is built: internal/promotion/clash.go decides what may be tried, internal/bugfix/followup.go (meetMain) merges main into the branch of the run, and internal/promotion/feedback.go puts one merge commit on the pull request.
+
+State on 2026-12-28, evening: parts A to E and H are built, and criterion 8 is seen: TestConflict, TestConflictEnds, TestConflictGone, TestConflictForAPerson and TestRowLeavesOut (make promotion-test), TestConflict and TestFollowUpReviewed (make bugfix-test), TestMeet and TestMarked. make check on a0546c4f: every required suite passed except bugfix-test, where three older tests did not expect the new input pr-feedback. They are corrected, and the whole bugfix-test passed on a6b9138d, with main merged.
+Left:
+- Criterion 7: the pilot waits for the owner's own yes, for three rights to read of the GitHub App (Checks, Actions, Commit statuses) and for a new signed version of the definitions.
+- The texts for ADR-0010, 0025, 0030, 0032 and 0040 are proposals in pull request 199.
+- Skipped: kind-e2e, kill-test, make github-contract-test. No test stops the worker while it merges main at the start of a repair.
+- Pull request 199 (migration 00058) has to be merged before 201 (00059), or gets the number 00060.
 <!-- SECTION:NOTES:END -->
 
 ## Questions & answers
