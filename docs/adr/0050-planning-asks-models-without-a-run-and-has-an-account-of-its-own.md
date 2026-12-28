@@ -1,6 +1,6 @@
 # ADR-0050: Planning asks models without a run, and has an account of its own
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-28
 - **Deciders:** Martin Starch
 
