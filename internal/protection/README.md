@@ -23,6 +23,8 @@ GitHub applies every ruleset. The owner can complete a pull request against all 
 | `tada: pull requests` | One approval, by a code owner and after the last push; signed commits; an up-to-date branch | The owner, for pull requests, because nobody can approve their own |
 | `tada: only people push tags` | Nobody makes, moves or deletes a tag. A tag can start a workflow that publishes, and the right of tada's app to push a branch would cover it ([T11](../../docs/threat-model.md#t11-agent-code-runs-in-github-ci)) | The owner, always |
 
+**On tada's own repository the exceptions hold always** (`owner_pushes` in its product file), because changes to `backlog/` go to `main` without a pull request.
+
 A workflow has no exception either: one that makes a tag or a release with a new tag itself stops working. The owner pushes the tag, and the workflow starts from it.
 
 ## The rules on platform-config

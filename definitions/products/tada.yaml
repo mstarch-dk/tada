@@ -1,0 +1,9 @@
+# tada's own repository (docs/adr/0016-protected-paths-and-dogfooding-rules.md).
+repository: mstarch-dk/tada
+owner: mstarch-dk
+# Changes to backlog/ alone go to main without a pull request, so the exceptions
+# of the owner hold always here.
+owner_pushes: true
+# Checks of GitHub Actions that must pass before a merge.
+checks:
+  - check

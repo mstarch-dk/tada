@@ -23,6 +23,9 @@ type Product struct {
 	Repository string
 	Owner      string
 	Checks     []string
+	// OwnerPushes lets the owner also push to main without a pull request. Only
+	// tada's own repository has it (ADR-0016).
+	OwnerPushes bool `yaml:"owner_pushes"`
 }
 
 // Products returns all products, or an error if a file is wrong.
@@ -106,7 +109,11 @@ func (p Product) rulesets() []ruleset {
 		}}
 	}
 	// The role of an administrator, which only the owner has.
-	owner := []exception{{ID: 5, Type: "RepositoryRole", Mode: "pull_request"}}
+	mode := "pull_request"
+	if p.OwnerPushes {
+		mode = "always"
+	}
+	owner := []exception{{ID: 5, Type: "RepositoryRole", Mode: mode}}
 	made := func(name string, exceptions []exception, rules ...rule) ruleset {
 		return ruleset{
 			Name: name, Target: "branch", Enforcement: "active", Exceptions: &exceptions, Rules: rules,

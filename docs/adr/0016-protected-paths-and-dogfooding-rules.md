@@ -77,7 +77,7 @@ The copy of the product's `main` does *not* refuse protected files, because tada
 7. **Results on tada's own repository are reported apart,** and are no evidence for tada's success criteria.
 8. **A protected change by a run on any branch that counts stops all runs on the repository** until a person has found the cause.
 
-**The rules on GitHub are relaxed for tada itself since 2026-12-19:** no approval, no review from code owners and no signed commits. A pull request and the check are still required. Today only the owner can write, and nobody can approve their own pull request. *They must be on before anybody or anything else gets write access, tada's app included.*
+**On tada itself the rules on GitHub are those of [ADR-0025](0025-a-small-private-github-app-is-tadas-only-credential-for-github.md#the-rules-on-github), with one difference:** the exception of the owner holds always, and not only for pull requests, because changes to `backlog/` alone go to `main` without one. So GitHub does not stop the owner, who reads the check before a merge. tada's app has no exception.
 
 ## Consequences
 

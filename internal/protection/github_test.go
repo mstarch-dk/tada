@@ -151,11 +151,19 @@ func TestGitHub(t *testing.T) {
 }
 
 // TestRulesets keeps what ADR-0025 demands: nobody else than the owner has an
-// exception, and on a branch only for pull requests.
+// exception, and on a branch only for pull requests, except in tada itself.
 func TestRulesets(t *testing.T) {
-	for _, r := range (Product{Checks: []string{"x"}}).rulesets() {
-		mode := map[string]string{"branch": "pull_request", "tag": "always"}[r.Target]
-		require.Equal(t, []exception{{5, "RepositoryRole", mode}}, *r.Exceptions)
+	products, err := Products()
+	require.NoError(t, err)
+	for _, p := range products {
+		require.Equal(t, p.Name == "tada", p.OwnerPushes, p.Name)
+		for _, r := range p.rulesets() {
+			mode := "pull_request"
+			if r.Target == "tag" || p.Name == "tada" {
+				mode = "always"
+			}
+			require.Equal(t, []exception{{5, "RepositoryRole", mode}}, *r.Exceptions)
+		}
 	}
 }
 

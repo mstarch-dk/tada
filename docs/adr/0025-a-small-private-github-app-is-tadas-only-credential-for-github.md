@@ -58,7 +58,7 @@ Each product needs these rulesets before the app is installed there. The app nev
 - **Signed commits** are required where identity decides something: on `main` here. Not on branches of runs, where a key in the sandbox would sign whatever the agent wants.
 - **The owner's exception includes the checks,** because GitHub sometimes has no machine for a required one. So the owner reads them before using it.
 
-[internal/protection](../../internal/protection/README.md) makes the rules and compares them. tada's own repository has weaker ones for now, see ADR-0016.
+[internal/protection](../../internal/protection/README.md) makes the rules and compares them. On tada's own repository the exception of the owner holds always, see ADR-0016.
 
 ### Result of the test
 
