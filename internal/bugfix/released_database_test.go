@@ -70,7 +70,7 @@ func autoStart(ctx context.Context, pool *pgxpool.Pool, set *definition.Set, rep
 
 func (w released) person(role auth.Role) auth.Caller {
 	w.Helper()
-	c := auth.Caller{ID: uuid.New(), Login: string(role) + "-" + uuid.NewString()[:8], Roles: []auth.Role{role}, Fresh: true}
+	c := auth.Caller{ID: uuid.New(), Login: string(role) + "-" + uuid.NewString()[:8], Roles: []auth.Role{role}}
 	w.exec("INSERT INTO people (id, issuer, subject, login) VALUES ($1, 'test', $1::uuid::text, $2)", c.ID, c.Login)
 	w.exec("INSERT INTO role_bindings (person_id, role) VALUES ($1, $2)", c.ID, string(role))
 	return c

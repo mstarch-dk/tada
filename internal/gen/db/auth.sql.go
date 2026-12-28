@@ -121,11 +121,16 @@ func (q *Queries) DeleteEndedAssistantTokens(ctx context.Context, arg DeleteEnde
 
 const deleteEndedSessions = `-- name: DeleteEndedSessions :exec
 DELETE FROM sessions
-WHERE logged_in_at <= now() - interval '12 hours' OR last_used_at <= now() - interval '1 hour'
+WHERE logged_in_at <= now() - $1::interval OR last_used_at <= now() - $2::interval
 `
 
-func (q *Queries) DeleteEndedSessions(ctx context.Context) error {
-	_, err := q.db.Exec(ctx, deleteEndedSessions)
+type DeleteEndedSessionsParams struct {
+	Life   pgtype.Interval
+	Unused pgtype.Interval
+}
+
+func (q *Queries) DeleteEndedSessions(ctx context.Context, arg DeleteEndedSessionsParams) error {
+	_, err := q.db.Exec(ctx, deleteEndedSessions, arg.Life, arg.Unused)
 	return err
 }
 
@@ -371,22 +376,22 @@ const useSession = `-- name: UseSession :one
 UPDATE sessions s SET last_used_at = now()
 FROM people p
 WHERE s.token_sha256 = $1 AND p.id = s.person_id AND p.issuer = $2
-  AND s.logged_in_at > now() - interval '12 hours' AND s.last_used_at > now() - interval '1 hour'
+  AND s.logged_in_at > now() - $3::interval AND s.last_used_at > now() - $4::interval
 RETURNING p.id AS person_id, p.login,
-          ARRAY(SELECT b.role FROM role_bindings b WHERE b.person_id = p.id)::text[] AS roles,
-          (s.logged_in_at > now() - interval '1 hour')::boolean AS fresh
+          ARRAY(SELECT b.role FROM role_bindings b WHERE b.person_id = p.id)::text[] AS roles
 `
 
 type UseSessionParams struct {
 	TokenSha256 []byte
 	Issuer      string
+	Life        pgtype.Interval
+	Unused      pgtype.Interval
 }
 
 type UseSessionRow struct {
 	PersonID pgtype.UUID
 	Login    string
 	Roles    []string
-	Fresh    bool
 }
 
 // Finds a session that has not ended, and counts this as its last use. Roles
@@ -394,14 +399,14 @@ type UseSessionRow struct {
 // another issuer does not count: after a change from the development login to
 // Dex, the old ones are worth nothing. DeleteEndedSessions has the same limits.
 func (q *Queries) UseSession(ctx context.Context, arg UseSessionParams) (UseSessionRow, error) {
-	row := q.db.QueryRow(ctx, useSession, arg.TokenSha256, arg.Issuer)
-	var i UseSessionRow
-	err := row.Scan(
-		&i.PersonID,
-		&i.Login,
-		&i.Roles,
-		&i.Fresh,
+	row := q.db.QueryRow(ctx, useSession,
+		arg.TokenSha256,
+		arg.Issuer,
+		arg.Life,
+		arg.Unused,
 	)
+	var i UseSessionRow
+	err := row.Scan(&i.PersonID, &i.Login, &i.Roles)
 	return i, err
 }
 

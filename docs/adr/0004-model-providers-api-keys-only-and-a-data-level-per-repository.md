@@ -39,8 +39,6 @@ tada sends source code to model providers from automated runs. Three things must
 
 **The row in tada's database is the source of the level,** so that a stricter one counts from the next call. In the signed definitions ([ADR-0036](0036-the-owner-signs-each-version-of-the-definitions.md)) it would first need a merge, a signature and a synchronisation. The price: whoever takes over a service that can write to the database can raise a level.
 
-Setting a level needs no login of the last hour, unlike an approval, because a session ends after 12 hours anyway.
-
 ### Approved providers
 
 | Provider | Levels | Conditions |

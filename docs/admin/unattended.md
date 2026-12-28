@@ -26,7 +26,7 @@ tada looks at GitHub every five minutes, also in repositories without the permis
 
 ## Allow it
 
-You need the role `admin` and a login of the last hour. Look at the two places on GitHub, then:
+You need the role `admin`. Look at the two places on GitHub, then:
 
 ```bash
 tada unattended allow --exceptions-checked --token-checked <owner/name> "why"
