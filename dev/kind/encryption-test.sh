@@ -46,6 +46,7 @@ wait $!
 
 # First that the test would notice it: the interface of the pod shows the text.
 grep -q '^lxc[^ ]* [0-9]* readable$' <<<"$seen" || die "the text does not arrive at the pod: $seen"
-grep -q '^eth0 [0-9]* unreadable$' <<<"$seen" || die "the text is readable between the nodes, or nothing passed there: $seen"
+grep -q '^eth0 [0-9]* unreadable$' <<<"$seen" ||
+  die "the text is readable between the nodes, or nothing passed there; a cluster from before a change of cilium-values.yaml needs 'make kind-up': $seen"
 grep -q '^cilium_wg0 ' <<<"$seen" || die "nothing passed through WireGuard: $seen"
 echo "ok    what a pod sends to another node is encrypted on the way"
