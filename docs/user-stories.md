@@ -163,15 +163,13 @@ How the backlog is built, and who may do what in it, is decided in [ADR-0038](ad
 - [ ] When the product changes, tada checks waiting changes again by itself
 - [ ] In `auto`, no step between the release and the pull request waits for me. An item that waits in another mode does not hold up the rest
 - [ ] Each independent item gets its own pull request, and none waits for the merge of another
-- [ ] Work that did not pass everything comes as a draft that says what is missing
-- [ ] In the morning, one screen shows what is ready, what is a draft, what was left and what it cost
+- [x] Work that did not pass everything comes as a draft that says what is missing
+- [x] In the morning, one screen shows what is ready, what is a draft, what was left and what it cost
 
-**Today:** two runs work at a time, and released items follow by themselves. But several items would soon get stuck. [ADR-0040](adr/0040-tada-works-unattended-a-person-releases-the-work-and-merges-on-github.md) changes that:
+**Today:** two runs work at a time, and released items follow by themselves. In a repository [with the permission of the owner](admin/unattended.md), each change becomes a pull request of its own without an approval in tada, and an unfinished one a draft. `tada status` shows [what the night left](guide/runs.md#after-a-night). What is still missing:
 
-- **One pull request at a time.** The next change waits until the one before is merged, so a night gives at most one for each repository.
-- **Each change needs an approval in tada first,** and then the merge on GitHub.
-- **Waiting changes can fall out.** Each stands alone, so a rejected one takes no other with it. But if the product gets a change that conflicts with one that waits, that one [goes to a person](../internal/promotion/README.md#limits), who has to start the agent again.
-- **Three failed runs in a row pause the repository,** and only an admin can resume it. That is right for single runs, and may be too strict for many items.
+- **No real model works in the pipeline for this** until 21.24 [Security review of the pipeline].
+- **A change that no longer fits [goes to a person](../internal/promotion/README.md#limits).** The repair by an agent comes with 21.19 [PR follow-up].
 - **Nobody is told** that a run needs them. The operator has to look.
 
 ### 7. Share the backlog with manual work

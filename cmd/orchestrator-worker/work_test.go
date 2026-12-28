@@ -206,14 +206,15 @@ func TestDrafts(t *testing.T) {
 		"a protected path": {"protected-file", "review-passes", "", nil, ".github/workflows"},
 	}
 	for name, c := range tests {
-		req := request(w.item(t, issue), c.agent)
+		item := w.item(t, issue)
+		exec("UPDATE work_items SET public = true WHERE id = $1", item)
+		req := request(item, c.agent)
 		s := req.Msg.Settings
 		req.Msg.Mode, req.Msg.WorkType, s.Pipeline, s.Model = "auto", "bug_fix", "work", "mistral-5-flash"
 		s.Executors = map[string]string{"reviewer": "fake:" + c.reviewer}
 		answer, err := w.runs.StartRun(t.Context(), req)
 		require.NoError(t, err)
 		runs[name] = uuid.MustParse(answer.Msg.RunId)
-		exec("UPDATE work_items SET public = true WHERE id = (SELECT work_item_id FROM runs WHERE id = $1)", runs[name])
 	}
 	for name, c := range tests {
 		run := runs[name]
