@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-12-21
-- **Changed:** 2026-12-28, TASK-34.2: contains the rules on GitHub, which were in ADR-0016
+- **Changed:** 2026-12-28, TASK-21.19
 - **Deciders:** Martin Starch
 
 ## Context
@@ -29,11 +29,11 @@ tada (Think, Architect, Develop, Assure) opens pull requests on GitHub. For that
 
 | Setting | Value |
 | --- | --- |
-| Permissions | *Contents* and *Pull requests:* read and write. *Metadata:* read. **Nothing else**, so not workflows, administration or secrets |
+| Permissions | *Contents* and *Pull requests:* read and write. *Checks*, *Actions*, *Commit statuses* and *Metadata:* read. **Nothing else**, so not workflows, administration or secrets |
 | Webhook | Off. tada asks GitHub at intervals ([ADR-0018](0018-tada-ends-at-the-merged-product-pull-request.md)), so it needs no public address |
 | Installed on | Only chosen repositories of this account, never *all repositories*. The private repository of the eval cases is never one of them ([ADR-0031](0031-eval-cases-live-in-a-private-repository-that-tada-cannot-read.md)) |
 
-- For each repository, `integrations` asks for a token that is limited to that repository and to the two write permissions.
+- For each repository, `integrations` asks for a token that is limited to that repository and to the two write permissions. For what CI says, it asks for another token, which can only read.
 - `integrations` refuses a personal token for github.com. Such a token works only with the local stand-in.
 - Commits are made through the API without an author, because only then does GitHub sign them. tada checks the signature and the tree afterwards.
 
@@ -76,8 +76,8 @@ Each product needs these rulesets before the app is installed there. The app nev
 ## Consequences
 
 - **`integrations` compares the rules every five minutes** with the right to read metadata, for the permission to [work without an approval](../admin/unattended.md). GitHub hides from it who else has an exception. The check on the pilot sees that with a token of the owner that can only read, which no service of tada has.
-- **Whoever steals the key can still do this until it is revoked:** push branches other than `main`, open, edit and close pull requests, and read the code. CI runs for such a branch, so [T11](../threat-model.md#t11-agent-code-runs-in-github-ci) must hold.
-- **tada also pushes to an open pull request,** to bring it up to date, and the branch only moves forward. That takes the approval away, so a person approves each one when it is its turn ([ADR-0010](0010-forgejo-as-staging-layer-with-github-as-product.md)).
+- **Whoever steals the key can still do this until it is revoked:** push branches other than `main`, open, edit and close pull requests, and read the code and the logs of CI. CI runs for such a branch, so [T11](../threat-model.md#t11-agent-code-runs-in-github-ci) must hold.
+- **tada also pushes to an open pull request,** to bring it up to date, to answer comments and failed checks, and to repair a conflict, and the branch only moves forward. That takes the approval away, so a person approves each one when it is its turn ([ADR-0010](0010-forgejo-as-staging-layer-with-github-as-product.md)).
 - A person has to make the app, because GitHub has no API for that.
 - A free account can have rulesets only on public repositories. A private product needs GitHub Pro.
 - On a public product, **a promotion publishes the change.** `tada review` says so before the approval.

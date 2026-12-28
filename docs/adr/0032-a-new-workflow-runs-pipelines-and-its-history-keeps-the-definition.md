@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-12-22
-- **Changed:** 2026-12-28, TASK-34.2: with parts of ADR-0041
+- **Changed:** 2026-12-28, TASK-21.19
 - **Deciders:** Martin Starch
 
 ## Context
@@ -18,7 +18,7 @@ A pipeline is a definition ([ADR-0030](0030-a-small-definition-language.md)), an
 3. **Each step of an agent is a child workflow.** The agent works, again in a new sandbox if one is lost, and tada commits. Its id is that of the run with the step and the attempt.
 4. **A workflow continues as new only at the start of a round.** No child and no activity is open then.
 5. **What tada cannot do is refused before the run begins,** with the reason for a person, such as a `fallback` for a model.
-6. **The workflow does not wait for an approval.** `promote` ends it, and [internal/promotion](../../internal/promotion/README.md) waits for the decision and opens the pull request. So `promote` must follow directly on `human_approval`.
+6. **The workflow does not wait for an approval.** `promote` ends it, and [internal/promotion](../../internal/promotion/README.md) waits for the decision and opens the pull request. So `promote` must follow directly on `human_approval`. Nor does it wait for GitHub: the steps of `pr_followup` are done by another run, which begins at the end of the pull request. So each change has gates, a review, an approval and limits of its own.
 7. **A wait for a person has its state in Postgres,** and the workflow only sleeps until a signal.
 8. **A gate step is complete in itself:** a gate that needs another one finds it in an earlier stage of the same step.
 
@@ -39,4 +39,4 @@ A pipeline is a definition ([ADR-0030](0030-a-small-definition-language.md)), an
 ## Revisit trigger
 
 - Runs use the signed definitions of platform-config, with versions that stay available.
-- A pipeline needs steps after the approval, which 21.19 [PR follow-up] brings.
+- A pipeline needs steps after the approval that cannot be a run of their own.

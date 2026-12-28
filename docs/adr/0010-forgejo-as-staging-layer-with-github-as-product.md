@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-12-17
-- **Changed:** 2026-12-28, TASK-34.2
+- **Changed:** 2026-12-28, TASK-21.19
 - **Deciders:** Martin Starch
 
 ## Context
@@ -27,7 +27,7 @@ Agents produce many branches, commits and failed attempts. The owner wanted seve
 Several changes wait in the morning, and rule 5 asks for a test of each together with those merged before it. So tada puts the open changes in a row and tests each state while nobody waits: the first change, then the first two, and so on.
 
 1. **After a merge, only the next pull request is brought up to date,** with a merge commit and never by force. Its tree was tested already, so the person waits only for GitHub's CI.
-2. **A change that conflicts, or that the gates refuse twice together with others, is left out.** The others go on without it.
+2. **A change that conflicts, or that the gates refuse twice together with others, is left out.** The others go on without it. If an open pull request conflicts with `main` itself, an agent tries once to repair it.
 3. **`candidate` on Forgejo is the presumed `main`,** with every open change that fits, for looking and trying. No run starts there and nothing is promoted from there. Otherwise one rejection would touch everything after it.
 4. **When a change is rejected or amended, the row is calculated anew and nothing is reverted.** In the prototype, a revert made git take the old part of an amended change for merged and leave it out, without a word.
 
