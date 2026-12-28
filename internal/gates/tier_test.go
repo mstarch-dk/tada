@@ -67,7 +67,7 @@ func TestShippedTiers(t *testing.T) {
 	lines := func(n int) string { return strings.Repeat("x\n", n) }
 	base := w.commit(map[string]string{"a.go": "a\n", "a_test.go": "a\n", "README.md": "a\n", "go.mod": "module x\n"})
 	many := map[string]string{}
-	for _, name := range strings.Split("bcdefg", "") {
+	for name := range strings.SplitSeq("bcdefg", "") {
 		many[name+".go"] = "x\n"
 	}
 	for name, c := range map[string]struct {

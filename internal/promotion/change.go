@@ -94,7 +94,7 @@ func Load(ctx context.Context, q *db.Queries, run uuid.UUID) (Change, error) {
 	if c.notes, err = readNotes(c.Notes); err != nil {
 		return c, err
 	}
-	if c.tier, err = readTier(c.GetChangeRow.Tier); err != nil {
+	if c.tier, err = readTier(c.Tier); err != nil {
 		return c, err
 	}
 	if c.tier != nil && c.tier.Tree != c.StagingTree.String {
