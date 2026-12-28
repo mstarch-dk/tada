@@ -184,8 +184,7 @@ func TestFirstInThePull(t *testing.T) {
 }
 
 func TestDraftText(t *testing.T) {
-	c := Change{AsDraft: true, Unfinished: []string{"These gates failed: `tests`.", "No reviewer has looked at it."}, StagingTree: pgtype.Text{String: "abc", Valid: true}, Open: []string{"tests"}}
-	c.WithoutApproval = true
+	c := Change{WithoutApproval: true, StagingTree: pgtype.Text{String: "abc", Valid: true}, AsDraft: true, Unfinished: []string{"These gates failed: `tests`.", "No reviewer has looked at it."}, Open: []string{"tests"}}
 	_, body := pullRequest(c)
 	require.Contains(t, body, "**This is a draft, because tada could not finish it.** Nobody has looked at it in tada. ")
 	require.Contains(t, body, "**What is missing:**\n\n- These gates failed: `tests`.\n- No reviewer has looked at it.\n\n")

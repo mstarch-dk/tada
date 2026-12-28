@@ -99,9 +99,9 @@ func unfinished(required *Requirements, review string, results []db.ListResultsF
 	if len(required.NotRun) > 0 {
 		lines = append(lines, "These gates did not run, because one before them failed: `"+strings.Join(required.NotRun, "`, `")+"`.")
 	}
-	switch {
-	case review == reviewPassed:
-	case review == reviewBlocked:
+	switch review {
+	case reviewPassed:
+	case reviewBlocked:
 		lines = append(lines, "The reviewer, an agent, has findings that block it.")
 	default:
 		lines = append(lines, "No reviewer has looked at it.")

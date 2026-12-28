@@ -114,7 +114,7 @@ func TestGitHubProduct(t *testing.T) {
 	require.NoError(t, err)
 	require.NoError(t, g.SetBranch(ctx, repository, branch, signed))
 	pull, err = g.OpenPull(ctx, repository, branch, "Test of tada's rights, without a change",
-		"Opened by a test of [tada](https://github.com/mstarch-dk/tada), which shows that its app cannot merge. It changes no file and closes itself. Do not merge it.")
+		"Opened by a test of [tada](https://github.com/mstarch-dk/tada), which shows that its app cannot merge. It changes no file and closes itself. Do not merge it.", false)
 	require.NoError(t, err)
 
 	err = g.call(ctx, repository, http.MethodPut, fmt.Sprintf("/pulls/%d/merge", pull.Number), map[string]any{"merge_method": "squash"}, nil)

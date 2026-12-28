@@ -419,9 +419,13 @@ func conflict(files []string) error {
 // this worker dies and another one goes on.
 func (a *Activities) Implement(ctx context.Context, in StepInput) (outcome agentrun.Outcome, err error) {
 	err = a.step(ctx, cmp.Or(in.Name, stepImplement), in, func(ctx context.Context, step uuid.UUID, run db.GetRunRow) error {
-		if expensive, err := a.expensive(ctx, in, step, run); err != nil || expensive != "" {
+		expensive, err := a.expensive(ctx, in, step, run)
+		if err != nil {
+			return err
+		}
+		if expensive != "" {
 			outcome = agentrun.Outcome{Reason: agentrun.OverLimit, Detail: expensive}
-			return errors.Join(err, a.endStep(ctx, step, "failed", expensive))
+			return a.endStep(ctx, step, "failed", expensive)
 		}
 		settings, err := parseSettings(run.Settings)
 		if err != nil {
@@ -450,12 +454,8 @@ func (a *Activities) Implement(ctx context.Context, in StepInput) (outcome agent
 		guides := a.Definitions.GuidesOf(agent)
 		var text string
 		if !ended {
-			if text, err = task(prompt, texts); err != nil {
-				return person("%v", err)
-			}
-			text += guidesText(guides)
-			if in.Unfinished {
-				text += unfinishedText
+			if text, err = wholeTask(prompt, texts, guides, in.Unfinished); err != nil {
+				return err
 			}
 		}
 		limits, err := a.limits(ctx, in, step, run, agent)
@@ -529,6 +529,17 @@ func (a *Activities) Implement(ctx context.Context, in StepInput) (outcome agent
 		return nil
 	})
 	return outcome, err
+}
+
+func wholeTask(prompt definition.Prompt, texts map[definition.Artifact]string, guides []definition.Guide, unfinished bool) (string, error) {
+	text, err := task(prompt, texts)
+	if err != nil {
+		return "", person("%v", err)
+	}
+	if text += guidesText(guides); unfinished {
+		text += unfinishedText
+	}
+	return text, nil
 }
 
 // expensive says why no other try begins after what the run has cost already, or
