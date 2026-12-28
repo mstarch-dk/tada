@@ -5,16 +5,16 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-26T15:34:19Z'
-updated_date: '2026-12-28T19:48:13Z'
+updated_date: '2026-12-28T20:06:24Z'
 field_updated_at:
   status: '2026-12-28T19:48:04.511Z'
   assignee: '2026-12-28T19:48:04.511Z'
-  content: '2026-12-28T19:48:13.591Z'
+  content: '2026-12-28T20:06:24.695Z'
 labels:
   - pilot
   - security
 dependencies:
-  - TASK-21
+  - TASK-21.24
 priority: medium
 ordinal: 135000
 workflow_history:
@@ -44,9 +44,9 @@ sharpquill was looked at as the alternative: tada has no toolchain for .NET, no 
 <!-- AC:BEGIN -->
 - [ ] #1 The owner decided on the change of ADR-0016, and gave a yes of their own to runs on tada
 - [ ] #2 GitHub enforces the full ruleset on tada, and an attempt with the token of the app was refused
-- [ ] #3 No answers to seeded defects or eval cases are in the repository
-- [ ] #4 tada has an environment whose tests pass under gVisor, and a readiness report
-- [ ] #5 One change by tada on its own repository is merged by a person, and tada recorded it
+- [ ] #3 tada has an environment whose tests pass under gVisor, and a readiness report
+- [ ] #4 One change by tada on its own repository is merged by a person, and tada recorded it
+- [ ] #5 No answer that a measurement depends on is in the repository
 <!-- AC:END -->
 
 ## Implementation Plan
@@ -99,11 +99,19 @@ Asked 2026-12-28T19:48:06Z by @claude
 >
 > > […] the minimum controls of the threat model are met, and the pilot has delivered a merged pull request. The one on `mstarch-dk/tada-rehearsal` counts: it went the whole way, from the run to the merge that tada recorded, although its code holds nothing of value.
 
+Answered 2026-12-28T20:06:09Z by @mstarch
+
+> Yes, it counts, with the proposed text. The owner on 2026-12-28, to all six recommendations: "Accept all six".
+
 ### Q2
 
 Asked 2026-12-28T19:48:07Z by @claude
 
 > Do you say yes to runs on tada? Recommended: not yet, but at step 11, when the rules are on and the report is ready, in a sentence such as: "tada may work on mstarch-dk/tada with Mistral as implementer and Claude as reviewer, at the level standard, without the tools of the backlog, on items that I release, and I approve every change." Mistral may train on the code, which is public already.
+
+Answered 2026-12-28T20:06:11Z by @mstarch
+
+> Not yet. The owner gives the yes at step 11, when the rules are on and the report is ready. No run on tada is approved. The owner on 2026-12-28, to all six recommendations: "Accept all six".
 
 ### Q3
 
@@ -115,11 +123,19 @@ Asked 2026-12-28T19:48:09Z by @claude
 >
 > And in ADR-0025, in place of "tada's own repository has weaker ones for now, see ADR-0016": "On tada's own repository the exception of the owner holds always, see ADR-0016." Both change when the rules are on, not before.
 
+Answered 2026-12-28T20:06:14Z by @mstarch
+
+> At step 8, right before the app gets access. The exception of the owner on tada holds always. Both texts change when the rules are on. The action itself still needs its own yes. The owner on 2026-12-28, to all six recommendations: "Accept all six".
+
 ### Q4
 
 Asked 2026-12-28T19:48:10Z by @claude
 
 > Go on before TASK-21 [Phase 2] is finished? Recommended: part A now. Part B after 21.24 [Review of the general pipeline], and not after all of TASK-21: the rest, such as the comparison 21.28, does not make a run on tada safer. The dependency of this task would then be 21.24.
+
+Answered 2026-12-28T20:06:16Z by @mstarch
+
+> Part A now, part B after 21.24. The owner on 2026-12-28, to all six recommendations: "Accept all six".
 
 ### Q5
 
@@ -127,9 +143,17 @@ Asked 2026-12-28T19:48:12Z by @claude
 
 > What happens to the answers in dev/fixtures and evals/stockroom (criterion 3)? Recommended: they stay, and the README files say that they are known and that no reviewer or model is ever measured with them. They test the gates and the harness, CI needs a part of them, and the public history keeps them anyway. Criterion 3 would become: "No answer that a measurement depends on is in the repository". Otherwise they move to tada-evals, and make gates-test, fixtures-check and a part of make test need a checkout of the private repository.
 
+Answered 2026-12-28T20:06:19Z by @mstarch
+
+> They stay, and no reviewer or model is ever measured with them. Criterion 3 gets the new text. The owner on 2026-12-28, to all six recommendations: "Accept all six".
+
 ### Q6
 
 Asked 2026-12-28T19:48:13Z by @claude
 
 > May the readiness report ignore rights of a workflow that no branch or pull request of tada can start? Recommended: yes, with publishing of the documentation in a workflow of its own. Without it tada stays "blocked", or the documentation site has to be published in another way. It loosens a check for every repository, with the rule that the permission to work unattended already uses.
+
+Answered 2026-12-28T20:06:21Z by @mstarch
+
+> Yes, with publishing in a workflow of its own. The owner on 2026-12-28, to all six recommendations: "Accept all six".
 <!-- SECTION:QUESTIONS:END -->
