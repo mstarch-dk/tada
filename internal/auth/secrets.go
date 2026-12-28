@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"maps"
 	"net/http"
 	"slices"
 	"strings"
@@ -200,8 +201,6 @@ func withoutSecrets(err error) error {
 	for _, d := range refused.Details() {
 		again.AddDetail(d)
 	}
-	for name, values := range refused.Meta() {
-		again.Meta()[name] = values
-	}
+	maps.Copy(again.Meta(), refused.Meta())
 	return again
 }
