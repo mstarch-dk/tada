@@ -94,7 +94,7 @@ The provider needs [a key](../runbooks/change-pilot-secrets.md#what-each-one-nee
 
 ## 7. Bring the environment to the servers
 
-The definitions are part of tada, so [update the servers](../runbooks/update-pilot.md). Then build the snapshot on your own machine, with the local stack running, and bring it to the sandbox server. That server has no internet, so it cannot build one itself. This prints the image, whose name is `tada-environment:<name>-<first 12 characters of the commit>`:
+The files of an environment and a product are part of tada, so [update the servers](../runbooks/update-pilot.md). Then build the snapshot on your own machine, with the local stack running, and bring it to the sandbox server. That server has no internet, so it cannot build one itself. This prints the image, whose name is `tada-environment:<name>-<first 12 characters of the commit>`:
 
 ```bash
 SANDBOX_RUNTIME=runsc dev/environment/snapshot.sh <name>

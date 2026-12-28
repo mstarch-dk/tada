@@ -52,7 +52,7 @@ Forgejo refuses a force push to any of these branches, administrators included. 
 
 ## How a definition gets to tada
 
-Decided in [ADR-0036](../adr/0036-the-owner-signs-each-version-of-the-definitions.md). It is built and runs in the local stack only.
+Decided in [ADR-0036](../adr/0036-the-owner-signs-each-version-of-the-definitions.md). It is built. The pilot copies the versions since 2026-12-28, and its runs follow them after the next update.
 
 ```mermaid
 %%{init: {"theme":"base","look":"classic","themeVariables":{"fontFamily":"arial","fontSize":"15px","primaryColor":"#e3edfb","primaryTextColor":"#1f2a3a","primaryBorderColor":"#4a7fc1","lineColor":"#7a8699","textColor":"#1f2a3a","titleColor":"#1f2a3a","clusterBkg":"#f6f8fb","clusterBorder":"#c3ccd8","edgeLabelBackground":"#eef1f5","signalColor":"#7a8699","signalTextColor":"#738298","loopTextColor":"#738298","actorLineColor":"#a9b3c1","labelBoxBkgColor":"#eef1f5","labelBoxBorderColor":"#c3ccd8","labelTextColor":"#1f2a3a","sequenceNumberColor":"#ffffff","noteBkgColor":"#fff3d6","noteBorderColor":"#d19a1d","noteTextColor":"#1f2a3a"},"flowchart":{"curve":"basis","nodeSpacing":40,"rankSpacing":50}}}%%
@@ -65,14 +65,14 @@ flowchart LR
   end
   worker["orchestrator-worker"]
   db[("postgres<br/>version 7")]
-  run["Manifest<br/>of a run"]
+  run["Run<br/>follows version 7"]
 
   proposal -->|"1 approve, merge"| main
   owner -->|"2 sign"| tag
   main --- tag
   tag -->|"3 check, copy"| worker
   worker -->|"add only"| db
-  db -->|"4 check, name"| run
+  db -->|"4 check, follow"| run
 
   classDef person fill:#fff3d6,stroke:#d19a1d,color:#1f2a3a
   classDef service fill:#e3edfb,stroke:#4a7fc1,color:#1f2a3a
@@ -83,9 +83,10 @@ flowchart LR
 ```
 
 - **A merge alone changes nothing.** Only the signature of the owner makes a version, and no service has the key.
-- **The signature is checked twice:** before a version is stored, and each time it is read. A version that does not fit its signature stops the runs.
+- **The signature is checked twice:** before a version is stored, and each time it is read. A version that does not fit its signature is followed by no run.
 - **Nobody can change or delete a version.** The highest number is the current one.
-- **Runs still use the definitions in the binary of tada.** The manifest names the hash of each, and the newest version with the same text.
+- **A run follows the version that was the newest when it began,** to its end. Its manifest names it. Without a version that this tada can follow, no run begins.
+- **The binary of tada has a copy of the definitions,** for the local seed, tests and evals. No new run takes anything from it.
 
 ## Each change stands alone
 

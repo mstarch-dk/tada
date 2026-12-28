@@ -143,7 +143,7 @@ Both need `curl`, `git`, `jq` and `ssh-keygen`. After seeding, each Forgejo has:
 | Tags | only the bot and the admin | not protected |
 | Webhook of `acme` | `http://integrations:8083/webhooks/staging` | `http://integrations:8083/webhooks/product` |
 
-Staging also has `tada/platform-config` with the [definitions](../definitions/README.md), in an organisation where agents have no rights ([ADR-0036](adr/0036-the-owner-signs-each-version-of-the-definitions.md)). The seed signs version 1 with the key `~/.cache/tada/definitions-key`, which it makes for all worktrees, and `orchestrator-worker` copies it into Postgres. To try a next version, follow [the runbook](runbooks/platform-config.md) with this key and the login of `tada-admin`.
+Staging also has `tada/platform-config` with the [definitions](../definitions/README.md), in an organisation where agents have no rights ([ADR-0036](adr/0036-the-owner-signs-each-version-of-the-definitions.md)). The seed signs version 1 with the key `~/.cache/tada/definitions-key`, which it makes for all worktrees, and `orchestrator-worker` copies it into Postgres. **Runs follow the newest version, and not your files.** After a change in `definitions/`, `make dev-seed` signs them as the next version, and so does `make dev-app-up`. All worktrees share one stack, so the last one that did this decides. To sign by hand, follow [the runbook](runbooks/platform-config.md) with this key and the login of `tada-admin`.
 
 Nothing listens on the webhook addresses, so deliveries fail: `integrations` asks both hosts every 5 seconds instead, and gets webhooks in phase 3.
 
@@ -274,7 +274,7 @@ The slow tests run side by side. TestFlow has one of the two places for runs, an
 | `orchestrator-worker` looks for what runs left behind (`CLEAN_UP_INTERVAL`) | 15 s | 2 s |
 | `integrations` looks at the repositories (`INTERVAL`); while a pull request is open, at most every 10 s | 1 min | 5 s |
 | `mcp-gateway` reads the definitions of the tools (`LOOK_INTERVAL`) | 1 min | 5 s |
-| `orchestrator-worker` copies the definitions, only in compose (`DEFINITION_INTERVAL`) | 1 min | 5 s |
+| `orchestrator-worker` copies the definitions (`DEFINITION_INTERVAL`) | 1 min | 5 s |
 
 To try something by hand without waiting, use `TADA_SHORT_INTERVALS=1 make dev-app-up`; the next `make dev-app-up` without it sets them back. Expired data and the branches of deleted runs go once an hour, as everywhere.
 

@@ -109,7 +109,7 @@ groups:
         annotations: {summary: "tada refused versions of the definitions in platform-config: {{ $value }}. If you did not just make a mistake while signing, somebody else can push tags. docs/admin/alerts.md#definitionsrefused"}
       - alert: DefinitionsChanged
         expr: tada_definitions_changed > 0
-        annotations: {summary: "Versions of the definitions in Postgres are not what the owner signed: {{ $value }}. No run begins. docs/admin/alerts.md#definitionschanged"}
+        annotations: {summary: "Versions of the definitions in Postgres are not what the owner signed: {{ $value }}. No run may follow them. docs/admin/alerts.md#definitionschanged"}
       - alert: DefinitionsUnusable
         expr: tada_definitions_unusable > 0
         for: 15m

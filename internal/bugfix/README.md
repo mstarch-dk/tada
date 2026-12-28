@@ -11,7 +11,7 @@ The order comes from the definition [bugfix.yaml](../../definitions/pipelines/bu
 | Step | What happens |
 | --- | --- |
 | (waiting) | The run is only a row in the database. The worker lets it begin when nothing is paused and the limits allow it ([runcontrol](../runcontrol/runcontrol.go)) |
-| `Definition` | Returns the pipeline once for the whole run, or says what this version cannot do in it |
+| `Definition` | Takes the newest signed version of the definitions for the whole run, and returns its number and the pipeline, or says why the run cannot begin ([definitions.go](definitions.go)). Every later step reads the version with this number |
 | `Start` | Asks whether sandboxes may start, fixes the commit of `main` on which the run works, a copy of the product's, finds the snapshot, and makes the branch `run/<run id>` |
 | `baseline` | The gates look at `main` without the change |
 | `implement` | An agent works in a sandbox ([agentrun](../agentrun/README.md)), with the prompt, inputs and budget of its definition. Its result is a patch, and the artifacts `diff` and [`plan`](#the-plan-of-the-agent). It can also end the run without a change |
@@ -143,7 +143,7 @@ A person takes a run over, changes the code in their own clone and hands it back
 ## What to know
 
 - **Only an operator starts a run, or releases an item,** which the worker then starts by itself ([released.go](released.go)) with the settings from `auto-start` ([runbook](../../docs/runbooks/stop-runs.md#let-tada-start-released-items)). `runcontrol.Next` chooses under a lock, makes the run and admits it in one transaction, so an item starts once.
-- **The model of each role is chosen when the run is created** ([models.go](models.go), [ADR-0043](../../docs/adr/0043-the-owner-sets-a-model-for-each-role-and-the-start-fixes-them-for-the-run.md)), from the operator, the settings of `tada models` or the definition, and stored in the run. Family, data level and price are checked before the run exists, and `Start` checks them again with the definitions of the worker.
+- **The model of each role is chosen when the run is created** ([models.go](models.go), [ADR-0043](../../docs/adr/0043-the-owner-sets-a-model-for-each-role-and-the-start-fixes-them-for-the-run.md)), from the operator, the settings of `tada models` or the definition, and stored in the run. Family, data level and price are checked before the run exists, and `Start` checks them again with the version of the definitions that the run follows.
 - **The right to pull packages** is looked up when a run begins, from the roles that its person has then. It is stored in the run, and sandboxes and gates follow it.
 - **The agent gets** the text of the item, its criteria, its parent, the results of what blocked it and the answers to its requests and questions, as they are at that moment ([what agents may read](../backlog/README.md#what-agents-may-read)). This is stored in the run, so a later edit has no effect. An agent with the [tools](../backlogtools/README.md) can look up other released and finished items, propose drafts and leave a closing note. `Deliver` puts the note of the agent that made the change into the evidence.
 - **The text is data.** The [prompt](../../definitions/prompts/implementer.yaml) says so, and [prompt.go](prompt.go) puts the text between two marks with a hash that the text cannot know, and removes characters that nobody sees. The person gets a list of those that were removed, before the run starts. This does not stop an injection; the limits of the sandbox do.

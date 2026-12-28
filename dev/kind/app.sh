@@ -112,6 +112,7 @@ sed -e "s|image: mcp-fixture|image: $fixture_image|" -e "s|VERSION|$mcp_version|
   --set-string "temporal.certificatesVersion=$(certificates_version)" \
   --set-string "modelGateway.configVersion=$config_version" \
   --set-string "mcpGateway.configVersion=$mcp_version" \
+  --set-string "definitions.configVersion=$definitions_version" \
   --set-string "packageMirror.configVersion=$mirror_version" \
   --set "orchestratorWorker.sandboxes.namespace=$DEPS_NAMESPACE-sandboxes" \
   --set "envBuilder.namespace=$DEPS_NAMESPACE-builds" --set "envBuilder.agent=$agent_layer" \
