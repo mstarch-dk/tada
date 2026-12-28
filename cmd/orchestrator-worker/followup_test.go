@@ -27,7 +27,7 @@ func (w *world) pulled(t *testing.T, run uuid.UUID, number int) {
 	w.exec(t, `INSERT INTO promotions (run_id, approval_id, tree_hash, staging_commit, repository_id, status, pull_request_number, branch)
 		SELECT r.id, a.id, a.tree_hash, r.staging_commit, w.repository_id, 'open', $2, 'tada/x' FROM runs r JOIN approvals a ON a.run_id = r.id JOIN work_items w ON w.id = r.work_item_id WHERE r.id = $1`, run, number)
 	clone, end := w.read(t, runcreds.Branch(run))
-	require.NoError(t, clone.Upload(t.Context(), onForgejo("main"), promotion.PullRef(int32(number), end.Hash), end.Hash)) //nolint:gosec // small
+	require.NoError(t, clone.Upload(t.Context(), onForgejo("main"), promotion.PullRef(int32(number), end.Hash), end.Hash))
 	w.exec(t, `INSERT INTO pull_watch (repository_id, pull_request_number, head_commit) SELECT repository_id, $2, $3 FROM promotions WHERE run_id = $1
 		ON CONFLICT (repository_id, pull_request_number) DO UPDATE SET head_commit = excluded.head_commit`, run, number, end.Hash)
 	t.Cleanup(func() { // no pull request of a test counts for another one

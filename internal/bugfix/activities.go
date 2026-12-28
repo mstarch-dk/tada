@@ -503,9 +503,7 @@ func (a *Activities) Implement(ctx context.Context, in StepInput) (outcome agent
 					return err
 				}
 				plan = a.planOf(in, step, only)
-				if only || in.Awaits && run.Mode == backlog.ModeManual || in.Plan.Head != nil {
-					// It ends the run, and what the agent asks in its plan does not, or is
-					// for the people on the pull request.
+				if only || asksInPlan(in, run.Mode) {
 					tools = without(tools, askTool)
 				}
 			}
@@ -541,6 +539,12 @@ func (a *Activities) Implement(ctx context.Context, in StepInput) (outcome agent
 		return nil
 	})
 	return outcome, err
+}
+
+// asksInPlan says that an agent has no tool to ask: that ends the run, and a question
+// in its plan does not, or is for the people on the pull request.
+func asksInPlan(in StepInput, mode string) bool {
+	return in.Awaits && mode == backlog.ModeManual || in.Plan.Head != nil
 }
 
 func wholeTask(prompt definition.Prompt, texts map[definition.Artifact]string, guides []definition.Guide, unfinished bool) (string, error) {
