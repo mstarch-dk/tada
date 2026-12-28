@@ -11,8 +11,9 @@ import (
 // TestForgejo compares the patterns with those that dev/seed makes, which
 // `make dev-protected-paths` tries on a real Forgejo, one by one.
 func TestForgejo(t *testing.T) {
+	// lib.sh wants jq, which the patterns do not need and a sandbox does not have.
 	for name, setting := range map[string]string{"any": "", "tada": "SEED_TADA_PATHS=1; "} {
-		out, err := exec.Command("bash", "-c", "set -euo pipefail; "+setting+"ROOT=../..; source ../../dev/seed/lib.sh; protected_patterns").CombinedOutput()
+		out, err := exec.Command("bash", "-c", "set -euo pipefail; jq() { return 1; }; "+setting+"ROOT=../..; source ../../dev/seed/lib.sh; protected_patterns").CombinedOutput()
 		if err != nil {
 			t.Fatalf("%v: %s", err, out)
 		}
