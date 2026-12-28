@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-12-25
-- **Changed:** 2026-12-28, TASK-34.2: with ADR-0042
+- **Changed:** 2026-12-28, TASK-30.3
 - **Deciders:** Martin Starch
 
 ## Context
@@ -33,7 +33,7 @@ A change can also contain files that tada cannot show. A game has textures, a da
 2. **The approval names each open check and needs a reason.** Another list than the current one is refused.
 3. **Only an approver with a login of the last hour can do it.** An agent has no way to ask for it, and is not told. An assistant can show the page and not decide.
 4. **It counts for one tree,** and is no example for the next change.
-5. **The result stays `failed`.** The approval, the audit log and the pull request have the gates and the reason. The pull request can be public, so tada refuses a reason with a known form of a secret, and does not quote the reviewer there.
+5. **The result stays `failed`.** The approval, the audit log and the pull request have the gates and the reason. The pull request can be public, so tada refuses a reason with a known form of a secret, and shows findings of the reviewer only as cleaned and scanned text ([ADR-0037](0037-the-independent-reviewer-is-an-agent-on-the-code-before-the-change.md)).
 
 ### Any file
 

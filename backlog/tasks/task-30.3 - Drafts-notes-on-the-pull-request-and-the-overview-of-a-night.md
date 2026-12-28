@@ -5,11 +5,11 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-22T21:07:52Z'
-updated_date: '2026-12-28T11:48:09Z'
+updated_date: '2026-12-28T11:50:04Z'
 field_updated_at:
   status: '2026-12-28T09:20:04.430Z'
   assignee: '2026-12-28T09:20:04.430Z'
-  content: '2026-12-28T11:48:09.749Z'
+  content: '2026-12-28T11:50:04.688Z'
 labels:
   - promotion
   - ui
@@ -90,4 +90,6 @@ make check: all required suites passed, on 799d6200 and 12a1437e. Not run: kind-
 Found on the way: backlog-tools ends the runs of a planner with the same query, so it has a right to runs.too_hard as well.
 Open: ADR-0026, 0037, 0040 and 0046 have sentences that this change makes untrue. The proposed wording is in the pull request. It stays a draft until the owner has accepted it.
 Migration 00056 has to follow 00055 of pull request 191.
+
+The owner accepted the wording on 2026-12-28. ADR-0026, 0037, 0040 and 0046 are changed in pull request 194.
 <!-- SECTION:NOTES:END -->

@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-12-22
-- **Changed:** 2026-12-28, TASK-34.2
+- **Changed:** 2026-12-28, TASK-30.3
 - **Deciders:** Martin Starch
 
 ## Context
@@ -20,7 +20,7 @@ The reviewer reads text of whoever wrote the change. That text can try to talk i
 3. **The only service that the sandbox reaches is `model-gateway`.** The reviewer cannot push, approve or read anything else.
 4. **Text of others stands between marks that it cannot end,** with invisible characters written out.
 5. **An answer without a usable form is no review, and never a pass.**
-6. **Findings are untrusted text.** tada shows them with control characters written out. The code that writes to GitHub cannot read them, and a test guards that. The pull request says only that the reviewer blocked or did not look, and the numbers of the criteria whose tests it doubts.
+6. **Findings are untrusted text.** tada shows them with control characters written out. The code that writes to GitHub cannot read them, and a test guards that. It gets only a short extract, which `orchestrator-worker` has cleaned, limited and scanned for secrets. The pull request shows it as plain text, marked as written by an agent.
 7. **It must be of another family than the implementer.** The start checks the models that the run will really use ([ADR-0043](0043-the-owner-sets-a-model-for-each-role-and-the-start-fixes-them-for-the-run.md)). The definition proposes `claude-sonnet-5-5`, because Mistral wrote nearly all patches so far.
 
 [internal/review](../../internal/review/README.md) has the code. A recording of the public suite runs in `make test`, without a sandbox or costs.
@@ -31,7 +31,6 @@ The reviewer reads text of whoever wrote the change. That text can try to talk i
 - **A review costs more than one question,** and takes minutes. The definition limits it to €0.80, 60 calls and 40 minutes.
 - **Private code goes to a second provider.** The data level of the repository must allow it ([ADR-0004](0004-model-providers-api-keys-only-and-a-data-level-per-repository.md)).
 - **The reviewer can be deceived.** It is one more check before a person, and replaces none. A person can approve in spite of it ([ADR-0046](0046-what-a-person-can-approve.md)).
-- [ADR-0040](0040-tada-works-unattended-a-person-releases-the-work-and-merges-on-github.md) wants the findings on the pull request too, as cleaned text. When 30.3 [Drafts and notes] builds that, point 6 changes.
 
 ## Alternatives considered
 

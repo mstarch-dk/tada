@@ -2,8 +2,8 @@
 
 - **Status:** Accepted
 - **Date:** 2026-12-22
-- **Changed:** 2026-12-28, TASK-34.2
-- **Not built:** draft pull requests, the notes at the top of a pull request, the repair of a conflict, and that hard items do not pause a repository (30.3 [Drafts and notes]); comments as instructions (21.19 [PR follow-up])
+- **Changed:** 2026-12-28, TASK-30.3
+- **Not built:** the repair of a conflict and comments as instructions (21.19 [PR follow-up])
 - **Deciders:** Martin Starch
 
 ## Context
@@ -65,7 +65,7 @@ flowchart LR
 | A new package | The gate decides. Noted |
 | A criterion without a test | Noted as not shown |
 | The type does not fit | The checks of both types apply. Noted |
-| A gate or the reviewer still blocks after three tries | Opens a draft pull request that says what failed. *Today the change waits for a person* |
+| A gate or the reviewer still blocks after three tries | Opens a draft pull request that says what failed |
 | `main` moved | Tests again by itself, and lets the agent repair a conflict once. *Today a conflict waits for a person* |
 
 The pull request has to answer in a minute: what changed for the user, what to look at, what was checked, and what was not. Text of an agent is plain text there and goes through the secret scan. Closing it is the rejection.
@@ -74,7 +74,7 @@ The pull request has to answer in a minute: what changed for the user, what to l
 
 Nobody is asked, and nothing goes to GitHub, also not as a draft: a secret in the change, a protected path, or a refused type of [ADR-0006](0006-supported-and-refused-task-types-for-the-mvp.md).
 
-A whole repository pauses only for what would spoil every item: `main` is broken, tada fails, a limit on money is reached, or a person stops it. *Today three failed runs in a row and an unusual cost pause it too ([ADR-0026](0026-limits-of-runs-from-the-baseline-and-three-stops.md)).*
+A whole repository pauses only for what would spoil every item: `main` is broken, tada fails, a limit on money is reached, or a person stops it. Three failed runs in a row count as a sign that tada fails. An item that was only too hard does not count ([ADR-0026](0026-limits-of-runs-from-the-baseline-and-three-stops.md)).
 
 ### One pull request for each item
 
