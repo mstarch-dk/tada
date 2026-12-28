@@ -67,7 +67,7 @@ The numbers are those of the stories. Yellow is done by people, blue by tada. Al
 
 | # | Story | Today | Planned in |
 | --- | --- | --- | --- |
-| 1 | [Connect a repository](#1-connect-a-repository) | Works, by hand | – |
+| 1 | [Connect a repository](#1-connect-a-repository) | Works, by hand | DRAFT-5 [Connect a repository] |
 | 2 | [Put work into the backlog](#2-put-work-into-the-backlog) | Works; tada itself does bugs only | Features with the pipeline of [ADR-0039](adr/0039-one-general-pipeline-the-agent-chooses-how-to-work-tada-chooses-the-checks.md) |
 | 3 | [Steer with the backlog](#3-steer-with-the-backlog) | Works | – |
 | 4 | [Turn a specification into items](#4-turn-a-specification-into-items) | On the command line, not on the pilot | – |
@@ -79,9 +79,9 @@ The numbers are those of the stories. Yellow is done by people, blue by tada. Al
 | 10 | [See the work, and step in](#10-see-the-work-and-step-in) | Partly | 21.18 [Live steering], 37 [All of tada through an assistant] |
 | 11 | [Decide about a change](#11-decide-about-a-change) | Works, for tests only | 21.10 [Independent reviewer], 21.23 [General pipeline] |
 | 12 | [Get the change into the product](#12-get-the-change-into-the-product) | Built, not yet used for real | 12.20 [Integrations on the pilot], 21.19 [PR follow-up] |
-| 13 | [Know when a goal is reached](#13-know-when-a-goal-is-reached) | Missing | 21.16 [Acceptance traceability], for single items |
+| 13 | [Know when a goal is reached](#13-know-when-a-goal-is-reached) | Missing | DRAFT-6 [Know when a goal is reached]; 21.16 [Acceptance traceability], for single items |
 | 14 | [Stay in control](#14-stay-in-control-of-money-and-risk) | Works | – |
-| 15 | [Not choose a model](#15-not-have-to-choose-a-model) | Partly | 21.28 [Comparison] |
+| 15 | [Not choose a model](#15-not-have-to-choose-a-model) | Partly | 21.28 [Comparison], DRAFT-9 [Proof before a change counts] |
 
 How the backlog is built, and who may do what in it, is decided in [ADR-0038](adr/0038-a-shared-backlog-in-postgres-for-people-their-assistants-and-tada-s-agents.md). The work is TASK-29 [Shared backlog], which covers the backlog parts of stories 2 to 4 and 6 to 10.
 
