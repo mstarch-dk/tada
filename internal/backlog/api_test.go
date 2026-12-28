@@ -207,6 +207,25 @@ func TestAPI(t *testing.T) {
 	require.NoError(t, edit(versions(&tadav1.ItemVersion{Number: two.Number, Version: two.Version}), &tadav1.ItemChange{Priority: new("high")}))
 	require.Equal(t, []string{"high", "high"}, []string{w.get(one.ID).Priority, w.get(two.ID).Priority})
 
+	// A label goes from those that have it.
+	require.NoError(t, w.edit(w.operator, two.ID, Change{Labels: List{Add: []string{"ui"}}}))
+	both := func() []*tadav1.ItemVersion {
+		one, two = w.get(one.ID), w.get(two.ID)
+		return versions(&tadav1.ItemVersion{Number: two.Number, Version: two.Version})
+	}
+	err = edit(both(), &tadav1.ItemChange{Labels: &tadav1.ListChange{Add: []string{"new"}, Remove: []string{"ui", "typo"}}})
+	require.ErrorContains(t, err, `none of these items has the label "typo". Nothing was changed`)
+	require.Equal(t, []string{"ui"}, w.get(two.ID).Labels)
+	require.NoError(t, edit(both(), &tadav1.ItemChange{Labels: &tadav1.ListChange{Add: []string{"new"}, Remove: []string{"ui"}}}))
+	require.Equal(t, [][]string{{"new"}, {"new"}}, [][]string{w.get(one.ID).Labels, w.get(two.ID).Labels})
+	require.Equal(t, connect.CodeInvalidArgument, connect.CodeOf(edit(both()[:1], &tadav1.ItemChange{Labels: &tadav1.ListChange{Remove: []string{"ui"}}})), "one item is as strict as before")
+
+	// The one that somebody else changed is named, wherever it stands.
+	stale := both()
+	require.NoError(t, w.edit(w.operator, two.ID, Change{Comments: []string{"faster"}}))
+	require.ErrorContains(t, edit(stale, &tadav1.ItemChange{Priority: new("low")}), two.Number+" was changed since you read it")
+	require.Equal(t, "high", w.get(one.ID).Priority)
+
 	one = w.get(one.ID)
 	twice := versions(versions()...)
 	for want, err := range map[connect.Code]error{
