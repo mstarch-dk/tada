@@ -74,8 +74,8 @@ The numbers are those of the stories. Yellow is done by people, blue by tada. Al
 | 5 | [Settle questions, then release](#5-settle-questions-then-release) | Partly | 21.15 [Clarification], 31.7 [Agent proposes criteria] |
 | 6 | [Let tada work alone](#6-let-tada-work-alone) | Partly | 30.1 to 30.4 of TASK-30 [Unattended work] |
 | 7 | [Share the backlog with manual work](#7-share-the-backlog-with-manual-work) | On the command line and by MCP | 29.11 [Move of the backlog], 37 [All of tada through an assistant] |
-| 8 | [Give agents the context](#8-give-agents-the-context) | Built, not on the pilot | 21.10 [Independent reviewer] |
-| 9 | [Turn findings into follow-ups](#9-turn-findings-into-follow-ups) | Built, not on the pilot | – |
+| 8 | [Give agents the context](#8-give-agents-the-context) | Built, tried once on the pilot | 21.10 [Independent reviewer] |
+| 9 | [Turn findings into follow-ups](#9-turn-findings-into-follow-ups) | Built, tried once on the pilot | – |
 | 10 | [See the work, and step in](#10-see-the-work-and-step-in) | Partly | 21.18 [Live steering], 37 [All of tada through an assistant] |
 | 11 | [Decide about a change](#11-decide-about-a-change) | Works, for tests only | 21.10 [Independent reviewer], 21.23 [General pipeline] |
 | 12 | [Get the change into the product](#12-get-the-change-into-the-product) | Built, not yet used for real | 12.20 [Integrations on the pilot], 21.19 [PR follow-up] |
@@ -197,7 +197,7 @@ How the backlog is built, and who may do what in it, is decided in [ADR-0038](ad
 - [x] I see the note when I decide, and later agents can read it after that
 - [ ] The reviewer sees the same purpose and criteria as the implementer
 
-**Today:** an agent gets its item with the criteria, the epic and the results of what blocked it, and has [tools](../internal/backlogtools/README.md) to search and read the backlog, to ask a person and to leave a closing note. I see the note with the change, and also when there is none. My approval shows it to later agents (29.8 [Notes and follow-ups]). No paid model has written one yet, so nobody knows how useful they are. The pilot does not have the tools yet.
+**Today:** an agent gets its item with the criteria, the epic and the results of what blocked it, and has [tools](../internal/backlogtools/README.md) to search and read the backlog, to ask a person and to leave a closing note. I see the note with the change, and also when there is none. My approval shows it to later agents (29.8 [Notes and follow-ups]). A real model wrote its first ones on the pilot on 2026-12-28, in a rehearsal, so nobody knows yet how useful they are. The tools are blocked there again until the owner lets agents have them.
 
 ### 9. Turn findings into follow-ups
 
@@ -208,7 +208,7 @@ How the backlog is built, and who may do what in it, is decided in [ADR-0038](ad
 - [x] Likely duplicates are shown
 - [x] The number of proposals of a run is limited
 
-**Today:** an agent proposes at most five drafts for each run, with the [tool](../internal/backlogtools/README.md) `propose`. The page of a draft shows items with similar words, also declined ones. It misses duplicates that use other words. The pilot does not have the tools yet.
+**Today:** an agent proposes at most five drafts for each run, with the [tool](../internal/backlogtools/README.md) `propose`. The page of a draft shows items with similar words, also declined ones. It misses duplicates that use other words. On the pilot, an agent proposed its first draft on 2026-12-28; the tools are blocked there again.
 
 ### 10. See the work, and step in
 
@@ -251,7 +251,7 @@ How the backlog is built, and who may do what in it, is decided in [ADR-0038](ad
 - [ ] It does so on the real GitHub for a real repository
 - [ ] tada reacts to failed CI and to review comments
 
-**Today:** tested with a stand-in, and in a test repository at GitHub. The service is not on the pilot servers yet. No real change has gone through.
+**Today:** tested with a stand-in, and in a test repository at GitHub, where the pilot opened a pull request on 2026-12-26 that a person merged. No change of a real product has gone through.
 
 ### 13. Know when a goal is reached
 

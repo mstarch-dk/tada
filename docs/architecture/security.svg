@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1700 1390" width="1700" height="1390" role="img" aria-labelledby="title desc">
   <title id="title">The security of tada: what stops an agent that does what an attacker wants</title>
-  <desc id="desc">An agent runs inside five barriers. It reaches four services, each with guards of its own; one of them, not on the pilot yet, leads to the shared backlog. A person releases the work. The change passes ten gates and needs the approval of a person before it gets to the product, or the permission of the owner for its repository. Credentials stay on the platform.</desc>
+  <desc id="desc">An agent runs inside five barriers. It reaches four services, each with guards of its own; one of them leads to the shared backlog. A person releases the work. The change passes ten gates and needs the approval of a person before it gets to the product, or the permission of the owner for its repository. Credentials stay on the platform.</desc>
   <style>
     text { font-family: "Segoe UI", Helvetica, Arial, sans-serif; fill: #1f2a3a; font-size: 13px; }
     .title { font-size: 34px; font-weight: 700; } .ask { font-size: 18px; fill: #52617a; }
@@ -150,7 +150,6 @@
     <rect class="service" width="530" height="94" rx="10"/>
     <use href="#plug" x="10" y="9" width="22" height="22"/>
     <text class="name" x="36" y="25">agentgateway</text>
-    <rect x="376" y="-10" width="146" height="19" rx="9.5" fill="#fff" stroke="#8a94a3"/><text class="mid" x="449" y="4" style="font-size:11px;font-weight:600">not on the pilot yet</text>
   </g>
   <use href="#check" x="985" y="568" width="15" height="15"/>
   <text class="small" x="1007" y="580">the only way to tools</text>
@@ -168,7 +167,6 @@
     <text class="small" x="12" y="46">the shared backlog, but only of</text>
     <text class="small" x="12" y="62">the repository of the run. No</text>
     <text class="small" x="12" y="78">agent can release an item</text>
-    <rect x="104" y="-10" width="146" height="19" rx="9.5" fill="#fff" stroke="#8a94a3"/><text class="mid" x="177" y="4" style="font-size:11px;font-weight:600">not on the pilot yet</text>
   </g>
   <path class="line http" d="M720 609H797" marker-end="url(#a-http)"/>
   <path class="line http" data-from="agentgateway" data-to="backlog-tools" d="M1330 609H1409" marker-end="url(#a-http)"/>

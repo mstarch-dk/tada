@@ -141,7 +141,7 @@ A draft counts as one of the ten open changes. If the change is not safe to show
 
 **At most ten changes of a repository are open,** with those that still wait for you. Then nothing new begins until you merge, close or reject some.
 
-*The service that opens pull requests is not on the pilot yet, so no change of tada has reached a real product so far. This part is tested with a stand-in for GitHub and with a test repository.*
+*No change of tada has reached a real product so far. On the pilot, one was merged in a test repository, on 2026-12-26.*
 
 ## Was it a good change?
 
