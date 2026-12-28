@@ -25,22 +25,11 @@ var generated = regexp.MustCompile(`(?im)^\W*(code generated\b.*do not edit|@gen
 func (j *job) changedLines(ctx context.Context) (Result, error) {
 	result := Result{NotChecked: []string{"Whether the change is small enough to be judged well. Only its lines are counted, and those of tests, lock files and generated code are not."}}
 	var found rule.Lines
-	var counted []string
-	for _, name := range changes(j.before.files, j.after.files) {
-		left := j.isTest(name) || slices.Contains(lockFiles, path.Base(name))
-		if !left {
-			var err error
-			if left, err = j.isGenerated(ctx, name); err != nil {
-				return Result{}, err
-			}
-		}
-		if left {
-			found.NotCounted = append(found.NotCounted, name)
-		} else {
-			counted = append(counted, name)
-		}
+	counted, not, err := j.countable(ctx, changes(j.before.files, j.after.files))
+	if err != nil {
+		return Result{}, err
 	}
-	var err error
+	found.NotCounted = not
 	if found.Counted, err = j.change.Repository.lines(ctx, j.before.hash, j.after.hash, counted); err != nil {
 		return Result{}, err
 	}
@@ -55,6 +44,25 @@ func (j *job) changedLines(ctx context.Context) (Result, error) {
 		result.Summary = tooLarge
 	}
 	return result, err
+}
+
+// countable splits files into those whose lines count for the size of a change,
+// and tests, lock files and generated code.
+func (j *job) countable(ctx context.Context, names []string) (counted, not []string, err error) {
+	for _, name := range names {
+		left := j.isTest(name) || slices.Contains(lockFiles, path.Base(name))
+		if !left {
+			if left, err = j.isGenerated(ctx, name); err != nil {
+				return nil, nil, err
+			}
+		}
+		if left {
+			not = append(not, name)
+		} else {
+			counted = append(counted, name)
+		}
+	}
+	return counted, not, nil
 }
 
 // isGenerated asks main. A mark that the change brings does not count, or an

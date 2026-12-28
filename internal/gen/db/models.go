@@ -683,6 +683,8 @@ type Run struct {
 	Notes []byte
 	// The agents worked, and the result was not good enough or cost too much. Says nothing against the repository, so such an end pauses nothing
 	TooHard bool
+	// The risk tier of the change, the rules of the definition that set it and what they read, for exactly the tree that it names. No text of an agent. NULL: a run from before this. Nothing that chooses or judges a gate reads it
+	Tier []byte
 }
 
 type RunClass struct {

@@ -79,6 +79,9 @@ type Progress struct {
 	Shown string `json:",omitempty"`
 	// Draft says what is missing in the change with which the run ends.
 	Draft string `json:",omitempty"`
+	// AnotherReview: the tier of the tree that the gates judged last asks for a
+	// second review.
+	AnotherReview bool `json:",omitempty"`
 }
 
 // Flow is a pipeline with what the workflow has to know about its agents.
@@ -197,9 +200,10 @@ func (r *pipelineRun) do(ctx workflow.Context, name string, activity, result any
 func (r *pipelineRun) judge(step definition.Step, last bool) (Verdict, error) {
 	var a *Activities
 	var verdict Verdict
-	r.Next.Stages, r.Next.Last = step.Stages, last
+	r.Next.Stages, r.Next.Last, r.Next.Tiers = step.Stages, last, r.Pipeline.Tiers
 	err := r.do(r.judging, step.ID, a.Judge, &verdict)
-	r.Next.Stages, r.Next.Last = nil, false
+	r.Next.Stages, r.Next.Last, r.Next.Tiers = nil, false, nil
+	r.AnotherReview = verdict.AnotherReview // of this tree only
 	verdict.Passed = verdict.Passed || last && len(verdict.Open) > 0
 	if r.Shown = ""; err == nil && verdict.Safe && !verdict.Stop {
 		r.Shown = verdict.Tree

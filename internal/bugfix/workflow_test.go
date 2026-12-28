@@ -69,6 +69,7 @@ func comparison(steps []string, inputs []StepInput) []StepInput {
 	for i := range inputs {
 		inputs[i].Run, inputs[i].Name, inputs[i].Agent = uuid.Nil, "", ""
 		inputs[i].Definition, inputs[i].Stages, inputs[i].Awaits, inputs[i].Last = "", nil, false, false // the same agent and gates as without them
+		inputs[i].Tiers = nil                                                                            // only for the report of the gates
 		if steps[i] != stepImplement && steps[i] != stepCommit {                                         // only these read it
 			inputs[i].From, inputs[i].Source = "", 0
 		}

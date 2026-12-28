@@ -101,6 +101,9 @@ func unfinished(required *Requirements, review string, results []db.ListResultsF
 	}
 	switch review {
 	case reviewPassed:
+		if required.lacksReview() {
+			lines = append(lines, "Its risk tier asks for a second review, and there is only one.")
+		}
 	case reviewBlocked:
 		lines = append(lines, "The reviewer, an agent, has findings that block it.")
 	default:

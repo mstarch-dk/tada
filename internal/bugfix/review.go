@@ -43,6 +43,9 @@ type Review struct {
 	// Missing says why there is no usable review: no reviewer has looked at the
 	// change. Empty if there is one.
 	Missing agentrun.Reason `json:",omitempty"`
+	// Another is the second review, if the tier of the change asked for one and
+	// this one passed.
+	Another *Review `json:",omitempty"`
 }
 
 // The values of runs.review.
@@ -52,16 +55,31 @@ const (
 	reviewNone    = "none"
 )
 
-func (r *Review) blocks() bool { return r != nil && r.Missing == "" && r.Blocks > 0 }
+func (r *Review) blocks() bool {
+	return r != nil && (r.Missing == "" && r.Blocks > 0 || r.Another.blocks())
+}
 
-// verdict is empty for a pipeline without a reviewer.
+// done is the number of usable reviews of a tree.
+func (r *Review) done(tree string) int {
+	if r == nil {
+		return 0
+	}
+	count := r.Another.done(tree)
+	if r.Missing == "" && r.Tree == tree {
+		count++
+	}
+	return count
+}
+
+// verdict is empty for a pipeline without a reviewer. Passed does not say that a
+// second review took place: the promotion counts (Requirements.Reviews).
 func (r *Review) verdict() string {
 	switch {
 	case r == nil:
 		return ""
 	case r.Missing != "":
 		return reviewNone
-	case r.Blocks > 0:
+	case r.blocks():
 		return reviewBlocked
 	}
 	return reviewPassed
@@ -78,21 +96,46 @@ type Reviewed struct {
 // review lets the reviewer look at the change that passed the gates. A finding
 // that blocks is a failed try. After the last try, and without a usable review,
 // the change goes on to a person, who must see that: it never counts as passed.
+//
+// If the tier of the change asks for it, another reviewer looks after the first one
+// has passed: the same agent, in a new sandbox and without the findings of the
+// first. So it costs nothing when the first one blocks.
 func (r *pipelineRun) review(ctx workflow.Context, step definition.Step, round int) (interpreter.Result, error) {
+	done, err := r.look(ctx, step)
+	if err != nil {
+		return interpreter.Result{}, err
+	}
+	r.Next.Review = &done
+	if r.AnotherReview && done.verdict() == reviewPassed {
+		if handed, err := r.hold(ctx); err != nil || handed {
+			return interpreter.Result{Next: interpreter.Restart}, err
+		}
+		another, err := r.look(ctx, step)
+		if err != nil {
+			return interpreter.Result{}, err
+		}
+		done.Another = &another
+	}
+	if done.blocks() && round < rounds(r.Pipeline.Steps, step.ID) {
+		return r.again(step.ID, "the reviewer has findings that block"), nil
+	}
+	return interpreter.Result{}, nil
+}
+
+// look is one review.
+func (r *pipelineRun) look(ctx workflow.Context, step definition.Step) (Review, error) {
 	in := r.Next
+	in.Review = nil // a reviewer does not get to know that there was another one
 	in.Name, in.Attempt, in.Definition = step.ID, r.Count[step.ID]+1, step.Agent
 	ctx = workflow.WithChildOptions(ctx, workflow.ChildWorkflowOptions{
 		WorkflowID: fmt.Sprintf("%s-%s-%d", WorkflowID(in.Run), step.ID, in.Attempt),
 	})
 	var done Review
 	if err := workflow.ExecuteChildWorkflow(ctx, ReviewStep, in).Get(ctx, &done); err != nil {
-		return interpreter.Result{}, err
+		return Review{}, err
 	}
-	r.Count[step.ID], r.Next.Review = done.Attempt, &done
-	if done.blocks() && round < rounds(r.Pipeline.Steps, step.ID) {
-		return r.again(step.ID, "the reviewer has findings that block"), nil
-	}
-	return interpreter.Result{}, nil
+	r.Count[step.ID] = done.Attempt
+	return done, nil
 }
 
 // ReviewStep lets a reviewer work until there is a usable review, or it has tried

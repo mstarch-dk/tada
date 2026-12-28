@@ -5,6 +5,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"tada/internal/definition"
 	"tada/internal/environment"
 	"tada/internal/gates"
 )
@@ -45,6 +46,8 @@ type Change struct {
 	Plan *gates.Plan
 	// Work says what the change is for, with the plan of the agent. Only for Judge.
 	Work gates.Work
+	// Tiers are the rules for the tier of the change. Only for Judge.
+	Tiers *definition.Tiers
 	// Last: the agent gets no other try. Only for Judge.
 	Last bool
 }
@@ -63,4 +66,6 @@ type Verdict struct {
 	Open []string `json:",omitempty"`
 	// Summary is for people. It can have text from untrusted code in it.
 	Summary string
+	// AnotherReview: the tier of this tree asks for a second review.
+	AnotherReview bool `json:",omitempty"`
 }

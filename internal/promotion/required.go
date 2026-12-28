@@ -23,6 +23,11 @@ type Requirements struct {
 	NotApplied []SkippedGate `json:"not_applied,omitempty"`
 	// Reviewer says that the pipeline has a reviewer. Its result is in runs.review.
 	Reviewer bool `json:"reviewer"`
+	// Reviews is how many reviews the change needs, and Reviewed how many looked at
+	// this tree and gave a usable answer. Reviews is 0 in a record from before
+	// TASK-21.13: then one is enough. More are only ever an addition.
+	Reviews  int `json:"reviews,omitempty"`
+	Reviewed int `json:"reviewed,omitempty"`
 	// Doubted are the numbers of the criteria whose tests do not fit, in the
 	// opinion of the reviewer.
 	Doubted []int `json:"doubted,omitempty"`
@@ -106,6 +111,7 @@ const (
 const (
 	inSpiteOfFinding   = "reviewer:blocked"
 	inSpiteOfNoReview  = "reviewer:missing"
+	inSpiteOfNoSecond  = "reviewer:second" // one has passed, and the tier asks for two
 	reviewerPrefix     = "reviewer:"
 	noReviewerProblem  = "No reviewer has looked at this change, although its pipeline has one."
 	reviewStopsProblem = "The reviewer has findings that block this change."
@@ -165,6 +171,8 @@ func judge(required *Requirements, tree, workType, review string, results []db.L
 	switch {
 	case !required.Reviewer:
 		problems = append(problems, "The pipeline of this run had no reviewer, and tada always asks for one. The definitions cannot leave it out.")
+	case review == reviewPassed && required.lacksReview():
+		open = append(open, inSpiteOfNoSecond)
 	case review == reviewPassed:
 	case review == reviewBlocked:
 		open = append(open, inSpiteOfFinding)
@@ -174,6 +182,9 @@ func judge(required *Requirements, tree, workType, review string, results []db.L
 	slices.Sort(open)
 	return problems, open
 }
+
+// lacksReview: fewer reviewers have looked than the tier of the change asks for.
+func (r *Requirements) lacksReview() bool { return r.Reviewed < r.Reviews }
 
 // openGates and openReview are the two parts of what a person can accept.
 func openGates(open []string) (names []string) {
@@ -203,6 +214,8 @@ func openText(open []string) string {
 		parts = append(parts, "the reviewer has findings that block ("+inSpiteOfFinding+")")
 	case inSpiteOfNoReview:
 		parts = append(parts, "no reviewer has looked ("+inSpiteOfNoReview+")")
+	case inSpiteOfNoSecond:
+		parts = append(parts, "the second review that its risk tier asks for is missing ("+inSpiteOfNoSecond+")")
 	}
 	return strings.Join(parts, ", and ")
 }
@@ -221,6 +234,8 @@ func pullInSpiteOf(open []string, reason string) string {
 		b.WriteString("**A person accepted this change although the reviewer, an agent, still has findings that block it.** ")
 	case inSpiteOfNoReview:
 		b.WriteString("**No reviewer has looked at this change, and a person accepted that.** ")
+	case inSpiteOfNoSecond:
+		b.WriteString("**The second review that the risk tier of this change asks for is missing, and a person accepted that.** ")
 	}
 	if b.Len() == 0 {
 		return ""

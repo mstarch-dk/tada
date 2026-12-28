@@ -22,6 +22,7 @@ import (
 	"github.com/google/uuid"
 
 	"tada/internal/artifact"
+	"tada/internal/definition"
 	"tada/internal/environment"
 	"tada/internal/gates/packages"
 	"tada/internal/gates/rule"
@@ -86,6 +87,9 @@ type Change struct {
 	// Work says what the change is for. Without it, every gate applies and no
 	// existing test may change.
 	Work Work
+	// Tiers are the rules for the tier of the change. Nil: there are none, and the
+	// most cautious tier counts. They change nothing about the gates.
+	Tiers *definition.Tiers
 	// Last says that the agent gets no other try. The gates then go on after one
 	// that a person can approve in spite of, so that the person knows the rest.
 	Last bool
@@ -168,6 +172,8 @@ type Report struct {
 	Results    []Result     `json:"results"`
 	// NotRun are the gates after the first one that failed.
 	NotRun []Gate `json:"not_run,omitempty"`
+	// Tier of the change, for this tree. Nil in a report from before TASK-21.13.
+	Tier *Tier `json:"tier,omitempty"`
 }
 
 // Passed says whether every gate ran and let the change go on.
@@ -414,6 +420,11 @@ func (r *Runner) Run(ctx context.Context, change Change) (Report, error) {
 			report.NotRun = append(report.NotRun, gate)
 		}
 	}
+	tier, err := j.tier(ctx, change.Tiers) // after the gates, so that it cannot change them
+	if err != nil {
+		return Report{}, fmt.Errorf("the tier of step %s: %w", change.Step, err)
+	}
+	report.Tier = &tier
 	report.Ended = time.Now().UTC()
 	return r.Store.End(ctx, change.Step, report)
 }

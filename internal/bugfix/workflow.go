@@ -10,6 +10,7 @@ import (
 	"go.temporal.io/sdk/workflow"
 
 	"tada/internal/agentrun"
+	"tada/internal/definition"
 )
 
 // Problems that another call of the same activity cannot solve.
@@ -57,7 +58,9 @@ type StepInput struct {
 	// workflow BugFix, which has the implementer and the gates of phase 1.
 	Definition string     `json:",omitempty"`
 	Stages     [][]string `json:",omitempty"`
-	Plan       Plan
+	// Tiers are the rules for the tier of the change, for its gates.
+	Tiers *definition.Tiers `json:",omitempty"`
+	Plan  Plan
 	// Head is the end of the branch of the run.
 	Head Point
 	// Onto is only for old histories: a newer staging on which the change was judged.

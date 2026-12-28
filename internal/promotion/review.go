@@ -18,6 +18,9 @@ func reviewMessage(required *Requirements, result string, results []db.ListResul
 		result = reviewNone // never shown as a pass
 	}
 	review := &tadav1.Review{Result: result, InSpiteOf: openReview(open)}
+	if required != nil {
+		review.Wanted, review.Done = int32(required.Reviews), int32(required.Reviewed) //nolint:gosec // at most 2
+	}
 	for _, r := range results {
 		if gates.Outcome(r.Outcome) == gates.Warned {
 			review.Warnings = append(review.Warnings, &tadav1.WarningAnswer{Gate: r.Gate})

@@ -56,6 +56,9 @@ func printChange(to io.Writer, run string, c *tadav1.GetChangeResponse) { //noli
 		return
 	}
 
+	if c.Tier != nil {
+		printTier(line, section, c)
+	}
 	if len(c.OpenGates) > 0 {
 		section("LOOK HERE FIRST: these gates failed, and an approval accepts that")
 		line("  The agent had its last try. The other gates let the change go on.")
@@ -71,6 +74,8 @@ func printChange(to io.Writer, run string, c *tadav1.GetChangeResponse) { //noli
 			section("LOOK HERE FIRST: the reviewer has findings that block, and an approval accepts that")
 			line("  The agent had its last try. The reviewer is an agent too, and can be wrong.")
 			printFindings(line, c.Review, true)
+		} else if c.Review.InSpiteOf == "reviewer:second" {
+			section("LOOK HERE FIRST: the second review that the risk tier asks for is missing, and an approval accepts that")
 		} else {
 			section("LOOK HERE FIRST: no reviewer has looked at this change, and an approval accepts that")
 		}
@@ -263,6 +268,8 @@ func accepting(gate string) string {
 		return "the change goes to the product with these findings. Whoever can read it sees that there were some, and not what they say."
 	case "reviewer:missing":
 		return "only the gates and you have judged the change."
+	case "reviewer:second":
+		return "one reviewer has looked, and its risk tier asks for two."
 	case "unchanged_tests":
 		return "tests that were there changed, although the work is a refactoring. A fault can hide behind that."
 	case "lint":
@@ -275,6 +282,23 @@ func accepting(gate string) string {
 		return "no new test shows that the change repairs what it should. Only you have judged it."
 	}
 	return "the change goes to the product although it does not meet this rule."
+}
+
+// printTier says how much attention the change needs, and why.
+func printTier(line func(string, ...any), section func(string), c *tadav1.GetChangeResponse) {
+	name := revealed(c.Tier.Tier)
+	if name == "docs_test_only" {
+		name = "only documentation or tests"
+	}
+	section("Risk tier: " + name)
+	for _, r := range c.Tier.Rules {
+		line("  Set by the rule %s: %s", revealed(r.Name), revealed(r.When))
+	}
+	line("  %s", revealed(c.Tier.Why))
+	if c.Tier.AnotherReview {
+		line("  This tier asks for two reviews. Reviews of this tree: %d", c.Review.GetDone())
+	}
+	line("  tada measured this in the change itself. A tier takes no check away.")
 }
 
 func printReview(line func(string, ...any), r *tadav1.Review) {
@@ -486,7 +510,7 @@ func approveChange(ctx context.Context, args []string) error {
 	flags.SetOutput(stderr)
 	unseen := flags.Int("unseen", 0, "how many files the difference did not show you; you take them as they are")
 	notShown := flags.Int("not-shown", 0, "how many acceptance criteria no test shows; the change may go on without one")
-	accepted := flags.String("in-spite-of", "", "what did not pass and you accept, as tada review names it: gates, reviewer:blocked or reviewer:missing, with a comma between them; needs a reason, which others see on the pull request")
+	accepted := flags.String("in-spite-of", "", "what did not pass and you accept, as tada review names it: gates, reviewer:blocked, reviewer:missing or reviewer:second, with a comma between them; needs a reason, which others see on the pull request")
 	if err := flags.Parse(args); err != nil {
 		return err
 	}

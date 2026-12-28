@@ -230,6 +230,22 @@ test("a finding that blocks comes first, and an approval names it", async () => 
   expect(approved[0]).toMatchObject({ tree, inSpiteOf: ["reviewer:blocked"], reason: "it does not round" });
 });
 
+test("the approver sees the risk tier, the rule that set it and a second review that is missing", async () => {
+  const tier = { tier: "high", rules: [{ name: "what_the_gates_run", when: "change.steering > 0" }], why: "Changed files: 3.", anotherReview: true };
+  const { container } = open(`/runs/${id}`, { change: { ...change, tier, review: { result: "passed", tree, inSpiteOf: "reviewer:second", wanted: 2, done: 1 } } });
+  await screen.findByRole("heading", { name: "Risk tier: high" });
+  const text = container.textContent!;
+  for (const part of ["what the gates run", "change.steering > 0", "Changed files: 3.", "asks for two reviews, and there is 1", "the second review that the risk tier asks for is missing"]) expect(text).toContain(part);
+  expect(text.indexOf("Risk tier")).toBeLessThan(text.indexOf("Look here first"));
+  expect(text).not.toContain("no reviewer has looked");
+});
+
+test("a run from before the risk tiers shows none", async () => {
+  const { container } = open(`/runs/${id}`, { change: { ...change, review: { result: "none", inSpiteOf: "reviewer:missing" } } });
+  await screen.findByRole("heading", { name: /no reviewer has looked/ });
+  expect(container.textContent).not.toContain("Risk tier");
+});
+
 test("a missing review never looks like a pass", async () => {
   const { container } = open(`/runs/${id}`, { change: { ...change, review: { result: "none", inSpiteOf: "reviewer:missing" } } });
   await screen.findByText("Approve this tree");

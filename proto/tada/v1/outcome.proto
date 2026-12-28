@@ -26,7 +26,7 @@ message GetOutcomesResponse {
   // Every signal about a change of tada: certain, uncertain and cancelled ones.
   repeated OutcomeSignal signals = 4;
   // The gates that failed on a change that a person could still approve, and
-  // reviewer:blocked and reviewer:missing.
+  // reviewer:blocked, reviewer:missing and reviewer:second.
   repeated OpenGate open_gates = 5;
 }
 

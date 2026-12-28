@@ -37,6 +37,7 @@ import (
 
 	"tada/internal/auth"
 	"tada/internal/backlog"
+	"tada/internal/definition"
 	"tada/internal/gates"
 	"tada/internal/gates/rule"
 	"tada/internal/gen/db"
@@ -638,6 +639,34 @@ func TestWhatApplied(t *testing.T) {
 	w.exec(t, "UPDATE runs SET work_type = 'bug_fix' WHERE id = $1", c.run)
 	require.ErrorContains(t, approve(w.approver, "why"), "check reproduction was not part of this run")
 
+	// Its tier asks for two reviews and there is one, so nobody can approve it by
+	// accident. A tier that says less takes nothing away.
+	tier := func(tree string, of definition.Tier) {
+		data, err := (&Tier{Tree: tree, Tier: gates.Tier{Tier: of, Rules: []gates.TierRule{{Name: "packages", When: "change.packages > 0"}}, Why: "Changed files: 1.", AnotherReview: true}}).Store()
+		require.NoError(t, err)
+		w.exec(t, "UPDATE runs SET tier = $2 WHERE id = $1", c.run, data)
+	}
+	store("passed", applied...)
+	require.Nil(t, see().Tier, "a run from before there were tiers")
+	w.exec(t, `UPDATE runs SET requirements = requirements || '{"reviews": 2, "reviewed": 1}' WHERE id = $1`, c.run)
+	tier(c.Tree, definition.HighTier)
+	seen := see()
+	require.Equal(t, []string{"high", "packages", "change.packages > 0"}, []string{seen.Tier.GetTier(), seen.Tier.Rules[0].Name, seen.Tier.Rules[0].When})
+	require.Contains(t, seen.PullRequestBody, "**Risk tier: high.** Set by the rule `packages`")
+	require.Equal(t, []string{"passed", inSpiteOfNoSecond}, []string{seen.Review.Result, seen.Review.InSpiteOf})
+	require.ErrorContains(t, approve(w.approver, ""), "the second review that its risk tier asks for is missing")
+	open, err := OutcomeAPI{Pool: w.fixtures}.GetOutcomes(t.Context(), connect.NewRequest(&tadav1.GetOutcomesRequest{Repository: w.row().StagingName}))
+	require.NoError(t, err)
+	require.Len(t, open.Msg.OpenGates, 1)
+	require.Equal(t, inSpiteOfNoSecond, open.Msg.OpenGates[0].Gate)
+	tier(strings.Repeat("b", 40), definition.LowTier)
+	require.Nil(t, see().Tier, "the tier of another tree is not shown")
+	require.ErrorContains(t, approve(w.approver, "why", inSpiteOfNoSecond), "risk tier of another tree")
+	store("none", slices.DeleteFunc(slices.Clone(applied), func(g gates.Gate) bool { return g == gates.Secrets })...)
+	tier(c.Tree, definition.DocsTestOnlyTier)
+	require.ErrorContains(t, approve(w.approver, "why", inSpiteOfNoReview), "check secrets was not part of this run")
+	tier(c.Tree, definition.HighTier)
+
 	store("none", applied...)
 	require.Equal(t, []string{"none", inSpiteOfNoReview}, []string{see().Review.Result, see().Review.InSpiteOf})
 	require.Empty(t, see().OpenGates, "it is no gate")
@@ -662,7 +691,7 @@ func TestWhatApplied(t *testing.T) {
 	body := see().PullRequestBody
 	for _, want := range []string{
 		"**No reviewer has looked at this change, and a person accepted that.** Reason of the approver: `I read it line by line`",
-		"| Did not apply | `reproduction`. The item is a refactoring. |", "doubts that the tests show these acceptance criteria of the item: 2.",
+		"| Did not apply | `reproduction`. The item is a refactoring. |", "doubts that the tests show these acceptance criteria of the item: 2.", "**Risk tier: high.**",
 	} {
 		require.Contains(t, body, want)
 	}

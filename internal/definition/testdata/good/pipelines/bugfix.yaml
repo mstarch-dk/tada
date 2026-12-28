@@ -54,3 +54,9 @@ steps:
         shows: [pr-feedback, diff]
       - id: promote-again
         kind: promote
+tiers:
+  another_review: [high]
+  rules:
+    - {name: code, tier: low, when: change.code > 0}
+    - {name: large, tier: medium, when: change.lines > 50}
+    - {name: names, tier: high, paths: ["auth*"]}

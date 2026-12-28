@@ -57,6 +57,8 @@ type Findings struct {
 	NotApplied []NotApplied
 	// NotRun are gates that applied, and did not run because one before them failed.
 	NotRun []Gate
+	// Tier of the change. Nil: the gates ran before there were tiers.
+	Tier *Tier
 }
 
 // Applied is a gate that ran, with the check that found what it judged: a
@@ -177,7 +179,7 @@ func (p Postgres) Findings(ctx context.Context, run uuid.UUID, tree string) (Fin
 	if err := p.get(ctx, stored.ObjectKey, stored.Sha256, &report); err != nil {
 		return found, err
 	}
-	found.NotApplied, found.NotRun = report.NotApplied, report.NotRun
+	found.NotApplied, found.NotRun, found.Tier = report.NotApplied, report.NotRun, report.Tier
 	for _, result := range report.Results {
 		found.Applied = append(found.Applied, Applied{Gate: result.Gate, Check: result.Check})
 		var err error

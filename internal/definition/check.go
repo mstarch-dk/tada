@@ -150,8 +150,33 @@ func (c *checker) pipeline(f *file, p Pipeline) {
 	}
 	w.steps(p.Steps, "steps")
 	c.families(f, w.agents)
+	if p.Tiers != nil {
+		c.tiers(f, *p.Tiers, w)
+	}
 	if !w.unknown {
 		c.pipelineTrifecta(f, p, w.agents)
+	}
+}
+
+// tiers refuses rules that could never work, so that nobody relies on them, and a
+// second review that nobody would do.
+func (c *checker) tiers(f *file, t Tiers, w walk) {
+	seen := map[string]bool{}
+	for i, r := range t.Rules {
+		if seen[r.Name] {
+			c.report(f.name, f.line("tiers", "rules", i, "name"), RuleName, "there are two rules for tiers with the name %s", r.Name)
+		}
+		seen[r.Name] = true
+		if r.When == "" { // then it has paths: the schema
+			continue
+		}
+		if _, err := rule.CompileTier(r.When); err != nil {
+			c.report(f.name, f.line("tiers", "rules", i, "when"), RuleTier, "%s", err)
+		}
+	}
+	reviewer := slices.ContainsFunc(w.agents, func(a used) bool { return slices.Contains(a.Outputs, ReviewFindings) })
+	if len(t.AnotherReview) > 0 && !reviewer && !w.unknown {
+		c.report(f.name, f.line("tiers", "another_review"), RuleTier, "the pipeline has no reviewer, so there can be no second review")
 	}
 }
 

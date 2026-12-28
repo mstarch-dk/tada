@@ -35,6 +35,7 @@ const (
 	RuleReference    Rule = "reference"    // what it names exists
 	RulePass         Rule = "pass"         // the rule of a gate fits the result of its check
 	RuleWhen         Rule = "when"         // the rule that says when a gate applies reads what it can
+	RuleTier         Rule = "tier"         // the rules for the tiers of changes can work
 	RuleRole         Rule = "role"         // the rights that a role may have
 	RuleFlow         Rule = "flow"         // the order of the steps makes sense
 	RuleIndependence Rule = "independence" // models of different families

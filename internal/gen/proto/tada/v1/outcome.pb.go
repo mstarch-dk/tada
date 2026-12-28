@@ -78,7 +78,7 @@ type GetOutcomesResponse struct {
 	// Every signal about a change of tada: certain, uncertain and cancelled ones.
 	Signals []*OutcomeSignal `protobuf:"bytes,4,rep,name=signals,proto3" json:"signals,omitempty"`
 	// The gates that failed on a change that a person could still approve, and
-	// reviewer:blocked and reviewer:missing.
+	// reviewer:blocked, reviewer:missing and reviewer:second.
 	OpenGates     []*OpenGate `protobuf:"bytes,5,rep,name=open_gates,json=openGates,proto3" json:"open_gates,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

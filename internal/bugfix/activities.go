@@ -800,7 +800,7 @@ func (a *Activities) Judge(ctx context.Context, in StepInput) (verdict Verdict, 
 			return err
 		}
 		defer remove()
-		change.Plan, change.Work, change.Last = plan, work, in.Last
+		change.Plan, change.Work, change.Last, change.Tiers = plan, work, in.Last, in.Tiers
 		if verdict, err = a.Gates.Judge(ctx, change); err != nil {
 			return err
 		}
@@ -863,6 +863,10 @@ func (a *Activities) Deliver(ctx context.Context, in StepInput) (delivery Delive
 		if err != nil {
 			return err
 		}
+		tier, err := tierOf(in.Tree, found.Tier).Store()
+		if err != nil {
+			return err
+		}
 		notes, err := a.notes(ctx, in, step, run, found, review, results, unaccepted(results, review))
 		if err != nil {
 			return err
@@ -881,7 +885,7 @@ func (a *Activities) Deliver(ctx context.Context, in StepInput) (delivery Delive
 			}
 		}
 		if err := db.New(a.Pool).SetStaging(ctx, db.SetStagingParams{
-			ID: pg.UUID(in.Run), StagingCommit: pg.Text(delivery.Staging.Commit), StagingTree: pg.Text(delivery.Staging.Tree), Review: pg.Text(verdict), Requirements: stored, Notes: shown,
+			ID: pg.UUID(in.Run), StagingCommit: pg.Text(delivery.Staging.Commit), StagingTree: pg.Text(delivery.Staging.Tree), Review: pg.Text(verdict), Requirements: stored, Notes: shown, Tier: tier,
 		}); err != nil {
 			return err
 		}
