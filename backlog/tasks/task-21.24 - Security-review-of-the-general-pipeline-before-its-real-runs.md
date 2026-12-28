@@ -5,11 +5,11 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-22T07:39:43Z'
-updated_date: '2026-12-28T15:42:17Z'
+updated_date: '2026-12-28T16:56:52Z'
 field_updated_at:
   status: '2026-12-28T15:28:04.592Z'
   assignee: '2026-12-28T15:28:04.592Z'
-  content: '2026-12-28T15:42:17.505Z'
+  content: '2026-12-28T16:56:52.177Z'
 labels:
   - phase-2
   - security
@@ -34,6 +34,8 @@ workflow_history:
   - at: '2026-12-28T15:28:04Z'
     from: To Do
     status: In Progress
+  - at: '2026-12-28T16:56:52Z'
+    checked: {ac: [1, 2, 3]}
 ---
 
 ## Description
@@ -46,9 +48,9 @@ Not here: pull requests without an approval in tada (T11, T26) belong to 30.2, a
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 The threat model covers the reviewer, the planner and the reworker, the MCP gateway with the backlog tools, the assistants, the pages and platform-config, and its lethal trifecta table matches the definitions
-- [ ] #2 The validator passes every definition in use
-- [ ] #3 Prompt injection fixtures through the text of an item, a closing note, a plan, AGENTS.md and the output of a tool pass with a fake agent that obeys
+- [x] #1 The threat model covers the reviewer, the planner and the reworker, the MCP gateway with the backlog tools, the assistants, the pages and platform-config, and its lethal trifecta table matches the definitions
+- [x] #2 The validator passes every definition in use
+- [x] #3 Prompt injection fixtures through the text of an item, a closing note, a plan, AGENTS.md and the output of a tool pass with a fake agent that obeys
 - [ ] #4 The canary test passes on the pilot servers for the new services
 - [ ] #5 Open items have a task, and the owner has approved real runs with the general pipeline
 <!-- AC:END -->
@@ -82,6 +84,14 @@ Findings:
 - Low: a planner and a reworker get the Forgejo user of a run, which may push to the branch of their run. The table of the threat model says "no push". Nothing takes that branch.
 - Open, without a task: runs take their definitions from the binary and not from the signed version.
 - Tests missing: a reviewer that obeys, an approved closing note, AGENTS.md on main, and the leak test for the pipeline work.
+
+**Results on 2026-12-28.** Criterion 1: the table of the lethal trifecta has a row for each of the five agents, TestThreatModel in make test compares it with the definitions, and T02, T13, T17, O24 and O25 are corrected. Criterion 2: TestShipped passes for the definitions in the binary; the validator also accepted what the local seed signs as version 1, and commit 302448a4, whose folders are version 1 on the pilot. Criterion 3: TestMaliciousWork passed with an implementer and a reviewer that obey a hostile item, an approved closing note (at the start and through backlog/read), AGENTS.md on main, the change, its plan and a finding: 16 and 17 attempts blocked in each try, 3 controls work.
+
+**Repaired:** the findings of a reviewer are stored without known forms of secrets and without the tokens of the run (TestOutputSecrets fails without the repair; TestWork in dev-e2e searches everything that is stored). Six names of context files are on the list of protected paths. Not covered: how a real model reacts, and the pilot.
+
+**Tests:** make check passed on a75825a1. All required suites passed on d7485fe except bugfix-test, where TestDrafts gave up on a run that waited two minutes in the queue on a busy machine; the test now waits while other runs work, and bugfix-test passed on a75825a1. agentrun-test passed with runsc too. kill-test was skipped: only a test of the worker changed.
+
+**Open for the owner:** criterion 4 with the steps in docs/admin/security-review.md, and criterion 5. Created: TASK-21.34. Proposed, not created: let the pipeline work use a real model for named repositories, which criterion 4 needs; no login for git for planner and reworker; keep the review of an operator's own assistant in tada as advice, or let it count, which needs a change of ADR-0037 and perhaps ADR-0038.
 <!-- SECTION:NOTES:END -->
 
 ## Questions & answers

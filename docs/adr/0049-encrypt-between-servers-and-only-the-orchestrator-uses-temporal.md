@@ -3,7 +3,6 @@
 - **Status:** Accepted
 - **Date:** 2026-12-27
 - **Changed:** 2026-12-28, TASK-34.2
-- **Not built:** the tunnel is built, and the owner has not rolled it out on the pilot yet (42 [Database roles and encryption])
 - **Deciders:** Martin Starch
 
 ## Context

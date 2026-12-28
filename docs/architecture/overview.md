@@ -19,7 +19,7 @@ What runs where, and how do the parts talk?
 
 [![The two servers of the pilot with every service, its technology and its connections](platform.svg)](platform.svg)
 
-- **It shows the pilot,** with planned parts dashed. A label tells when a part exists but is not on the pilot yet.
+- **It shows the pilot,** with planned parts dashed. A label would tell when a part exists but is not on the pilot yet; now there is none. Agents have no tools there until an administrator approves them.
 - **A green label on a box** means that the service uses that store. The arrows for these would hide the rest.
 - `model-gateway` uses `minio` only to record and replay, which the pilot does not allow.
 

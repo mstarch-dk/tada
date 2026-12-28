@@ -1,12 +1,13 @@
 ---
 id: TASK-34.1
 title: 'Architecture review: decide on the ADRs that are still proposed'
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-12-23T19:49:50Z'
-updated_date: '2026-12-28T10:52:47Z'
+updated_date: '2026-12-28T16:44:24Z'
 field_updated_at:
-  content: '2026-12-28T10:52:47.707Z'
+  content: '2026-12-28T16:44:24.339Z'
+  status: '2026-12-28T16:44:24.339Z'
 labels:
   - architecture
   - adr
@@ -40,6 +41,12 @@ workflow_history:
     status: To Do
   - at: '2026-12-28T10:52:47Z'
     checked: {ac: [1, 2, 3]}
+  - at: '2026-12-28T16:43:21Z'
+    checked: {ac: [4]}
+  - at: '2026-12-28T16:44:24Z'
+    from: To Do
+    status: Done
+    checked: {ac: [5]}
 ---
 
 ## Description
@@ -62,8 +69,8 @@ Decide on 0026 after TASK-33.1 [No model call paid twice], which may change its 
 - [x] #1 The owner has a short summary of each of the thirteen ADRs, with a recommendation and what is still open
 - [x] #2 The owner has decided on each one, and its status and the index of the ADRs say so
 - [x] #3 For ADR-0029, the decision says whether the short window without the rule is accepted or an alternative is wanted
-- [ ] #4 It is checked that the GitHub App of tada has no access to tada-evals
-- [ ] #5 Changes that follow from a decision are tasks of their own
+- [x] #4 It is checked that the GitHub App of tada has no access to tada-evals
+- [x] #5 Changes that follow from a decision are tasks of their own
 <!-- AC:END -->
 
 ## Implementation Notes
@@ -74,4 +81,14 @@ Decide on 0026 after TASK-33.1 [No model call paid twice], which may change its 
 2026-12-28: the summaries of these 14 are in pull request 193, with a recommendation for each. The references of this task name them.
 
 2026-12-28: the owner accepted all 14: 0022, 0026, 0029, 0030, 0031, 0032, 0033, 0034, 0035, 0037, 0043, 0044, 0045 and 0046. For 0029 this includes the short window without the branch rule. The statuses are in pull request 193. 0048 stays Proposed until OpenScale has answered. Open: criterion 4, that the GitHub App of tada has no access to tada-evals. Only the owner can see that on GitHub.
+
+2026-12-28: the owner looked at the installation of the GitHub App on GitHub: it has only selected repositories, and tada-evals was not among them. They then added it by mistake and removed it again the same day, and confirmed that it is off the list. Whether anything used the access in between was not examined.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+The owner accepted the 14 ADRs that were still proposed after the clean-up of TASK-34.2: 0022, 0026, 0029 to 0035, 0037, and 0043 to 0046. For 0029 this includes the short window without the branch rule. 0048 (OpenScale) stays Proposed until OpenScale has answered.
+
+The statuses came with pull request 193. The owner saw on GitHub that the GitHub App has no access to tada-evals. No change is left without a task: the step pr_followup of ADR-0030 is TASK-21.19, the longer list of protected paths came with pull request 195, and the tool pull_package was dropped.
+<!-- SECTION:FINAL_SUMMARY:END -->

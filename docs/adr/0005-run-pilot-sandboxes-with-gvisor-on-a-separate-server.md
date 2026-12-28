@@ -31,7 +31,7 @@ flowchart LR
   end
   subgraph P["Platform server: all credentials"]
     G["model-gateway"]
-    T["agentgateway<br/>(not on the pilot yet)"]
+    T["agentgateway"]
     J["Forgejo"]
     M["package-mirror"]
     W["Worker"]

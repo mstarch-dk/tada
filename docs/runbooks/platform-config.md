@@ -4,12 +4,12 @@
 
 For tada (Think, Architect, Develop, Assure): how the owner releases a version of the agents, pipelines, gates, prompts and guides in the repository `platform-config` on Forgejo, and what to do when the key changes or a version is refused. Why it works this way is in [ADR-0036](../adr/0036-the-owner-signs-each-version-of-the-definitions.md).
 
-**This runs only in the local stack so far.** For the pilot it is built and rehearsed, and not there yet: [the first time](update-pilot.md#definitions-and-tools-for-the-first-time).
+**On the pilot since 2026-12-28,** when the owner signed version 1: [the first time](update-pilot.md#definitions-and-tools-for-the-first-time).
 
 ## Release a version
 
 1. **Merge the change** into `main` of `platform-config` in Forgejo. For the proposal of somebody else, approve it first. Nobody can approve their own, so an administrator of Forgejo can merge without an approval.
-2. **Sign it,** in a clone of `platform-config`, with your login for Forgejo:
+2. **Sign it,** in a clone of `platform-config`, with your login for Forgejo. On the pilot, the clone is of `http://10.78.0.1:3000/tada/platform-config.git`, with the VPN on:
 
    ```bash
    tada definitions sign --key ~/.ssh/tada-definitions <directory of the clone>

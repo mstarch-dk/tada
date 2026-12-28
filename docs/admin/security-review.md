@@ -23,26 +23,26 @@ For the owner of tada (Think, Architect, Develop, Assure), who decides whether a
 - tada recognises passwords by their form. One with an unusual form stays in the records: transcripts for 30 days, changes for 180 days, and backups for about 6 months.
 - A bad change can look good and pass every check. You are the last barrier, twice: when you approve in tada, and when you merge on GitHub.
 - A flaw in gVisor, the wall around the agent, that nobody knows yet. That server holds little of value.
-- Nobody sends you a message when tada pauses by itself. You see it in `tada status`.
+- When tada pauses by itself, you get a mail since 2026-12-28. This was tried in the rehearsal; none has come from the pilot yet.
 - When you merge a change of tada, GitHub stops you no longer, also not for a failed check: [why](#the-other-open-points).
 
 ### What your yes covers
 
-It covers the fixed way for bug fixes, with your approval of each change. It does not cover the general pipeline, tools for agents, or pull requests without your approval. The code refuses a real model in the general pipeline until 21.24 [Review of the general pipeline], and the other two are not in use on the pilot.
+It covers the fixed way for bug fixes, with your approval of each change. It does not cover the general pipeline, tools for agents, or pull requests without your approval. The code refuses a real model in the general pipeline until 21.24 [Review of the general pipeline], and the other two are not in use on the pilot: the tools are there since 2026-12-28, but none is approved.
 
 ## The minimum controls
 
 - **Shown:** seen on the pilot servers or at GitHub. **Shown only locally:** a test shows it on the developer's machine, with the same code as on the pilot. **Partly:** a part has neither a test nor a record. No control is partly shown or missing.
-- **The pilot runs commit `ac65454`** since 2026-12-26, with the pages, and the proof passed after the update (38 checks). The rehearsal ran with `e9e6558`. Every suite in the table passed with the content of its part of the code in `ac27739`. What was merged between the two had its own `make check`.
+- **The pilot runs commit `302448a4`** since 2026-12-28, and the proof passed after the update (48 checks). `make pilot-test` had passed in full on that commit. **Controls 1 and 2 were looked at again for it. The others were not yet:** their dates are of the version before, `ac65454`, or older. The rehearsal ran with `e9e6558`. Every suite in the table passed with the content of its part of the code in `ac27739`. What was merged since had its own `make check`.
 - **Where the dates come from:** each passed run leaves a line with its commit and time in `tada-checks/` of the git directory on the developer's machine. For the servers and GitHub, they are in the notes of the task that the table names. Times are UTC.
 - **After an update of the pilot,** the proof has to pass again, and this table has to be compared with what changed.
 
 | | Control | Verdict | Built in | Test | Last passed | What it does not show |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1 | gVisor, on a server without credentials (T06, T24) | **Shown** | [docker-proxy](../../internal/dockerproxy/README.md), [sandbox/docker](../../internal/sandbox/docker/docker.go) | `make sandbox-test` ([TestContract, TestRuntime](../../internal/sandbox/docker/docker_test.go)), [TestProof](../../internal/dockerproxy/proof_test.go), `make pilot-test`, and [the proof](../../deploy/pilot/proof.sh) on the servers | Proof: 2026-12-26 (12.22 [Rehearsal on the pilot]). Contract on the real server: 2026-12-21 (12.15 [Pilot servers]). `sandbox-test`: 2026-12-24, `ce90c58` | Changes by hand on the platform server or in the Cloud Firewall are not noticed. `pilot ship` goes past the check |
-| 2 | No way out by default, also DNS and the metadata address (T10) | **Shown** | [firewall](../../deploy/pilot/sandbox/firewall.nft), [forwarder](../../internal/forwarder) | [The proof](../../deploy/pilot/proof.sh), 36 checks on the servers, also with the firewall off | 2026-12-26 (12.22) | A lookup fails. No name server of our own was watched to see that no question arrives. [The check of the lookup was weak](#tools-and-signed-definitions) in the proof until 2026-12-28 |
+| 1 | gVisor, on a server without credentials (T06, T24) | **Shown** | [docker-proxy](../../internal/dockerproxy/README.md), [sandbox/docker](../../internal/sandbox/docker/docker.go) | `make sandbox-test` ([TestContract, TestRuntime](../../internal/sandbox/docker/docker_test.go)), [TestProof](../../internal/dockerproxy/proof_test.go), `make pilot-test`, and [the proof](../../deploy/pilot/proof.sh) on the servers | Proof: 2026-12-28 (21.33 [Signed definitions, pilot]). Contract on the real server: 2026-12-21 (12.15 [Pilot servers]). `sandbox-test`: 2026-12-24, `ce90c58` | Changes by hand on the platform server or in the Cloud Firewall are not noticed. `pilot ship` goes past the check |
+| 2 | No way out by default, also DNS and the metadata address (T10) | **Shown** | [firewall](../../deploy/pilot/sandbox/firewall.nft), [forwarder](../../internal/forwarder) | [The proof](../../deploy/pilot/proof.sh), 48 checks on the servers, also with the firewall off | 2026-12-28 (21.33) | A lookup fails. No name server of our own was watched to see that no question arrives |
 | 3 | The model gateway refuses tools at the provider, addresses and foreign keys (T09) | **Shown only locally** | [request.go](../../internal/modelgateway/request.go): it builds each request anew from known fields | `make gateway-test` ([TestRefusedRequest, TestOtherPaths](../../internal/modelgateway/gateway_test.go)) | 2026-12-25, `888c26a` | It was tried with a stand-in for the provider |
-| 4 | No made-up secret stays in recorded data (T07, T13) | **Shown** for the pipeline `bugfix`; for `work` only locally | [redact.go](../../internal/redact/redact.go), before anything is stored | `make dev-e2e` ([TestFlow](../../dev/e2e/flow_test.go) and [TestWork](../../dev/e2e/work_test.go) with [the searches](../../dev/e2e/canary_test.go)), [TestCanary](../../internal/modelgateway/gateway_test.go), [TestRecordedWithoutSecrets](../../internal/modelgateway/modes_test.go) | 2026-12-26, `309153b`. Pilot: 2026-12-26 (12.22), two made-up secrets | Secrets without a known form. Backups are not searched. The general pipeline on the pilot: [the steps](#the-steps-on-the-pilot) |
+| 4 | No made-up secret stays in recorded data (T07, T13) | **Shown** for the pipeline `bugfix`; for `work` only locally | [redact.go](../../internal/redact/redact.go), before anything is stored | `make dev-e2e` ([TestFlow](../../dev/e2e/flow_test.go) and [TestWork](../../dev/e2e/work_test.go) with [the searches](../../dev/e2e/canary_test.go)), [TestCanary](../../internal/modelgateway/gateway_test.go), [TestRecordedWithoutSecrets](../../internal/modelgateway/modes_test.go) | `bugfix` and `work`: 2026-12-28, `d7485fe`. Pilot: 2026-12-26 (12.22), two made-up secrets | Secrets without a known form. Backups are not searched. The general pipeline on the pilot: [the steps](#the-steps-on-the-pilot) |
 | 5 | The token of a run reaches one repository, and not `main` (T14) | **Shown only locally.** The rules of the branches also on the pilot's Forgejo | [runcreds](../../internal/runcreds) | `make credentials-test` ([TestOneRunCannotReachAnother, TestSignedTokens](../../internal/runcreds/forgejo_test.go)), `make artifacts-test` ([TestOneRunCannotReadAnother](../../internal/artifact/store_test.go)) | 2026-12-25, `33a6e35` and `abc078f`. Pilot: 221 checks on 2026-12-21 (12.16 [Protected paths]) | A token of a real run on the pilot |
 | 6 | CI of the pilot repository reaches no secret (T11) | **Shown** | Settings at GitHub, and [the readiness report](../readiness/market-radar.md) | Read with the API of GitHub. [TestWorkflowReach](../../internal/environment/unattended_test.go) reads workflows | 2026-12-24 (12.17) | One moment. Nothing watches it, so look again before the first run |
 | 7 | Context files come from `main`, and settings in the repository do nothing (T02) | **Shown only locally** | [workspace.go](../../internal/agentrunner/workspace.go) | `make agentrun-test` ([with OpenHands and hostile files](../../dev/agentrun/executors_test.go)), [TestPrepareAndPatch, TestContextLink](../../internal/agentrunner/workspace_test.go) | 2026-12-26, `309153b` | – |
@@ -58,12 +58,12 @@ It covers the fixed way for bug fixes, with your approval of each change. It doe
 - **Part 4 of 30.2 [Pull requests without an approval]** is built on 2026-12-26, and counts from the day on which the owner [allows it](unattended.md) for a repository. It then ends the sentence "a person approves every promotion" of control 8 there. Control 6 then has to hold all the time and not once, because code of an agent reaches CI before a person looks. A yes to the first run does not cover this.
 - **Part 3 of 30.2** changed how changes reach GitHub, and is on `main` since 2026-12-26 (`4b3b242`). The verdict on control 8 still holds: `make promotion-test` passed on `dfd5183`, whose code for promotion is the same, and `make github-contract-test` passed at GitHub on the same day. The pilot has it since the same day. There, the rehearsal shows control 8.
 - **21.31 [Pages on the pilot]** opens one address in the VPN and brings no tools for agents. Controls 1 and 2 have their new proof since the roll-out on 2026-12-26. **Control 9 was looked at with the pages on 2026-12-26, and still holds:** the pages use the same requests as the command line, and `api` checks the role for each one. New is the cookie. A page of another service on the servers neither gets it nor can use it: `make pilot-test STEP=pages`. The way for a person to release an item, which only the pages have, needs the role `operator`.
-- **21.33 [Signed definitions, pilot]** brings tools for agents and signed definitions. [The new look at controls 1 and 2](#tools-and-signed-definitions) is done. The new proof comes with the roll-out.
+- **21.33 [Signed definitions, pilot]** brings tools for agents and signed definitions. [The new look at controls 1 and 2](#tools-and-signed-definitions) is done, and the proof passed after the roll-out on 2026-12-28.
 - **21.24 [Review of the general pipeline]** repeated 4 and 8 for the pipeline `work`, on the developer's machine: [the general pipeline](#the-general-pipeline).
 
 ## Tools and signed definitions
 
-For 21.33 [Signed definitions, pilot]. State on 2026-12-28: built and tried in the rehearsal, and **not on the servers**. The owner's yes to the first real run does not cover it.
+For 21.33 [Signed definitions, pilot]. **On the servers since 2026-12-28, and no tool is approved.** The owner's yes to the first real run does not cover the tools.
 
 | | Before | With 21.33 |
 | --- | --- | --- |
@@ -73,7 +73,7 @@ For 21.33 [Signed definitions, pilot]. State on 2026-12-28: built and tried in t
 | What an agent can read | Its repository, its item and what belongs to it | Also the released and finished items of its repository |
 | What an agent can write | Its branch | Also notes, requests to a person and drafts in the backlog. It can release nothing |
 
-**Control 1, gVisor on a server without credentials: holds.** Nothing changes on the sandbox server but one rule of the firewall. The rehearsal ran the same proof with the new port.
+**Control 1, gVisor on a server without credentials: holds.** Nothing changes on the sandbox server but one rule of the firewall. The proof passed on the servers with the new port, on 2026-12-28 at 12:56 UTC with 48 checks.
 
 **Control 2, no way out: holds, with one more way in to the platform.** Port 8083 leads to one program, and it refuses everything without the token of a run. What is new:
 
@@ -81,9 +81,11 @@ For 21.33 [Signed definitions, pilot]. State on 2026-12-28: built and tried in t
 - **Data can leave an agent in one more way: into the backlog.** It stays in tada, and only its own repository. People read it, and so do later agents, so a hostile text could travel that way ([T30](../threat-model.md#t30-hostile-item-in-the-backlog)). What agents read there goes to the model provider like everything else.
 - **Every tool stays hidden** until an administrator approves its exact text. That is the switch: `tada tools block` closes it again.
 
-**A mistake in the proof, found on 2026-12-28.** The check that nobody answers a DNS query took the answer "there is no such name" for no answer. So the proofs of 2026-12-26 did not show this one point. The others still held: no way to the internet, and no open TCP port of the platform server but the three, also with the firewall off. The check is repaired, and the proof with 21.33 is the first one on the servers that shows it.
+**Tried on 2026-12-28 on the pilot:** the owner approved the five tools of the agent for bug fixes, for one run on tada-rehearsal with a real model. It called `search`, `read`, `note` and `propose` through the gateway, eight times in all, and each was recorded. `ask` was not called. Then the five were blocked again. The six tools for plans were never approved there.
 
-**What the signature protects today, and what not.** Nobody but the owner can release a version, and a mail comes when somebody tries. But runs still take their definitions from the binary of tada and not from the signed version. So the signature protects the record of what the owner released, and stops all runs when somebody changes it. It does not yet decide what an agent is told.
+**A mistake in the proof, found on 2026-12-28.** The check that nobody answers a DNS query took the answer "there is no such name" for no answer. So the proofs of 2026-12-26 did not show this one point. The others still held: no way to the internet, and no open TCP port of the platform server but the three, also with the firewall off. The check is repaired, and the proof of 2026-12-28 shows that nobody answers.
+
+**What the signature protects today, and what not.** Nobody but the owner can release a version, and a mail comes when somebody tries. On 2026-12-28 the owner pushed a tag without a signature: the pilot refused it, and the mail came. But runs still take their definitions from the binary of tada and not from the signed version. So the signature protects the record of what the owner released, and stops all runs when somebody changes it. It does not yet decide what an agent is told.
 
 **The bug-fix flow gets the tools too.** Its agents use every approved tool that their definition allows. So before the first approval, the owner has to say whether the yes to the first real run includes that, or do the first real run before.
 
@@ -111,7 +113,7 @@ For 21.24 [Review of the general pipeline]. State on 2026-12-28. It covers the p
 | 8: gates, a person and the same tree | A reviewer that passes everything approves nothing. What it changes in its sandbox is thrown away, and the gates have checked the tree that waits for you | `make bugfix-test RUN=TestMaliciousWork`, `make promotion-test` |
 | Definitions | All of them pass the checks. The table in the [threat model](../threat-model.md#lethal-trifecta-per-agent-role) says the same as the definitions | `make test` |
 
-**What this does not show:** how a real model reacts, and anything on the pilot. The checks passed for the definitions in the binary, and for the content that the local seed signs as version 1. The pilot has no version yet: 21.33 [Signed definitions, pilot].
+**What this does not show:** how a real model reacts, and anything on the pilot. The checks passed for the definitions in the binary, for the content that the local seed signs as version 1, and for commit `302448a4`, whose five folders are version 1 on the pilot. That version was signed before the risk tiers of 21.13 came into the pipelines.
 
 ### Your own assistant as a reviewer
 
@@ -128,7 +130,7 @@ Each step that changes something needs your yes at that moment. Do them on [tada
 
 | | Step | Costs | Changes, and what shows that it worked |
 | --- | --- | --- | --- |
-| 1 | Merge the change of 21.24, and [update the pilot](../runbooks/update-pilot.md) | Nothing | Replaces the services. The proof passes |
+| 1 | Merge the change of 21.24, and [update the pilot](../runbooks/update-pilot.md). Then [sign version 2](../runbooks/platform-config.md) of the definitions | Nothing | Replaces the services. The proof passes, and the pipelines in the manifest of a run have a version again |
 | 2 | [Set the rules of Forgejo and the file `CODEOWNERS`](../runbooks/protected-paths.md) of market-radar and tada-rehearsal again, for the longer list | Nothing | Until then, an alert mails the difference. Afterwards the check finds none |
 | 3 | Decide that a real model may work in `work` on tada-rehearsal. The code refuses it today, so this needs a small change of tada and another update | Nothing | **Opens access.** Without it, the steps below cannot run: the pilot has no made-up model |
 | 4 | Look whether the pilot has a key of Anthropic: `tada models` and [the secrets](../runbooks/change-pilot-secrets.md). If not, make one for tada only, with a spending limit at the provider | Nothing yet | A key on the platform server |
