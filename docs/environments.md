@@ -75,7 +75,7 @@ Each service has a role of its own in the database `tada`, with only the rights 
 | `tada_integrations` | `integrations` | Promotions, the prepared row, and what became of a change. It reads approvals and results of gates, and cannot add either. It sees no transcripts |
 | `tada_backlog_tools` | `backlog-tools` | What an agent may do in the backlog. It sees no sessions, transcripts or events |
 | `tada_mcp_gateway` | `mcp-gateway` | Tools and their calls. It cannot approve a tool, and reads nothing about people |
-| `tada_model_gateway` | `model-gateway` | Calls to models, their cost and their recordings. It reads nothing about people, and cannot change a run |
+| `tada_model_gateway` | `model-gateway` | Calls to models, for runs and for planning, their cost and their recordings. It reads nothing about people, and cannot change a run |
 | `tada_audit` | `audit-copier` | Read `events` |
 | `tada_migrator` | `make migrate-up`, and who installs | Owns the database `tada` and its tables, so everything in there. Not a superuser. `tada eval` connects as it on a development machine, because no service may read the tables `eval_*` (ADR-0031) |
 | `tada_service` | Nobody, except the tests of a local stack | All services shared it before 2026-12-27. It has no rights of its own and cannot log in. A local stack gives it a password and the rights of all services together, for tests that play several of them |

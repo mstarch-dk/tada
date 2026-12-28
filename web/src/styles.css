@@ -134,6 +134,8 @@ fieldset { border: 0; margin: 0.6rem 0; padding: 0; }
 legend { float: left; margin-right: 1.25rem; padding: 0; }
 .refused { margin: 0.6rem 0 0; }
 .add + .actions { margin-top: 0.75rem; }
+.proposals { margin-top: 0.75rem; }
+.fields .proposals { margin-top: 0; }
 .several { min-width: 0; }
 .several label { display: inline; }
 /* main scrolls by itself, and would cut off a list at its end. */

@@ -1,6 +1,6 @@
 # internal/modelgateway/
 
-The only way from a run to a model. The binary is `cmd/model-gateway`. Why it exists: [ADR-0003](../../docs/adr/0003-run-agents-with-the-openhands-agent-server.md), [ADR-0004](../../docs/adr/0004-model-providers-api-keys-only-and-a-data-level-per-repository.md), [ADR-0017](../../docs/adr/0017-approve-mistral-for-public-and-private-code.md) and threats T07 and T09.
+The only way to a model, for the steps of runs and for [planning](../planning/README.md). The binary is `cmd/model-gateway`. Why it exists: [ADR-0003](../../docs/adr/0003-run-agents-with-the-openhands-agent-server.md), [ADR-0004](../../docs/adr/0004-model-providers-api-keys-only-and-a-data-level-per-repository.md), [ADR-0017](../../docs/adr/0017-approve-mistral-for-public-and-private-code.md) and threats T07 and T09.
 
 Agents send `POST /v1/messages` in Anthropic's Messages format, whatever the model is. With OpenHands, the model is `anthropic/<name>`, the address is that of the gateway, and the key is the run token.
 
@@ -13,6 +13,10 @@ Agents send `POST /v1/messages` in Anthropic's Messages format, whatever the mod
 5. **The result is recorded** in `model_calls`: tokens, cost, retries and the settings as they were sent. The agent gets an answer that is made from known fields.
 
 A refusal is recorded too, unless the token was not valid.
+
+## Calls without a run
+
+A token can name planning work instead of a run and a step ([ADR-0050](../../docs/adr/0050-planning-asks-models-without-a-run-with-a-budget-of-its-own.md)). Then the work must be open, and the money is checked against its own limit, that of all planning in 24 hours and that of everything in 24 hours. Pauses and the data level count as for a run. Only the modes `live` and `fake` are allowed. The call is in `model_calls` with `planning_id` in place of `step_id`, and an answer is never given to a second request.
 
 ## An agent that asks again
 

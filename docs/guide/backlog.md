@@ -37,6 +37,15 @@ Choose with the mouse, or with the arrow keys and Enter; Escape closes the list.
 | *Add blocker* | Must be done first: this one waits for it | You cannot go on without it |
 | *Add follow-up* | Was found while working on this one, and holds nothing back | It can be done later |
 
+**Let a model propose acceptance criteria.** Below the criteria, in the form of a new item and on the page of an item, is *Propose criteria*. It needs the role operator, and a model that an administrator has [set for it](../admin/models.md#let-a-model-propose-acceptance-criteria). If it is not there, the page says why.
+
+1. **Write the title and the description first.** The model reads them, the criteria that you have and the epic, and nothing else: not the code. On the page of an item it reads what is saved.
+2. **Click.** The button says what it costs at most. Nothing is asked before that. The answer takes some seconds.
+3. **Look at each proposal.** It says what must be so, and after *Check:* how somebody sees it. Change the text if you want, then *Take over* or *Drop*. Your own criteria stay as they are, and nothing is saved that you did not take over. In the form of a new item, what you took over is saved with *Create*.
+4. **Answer what the model asks.** If the description is too vague, it asks instead of guessing. Write the answer into the description, and ask again.
+
+It is only a proposal: a model can miss what matters or misread the item, so read it as you would read that of a stranger. *Cost of planning it* on the page of the item has what these questions cost.
+
 **To split an item quickly,** use *Add several sub-tasks* at the top of its page. Choose once whether all of them are ready or only drafts. Then write a title, press Enter, and write the next one: you do not have to wait. Each gets the milestone and labels of the item you are on, and you fill in the rest later on its own page. A title that was refused stays in a field with the reason, where you can change it and send it again.
 
 **If the link of a blocker is refused,** the new item is there all the same. Its page says why, and *Try the link again* adds only the link, not a second item. The usual reasons:

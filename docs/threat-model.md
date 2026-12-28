@@ -116,6 +116,7 @@ flowchart TB
   integrations --> db
   worker <-->|7 artifacts, steering| agent
   agent -->|8 model calls| mgw
+  worker -->|19 questions about the backlog| mgw
   mgw -->|9| llm
   agent -->|10 tool calls| tgw
   tgw -->|11| mcp
@@ -150,6 +151,7 @@ flowchart TB
 | 6 | Workflow state, with references to data | Client certificate of the service | T24 |
 | 7 | Typed artifacts, messages, events from the runner | Run token | T18, T19 |
 | 8, 9 | Prompts with private code; model output | 8: run token. 9: provider key | T07, T09 |
+| 19 | The texts of an item and its epic; proposals as text | Token for one piece of planning, which only model-gateway accepts | T01, T09, T12, T24 |
 | 10, 11 | Tool arguments and results | 10: run token. 11: key of the server | T04, T05, T08 |
 | 12 | Fetch; push to the run's own branch | Run token for one repository | T06, T20 |
 | 13, 14 | The copy of `main`; the tree to promote | Service token | T17, T20 |
@@ -472,6 +474,7 @@ Whoever may use Temporal can start workflows, send an approval signal and read t
   - Each certificate for Temporal gives all rights there. `orchestrator-worker` has one, which needs them, and the Temporal UI, which is set to show only. Approvals are not signals: they are in Postgres, and `integrations`, which acts on them, does not use Temporal.
   - `api` can add an approval in the name of any person, and give roles, because that is its work. A flaw there still leads to a promotion, if the gates passed.
   - Four services can write in the backlog, and all but `model-gateway` can add an event with the name of another service.
+  - `orchestrator-worker` can ask models without a run ([ADR-0050](adr/0050-planning-asks-models-without-a-run-with-a-budget-of-its-own.md)). Who takes it over can spend money, up to the budgets that `model-gateway` checks. It signs the tokens of all runs, so this was so before.
   - Within one server or node, connections to Postgres, MinIO and Forgejo are not encrypted. Reading them takes root there, and who has that has the passwords too.
 - **Test:** From a sandbox and from each service, try every port that it does not need: `make kind-policies`, which also looks for a readable request between two nodes. `make pilot-test` does so between the two servers, and `proof.sh` tries the way past the tunnel. With the credentials of each service, try what it does not need: `make dev-e2e` and `make kind-e2e`, and with each role in Postgres `make migrations-test` ([test](../dev/schema/roles_test.go)), which also finds a right that no query needs.
 
@@ -551,6 +554,7 @@ If a condition fails, almost every role has the full trifecta. The conditions ar
 | --- | --- | --- | --- | --- |
 | `requirements-analyst` | Yes: work items, repository; memory later | **Yes, directly:** issues, answers | **At risk:** its questions are posted on the issue | Most exposed role. On a public repository, a person releases each question, or the role sees only that public repository. It returns questions as an artifact and cannot post |
 | `planner` | Yes: repository, work item | Yes: issue, through the analyst | No | Acceptable. Read-only on the repository, no push; output is the `plan` artifact. With `reworker`, built as an agent that changes a plan after a request of a person: only the drafts of that plan |
+| `criteria` (a question, not an agent) | Yes: the texts of one item and its epic | **Yes:** an assistant, or an issue that somebody copied, can have written them | No: no tools, one answer | Acceptable. The answer is read into fixed fields and shown as text to the person who asked. Nothing is stored in the item before this person takes it over (`make planning-test`, `make web-test`) |
 | `reproducer` | Yes: repository | Yes: issue text, often with code or steps to *run* | No | Acceptable. May write test files only |
 | `implementer` | Yes: repository, and its backlog | Yes: plan, repository, packages, test output, items of the backlog | No: its questions, drafts and closing note stay in tada | Acceptable. The widest rights: runs any code and pushes to its branch. Depends on T06, T09, T10, T11 and T14 |
 | `test-writer` | Yes: repository | Yes: the implementer's code | No | Acceptable. May write test files only; cannot change frozen tests |
