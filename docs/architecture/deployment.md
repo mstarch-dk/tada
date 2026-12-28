@@ -86,7 +86,7 @@ flowchart LR
 - A sandbox has no DNS, no route to the internet and no route to another run.
 - The firewall of the platform server and Hetzner's Cloud Firewall still hold after an escape from a sandbox.
 
-- **Temporal refuses every caller without a [certificate](../runbooks/change-temporal-certificates.md)**, also on this server. Of tada's services only `orchestrator-worker` has one. There are no network policies. Instead, every [allowed connection](services.md#allowed-connections) has a Docker network of its own.
+- **Temporal refuses every caller without a [certificate](../runbooks/change-temporal-certificates.md)**, also on this server. Of tada's services only `orchestrator-worker` has one. There are no network policies. Instead, every [allowed connection](services.md#allowed-connections) has a Docker network of its own. Such a network has no direction, so `backlog-tools` could also connect to `mcp-gateway`, which decides nothing without a key that `backlog-tools` does not have.
 
 ## Local: compose and kind
 

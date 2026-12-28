@@ -566,6 +566,9 @@ for client in api model-gateway forgejo minio package-mirror dex grafana tempora
       done
       want=no
       case "$client $server" in
+        # A network of Docker has no direction. mcp-gateway decides only for who has
+        # hook.key, and step_tools looks that backlog-tools does not.
+        "backlog-tools mcp-gateway") want=yes ;;
         "api postgres" | "api dex" | "api minio" | "model-gateway postgres" | "forgejo postgres" | "dex postgres" | "grafana prometheus" | "grafana loki" | "temporal-ui temporal" | "audit-copier postgres" | "audit-copier minio" | "integrations postgres" | "integrations forgejo" | "agentgateway mcp-gateway" | "agentgateway backlog-tools" | "mcp-gateway postgres" | "mcp-gateway backlog-tools" | "backlog-tools postgres") want=yes ;;
       esac
       [[ $reached == "$want" ]] || fail "$client reaches $server: $reached, want $want"
@@ -853,7 +856,7 @@ ok "only the two gateways have the key of the hook"
 
 step_definitions() {
 step "Signed definitions"
-local port=13021 password owner git_owner versions
+local port=13021 password owner git_owner versions second
 pause_timer tada-attention
 if ((partial)); then
   run_psql "DELETE FROM definition_versions" >/dev/null
@@ -864,11 +867,14 @@ says() { [[ $(definitions) == *"tada_definitions_$1 $2"$'\n'* ]]; }
 versions() { [[ $(run_psql "SELECT string_agg(version::text, ' ' ORDER BY version) FROM definition_versions") == "$1" ]]; }
 
 password=$(openssl rand -hex 16)
-if tada platform-config 2>/dev/null; then fail "it does not notice that the owner has no user"; fi
+# A step that runs again finds the user of the first time.
+if ((!partial)) && tada platform-config 2>/dev/null; then fail "it does not notice that the owner has no user"; fi
 on platform docker exec --user git tada-forgejo-1 forgejo admin user create --username owner --email owner@example.com --password "$password" --must-change-password=false >/dev/null 2>&1 ||
   on platform docker exec --user git tada-forgejo-1 forgejo admin user change-password --username owner --password "$password" --must-change-password=false >/dev/null
 tada platform-config
-tada platform-config 2>&1 | grep -q "stays as it is" || fail "a second start changes the repository"
+# Not in a pipe: grep -q would close it while the command still writes.
+second=$(tada platform-config 2>&1) || fail "a second start fails: $second"
+[[ $second == *"stays as it is"* ]] || fail "a second start changes the repository"
 [[ $(on platform docker exec tada-postgres-1 psql -U postgres -d forgejo -tAc "SELECT count(*) FROM access_token WHERE name LIKE 'platform-config-%'") == 0 ]] || fail "the token of the command stays"
 ok "the repository is there, and the token that made it is gone"
 if ! rules=$(on platform tada-protection 2>&1); then fail "the check of the rules does not run: $rules"; fi

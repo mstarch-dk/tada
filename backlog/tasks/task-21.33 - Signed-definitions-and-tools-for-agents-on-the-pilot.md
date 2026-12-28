@@ -5,11 +5,11 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-26T19:44:39Z'
-updated_date: '2026-12-28T09:17:27Z'
+updated_date: '2026-12-28T09:26:43Z'
 field_updated_at:
   status: '2026-12-28T09:17:27.780Z'
   assignee: '2026-12-28T09:17:27.780Z'
-  content: '2026-12-28T09:17:27.780Z'
+  content: '2026-12-28T09:26:43.020Z'
 labels:
   - phase-2
   - pilot
@@ -70,3 +70,17 @@ Phase 1. Nothing changes on the pilot, GitHub or the pilot's Forgejo.
 
 Phase 2, only after that yes: the roll-out by the runbook, with a question before each step that costs money, deletes something or opens access.
 <!-- SECTION:PLAN:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+**Phase 1, 2026-12-28. Nothing was changed on the servers, at GitHub or in the pilot's Forgejo.**
+
+- **A mistake in the proof, repaired:** the check of DNS took "there is no such name" for no answer (`pipefail` with a failing `nslookup`). The proofs of 2026-12-26 did not show this one point. The next proof does.
+- **The tools reach the bug-fix flow too:** every approved tool that a definition allows is there for its agents. The owner's yes to the first real run excludes tools. So the approval of the tools needs its own yes, or 12.21 [First real bug fix] comes first.
+- **The pilot runs `ac65454`.** An update to this branch also brings 42 [Database roles and encryption] and 40 [Messages to a person], with migrations. Recommended: update to `main` before this merge first, with its own proof. Then this roll-out has no migration, and its way back needs no backup.
+- **`platform-config` comes after the deployment:** the older check of the rules does not know `FORGEJO_OWNER` and would raise `ProtectionDiffers`.
+- **The owner merges alone:** nobody can approve their own pull request in Forgejo, so the owner has the right of an administrator of that repository only, and merges without an approval. The signature is the approval that counts (ADR-0036).
+- **Runs still use the definitions in the binary.** The signed versions are only named in the manifest. No task was found that changes this.
+- The steps are in `docs/runbooks/update-pilot.md`, "Definitions and tools for the first time".
+<!-- SECTION:NOTES:END -->
