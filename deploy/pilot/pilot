@@ -11,6 +11,7 @@
 #   secrets              bring the secrets and settings to the platform server
 #   edit                 change the secrets in your editor, without a plain file
 #   forgejo-tokens       make the users and tokens of tada in Forgejo
+#   platform-config      make the repository with the definitions in Forgejo
 #   deploy               build tada, bring it to both servers and start it
 #   ship <image>         bring an image for sandboxes to the sandbox server
 #   proof                try to get out of a sandbox and of the sandbox server
@@ -64,7 +65,7 @@ settings() {
 
 # copy <server> : the files that a server needs, and no other
 copy() {
-  tar -C "$repository" -cf - deploy/pilot/{common,platform,sandbox} deploy/pilot/proof.sh deploy/package-mirror \
+  tar -C "$repository" -cf - deploy/pilot/{common,platform,sandbox} deploy/pilot/proof.sh deploy/package-mirror deploy/agentgateway \
     deploy/helm/tada-deps/charts/{postgres,temporal,minio}/files |
     on "$1" 'rm -rf /opt/tada.new && mkdir -p /opt/tada.new /opt/tada /etc/tada && tar -C /opt/tada.new --no-same-owner -xf - && cp -a /opt/tada.new/. /opt/tada/ && rm -rf /opt/tada.new'
 }
@@ -132,6 +133,8 @@ recipients() {
 send_settings() {
   on platform 'umask 077; mkdir -p /etc/tada; cat >/etc/tada/pilot.env' <"$PILOT_DIR/pilot.env"
   on platform 'umask 077; cat >/etc/tada/vpn-peers.conf' <"$PILOT_DIR/vpn-peers.conf"
+  # Who may sign the definitions. Without the file there is none on the server.
+  on platform 'umask 022; cat >/etc/tada/definition-signers' < <(cat "$PILOT_DIR/definition-signers" 2>/dev/null)
 }
 
 # peer <from> <to> : bring the public key of the tunnel from one server to the other,
@@ -217,6 +220,33 @@ forgejo_tokens() {
   echo "Old tokens still work. Remove them: docs/runbooks/change-pilot-secrets.md#tokens-of-forgejo"
 }
 
+# The repository with the definitions of this checkout, and its rules (ADR-0036).
+# Only the owner writes there afterwards, so this makes it once. Nobody has to
+# trust what it brings: a version counts only when the owner has read and signed it.
+platform_config() {
+  settings
+  cd "$repository"
+  local owner=${FORGEJO_OWNER:-} name token
+  [[ $owner =~ ^[A-Za-z0-9._-]+$ && $owner != tada-* ]] || { echo "set FORGEJO_OWNER in pilot.env to your own user in Forgejo: docs/runbooks/platform-config.md" >&2; exit 1; }
+  [[ -z $(git status --porcelain -- definitions) || -n ${TADA_TEST:-} ]] || { echo "commit your changes in definitions first" >&2; exit 1; }
+  # The timer that compares the rules must know the owner, or it raises an alert.
+  [[ $(on platform "sed -n 's/^FORGEJO_OWNER=//p' /etc/tada/pilot.env") == "$owner" ]] || { echo "the server does not know FORGEJO_OWNER yet: run pilot secrets first" >&2; exit 1; }
+  on platform docker exec --user git tada-forgejo-1 forgejo admin user list </dev/null | awk '{print $2}' | grep -qx "$owner" ||
+    { echo "Forgejo has no user $owner: docs/runbooks/platform-config.md" >&2; exit 1; }
+  # A token only for this command. Nobody sees it, and it ends with the command.
+  name=platform-config-$(date +%s-%N)
+  # shellcheck disable=SC2064
+  trap "on platform \"docker exec tada-postgres-1 psql -U postgres -d forgejo -qc \\\"DELETE FROM access_token WHERE name = '$name'\\\"\" </dev/null" EXIT
+  token=$(on platform "docker exec --user git tada-forgejo-1 forgejo admin user generate-access-token --username tada-run-admin --token-name $name --scopes write:admin,write:organization,write:repository --raw" </dev/null)
+  [[ $token =~ ^[0-9a-f]{40}$ ]] || { echo "Forgejo gave no token" >&2; exit 1; }
+  # The token goes in front of the files, so that it is in no list of processes.
+  { echo "$token" && tar -C definitions -cf - agents gates guides pipelines prompts; } |
+    on platform "docker exec -i --user git tada-forgejo-1 bash -c $(printf %q "$(<deploy/pilot/platform/platform-config.sh)") platform-config $owner"
+  echo "$token" | on platform "cd /opt/tada/deploy/pilot/platform && set -a && . /etc/tada/pilot.env && . /etc/tada/images.env && set +a && read -r FORGEJO_TOKEN && export FORGEJO_TOKEN &&
+    docker compose run --rm --no-deps --no-TTY --env FORGEJO_TOKEN protection protection apply-forgejo tada/platform-config </dev/null"
+  echo "tada/platform-config is there, with its rules. Now sign version 1: docs/runbooks/platform-config.md"
+}
+
 # load <server> <image> : bring an image to a server and print its digest there
 load() {
   docker save "$2" | gzip -1 | on "$1" 'gunzip | docker load >/dev/null'
@@ -233,6 +263,8 @@ deploy() {
     { echo "pilot.env has no GITHUB_APP_ID or GITHUB_APP_INSTALLATION: docs/runbooks/github-app.md" >&2; exit 1; }
   "$SOPS" decrypt --extract '["github_app"]["private.pem"]' "$PILOT_DIR/secrets.sops.yaml" >/dev/null 2>&1 ||
     { echo "secrets.sops.yaml has no github_app/private.pem: docs/runbooks/github-app.md" >&2; exit 1; }
+  "$SOPS" decrypt --extract '["mcp_keys"]["hook.key"]' "$PILOT_DIR/secrets.sops.yaml" >/dev/null 2>&1 ||
+    { echo "secrets.sops.yaml has no mcp_keys/hook.key: docs/runbooks/update-pilot.md#definitions-and-tools-for-the-first-time" >&2; exit 1; }
   # Docker cannot publish on an address that does not exist.
   on platform ip -4 -oneline address show dev wg0 | grep -qF " $PAGES_IP/" ||
     { echo "the platform server does not have the address of the pages yet: run pilot setup first. docs/runbooks/update-pilot.md" >&2; exit 1; }
@@ -288,6 +320,7 @@ case $command in
   secrets) secrets ;;
   edit) "$SOPS" edit "$PILOT_DIR/${1:-secrets}.sops.yaml" ;;
   forgejo-tokens) forgejo_tokens ;;
+  platform-config) platform_config ;;
   deploy) deploy ;;
   ship) settings; load sandbox "${1:?which image?}" ;;
   proof) settings; copy sandbox; on sandbox /opt/tada/deploy/pilot/proof.sh "$PLATFORM_ADDRESS" ;;

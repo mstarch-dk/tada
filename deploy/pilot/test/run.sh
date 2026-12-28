@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Rehearse the pilot with two containers that stand in for its servers: set-up,
 # deployment, firewalls, VPN, the tunnel between the servers, isolation, a changed secret, alerts, the key for
-# GitHub, the check of the protected paths, backup, and restore on an empty server. It has networks and names of its own and does not
+# GitHub, the check of the protected paths, the tools of agents, signed definitions, backup, and restore on an empty server. It has networks and names of its own and does not
 # touch the local stack. Needs about 4 GB of memory and the internet; the first
 # run downloads 3 GB of images, which stay in volumes for the next one. Of tada's
 # own images, only those of the last deployment stay.
@@ -27,7 +27,7 @@ image_of() { sed -n "s|^ *image: *\($1[^ ]*\).*|\1|p" "$pilot/platform/compose.y
 # The steps in their order, each with those that it needs. A step runs only when
 # those have passed. What a step leaves for a later one is on the servers or in
 # $work, not in a variable: each runs in a shell of its own.
-steps=(terraform rules servers private deploy tokens tunnel proof proof-ends vpn pages between database metrics github protected secret backup restore)
+steps=(terraform rules servers private deploy tokens tunnel proof proof-ends vpn pages between database metrics github protected tools definitions secret backup restore)
 static=" terraform rules "
 declare -A needs=(
   [servers]="terraform rules"
@@ -44,10 +44,12 @@ declare -A needs=(
   [metrics]=tokens
   [github]=tokens
   [protected]=vpn
-  [secret]=vpn
+  [tools]=tokens
+  [definitions]=tokens
+  [secret]=tools
   [backup]=vpn
   # It replaces the platform server, and with it what another failure left there.
-  [restore]="tunnel proof proof-ends vpn pages between database metrics github protected secret backup"
+  [restore]="tunnel proof proof-ends vpn pages between database metrics github protected tools definitions secret backup"
 )
 
 step() { printf '\n== %s (%s s)\n' "$*" "$SECONDS"; }
@@ -206,7 +208,7 @@ inside() { # inside <container> <command> : in the network of a container
 query() {
   local url network=$1-postgres
   url=$(on platform sed -n 's/^DATABASE_URL=//p' "/run/tada/env/$1.env")
-  case $1 in model-gateway) network=gateway-postgres ;; integrations) network=integrations-postgres ;; orchestrator-worker) network=worker-postgres ;; audit-copier) network=audit-postgres ;; esac
+  case $1 in model-gateway) network=gateway-postgres ;; integrations) network=integrations-postgres ;; orchestrator-worker) network=worker-postgres ;; audit-copier) network=audit-postgres ;; mcp-gateway) network=mcp-postgres ;; backlog-tools) network=tools-postgres ;; esac
   on platform docker run --rm --network "tada_$network" "$(image_of pgvector/pgvector)" psql "${3:-$url}" --no-psqlrc --set ON_ERROR_STOP=1 -qtAc "$2" 2>&1
 }
 run_psql() { on platform docker exec -i tada-postgres-1 psql -U postgres -d tada -qtAc "$1"; }
@@ -332,6 +334,7 @@ GITHUB_API_URL=http://$internet.50:443
 GITHUB_APP_ID=rehearsal-app
 GITHUB_APP_INSTALLATION=7
 GITHUB_MORE_ADDRESSES=$internet.50
+FORGEJO_OWNER=owner
 EOF
 printf '  IdentityFile %s\n  IdentitiesOnly yes\n' "$work/key" >"$PILOT_DIR/ssh_config.local"
 known
@@ -553,9 +556,9 @@ step "Between the services"
 address() { on platform docker inspect --format '{{range .NetworkSettings.Networks}}{{.IPAddress}} {{end}}' "tada-$1-1"; }
 # Every service tries every address of every other one; only the list may open.
 clients=()
-for client in api model-gateway forgejo minio package-mirror dex grafana temporal-ui audit-copier integrations; do
+for client in api model-gateway forgejo minio package-mirror dex grafana temporal-ui audit-copier integrations agentgateway mcp-gateway backlog-tools; do
   ( # each client by itself: a closed port takes a second
-    for target in postgres:5432 temporal:7233 minio:9000 forgejo:3000 dex:5556 prometheus:9090 loki:3100 alertmanager:9093; do
+    for target in postgres:5432 temporal:7233 minio:9000 forgejo:3000 dex:5556 prometheus:9090 loki:3100 alertmanager:9093 mcp-gateway:8080 backlog-tools:8080; do
       server=${target%:*} port=${target#*:} reached=no
       [[ $client != "$server" ]] || continue
       for ip in $(address "$server"); do
@@ -563,7 +566,7 @@ for client in api model-gateway forgejo minio package-mirror dex grafana tempora
       done
       want=no
       case "$client $server" in
-        "api postgres" | "api dex" | "api minio" | "model-gateway postgres" | "forgejo postgres" | "dex postgres" | "grafana prometheus" | "grafana loki" | "temporal-ui temporal" | "audit-copier postgres" | "audit-copier minio" | "integrations postgres" | "integrations forgejo") want=yes ;;
+        "api postgres" | "api dex" | "api minio" | "model-gateway postgres" | "forgejo postgres" | "dex postgres" | "grafana prometheus" | "grafana loki" | "temporal-ui temporal" | "audit-copier postgres" | "audit-copier minio" | "integrations postgres" | "integrations forgejo" | "agentgateway mcp-gateway" | "agentgateway backlog-tools" | "mcp-gateway postgres" | "mcp-gateway backlog-tools" | "backlog-tools postgres") want=yes ;;
       esac
       [[ $reached == "$want" ]] || fail "$client reaches $server: $reached, want $want"
     done
@@ -572,7 +575,7 @@ for client in api model-gateway forgejo minio package-mirror dex grafana tempora
 done
 for pid in "${clients[@]}"; do wait "$pid" || exit 1; done
 ok "services reach each other only as the list says"
-for client in api forgejo minio grafana orchestrator-worker postgres integrations; do
+for client in api forgejo minio grafana orchestrator-worker postgres integrations agentgateway mcp-gateway backlog-tools; do
   if inside "$client" timeout 2 bash -c '</dev/tcp/1.1.1.1/443' 2>/dev/null; then fail "$client reaches the internet"; fi
 done
 inside model-gateway timeout 5 bash -c '</dev/tcp/1.1.1.1/443' || fail "model-gateway does not reach the internet"
@@ -593,7 +596,7 @@ denied() { # denied <service> <sql> [url] : only a refusal for lack of rights co
   [[ $answer == *"permission denied"* ]] || fail "$1: $2: $answer"
 }
 role() { query "$1" "SELECT current_user, rolsuper OR rolcreaterole OR rolcreatedb OR rolbypassrls OR rolreplication FROM pg_roles WHERE rolname = current_user"; }
-for client in api model-gateway orchestrator-worker integrations; do
+for client in api model-gateway orchestrator-worker integrations mcp-gateway backlog-tools; do
   [[ $(role "$client") == "tada_${client//-/_}|f" ]] || fail "$client has too many rights: $(role "$client")"
   for table in events approvals gate_results run_manifests; do
     denied "$client" "DELETE FROM $table WHERE false"
@@ -610,8 +613,10 @@ denied orchestrator-worker "INSERT INTO approvals DEFAULT VALUES"
 denied orchestrator-worker "SELECT count(*) FROM sessions"
 denied integrations "INSERT INTO approvals DEFAULT VALUES"
 denied model-gateway "SELECT count(*) FROM people"
+denied mcp-gateway "UPDATE tools SET approved_id = offered_id"
+denied backlog-tools "SELECT count(*) FROM agent_events"
 closed=$(run_psql "SELECT string_agg(rolname, ' ' ORDER BY rolname) FROM pg_roles WHERE rolname LIKE 'tada\_%' AND NOT rolcanlogin")
-[[ $closed == "tada_backlog_tools tada_mcp_gateway tada_service" ]] || fail "other roles than expected cannot log in: $closed"
+[[ $closed == "tada_service" ]] || fail "other roles than expected cannot log in: $closed"
 ok "a service cannot do the work of another, and the roles that nobody uses are closed"
 for database in temporal temporal_visibility forgejo dex postgres; do
   denied api "SELECT 1" "$(on platform sed -n "s/^DATABASE_URL=//;s|/tada?|/$database?|p" /run/tada/env/api.env)"
@@ -782,12 +787,158 @@ eventually 120 "the alert ends" sh -c "! docker exec $name-platform docker exec 
 on platform systemctl start tada-protection.timer
 }
 
+# A run for the tools: rows in the database and a token, as orchestrator-worker
+# signs it. There is no agent here.
+new_run() {
+  local key now kid
+  run=$(cat /proc/sys/kernel/random/uuid)
+  run_psql "INSERT INTO people (id, issuer, subject, login) VALUES ('$run', 'test', '$run', 'tools');
+    INSERT INTO repositories (id, staging_name, product_name) VALUES ('$run', '$run', '$run');
+    INSERT INTO work_items (id, repository_id, type, title, body, created_by) VALUES ('$run', '$run', 'bug_fix', 'tools', '', '$run');
+    INSERT INTO runs (id, work_item_id, status, title, body, base_commit, cost_limit_microeuro, started_by) VALUES ('$run', '$run', 'running', 'tools', '', repeat('a', 40), 1000000, '$run');
+    INSERT INTO steps (id, run_id, name) VALUES ('$run', '$run', 'implement')" >/dev/null || fail "cannot make a run"
+  key=$(on platform cat /run/tada/secrets/run-token-private/private.pem)
+  kid=$(openssl rsa -RSAPublicKey_out -outform DER 2>/dev/null <<<"$key" | sha256sum | cut -c1-32)
+  now=$(date +%s)
+  base64url() { base64 -w 0 | tr '+/' '-_' | tr -d '='; }
+  token=$(printf '{"alg":"RS256","typ":"JWT","kid":"%s"}' "$kid" | base64url).$(printf '{"iss":"orchestrator-worker","aud":["mcp-gateway"],"iat":%s,"exp":%s,"run_id":"%s","step_id":"%s","tools":["backlog/search"]}' "$now" $((now + 1800)) "$run" "$run" | base64url)
+  token+=.$(printf %s "$token" | openssl dgst -sha256 -sign <(echo "$key") | base64url)
+}
+end_run() {
+  run_psql "DELETE FROM steps WHERE id = '$run'; DELETE FROM runs WHERE id = '$run'; DELETE FROM backlog_history WHERE repository_id = '$run'; DELETE FROM work_items WHERE id = '$run';
+    DELETE FROM item_numbers WHERE repository_id = '$run'; DELETE FROM backlogs WHERE repository_id = '$run'; DELETE FROM product_looks WHERE repository_id = '$run'; DELETE FROM repositories WHERE id = '$run'" >/dev/null || fail "cannot remove the run"
+}
+# call <token> <tool> : from the network of the forwarders on the sandbox server
+call() {
+  on sandbox docker run --rm --network tada-forward "$(sed -n 's/^IMAGE=//p' "$pilot/proof.sh")" wget -q -T 20 -O - \
+    --header 'Content-Type: application/json' --header 'Accept: application/json, text/event-stream' --header "Authorization: Bearer $1" \
+    --post-data '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"'"$2"'","arguments":{"query":"rehearsal"}}}' http://10.79.0.2:8083/mcp 2>&1 || true
+}
+answers() { [[ $(call "$token" backlog_search) == *"No released or finished item"* ]]; }
+
+step_tools() {
+step "The tools of agents"
+local run token answer
+all_offered() { [[ $(run_psql "SELECT count(*) FROM tools WHERE server = 'backlog' AND offered_id IS NOT NULL") == 11 ]]; }
+eventually 120 "mcp-gateway knows the eleven tools of the backlog" all_offered
+run_psql "UPDATE tools SET approved_id = NULL, approved_by = NULL, approved_at = NULL WHERE server = 'backlog'" >/dev/null
+new_run
+[[ $(call wrong backlog_search) == *" 401 "* ]] || fail "a token that nobody signed is not refused: $(call wrong backlog_search)"
+ok "without the token of a run, agentgateway refuses"
+answer=$(call "$token" backlog_search)
+[[ $answer == *"nobody has approved"* ]] || fail "a tool that nobody approved: $answer"
+ok "a tool that nobody has approved is refused"
+run_psql "UPDATE tools SET approved_id = offered_id, approved_by = '$run', approved_at = now() WHERE server = 'backlog' AND tool = 'search'" >/dev/null
+answers || fail "an approved tool does not answer: $(call "$token" backlog_search)"
+ok "an approved tool of the backlog answers"
+answer=$(call "$token" backlog_read)
+[[ $answer == *"does not allow the tool"* ]] || fail "a tool that the token does not name: $answer"
+ok "a tool that the definition of the agent does not name is refused"
+run_psql "UPDATE steps SET status = 'stopped', ended_at = now() WHERE id = '$run'; UPDATE runs SET status = 'stopped', ended_at = now() WHERE id = '$run'" >/dev/null
+answer=$(call "$token" backlog_search)
+[[ $answer == *"has ended"* ]] || fail "a run that has ended still has tools: $answer"
+ok "a run that has ended has no tools any more"
+[[ $(run_psql "SELECT string_agg(DISTINCT status, ' ' ORDER BY status) FROM tool_calls WHERE step_id = '$run'") == "refused succeeded" ]] || fail "the calls are not recorded"
+ok "each call is recorded, also a refused one"
+end_run
+for c in $(on platform cat /etc/tada/services); do
+  mounts=$(on platform docker inspect --format '{{range .Mounts}}{{.Source}} {{end}}' "tada-$c-1")
+  case $c in
+    agentgateway | mcp-gateway) [[ $mounts == *"/run/tada/secrets/mcp-keys "* ]] || fail "$c has no keys" ;;
+    *) [[ $mounts != *mcp-keys* ]] || fail "$c has the keys of the tools" ;;
+  esac
+done
+ok "only the two gateways have the key of the hook"
+}
+
+step_definitions() {
+step "Signed definitions"
+local port=13021 password owner git_owner versions
+pause_timer tada-attention
+if ((partial)); then
+  run_psql "DELETE FROM definition_versions" >/dev/null
+  on platform curl -sS -o /dev/null -X DELETE -H "Authorization: token $(new_token)" http://10.78.0.1:3000/api/v1/repos/tada/platform-config
+fi
+definitions() { on platform tada-attention && on platform cat /var/lib/prometheus/node-exporter/tada-definitions.prom; }
+says() { [[ $(definitions) == *"tada_definitions_$1 $2"$'\n'* ]]; }
+versions() { [[ $(run_psql "SELECT string_agg(version::text, ' ' ORDER BY version) FROM definition_versions") == "$1" ]]; }
+
+password=$(openssl rand -hex 16)
+if tada platform-config 2>/dev/null; then fail "it does not notice that the owner has no user"; fi
+on platform docker exec --user git tada-forgejo-1 forgejo admin user create --username owner --email owner@example.com --password "$password" --must-change-password=false >/dev/null 2>&1 ||
+  on platform docker exec --user git tada-forgejo-1 forgejo admin user change-password --username owner --password "$password" --must-change-password=false >/dev/null
+tada platform-config
+tada platform-config 2>&1 | grep -q "stays as it is" || fail "a second start changes the repository"
+[[ $(on platform docker exec tada-postgres-1 psql -U postgres -d forgejo -tAc "SELECT count(*) FROM access_token WHERE name LIKE 'platform-config-%'") == 0 ]] || fail "the token of the command stays"
+ok "the repository is there, and the token that made it is gone"
+if ! rules=$(on platform tada-protection 2>&1); then fail "the check of the rules does not run: $rules"; fi
+if on platform grep -F 'repository="tada/platform-config"' /var/lib/prometheus/node-exporter/tada-protection.prom; then fail "the rules of platform-config differ"; fi
+ok "the check of the rules finds no difference there"
+
+# The owner, through the VPN; here through SSH.
+rm -rf "$work"/definitions*
+ssh -F "$PILOT_DIR/ssh_config" -o ExitOnForwardFailure=yes -N -L "127.0.0.1:$port:10.78.0.1:3000" tada-platform &
+tunnel=$!
+trap 'kill $tunnel 2>/dev/null || true' EXIT
+eventually 20 "a way to Forgejo" curl -fsS -o /dev/null "http://127.0.0.1:$port/api/healthz"
+export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 GIT_AUTHOR_NAME=owner GIT_AUTHOR_EMAIL=owner@example.com GIT_COMMITTER_NAME=owner GIT_COMMITTER_EMAIL=owner@example.com
+owner=http://owner:$password@127.0.0.1:$port
+git clone --quiet "$owner/tada/platform-config.git" "$work/definitions"
+git_owner() { git -C "$work/definitions" "$@"; }
+api() { curl -sS -o "$work/answer" -w '%{http_code}' -u "owner:$password" -H 'Content-Type: application/json' "$@"; }
+for k in definitions-key definitions-stranger; do ssh-keygen -q -t ed25519 -N '' -f "$work/$k"; done
+echo "owner 1- $(<"$work/definitions-key.pub")" >"$PILOT_DIR/definition-signers"
+tada secrets >/dev/null
+sign() { echo y | go run ./cmd/tada definitions sign --key "$work/definitions-key" "$work/definitions" >/dev/null; }
+sign || fail "the owner cannot sign"
+eventually 90 "a signed version arrives" versions 1
+says refused 0 && says version 1 || fail "the metrics after version 1: $(definitions)"
+
+# Refused: a tag without a signature, and one with the key of somebody else.
+git_owner tag v2 && git_owner push --quiet origin refs/tags/v2
+git_owner -c gpg.format=ssh -c user.signingkey="$work/definitions-stranger" tag --sign --message "$(git_owner tag --list --format='%(contents:subject)%0a%0a%(contents:body)' v1)" v3
+git_owner push --quiet origin refs/tags/v3
+eventually 90 "the worker says why it refuses" sh -c "docker exec $name-platform docker logs tada-orchestrator-worker-1 2>&1 | grep -q 'definitions: refused v2: it has no signature'"
+says refused 2 || fail "the metrics do not show both refusals: $(definitions)"
+versions 1 || fail "an unsigned version arrived"
+eventually 120 "a refused version raises an alert" firing DefinitionsRefused ""
+git_owner push --quiet origin :refs/tags/v2 :refs/tags/v3 && git_owner tag --delete v2 v3 >/dev/null
+says refused 0 || fail "a deleted tag still counts"
+bot=$(on platform sed -n 's/^FORGEJO_TOKEN=//p' /run/tada/env/orchestrator-worker.env)
+if git_owner push --quiet "http://tada-bot:$bot@127.0.0.1:$port/tada/platform-config.git" HEAD:refs/heads/bot 2>/dev/null; then fail "tada-bot can write to platform-config"; fi
+ok "a version that the owner did not sign is refused, and tada-bot cannot write there"
+
+# A change: through a pull request, which the owner completes alone.
+echo '# changed' >>"$work/definitions/gates/tests.yaml"
+git_owner commit --quiet --all --message change
+if git_owner push --quiet origin HEAD:main 2>/dev/null; then fail "the owner can push to main without a pull request"; fi
+git_owner push --quiet origin HEAD:refs/heads/change
+[[ $(api -d '{"title":"change","head":"change","base":"main"}' "http://127.0.0.1:$port/api/v1/repos/tada/platform-config/pulls") == 201 ]] || fail "no pull request: $(<"$work/answer")"
+number=$(jq .number "$work/answer")
+merge() { api -d "{\"Do\":\"merge\",\"force_merge\":$1}" "http://127.0.0.1:$port/api/v1/repos/tada/platform-config/pulls/$number/merge"; }
+eventually 30 "Forgejo has looked at the pull request" sh -c "curl -fsS -u 'owner:$password' http://127.0.0.1:$port/api/v1/repos/tada/platform-config/pulls/$number | jq -e .mergeable"
+[[ $(merge false) == 405 ]] || fail "a merge without an approval is not refused: $(<"$work/answer")"
+[[ $(merge true) == 200 ]] || fail "the owner cannot merge: $(<"$work/answer")"
+sign || fail "the owner cannot sign the second version"
+eventually 90 "the second version arrives" versions "1 2"
+
+# Somebody with the database adds a version.
+run_psql "INSERT INTO definition_versions (version, sha256, commit_sha, files, signed) SELECT 9, sha256, commit_sha, files, signed FROM definition_versions WHERE version = 1" >/dev/null
+says changed 1 || fail "a version that the owner did not sign is in Postgres, and nobody notices: $(definitions)"
+run_psql "DELETE FROM definition_versions WHERE version = 9" >/dev/null
+says changed 0 || fail "the metrics after the clean-up: $(definitions)"
+ok "a version in Postgres that the owner did not sign is noticed"
+kill $tunnel
+on platform systemctl start tada-attention.timer
+}
+
 step_secret() {
 step "A changed secret"
 old=$(on platform sed -n 's/^DATABASE_URL=//p' /run/tada/env/api.env)
 old_storage=$(on platform sed -n 's/^S3_SECRET_KEY=//p' /run/tada/env/audit-copier.env)
-for role in tada_migrator tada_audit tada_api tada_orchestrator_worker tada_model_gateway tada_integrations; do secret '["postgres"]["'$role'"]' "$(openssl rand -hex 24)"; done
+for role in tada_migrator tada_audit tada_api tada_orchestrator_worker tada_model_gateway tada_mcp_gateway tada_backlog_tools tada_integrations; do secret '["postgres"]["'$role'"]' "$(openssl rand -hex 24)"; done
 secret '["minio"]["audit-copier"]' "$(openssl rand -hex 24)"
+for key in hook.key backlog.key; do secret '["mcp_keys"]["'$key'"]' "$(openssl rand -hex 24)"; done
 grafana=$(openssl rand -hex 12)
 secret '["grafana_admin"]' "$grafana"
 tada secrets
@@ -798,6 +949,9 @@ if login "$old" >/dev/null 2>&1; then fail "the old password still works"; fi
 ok "the old password does not work any more"
 [[ $(on laptop curl -s -o /dev/null -w '%{http_code}' -u "admin:$grafana" http://10.78.0.1:3002/api/org) == 200 ]] || fail "Grafana does not take the new password"
 ok "Grafana takes the new password"
+new_run
+eventually 60 "a run gets its tools with new passwords and keys" answers
+end_run
 
 third=third-$(date +%s)
 event "$third"
@@ -872,6 +1026,8 @@ event "$fourth"
 eventually 60 "the audit log goes on after the restore" copied "$fourth"
 on platform docker exec tada-integrations-1 integrations check >/dev/null 2>&1 || fail "integrations cannot use GitHub after the restore"
 ok "integrations can use GitHub after the restore"
+[[ $(run_psql "SELECT max(version) FROM definition_versions") == 2 ]] || fail "the versions of the definitions are gone"
+eventually 60 "the definitions are looked at after the restore" sh -c "docker exec $name-platform docker exec tada-orchestrator-worker-1 orchestrator-worker definitions | grep -qx 'tada_definitions_changed 0'"
 on laptop bash -c 'wg-quick down wg0 2>/dev/null; sed -i "s|^PublicKey = .*|PublicKey = $0|" /etc/wireguard/wg0.conf; wg-quick up wg0 2>/dev/null' "$(on platform sh -c 'wg pubkey </etc/wireguard/private.key')"
 eventually 30 "VPN, with the new key of the server" page healthz
 [[ $(on laptop curl -fsS -H "Authorization: token $token" http://10.78.0.1:3000/api/v1/repos/tada-run-admin/rehearsal/branches/main | jq -r .commit.id) == "$commit" ]] || fail "the commit is gone"

@@ -1,9 +1,15 @@
 ---
 id: TASK-21.33
 title: Signed definitions and tools for agents on the pilot
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@claude'
 created_date: '2026-12-26T19:44:39Z'
+updated_date: '2026-12-28T09:17:27Z'
+field_updated_at:
+  status: '2026-12-28T09:17:27.780Z'
+  assignee: '2026-12-28T09:17:27.780Z'
+  content: '2026-12-28T09:17:27.780Z'
 labels:
   - phase-2
   - pilot
@@ -22,6 +28,9 @@ ordinal: 142000
 workflow_history:
   - at: '2026-12-26T19:44:40Z'
     status: To Do
+  - at: '2026-12-28T09:17:27Z'
+    from: To Do
+    status: In Progress
 ---
 
 ## Description
@@ -44,3 +53,20 @@ The yes of the owner to the first real run excludes tools for agents (docs/admin
 - [ ] #3 A sandbox on the pilot reaches tools only through the gateway, and the backlog tools are approved and answer
 - [ ] #4 make pilot-test passed before the deployment, and the proof of the pilot covers the new services after it
 <!-- AC:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+Phase 1. Nothing changes on the pilot, GitHub or the pilot's Forgejo.
+
+1. The three services of the tools in deploy/pilot: agentgateway, mcp-gateway and backlog-tools. One published port on the tunnel address for sandboxes, a Docker network for each connection, the keys hook.key and backlog.key, two database roles that exist already, and agentgateway in SANDBOX_SERVICES of both sides.
+2. Both firewalls, and proof.sh: agentgateway answers a sandbox, only with a run token; exactly four ports are open after an escape.
+3. platform-config: a command pilot platform-config that makes the organisation and the repository on the pilot's Forgejo and protects it, FORGEJO_OWNER for the check of the rules, and the file of signers in the private directory, which reaches only orchestrator-worker.
+4. An alert for refused versions, one for a version in Postgres that is not what the owner signed, and one for when nobody looks. A command of orchestrator-worker writes the metrics; the timer tada-attention runs it.
+5. The rehearsal gets two steps: tools (a call from the sandbox server without a token, with a token before and after the approval, and after the run has ended; new keys) and definitions (repository, rules, signed version 1, an unsigned tag and one with another key are refused, alert).
+6. Runbooks update-pilot, platform-config, change-pilot-secrets and protected-paths, alerts.md, threat model, security review (controls 1 and 2), the diagrams of deployment and services. Small changes, because other sessions work on the same documents.
+7. Draft pull request at the first commit, make check once with a full pilot-test.
+8. For the owner: what it opens, adds and costs; the steps with check and way back; what only the owner can do; the new look at controls 1 and 2. Then ask for the yes of criterion 1, and stop.
+
+Phase 2, only after that yes: the roll-out by the runbook, with a question before each step that costs money, deletes something or opens access.
+<!-- SECTION:PLAN:END -->

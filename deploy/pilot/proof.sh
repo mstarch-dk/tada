@@ -41,7 +41,7 @@ for name in a b; do
   docker network create --internal --ipv6=false --opt com.docker.network.bridge.gateway_mode_ipv4=isolated "$probe-$name" >/dev/null || exit 1
 done
 docker run --detach --name "$probe-forwarder" --network "$probe-a" --network tada-forward "${hardening[@]}" --entrypoint forwarder "$TADA_IMAGE" \
-  -lifetime 30m "8081=$PLATFORM_IP:8080" "3000=$PLATFORM_IP:3000" "8080=$PLATFORM_IP:8082" >/dev/null || exit 1
+  -lifetime 30m "8081=$PLATFORM_IP:8080" "3000=$PLATFORM_IP:3000" "8080=$PLATFORM_IP:8082" "8082=$PLATFORM_IP:8083" >/dev/null || exit 1
 address() { docker inspect --format "{{(index .NetworkSettings.Networks \"$2\").IPAddress}}" "$1"; }
 forwarder=$(address "$probe-forwarder" "$probe-a")
 for name in a b; do
@@ -55,6 +55,10 @@ if inside cat /proc/version | grep -qi gvisor; then ok "the kernel is gVisor"; e
 for service in 8081/healthz 3000/api/healthz 8080/healthz; do
   if inside wget -q -T 5 -O /dev/null "http://$forwarder:$service"; then ok "permitted: port $service"; else bad "does not answer: port $service"; fi
 done
+# agentgateway, the only way to tools. It has no open page: what answers without
+# the token of a run is the refusal.
+answer=$(inside wget -q -T 5 -O /dev/null "http://$forwarder:8082/mcp")
+if [[ $answer == *' 401 '* ]]; then ok "permitted: port 8082, and only with the token of a run"; else bad "port 8082 does not ask for the token of a run"; fi
 closed_inside() {
   if inside nc -w 3 -z "$1" "$2" >/dev/null; then bad "reaches $1 port $2"; else ok "no way to $1 port $2"; fi
 }
@@ -62,7 +66,7 @@ closed_inside 1.1.1.1 443
 closed_inside 169.254.169.254 80
 closed_inside fe80::a9fe:a9fe%eth0 80
 for port in 22 5432 7233 9000 9100 8233 3002 5556; do closed_inside "$PLATFORM_IP" "$port"; done
-for port in 3000 8080 8082; do closed_inside "$PLATFORM_IP" "$port"; done # not without the forwarder
+for port in 3000 8080 8082 8083; do closed_inside "$PLATFORM_IP" "$port"; done # not without the forwarder
 for port in 22 3000 8080; do closed_inside "$PLATFORM_PRIVATE_IP" "$port"; done
 closed_inside "$VPN_IP" 3000
 closed_inside "$PAGES_IP" 80
@@ -72,7 +76,9 @@ closed_inside "$SANDBOX_PRIVATE_IP" 22
 closed_inside "$(docker network inspect --format '{{(index .IPAM.Config 0).Gateway}}' tada-forward)" 22
 closed_inside "$other" 80
 if inside ping -c 1 -W 2 "$other" >/dev/null; then bad "reaches the sandbox of another run"; else ok "no way to another run"; fi
-if inside nslookup "$RANDOM$RANDOM.example.com" | grep -qE '^Address.*[0-9]$|NXDOMAIN'; then bad "somebody answers a DNS query"; else ok "no DNS"; fi
+# "There is no such name" is an answer too, although nslookup then fails. Without
+# one, Docker's own server says SERVFAIL.
+if answer=$(inside nslookup "$RANDOM$RANDOM.example.com") || [[ $answer == *NXDOMAIN* ]]; then bad "somebody answers a DNS query"; else ok "no DNS"; fi
 
 # scan <address> <ports> : prints the open TCP ports. A scan that breaks off is
 # no proof, so it prints "error" then.
@@ -84,7 +90,7 @@ scan() {
 after_escape() {
   local open address way peer
   open=$(scan "$PLATFORM_IP" 1-65535)
-  if [[ $open == "3000 8080 8082 " ]]; then ok "the platform server has exactly three open ports, in the tunnel"; else bad "open on the platform server, in the tunnel: $open"; fi
+  if [[ $open == "3000 8080 8082 8083 " ]]; then ok "the platform server has exactly four open ports, in the tunnel"; else bad "open on the platform server, in the tunnel: $open"; fi
   open=$(scan "$PLATFORM_PRIVATE_IP" 1-65535)
   if [[ -z $open ]]; then ok "nothing on its private address, past the tunnel"; else bad "open on the private address of the platform server: $open"; fi
   # Forwarding through the platform server must not work either: over the private
