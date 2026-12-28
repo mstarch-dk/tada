@@ -1,0 +1,37 @@
+---
+id: TASK-21.37
+title: The review of an operator's own assistant, stored in tada
+status: To Do
+assignee: []
+created_date: '2026-12-28T16:58:06Z'
+labels: []
+dependencies: []
+references:
+  - >-
+    docs/adr/0037-the-independent-reviewer-is-an-agent-on-the-code-before-the-change.md
+  - >-
+    docs/adr/0038-a-shared-backlog-in-postgres-for-people-their-assistants-and-tada-s-agents.md
+  - docs/assistants.md
+parent_task_id: TASK-21
+priority: medium
+type: feature
+ordinal: 155000
+workflow_history:
+  - at: '2026-12-28T16:58:06Z'
+    status: To Do
+---
+
+## Description
+
+<!-- SECTION:DESCRIPTION:BEGIN -->
+The owner wants an operator to be able to have a change reviewed by hand, through MCP, with an assistant on their own subscription, such as Claude Code (2026-12-28, TASK-21.24). Today the assistant can read a change with tada mcp, and its opinion stays in the conversation. tada itself keeps to ADR-0004: it holds no login of a subscription and starts nothing. Open: whether such a review is only advice, or can count in place of the reviewer of the pipeline. The assistant works outside the sandbox, tada cannot check its model or its family, and the data level does not limit it.
+<!-- SECTION:DESCRIPTION:END -->
+
+## Acceptance Criteria
+<!-- AC:BEGIN -->
+- [ ] #1 The owner has decided whether the review is advice or can count, and has accepted the changes to ADR-0037 and ADR-0038 that this needs
+- [ ] #2 An operator can hand in the findings of their assistant for exactly one tree of a change; a later tree does not have them
+- [ ] #3 The approver sees who handed it in, that an assistant wrote it, and that tada did not check its model
+- [ ] #4 Findings are cleaned of secrets and shown as text of strangers, as those of the reviewer
+- [ ] #5 An assistant can still approve, release and start nothing, and the threat model covers the new way in
+<!-- AC:END -->

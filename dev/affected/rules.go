@@ -267,7 +267,8 @@ var checks = []check{
 	{
 		name: "bugfix-test", run: []string{"bugfix-test"},
 		// TestMaliciousBacklog, TestMaliciousSpecification and TestMaliciousRework: an
-		// agent that obeys the backlog, a hostile text or a hostile request. TestReleased: one that asks.
+		// agent that obeys the backlog, a hostile text or a hostile request. TestMaliciousWork: two that obey
+		// everything in the general pipeline. TestReleased: one that asks.
 		// Their scripts read what agentgateway passes on.
 		paths: slices.Concat(bugfixFlow, []string{"deploy/agentgateway/", "internal/backlogtools/", "internal/backlog/agent.go", "internal/backlog/ask.go", "internal/backlog/note.go", "internal/backlog/propose.go", "internal/backlog/plan.go", "internal/backlog/rework*.go", "db/queries/plans.sql", "db/migrations/*_rework_plans.sql"}),
 	},

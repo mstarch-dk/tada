@@ -300,7 +300,8 @@ func (w *world) until(t *testing.T, run uuid.UUID, what string, is func(*tadav1.
 		if is(state) {
 			return state
 		}
-		if state.Status == "queued" && time.Now().After(deadline.Add(-4*time.Minute)) {
+		// Without a run that works, nothing will take this one from the queue.
+		if state.Status == "queued" && time.Now().After(deadline.Add(-4*time.Minute)) && w.count(t, "SELECT count(*) FROM runs WHERE status = 'running'") == 0 {
 			break
 		}
 	}

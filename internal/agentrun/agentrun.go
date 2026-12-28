@@ -453,7 +453,7 @@ func (r *Runner) attempt(ctx context.Context, agent executor.Executor, a Attempt
 		return Result{Outcome: missing(outcome, result.LeftOut), Patch: result.Patch}, nil
 	}
 	if outcome.Reason == Finished {
-		problem, err := r.take(ctx, id, *a.Output)
+		problem, err := r.take(ctx, id, *a.Output, secrets(credentials))
 		if err != nil {
 			return Result{}, err
 		}
@@ -464,13 +464,14 @@ func (r *Runner) attempt(ctx context.Context, agent executor.Executor, a Attempt
 	return Result{Outcome: outcome}, nil
 }
 
-// take reads the file that the agent had to write.
-func (r *Runner) take(ctx context.Context, id string, output Output) (problem string, err error) {
+// take reads the file that the agent had to write, without secrets: what it says
+// is stored and shown, and it can quote one from the code.
+func (r *Runner) take(ctx context.Context, id string, output Output, secrets []string) (problem string, err error) {
 	content, problem, err := r.read(ctx, id, output.File, maxFile, time.Minute)
 	if err != nil || problem != "" {
 		return problem, err
 	}
-	return output.Take(ctx, content)
+	return output.Take(ctx, withoutSecrets(content, secrets))
 }
 
 // read returns a file of the agent, or why it cannot be used. The agent can have

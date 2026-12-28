@@ -25,12 +25,18 @@ AGENTS.override.md
 CLAUDE.md
 CLAUDE.local.md
 GEMINI.md
+copilot-instructions.md
+.cursorrules
+.windsurfrules
+.clinerules
 .agents
 .claude
 .codex
 .cursor
 .gemini
 .openhands
+.openhands_instructions
+.opencode
 .mcp.json
 
 # The environment in which agents and gates run

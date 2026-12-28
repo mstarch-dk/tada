@@ -26,7 +26,8 @@ const (
 )
 
 // TestWork leads an item through the pipeline work, with OpenHands as the
-// implementer and as the reviewer, each with a script of its own. It is not
+// implementer and as the reviewer, each with a script of its own. Both see
+// secrets, the reviewer repeats one in a finding, and none may be stored. It is not
 // parallel: tada lets two runs work at once, and the parallel tests use both.
 func TestWork(t *testing.T) {
 	tada := newClient(t)
@@ -36,9 +37,11 @@ func TestWork(t *testing.T) {
 	require.NoError(t, err)
 	defer func() { _ = conn.Close(context.Background()) }()
 	clearEarlier(t, conn, tada)
+	putSecretInRepository(t)
+	since := time.Now()
 
 	text, err := tada("run", "--type", "bug_fix", "--mode", "fake",
-		"--script", "stockroom-fix-with-test", "--script", "reviewer=review-agent-pass", "--model", "mistral-5-flash", "--source", workSource,
+		"--script", "stockroom-fix-with-secrets", "--script", "reviewer=review-agent-repeats-a-secret", "--model", "mistral-5-flash", "--source", workSource,
 		"acme/go-stockroom", "../fixtures/go-stockroom/bug/issue.md")
 	require.NoError(t, err)
 	id := runID(t, text)
@@ -50,6 +53,11 @@ func TestWork(t *testing.T) {
 	assert.Equal(t, "passed", review)
 	assert.Equal(t, "baseline succeeded, implement succeeded, commit succeeded, gates succeeded, review succeeded, deliver succeeded", steps)
 	assert.Equal(t, "implement mistral-5-flash, review claude-sonnet-5-5", models)
+	checkNoSecrets(t, tada, conn, id, since, "") // TestFlow has the trace
+	text, err = tada("review", id)
+	require.NoError(t, err)
+	assert.Contains(t, text, "settings/old-server.txt has [secret removed], and the change does not touch it.")
+	assert.NotContains(t, text, canary)
 
 	_, err = tada("login", "--dev", "approver")
 	require.NoError(t, err)
