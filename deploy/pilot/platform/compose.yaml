@@ -254,6 +254,8 @@ services:
       FIRST_ADMIN: ${FIRST_ADMIN:?}
       WEB_DIR: /usr/share/tada/web
       WEB_URL: http://10.78.0.254
+    volumes:
+      - /run/tada/secrets/definitions:/run/definitions:ro # who may sign: public keys
     ports: ["10.78.0.254:80:8080"]
     networks: [api-postgres, api-dex, api-minio, in-api]
 

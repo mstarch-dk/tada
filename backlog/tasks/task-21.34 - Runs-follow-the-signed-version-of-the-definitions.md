@@ -1,12 +1,15 @@
 ---
 id: TASK-21.34
 title: Runs follow the signed version of the definitions
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@claude'
 created_date: '2026-12-28T15:46:09Z'
-updated_date: '2026-12-28T20:05:01Z'
+updated_date: '2026-12-28T21:06:10Z'
 field_updated_at:
-  content: '2026-12-28T20:05:01.055Z'
+  content: '2026-12-28T21:06:10.513Z'
+  status: '2026-12-28T21:06:10.513Z'
+  assignee: '2026-12-28T21:06:10.513Z'
 labels: []
 dependencies:
   - TASK-21.33
@@ -20,6 +23,9 @@ ordinal: 148000
 workflow_history:
   - at: '2026-12-28T15:46:10Z'
     status: To Do
+  - at: '2026-12-28T21:06:10Z'
+    from: To Do
+    status: In Progress
 ---
 
 ## Description
@@ -36,6 +42,22 @@ Found in the review of the general pipeline (TASK-21.24); the owner agreed to th
 - [ ] #4 The manifest names the version that the run followed
 - [ ] #5 The owner has accepted the new text of ADR-0036, and the threat model and the runbook say what the signature now protects
 <!-- AC:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+1. **Read a version to follow it.** `platformconfig.Store.Follow(number)` returns a version, 0 for the newest, after it has checked the signature, the language (`definition.Load`) and what this tada can run (`bugfix.Supported`, today only looked at when a run begins). Four errors need a person: nobody may sign here, there is no version, it is not what the owner signed, this tada cannot follow it. No fallback to an older version or to the binary.
+2. **Refuse early.** The synchronisation and `tada definitions sign` use the same check, so a version that this tada cannot run is not stored. It is tried again every minute: a version that needs a newer tada arrives by itself after the update. The other way round, a newer tada goes on with the stored version if it can, and otherwise no run begins until the owner signs one.
+3. **One version for each run.** The activity `Definition` takes the newest version at the beginning, and its number goes into the plan of the run in Temporal. Every later step, also after a restart, a pause or an answer, reads that number. Models, type of work and tools were chosen when the run was made, perhaps from an older version, so `fit` compares them again before anything costs money. Runs from before this change follow the newest version. Gates of the prepared row follow the newest version, as they follow the newest tada today.
+4. **No run begins without a valid version.** `StartQueued` leaves the queue alone and says why; api refuses a start with the reason, and the page of a release shows it. New metric and alert `DefinitionsUnusable`.
+5. **api reads the versions too**, for models, roles and types of work. It needs the public keys (`DEFINITION_SIGNERS`) in compose, on the pilot and in the chart, and the right to read `definition_versions` (migration 00062, because 00060 and 00061 are in open pull requests).
+6. **Manifest:** each definition with the number of the version that the run followed.
+7. **Local stack:** the seed signs the next version when `definitions/` of the checkout changed, or local runs would keep the old text.
+8. **Tests:** unit tests for `Follow`, `Supported` and the fixed version; `make definitions-test`; the flow tests get signed versions, with one that changes during a run and a killed worker.
+9. **Texts:** the owner sees the new text of ADR-0036 first. Then T17 and O25 in the threat model, the runbooks, alerts.md, `limits.yaml`, the diagrams, and the READMEs.
+
+The binary keeps `definitions/` for the seed, the tests, the evals and the old workflow `BugFix`. What tada knows (models, checks, tools, schemas) stays in the binary: a definition can only name it.
+<!-- SECTION:PLAN:END -->
 
 ## Implementation Notes
 

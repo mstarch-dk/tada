@@ -36,7 +36,7 @@ func TestLongLoopContinuesAsNew(t *testing.T) {
 		env := newEnvironment(t)
 		var a *Activities
 		env.OnActivity(a.Definition, mock.Anything, mock.Anything).Return(Flow{Pipeline: pipeline}, nil)
-		env.OnActivity(a.Start, mock.Anything, run).Return(Plan{Base: Point{"base", "tree"}}, nil)
+		env.OnActivity(a.Start, mock.Anything, run, mock.Anything).Return(Plan{Base: Point{"base", "tree"}}, nil)
 		env.OnActivity(a.Baseline, mock.Anything, mock.Anything).Return(func(_ context.Context, in StepInput) error { note(in); return nil })
 		env.OnActivity(a.Implement, mock.Anything, mock.Anything).Return(func(_ context.Context, in StepInput) (agentrun.Outcome, error) {
 			note(in)
@@ -122,7 +122,7 @@ func TestUnsupported(t *testing.T) {
 			pipeline := set.Pipelines[pipelineName]
 			change(set, &pipeline)
 			set.Pipelines[pipelineName] = pipeline
-			_, err := (&Activities{Definitions: set}).definition(pipelineName)
+			_, err := pipelineOf(set, pipelineName)
 			require.ErrorContains(t, err, want)
 			require.True(t, isPerson(err))
 		})
@@ -140,7 +140,7 @@ func TestEndsWithoutAChange(t *testing.T) {
 		var a *Activities
 		var steps []string
 		var ending Ending
-		env.OnActivity(a.Start, mock.Anything, mock.Anything).Return(Plan{}, nil)
+		env.OnActivity(a.Start, mock.Anything, mock.Anything, mock.Anything).Return(Plan{}, nil)
 		env.OnActivity(a.Baseline, mock.Anything, mock.Anything).Return(nil)
 		env.OnActivity(a.Implement, mock.Anything, mock.Anything).Return(func(_ context.Context, in StepInput) (agentrun.Outcome, error) {
 			steps = append(steps, stepImplement)
@@ -208,7 +208,7 @@ func TestOtherPipeline(t *testing.T) {
 		steps = append(steps, text)
 	}
 	env.OnActivity(a.Definition, mock.Anything, mock.Anything).Return(Flow{Pipeline: pipeline}, nil)
-	env.OnActivity(a.Start, mock.Anything, mock.Anything).Return(Plan{Typed: true}, nil)
+	env.OnActivity(a.Start, mock.Anything, mock.Anything, mock.Anything).Return(Plan{Typed: true}, nil)
 	env.OnActivity(a.Baseline, mock.Anything, mock.Anything).Return(func(_ context.Context, in StepInput) error { note(in); return nil })
 	env.OnActivity(a.Implement, mock.Anything, mock.Anything).Return(func(_ context.Context, in StepInput) (agentrun.Outcome, error) {
 		note(in)

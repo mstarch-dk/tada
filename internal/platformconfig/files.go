@@ -1,6 +1,6 @@
 // Package platformconfig brings the definitions of the repository
-// platform-config into Postgres, as versions that never change, and says which
-// version a run used (TASK-21.4, ADR-0036, threat T17). See README.md.
+// platform-config into Postgres, as versions that never change, and finds the one
+// that a run follows (TASK-21.4, TASK-21.34, ADR-0036, threat T17). See README.md.
 package platformconfig
 
 import (

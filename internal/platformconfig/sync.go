@@ -160,7 +160,7 @@ func (s *Sync) tag(ctx context.Context, clone *gitclone.Clone, main, kind, objec
 	if files.SHA256() != found.SHA256 {
 		return refuse("the definitions have the SHA-256 %s, and %s was signed", files.SHA256(), found.SHA256)
 	}
-	if _, err := files.Load(); err != nil {
+	if _, err := s.load(files); err != nil {
 		return refuse("this version of tada cannot use it:\n%v", err)
 	}
 	content, err := json.Marshal(files)

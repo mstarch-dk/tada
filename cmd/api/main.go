@@ -17,19 +17,18 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"tada/definitions"
 	"tada/internal/agentrun"
 	"tada/internal/auth"
 	"tada/internal/backlog"
 	"tada/internal/backlogimport"
 	"tada/internal/bugfix"
-	"tada/internal/definition"
 	"tada/internal/failures"
 	"tada/internal/gen/db"
 	"tada/internal/gen/proto/tada/v1/tadav1connect"
 	"tada/internal/mcpgateway"
 	"tada/internal/overview"
 	"tada/internal/planning"
+	"tada/internal/platformconfig"
 	"tada/internal/promotion"
 	"tada/internal/recordeddata"
 	"tada/internal/repositories"
@@ -93,10 +92,11 @@ func run() error {
 // address at which browsers find it, it also serves the pages and their login.
 // Every RPC handler must get the options.
 func newHandler(login auth.Method, pool *pgxpool.Pool, objects *s3.Client, webDir, webURL string) (http.Handler, error) {
-	set, err := definition.Load(definitions.Files, definition.Known)
+	signers, err := platformconfig.ReadSigners(os.Getenv("DEFINITION_SIGNERS"))
 	if err != nil {
 		return nil, fmt.Errorf("definitions: %w", err)
 	}
+	signed := &platformconfig.Store{Pool: pool, Signers: signers, Supported: bugfix.Supported}
 	sessions := &auth.Sessions{Pool: pool, Issuer: login.Issuer()}
 	// The first refuses whoever may not use an RPC.
 	options := []connect.HandlerOption{connect.WithInterceptors(sessions.Check()), connect.WithReadMaxBytes(1 << 20)}
@@ -105,8 +105,8 @@ func newHandler(login auth.Method, pool *pgxpool.Pool, objects *s3.Client, webDi
 	mux.Handle(tadav1connect.NewSessionServiceHandler(auth.SessionAPI{Sessions: sessions}, options...))
 	mux.Handle(tadav1connect.NewPeopleServiceHandler(auth.PeopleAPI{Sessions: sessions}, options...))
 	mux.Handle(tadav1connect.NewAssistantServiceHandler(auth.AssistantAPI{Sessions: sessions}, options...))
-	mux.Handle(tadav1connect.NewRunServiceHandler(bugfix.API{Pool: pool, Definitions: set}, options...))
-	mux.Handle(tadav1connect.NewModelServiceHandler(bugfix.ModelAPI{Pool: pool, Definitions: set}, options...))
+	mux.Handle(tadav1connect.NewRunServiceHandler(bugfix.API{Pool: pool, Definitions: signed}, options...))
+	mux.Handle(tadav1connect.NewModelServiceHandler(bugfix.ModelAPI{Pool: pool, Definitions: signed}, options...))
 	mux.Handle(tadav1connect.NewRepositoryServiceHandler(repositories.API{Pool: pool}, options...))
 	mux.Handle(tadav1connect.NewControlServiceHandler(runcontrol.API{Pool: pool}, options...))
 	mux.Handle(tadav1connect.NewChangeServiceHandler(review.ChangeAPI{
@@ -120,9 +120,9 @@ func newHandler(login auth.Method, pool *pgxpool.Pool, objects *s3.Client, webDi
 	mux.Handle(tadav1connect.NewOverviewServiceHandler(overview.API{Pool: pool, Objects: objects, Bucket: agentrun.Bucket}, options...))
 	mux.Handle(tadav1connect.NewToolServiceHandler(mcpgateway.API{Pool: pool}, options...))
 	items := backlog.API{Backlog: backlog.Backlog{Pool: pool, Service: "api", Obstacle: func(ctx context.Context, q *db.Queries, repository pgtype.UUID, settings db.GetStartSettingsRow) string {
-		return bugfix.Obstacle(ctx, q, set, repository, settings)
+		return bugfix.Obstacle(ctx, q, signed, repository, settings)
 	}, Model: func(ctx context.Context, q *db.Queries, repository pgtype.UUID) string {
-		return bugfix.Model(ctx, q, set, repository)
+		return bugfix.Model(ctx, q, signed, repository)
 	}}}
 	mux.Handle(tadav1connect.NewBacklogServiceHandler(items, options...))
 	mux.Handle(tadav1connect.NewReleaseServiceHandler(backlog.ReleaseAPI{API: items}, options...))

@@ -11,6 +11,7 @@ spec:
       labels: {app: orchestrator-worker}
       annotations:
         tada/forgejo-token-version: {{ .Values.forgejo.tokenVersion | quote }}
+        tada/definitions-version: {{ .Values.definitions.configVersion | quote }}
         tada/certificates-version: {{ .Values.temporal.certificatesVersion | quote }}
     spec:
       {{- if .Values.orchestratorWorker.sandboxes.namespace }}
@@ -65,10 +66,12 @@ spec:
             {{- end }}
             {{- end }}
             - {name: RUN_TOKEN_SIGNING_KEY, value: /run/run-token-signing-key/private.pem}
+            - {name: DEFINITION_SIGNERS, value: /etc/definitions/signers}
           # Files and not variables: they follow a change without a restart.
           volumeMounts:
             - {name: clones, mountPath: /tmp}
             - {name: signing-key, mountPath: /run/run-token-signing-key, readOnly: true}
+            - {name: definition-signers, mountPath: /etc/definitions, readOnly: true}
             - {name: temporal-certificate, mountPath: /run/temporal-certificate, readOnly: true}
             {{- if .Values.orchestratorWorker.sandboxes.namespace }}
             - {name: snapshot-login, mountPath: /run/snapshot-login, readOnly: true}
@@ -84,6 +87,8 @@ spec:
           emptyDir: {sizeLimit: 10Gi}
         - name: signing-key
           secret: {secretName: {{ .Values.runTokens.signingKeySecret }}}
+        - name: definition-signers
+          configMap: {name: {{ .Values.definitions.signersConfigMap }}}
         - name: temporal-certificate
           secret: {secretName: {{ .Values.temporal.certificateSecretPrefix }}orchestrator-worker}
         {{- if .Values.orchestratorWorker.sandboxes.namespace }}

@@ -45,6 +45,10 @@ kubectl --namespace "$DEPS_NAMESPACE" create configmap run-token-keys --dry-run=
   --from-file=public.pem=dev/.run-token/public.pem |
   kubectl --namespace "$DEPS_NAMESPACE" apply -f - >/dev/null
 
+kubectl --namespace "$DEPS_NAMESPACE" create configmap definition-signers --dry-run=client --output yaml \
+  --from-file=dev/.definitions/signers |
+  kubectl --namespace "$DEPS_NAMESPACE" apply -f - >/dev/null
+definitions_version=$(kubectl --namespace "$DEPS_NAMESPACE" get configmap definition-signers --output jsonpath='{.metadata.resourceVersion}')
 kubectl --namespace "$DEPS_NAMESPACE" create configmap agentgateway --dry-run=client --output yaml \
   --from-file=deploy/agentgateway/config.yaml |
   kubectl --namespace "$DEPS_NAMESPACE" apply -f - >/dev/null

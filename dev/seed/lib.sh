@@ -22,6 +22,10 @@ DEFINITIONS=platform-config # internal/protection knows this name
 # Signs the first version. All worktrees share one stack, so also this key. For
 # development only: a real one belongs to a person (ADR-0036).
 DEFINITIONS_KEY=$HOME/.cache/tada/definitions-key
+# git for that repository. The same files always give the same commit.
+DEFINITIONS_GIT=(env GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
+  GIT_AUTHOR_NAME="$ADMIN" GIT_AUTHOR_EMAIL="$ADMIN@example.com" GIT_AUTHOR_DATE=2026-01-01T12:00:00Z
+  GIT_COMMITTER_NAME="$ADMIN" GIT_COMMITTER_EMAIL="$ADMIN@example.com" GIT_COMMITTER_DATE=2026-01-01T12:00:00Z git)
 # dev/kind/app.sh sets these to seed the cluster instead of compose.
 ENV_FILE=${SEED_ENV_FILE:-$ROOT/dev/.env.forgejo}
 FORGEJO_ADDRESS=${SEED_FORGEJO_URL:-http://localhost:3000}
@@ -108,13 +112,20 @@ token_works() {
 
 # push <repo> <branch, or full name of a ref>
 push() {
-  local basic ref=$2
+  local ref=$2
   [[ $ref == refs/* ]] || ref=refs/heads/$ref
+  git_admin push "$1" "$ref:${3:-$ref}"
+}
+
+# git_admin <push or fetch> <repo> <refspec...>
+git_admin() {
+  local basic command=$1 repo=$2
+  shift 2
   basic=$(printf %s "$ADMIN:$ADMIN_PASSWORD" | base64 -w0)
   GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_COUNT=1 \
     GIT_CONFIG_KEY_0=http.extraHeader GIT_CONFIG_VALUE_0="Authorization: Basic $basic" \
-    git -C "$REPOS/$1" push --quiet "$URL/$ORG/$1.git" "$ref:$ref" \
-    2>"$work/log" || die "$INSTANCE: cannot push $1 $2: $(<"$work/log")"
+    git -C "$REPOS/$repo" "$command" --quiet --no-tags "$URL/$ORG/$repo.git" "$@" \
+    2>"$work/log" || die "$INSTANCE: cannot $command $repo $*: $(<"$work/log")"
 }
 
 seed_repo() {
@@ -152,15 +163,12 @@ protected_patterns() {
 # build_definitions <directory> : a repository with the definitions of this
 # checkout. The same files always give the same commit.
 build_definitions() {
-  local repo=$1/$DEFINITIONS
+  local repo=$1/$DEFINITIONS git=("${DEFINITIONS_GIT[@]}")
   mkdir -p "$repo"
   cp -r "$ROOT"/definitions/{agents,gates,guides,pipelines,prompts} "$repo"
   # shellcheck disable=SC2016 # Markdown
   printf '%s\n' '# platform-config' '' \
     'What tada (Think, Architect, Develop, Assure) may do, and how it is judged. A change counts only once the owner has merged it and signed a version: `docs/runbooks/platform-config.md` in the repository of tada.' >"$repo/README.md"
-  local git=(env GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
-    GIT_AUTHOR_NAME="$ADMIN" GIT_AUTHOR_EMAIL="$ADMIN@example.com" GIT_AUTHOR_DATE=2026-01-01T12:00:00Z
-    GIT_COMMITTER_NAME="$ADMIN" GIT_COMMITTER_EMAIL="$ADMIN@example.com" GIT_COMMITTER_DATE=2026-01-01T12:00:00Z git)
   "${git[@]}" init --quiet --template= --object-format=sha1 --initial-branch=main "$repo"
   "${git[@]}" -C "$repo" add --all
   "${git[@]}" -C "$repo" commit --quiet --message 'The definitions of phase 1'
@@ -169,11 +177,33 @@ build_definitions() {
     mkdir -p "$(dirname "$DEFINITIONS_KEY")"
     ssh-keygen -q -t ed25519 -N '' -C 'local development' -f "$DEFINITIONS_KEY"
   fi
-  # What `tada definitions sign` does, without a person.
-  local sum
+  sign_definitions "$repo" 1 main
+}
+
+# sign_definitions <repository> <version> <commit> : what `tada definitions sign`
+# does, without a person. The files of the commit are in the working tree.
+sign_definitions() {
+  local repo=$1 sum
   sum=$(cd "$repo" && find agents gates guides pipelines prompts -type f | LC_ALL=C sort | xargs sha256sum | sha256sum | cut -d' ' -f1)
-  "${git[@]}" -C "$repo" -c gpg.format=ssh -c user.signingkey="$DEFINITIONS_KEY" \
-    tag --sign --message "Definitions v1"$'\n\n'"definitions-sha256: $sum" v1 main
+  "${DEFINITIONS_GIT[@]}" -C "$repo" -c gpg.format=ssh -c user.signingkey="$DEFINITIONS_KEY" \
+    tag --sign --message "Definitions v$2"$'\n\n'"definitions-sha256: $sum" "v$2" "$3"
+}
+
+# release_definitions : the definitions of this checkout as the next version, if
+# the last one has others. Runs follow the newest version, and not the checkout.
+release_definitions() {
+  local repo=$REPOS/$DEFINITIONS last commit
+  git_admin fetch "$DEFINITIONS" '+refs/heads/main:refs/seeded/main' '+refs/tags/v*:refs/seeded/v*'
+  last=$(git -C "$repo" for-each-ref --format='%(refname:lstrip=2)' 'refs/seeded/v*' | sort --version-sort | tail -n 1)
+  if git -C "$repo" diff --quiet "refs/seeded/$last" main; then return 0; fi
+  commit=$("${DEFINITIONS_GIT[@]}" -C "$repo" commit-tree --message 'The definitions of another checkout' -p refs/seeded/main 'main^{tree}')
+  sign_definitions "$repo" $((${last#v} + 1)) "$commit"
+  # Nobody may push to main, so the rule goes for a moment.
+  api DELETE "/repos/$ORG/$DEFINITIONS/branch_protections/main"
+  push "$DEFINITIONS" "refs/tags/v$((${last#v} + 1))^{commit}" refs/heads/main
+  protect_definitions
+  push "$DEFINITIONS" "refs/tags/v$((${last#v} + 1))"
+  echo "  signed version $((${last#v} + 1)) of the definitions"
 }
 
 # set_rule <repo> <rule as json> : create or change a branch protection rule

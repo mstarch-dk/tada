@@ -82,7 +82,7 @@ func TestWaiting(t *testing.T) {
 	helper.Assistant = "claude"
 	require.NoError(t, w.Edit(t.Context(), backlog.Person(helper), first, item.Version, backlog.Change{Answers: map[int32]string{1: "Ten"}}))
 	require.True(t, w.get(first).Released)
-	api := API{Pool: w.Pool, Definitions: shipped(t)}
+	api := API{Pool: w.Pool, Definitions: only(shipped(t))}
 	answer := func(who auth.Caller, version int32, answers map[int32]string, comment string) error {
 		_, err := api.AnswerRun(auth.WithCaller(t.Context(), who), connect.NewRequest(&tadav1.AnswerRunRequest{RunId: run.String(), ItemVersion: version, Answers: answers, Comment: comment}))
 		return err

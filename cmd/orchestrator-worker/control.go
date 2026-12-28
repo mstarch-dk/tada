@@ -20,7 +20,6 @@ import (
 
 	"tada/internal/agentrun"
 	"tada/internal/bugfix"
-	"tada/internal/definition"
 	"tada/internal/gen/db"
 	"tada/internal/pg"
 	"tada/internal/runcontrol"
@@ -137,11 +136,11 @@ func (c console) run(args []string) error {
 		if err != nil {
 			return err
 		}
-		set, err := definition.Load(definitionFiles, definition.Known)
+		config, err := newDefinitions(c.pool, c.getenv)
 		if err != nil {
 			return fmt.Errorf("definitions: %w", err)
 		}
-		ended, err := bugfix.SetAutoStart(ctx, c.pool, set, target.Repository, settings, by, "on the server: "+reason)
+		ended, err := bugfix.SetAutoStart(ctx, c.pool, config, target.Repository, settings, by, "on the server: "+reason)
 		if err != nil {
 			return err
 		}
@@ -165,10 +164,10 @@ func (c console) run(args []string) error {
 		if err != nil {
 			return err
 		}
-		if config.sync == nil {
+		if len(config.Signers) == 0 {
 			return errors.New("DEFINITION_SIGNERS is not set, so nobody copies the definitions")
 		}
-		metrics, err := config.sync.Metrics(ctx, time.Now())
+		metrics, err := config.Metrics(ctx, time.Now())
 		_, _ = io.WriteString(c.out, metrics)
 		return err
 	}

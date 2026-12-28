@@ -248,7 +248,11 @@ func (a *Activities) Resume(ctx context.Context, in StepInput) (resumed Resumed,
 		return resumed, err
 	}
 	err = a.step(ctx, stepResume, in, func(ctx context.Context, step uuid.UUID, run db.GetRunRow) error {
-		pipeline, snapshot, err := a.fit(ctx, run)
+		followed, err := a.version(ctx, in.Plan.Definitions)
+		if err != nil {
+			return err
+		}
+		pipeline, snapshot, err := a.fit(ctx, run, followed.Set)
 		if err != nil {
 			return err
 		}
@@ -415,8 +419,9 @@ func (a *Activities) answersText(ctx context.Context, run uuid.UUID) (string, er
 	return strings.Join(parts, "\n\n---\n\n"), nil
 }
 
-// fit checks that a run can work here now, and returns what it works with.
-func (a *Activities) fit(ctx context.Context, row db.GetRunRow) (pipeline definition.Pipeline, snapshot environment.Snapshot, err error) {
+// fit checks that a run can work here now with its definitions, and returns what it
+// works with.
+func (a *Activities) fit(ctx context.Context, row db.GetRunRow, set *definition.Set) (pipeline definition.Pipeline, snapshot environment.Snapshot, err error) {
 	settings, err := parseSettings(row.Settings)
 	if err != nil {
 		return pipeline, snapshot, err
@@ -424,10 +429,13 @@ func (a *Activities) fit(ctx context.Context, row db.GetRunRow) (pipeline defini
 	if err = a.supports(settings); err != nil {
 		return pipeline, snapshot, err
 	}
-	if pipeline, err = a.definition(settings.pipeline()); err != nil {
+	if pipeline, err = pipelineOf(set, settings.pipeline()); err != nil {
 		return pipeline, snapshot, err
 	}
-	if err = settings.fits(a.Definitions.AgentsOf(pipeline)); err != nil {
+	if err = settings.fits(set.AgentsOf(pipeline)); err != nil {
+		return pipeline, snapshot, err
+	}
+	if err = stillFits(set, pipeline, row); err != nil {
 		return pipeline, snapshot, err
 	}
 	if err = hopeless(a.Runner.Sandboxes.Ready(ctx)); err != nil {
@@ -442,6 +450,18 @@ func (a *Activities) fit(ctx context.Context, row db.GetRunRow) (pipeline defini
 		err = person("the environment %s has no snapshot; env-builder makes one", name)
 	}
 	return pipeline, snapshot, err
+}
+
+// stillFits: the run was made with the newest definitions of that moment, and a
+// person or the promotion relied on them. The ones that it follows can be newer.
+func stillFits(set *definition.Set, pipeline definition.Pipeline, row db.GetRunRow) error {
+	if row.WorkType != "" && !slices.Contains(pipeline.TaskTypes, row.WorkType) {
+		return person("the definitions changed after the run was made: the pipeline %s is not for the type of work %s any more. Start it again", pipeline.Name, row.WorkType)
+	}
+	if tools := set.ReadsElsewhere(pipeline); len(tools) > 0 && !row.ReadsElsewhere {
+		return person("the definitions changed after the run was made: its agents can now read other private data, with %s. Start it again", strings.Join(tools, ", "))
+	}
+	return nil
 }
 
 // AnswerRun implements tadav1connect.RunServiceHandler. The text gets to the agent

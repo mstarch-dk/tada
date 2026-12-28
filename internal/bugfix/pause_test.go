@@ -21,7 +21,7 @@ func TestPipelinePauses(t *testing.T) {
 	var steps []string
 	var worked, committed []StepInput
 	base, partly, whole := Point{"base", "tree"}, Point{"partly", "tree1"}, Point{"whole", "tree2"}
-	env.OnActivity(a.Start, mock.Anything, mock.Anything).Return(Plan{Base: base, Image: "old"}, nil)
+	env.OnActivity(a.Start, mock.Anything, mock.Anything, mock.Anything).Return(Plan{Base: base, Image: "old"}, nil)
 	env.OnActivity(a.Baseline, mock.Anything, mock.Anything).Return(nil).Once()
 	env.OnActivity(a.Implement, mock.Anything, mock.Anything).Return(func(_ context.Context, in StepInput) (agentrun.Outcome, error) {
 		steps, worked = append(steps, stepImplement), append(worked, in)
@@ -94,7 +94,7 @@ func TestPausedWorkIsDone(t *testing.T) {
 			var a *Activities
 			var last, second StepInput
 			base, whole := Point{"base", "tree"}, Point{"whole", "tree2"}
-			env.OnActivity(a.Start, mock.Anything, mock.Anything).Return(Plan{Base: base}, nil)
+			env.OnActivity(a.Start, mock.Anything, mock.Anything, mock.Anything).Return(Plan{Base: base}, nil)
 			env.OnActivity(a.Baseline, mock.Anything, mock.Anything).Return(nil)
 			env.OnActivity(a.Implement, mock.Anything, mock.Anything).Return(func(_ context.Context, in StepInput) (agentrun.Outcome, error) {
 				if in.Attempt == 1 {

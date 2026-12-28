@@ -83,8 +83,8 @@ type Definition struct {
 	Kind   string `json:"kind"` // agent, gate, pipeline or prompt
 	Name   string `json:"name"`
 	SHA256 string `json:"sha256"`
-	// Version of platform-config that has it; 0 if none does, so that only the
-	// version of tada says where it comes from.
+	// Version of platform-config that the run followed. 0 only in an old run, when
+	// no version had this text: then it came with that tada.
 	Version int `json:"version,omitempty"`
 }
 

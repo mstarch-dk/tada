@@ -17,10 +17,10 @@ import (
 )
 
 func TestWorkCanRun(t *testing.T) {
-	flow, err := (&Activities{Definitions: shipped(t)}).flow(workName)
+	flow, err := flowOf(followed(shipped(t)), workName, false)
 	require.NoError(t, err)
 	require.Equal(t, []string{"review"}, flow.Reviewers)
-	flow, err = (&Activities{Definitions: shipped(t)}).flow(pipelineName)
+	flow, err = flowOf(followed(shipped(t)), pipelineName, false)
 	require.NoError(t, err)
 	require.Empty(t, flow.Reviewers)
 }
@@ -29,7 +29,7 @@ func TestWorkCanRun(t *testing.T) {
 // The last answer of a list repeats. Each step in the result has its attempt.
 func playWork(t *testing.T, efforts []string, commits []Committed, verdicts []Verdict, reviews []Reviewed, deliveries []Delivery) (steps []string, inputs map[string]StepInput, ending Ending) {
 	t.Helper()
-	flow, err := (&Activities{Definitions: shipped(t)}).flow(workName)
+	flow, err := flowOf(followed(shipped(t)), workName, false)
 	require.NoError(t, err)
 	env := newEnvironment(t)
 	var a *Activities
@@ -39,7 +39,7 @@ func playWork(t *testing.T, efforts []string, commits []Committed, verdicts []Ve
 		steps, inputs[name] = append(steps, name), in
 	}
 	env.OnActivity(a.Definition, mock.Anything, mock.Anything).Return(flow, nil)
-	env.OnActivity(a.Start, mock.Anything, mock.Anything).Return(Plan{Base: Point{"base", "t0"}, Typed: true}, nil)
+	env.OnActivity(a.Start, mock.Anything, mock.Anything, mock.Anything).Return(Plan{Base: Point{"base", "t0"}, Typed: true}, nil)
 	env.OnActivity(a.Baseline, mock.Anything, mock.Anything).Return(func(_ context.Context, in StepInput) error { note("baseline", in); return nil })
 	env.OnActivity(a.Implement, mock.Anything, mock.Anything).Return(func(_ context.Context, in StepInput) (agentrun.Outcome, error) {
 		note(in.Name, in)

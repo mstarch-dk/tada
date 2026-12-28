@@ -20,6 +20,7 @@ import (
 	"tada/internal/gen/db"
 	"tada/internal/interpreter"
 	"tada/internal/pg"
+	"tada/internal/platformconfig"
 )
 
 // pipelineName is the pipeline for bug fixes, the only type of work so far
@@ -89,6 +90,9 @@ type Flow struct {
 	definition.Pipeline
 	// Reviewers are the steps whose agent judges the change and leaves none.
 	Reviewers []string `json:",omitempty"`
+	// Version of the definitions, which the run follows to its end. 0 in one from
+	// before TASK-21.34.
+	Version int `json:",omitempty"`
 }
 
 // Pipeline leads a run through the steps of its definition, to a change
@@ -178,7 +182,7 @@ func (r *pipelineRun) begin() error {
 		return err
 	}
 	r.Pipeline, r.Reviewers = flow.Pipeline, flow.Reviewers
-	if err := workflow.ExecuteActivity(r.short, a.Start, r.Next.Run).Get(r.short, &r.Next.Plan); err != nil {
+	if err := workflow.ExecuteActivity(r.short, a.Start, r.Next.Run, flow.Version).Get(r.short, &r.Next.Plan); err != nil {
 		return err
 	}
 	r.Next.Head = r.Next.Plan.Base
@@ -490,12 +494,17 @@ func (a *Activities) Drafted(ctx context.Context, run uuid.UUID) (string, error)
 	return plan, nil
 }
 
-// Definition returns the pipeline for a new run. Its steps are data of tada, and
+// Definition returns the pipeline for a new run, from the newest version of the
+// definitions, which the run then follows. Its steps are data of tada, and
 // small, so they can be in the history (ADR-0032). A follow-up has only the steps
 // for that, and every other run all but those.
 func (a *Activities) Definition(ctx context.Context, run uuid.UUID) (Flow, error) {
 	if run == uuid.Nil { // from a workflow of an older worker, which had only this one
-		return a.flow(pipelineName)
+		followed, err := a.version(ctx, 0)
+		if err != nil {
+			return Flow{}, err
+		}
+		return flowOf(followed, pipelineName, false)
 	}
 	row, err := db.New(a.Pool).GetRun(ctx, pg.UUID(run))
 	if err != nil {
@@ -509,40 +518,28 @@ func (a *Activities) Definition(ctx context.Context, run uuid.UUID) (Flow, error
 	if err != nil {
 		return Flow{}, err
 	}
-	return a.flowOf(settings.pipeline(), f != nil)
+	followed, err := a.version(ctx, 0)
+	if err != nil {
+		return Flow{}, err
+	}
+	return flowOf(followed, settings.pipeline(), f != nil)
 }
 
-func (a *Activities) flow(name string) (Flow, error) { return a.flowOf(name, false) }
-
-func (a *Activities) flowOf(name string, followup bool) (Flow, error) {
-	pipeline, err := a.definition(name)
+func flowOf(followed platformconfig.Loaded, name string, followup bool) (Flow, error) {
+	pipeline, err := pipelineOf(followed.Set, name)
 	if err != nil {
 		return Flow{}, err
 	}
 	if _, ok := followupStep(pipeline); followup && !ok {
 		return Flow{}, person("the pipeline %s has no step for what is said about a pull request", name)
 	}
-	flow := Flow{Pipeline: part(pipeline, followup)}
+	flow := Flow{Pipeline: part(pipeline, followup), Version: followed.Number}
 	for _, step := range flat(flow.Steps) {
-		if step.Kind == definition.AgentStep && reviews(a.Definitions.Agents[step.Agent]) {
+		if step.Kind == definition.AgentStep && reviews(followed.Set.Agents[step.Agent]) {
 			flow.Reviewers = append(flow.Reviewers, step.ID)
 		}
 	}
 	return flow, nil
-}
-
-func (a *Activities) definition(name string) (definition.Pipeline, error) {
-	if a.Definitions == nil {
-		return definition.Pipeline{}, errors.New("this worker has no definitions")
-	}
-	pipeline, ok := a.Definitions.Pipelines[name]
-	if !ok {
-		return definition.Pipeline{}, person("there is no pipeline %s", name)
-	}
-	if err := supported(a.Definitions, pipeline); err != nil {
-		return definition.Pipeline{}, person("the pipeline %s cannot run: %v", name, err)
-	}
-	return pipeline, nil
 }
 
 // supported refuses what the language allows and this version cannot do, so that

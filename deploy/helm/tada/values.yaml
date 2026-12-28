@@ -155,6 +155,12 @@ packageMirror:
   configVersion: "" # changes when the ConfigMap does, which gives new pods
   cacheSize: 22Gi # more than nginx keeps; on the disk of the node, and gone with the pod
 
+definitions:
+  # Key: signers, with who may sign the definitions (ADR-0036). Only public keys.
+  # Required: without it, no run begins. docs/runbooks/platform-config.md has its form.
+  signersConfigMap: definition-signers
+  configVersion: "" # changes when the ConfigMap does, which gives new pods; they read it at their start
+
 runTokens:
   # Key: private.pem, with which orchestrator-worker signs run tokens. Required.
   # docs/runbooks/change-run-token-key.md says how to change it.

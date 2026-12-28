@@ -52,9 +52,9 @@ func (a *Activities) begin(ctx context.Context, step uuid.UUID, inputs definitio
 
 // agentOf returns the definition of the agent of a step and its prompt. This
 // worker can be newer than the run, so it checks the agent again.
-func (a *Activities) agentOf(in StepInput) (definition.Agent, definition.Prompt, error) {
+func agentOf(set *definition.Set, in StepInput) (definition.Agent, definition.Prompt, error) {
 	name := cmp.Or(in.Definition, "implementer")
-	agent, ok := a.Definitions.Agents[name]
+	agent, ok := set.Agents[name]
 	if !ok {
 		return agent, definition.Prompt{}, person("there is no agent %s any more", name)
 	}
@@ -65,7 +65,7 @@ func (a *Activities) agentOf(in StepInput) (definition.Agent, definition.Prompt,
 	if err := check(agent); err != nil {
 		return agent, definition.Prompt{}, person("%v", err)
 	}
-	return agent, a.Definitions.Prompts[agent.Prompt], nil
+	return agent, set.Prompts[agent.Prompt], nil
 }
 
 // inputs returns the texts for the prompt of an agent: what its definition names
@@ -221,10 +221,14 @@ func (a *Activities) plan(ctx context.Context, in StepInput, step uuid.UUID, run
 	inputs := definition.Inputs{definition.Diff: definition.Required}
 	plan, err := gates.Phase1()
 	if len(in.Stages) > 0 {
-		if plan, err = gates.NewPlan(in.Stages, a.Definitions.Gates); err != nil {
+		followed, failed := a.version(ctx, in.Plan.Definitions)
+		if failed != nil {
+			return nil, work, failed
+		}
+		if plan, err = gates.NewPlan(in.Stages, followed.Set.Gates); err != nil {
 			err = person("the gates of the step %s: %v", in.Name, err)
 		}
-		inputs = gateInputs(in.Stages, a.Definitions.Gates)
+		inputs = gateInputs(in.Stages, followed.Set.Gates)
 	}
 	if err != nil || !in.Plan.Typed {
 		return plan, work, err
@@ -361,7 +365,7 @@ func tierOf(tree string, found *gates.Tier) *promotion.Tier {
 // required is what a change of the pipeline work had to show, for the promotion
 // (ADR-0039), and the value of runs.review. The other pipelines store nothing, and
 // the promotion asks them for its fixed list of gates.
-func (a *Activities) required(in StepInput, run db.GetRunRow, found gates.Findings, review artifact.ReviewFindings, unaccepted []string) (r *promotion.Requirements, verdict string, err error) {
+func (a *Activities) required(ctx context.Context, in StepInput, run db.GetRunRow, found gates.Findings, review artifact.ReviewFindings, unaccepted []string) (r *promotion.Requirements, verdict string, err error) {
 	settings, err := parseSettings(run.Settings)
 	if err != nil {
 		return nil, "", err
@@ -369,7 +373,11 @@ func (a *Activities) required(in StepInput, run db.GetRunRow, found gates.Findin
 	if verdict = in.Review.verdict(); settings.Pipeline != workName {
 		return nil, verdict, nil
 	}
-	flow, err := a.flow(workName)
+	followed, err := a.version(ctx, in.Plan.Definitions)
+	if err != nil {
+		return nil, "", err
+	}
+	flow, err := flowOf(followed, workName, false)
 	if err != nil {
 		return nil, "", err
 	}

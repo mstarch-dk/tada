@@ -64,7 +64,7 @@ func newReleased(t *testing.T) released {
 
 // autoStart is SetAutoStart for a test that does not ask which releases ended.
 func autoStart(ctx context.Context, pool *pgxpool.Pool, set *definition.Set, repository string, settings *Settings, by runcontrol.By, reason string) error {
-	_, err := SetAutoStart(ctx, pool, set, repository, settings, by, reason)
+	_, err := SetAutoStart(ctx, pool, only(set), repository, settings, by, reason)
 	return err
 }
 
@@ -248,7 +248,7 @@ func TestReleasedOnce(t *testing.T) {
 		// A person starts some by hand meanwhile.
 		for _, item := range items[:5] {
 			wg.Go(func() {
-				_, _ = API{Pool: w.Pool, Definitions: set}.StartRun(auth.WithCaller(context.Background(), w.operator), connect.NewRequest(&tadav1.StartRunRequest{
+				_, _ = API{Pool: w.Pool, Definitions: only(set)}.StartRun(auth.WithCaller(context.Background(), w.operator), connect.NewRequest(&tadav1.StartRunRequest{
 					WorkItemId: item.String(), Settings: &tadav1.RunSettings{Executor: made.Executor, GatewayMode: "fake", FakeScript: "s"},
 				}))
 			})
@@ -386,7 +386,7 @@ func TestReleasedWaitsForAnswers(t *testing.T) {
 	w.release(w.operator, id)
 	require.Empty(t, w.start())
 	byHand := func() error {
-		_, err := API{Pool: w.Pool, Definitions: shipped(t)}.StartRun(auth.WithCaller(t.Context(), w.admin), connect.NewRequest(&tadav1.StartRunRequest{
+		_, err := API{Pool: w.Pool, Definitions: only(shipped(t))}.StartRun(auth.WithCaller(t.Context(), w.admin), connect.NewRequest(&tadav1.StartRunRequest{
 			WorkItemId: id.String(), Settings: &tadav1.RunSettings{Executor: made.Executor, GatewayMode: "fake", FakeScript: "s"},
 		}))
 		return err
@@ -522,7 +522,7 @@ func TestReleasedTypes(t *testing.T) {
 		if settings.Pipeline == "" { // it has no reviewer
 			settings.Executors, settings.FakeScripts = nil, nil
 		}
-		ended, err := SetAutoStart(t.Context(), w.Pool, set, w.name, settings, by, "test")
+		ended, err := SetAutoStart(t.Context(), w.Pool, only(set), w.name, settings, by, "test")
 		require.NoError(t, err)
 		return ended
 	}

@@ -110,6 +110,10 @@ groups:
       - alert: DefinitionsChanged
         expr: tada_definitions_changed > 0
         annotations: {summary: "Versions of the definitions in Postgres are not what the owner signed: {{ $value }}. No run begins. docs/admin/alerts.md#definitionschanged"}
+      - alert: DefinitionsUnusable
+        expr: tada_definitions_unusable > 0
+        for: 15m
+        annotations: {summary: "This version of tada cannot follow the newest version of the definitions, or there is none. No run begins. docs/admin/alerts.md#definitionsunusable"}
       - alert: DefinitionsUnknown
         expr: time() - tada_definitions_checked_seconds > 900 or absent(tada_definitions_checked_seconds)
         for: 15m

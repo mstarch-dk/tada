@@ -18,6 +18,8 @@ import (
 	"tada/definitions"
 	"tada/internal/agentrun"
 	"tada/internal/definition"
+	"tada/internal/platformconfig"
+	"tada/internal/platformconfig/platformconfigtest"
 )
 
 // shipped returns the definitions that belong to this version.
@@ -26,6 +28,14 @@ func shipped(t *testing.T) *definition.Set {
 	set, err := definition.Load(definitions.Files, definition.Known)
 	require.NoError(t, err)
 	return set
+}
+
+// only is a set as the only version of the definitions.
+func only(set *definition.Set) Versions { return platformconfigtest.Versions{set} }
+
+// followed is that version.
+func followed(set *definition.Set) platformconfig.Loaded {
+	return platformconfig.Loaded{Version: platformconfig.Version{Number: 1}, Set: set}
 }
 
 // workflows are the fixed flow and the one that reads the definition.
@@ -43,7 +53,7 @@ func newEnvironment(t *testing.T) *testsuite.TestWorkflowEnvironment {
 	env.RegisterWorkflow(AgentStep)
 	env.RegisterWorkflow(ReviewStep)
 	env.RegisterActivityWithOptions(func(context.Context, uuid.UUID) (Flow, error) { // without a database
-		return (&Activities{Definitions: shipped(t)}).flow(pipelineName)
+		return flowOf(followed(shipped(t)), pipelineName, false)
 	}, activity.RegisterOptions{Name: "Definition"})
 	return env
 }
@@ -87,7 +97,7 @@ func playOn(t *testing.T, start func(*testsuite.TestWorkflowEnvironment), outcom
 		steps = append(steps, step)
 		inputs = append(inputs, in)
 	}
-	env.OnActivity(a.Start, mock.Anything, mock.Anything).Return(Plan{Base: Point{"base", "tree"}, Product: "product", Image: "sha256:i"}, nil)
+	env.OnActivity(a.Start, mock.Anything, mock.Anything, mock.Anything).Return(Plan{Base: Point{"base", "tree"}, Product: "product", Image: "sha256:i"}, nil)
 	env.OnActivity(a.Baseline, mock.Anything, mock.Anything).Return(func(_ context.Context, in StepInput) error {
 		note(stepBaseline, in)
 		return nil
@@ -303,7 +313,7 @@ func TestProblemsEndTheRun(t *testing.T) {
 			t.Run(name+" in "+workflow, func(t *testing.T) {
 				env := newEnvironment(t)
 				var a *Activities
-				env.OnActivity(a.Start, mock.Anything, mock.Anything).Return(Plan{}, test.err)
+				env.OnActivity(a.Start, mock.Anything, mock.Anything, mock.Anything).Return(Plan{}, test.err)
 				var ending Ending
 				env.OnActivity(a.End, mock.Anything, mock.Anything).Return(func(_ context.Context, e Ending) error { ending = e; return nil })
 				start(env)
@@ -322,7 +332,7 @@ func TestBrokenGatesAreNotRepeatedForever(t *testing.T) {
 			env := newEnvironment(t)
 			var a *Activities
 			calls := 0
-			env.OnActivity(a.Start, mock.Anything, mock.Anything).Return(Plan{}, nil)
+			env.OnActivity(a.Start, mock.Anything, mock.Anything, mock.Anything).Return(Plan{}, nil)
 			env.OnActivity(a.Baseline, mock.Anything, mock.Anything).Return(func(context.Context, StepInput) error {
 				calls++
 				return errors.New("the sandbox is gone")
