@@ -6,6 +6,7 @@
 # Usage: SEED_FORGEJO_URL=http://... SEED_EXEC=<program> dev/seed/protected-paths-elsewhere.sh
 #   SEED_EXEC gets "forgejo" and a command, and runs it in Forgejo's container,
 #   as the user git. The Forgejo must have the user tada-bot.
+#   SEED_TADA_PATHS=1 tries the longer list of tada's own repository.
 set -euo pipefail
 : "${SEED_FORGEJO_URL:?the address of the Forgejo}" "${SEED_EXEC:?a program that runs a command in its container}"
 

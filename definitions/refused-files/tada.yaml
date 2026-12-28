@@ -1,0 +1,20 @@
+# tada's own repository. Code that judges agents or keeps them in is in
+# definitions/protected-paths/tada.txt.
+
+R4: # the environment has no Node, so no gate can check the pages
+  paths:
+    - /web
+
+R5: # login and permissions, what removes secrets, the way to Docker, and who may see what
+  paths:
+    - /internal/auth
+    - /internal/redact
+    - /internal/untrusted
+    - /internal/dockerproxy
+    - /cmd/docker-proxy
+    - /cmd/sandbox-launcher
+    - /internal/repositories
+    - /internal/runcontrol
+    - /internal/auditlog
+    - /cmd/audit-copier
+    - /internal/recordeddata

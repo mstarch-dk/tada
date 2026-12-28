@@ -1,6 +1,10 @@
 package environment
 
 import (
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -60,5 +64,40 @@ func TestWorkflowReach(t *testing.T) {
 	} {
 		_, err := WorkflowReach([]byte(content), "tada/")
 		require.Error(t, err, content)
+	}
+}
+
+// TestScanCI: what a workflow has blocks a repository only if a branch or a
+// pull request of tada can start it. The rest is named in the report.
+func TestScanCI(t *testing.T) {
+	const job = "\npermissions: {id-token: write, pages: write}\njobs: {a: {steps: [{run: x}]}}\n"
+	for on, blocks := range map[string]bool{
+		"on: {push: {branches: [main]}, workflow_dispatch: }": false,
+		"on: {push: {branches: [main]}, pull_request: }":      true,
+	} {
+		dir := t.TempDir()
+		git := func(args ...string) string {
+			t.Helper()
+			cmd := exec.CommandContext(t.Context(), "git", append([]string{"-C", dir, "-c", "user.name=t", "-c", "user.email=t@example.com"}, args...)...)
+			out, err := cmd.CombinedOutput()
+			require.NoError(t, err, string(out))
+			return strings.TrimSpace(string(out))
+		}
+		git("init", "--quiet")
+		require.NoError(t, os.MkdirAll(filepath.Join(dir, ".github/workflows"), 0o700))
+		require.NoError(t, os.WriteFile(filepath.Join(dir, ".github/workflows/docs.yml"), []byte(on+job), 0o600))
+		git("add", "--all")
+		git("commit", "--quiet", "--message", "x")
+		ci, err := scanCI(t.Context(), &Source{dir: filepath.Join(dir, ".git")}, git("rev-parse", "HEAD"))
+		require.NoError(t, err)
+		if blocks {
+			require.Len(t, ci.Secrets, 1, on)
+			require.Len(t, ci.Rights, 1, on)
+			require.Empty(t, ci.Elsewhere, on)
+		} else {
+			require.Empty(t, ci.Secrets, on)
+			require.Empty(t, ci.Rights, on)
+			require.Len(t, ci.Elsewhere, 2, on)
+		}
 	}
 }

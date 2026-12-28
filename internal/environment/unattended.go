@@ -16,22 +16,28 @@ import (
 // branches is what the names of its branches begin with. What cannot be read or
 // is not known counts as reachable.
 func WorkflowReach(content []byte, branches string) (reach []string, err error) {
-	decoder := yaml.NewDecoder(bytes.NewReader(content))
-	var document, more yaml.Node
-	if err := decoder.Decode(&document); err != nil {
+	starts, err := reachable(content, branches)
+	if err != nil || !starts {
 		return nil, err
-	}
-	if err := decoder.Decode(&more); !errors.Is(err, io.EOF) {
-		return nil, errors.New("it has more than one document")
-	}
-	if hasAlias(&document) {
-		return nil, errors.New("it has a YAML alias, which tada does not follow")
-	}
-	if !startable(&document, branches) {
-		return nil, nil
 	}
 	secrets, rights, err := scanWorkflow(content)
 	return slices.Concat(secrets, rights), err
+}
+
+// reachable says whether a branch or a pull request of tada can start a workflow.
+func reachable(content []byte, branches string) (bool, error) {
+	decoder := yaml.NewDecoder(bytes.NewReader(content))
+	var document, more yaml.Node
+	if err := decoder.Decode(&document); err != nil {
+		return false, err
+	}
+	if err := decoder.Decode(&more); !errors.Is(err, io.EOF) {
+		return false, errors.New("it has more than one document")
+	}
+	if hasAlias(&document) {
+		return false, errors.New("it has a YAML alias, which tada does not follow")
+	}
+	return startable(&document, branches), nil
 }
 
 func hasAlias(node *yaml.Node) bool {

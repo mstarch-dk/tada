@@ -184,12 +184,16 @@ func (f Forgejo) branch(ctx context.Context, repository, branch, base string) er
 // The branch must exist: Forgejo compares a new branch with nothing, so with
 // the rule every protected file that exists would count as a change.
 func (f Forgejo) open(ctx context.Context, u user, repository, branch string) error {
+	_, name, err := split(repository)
+	if err != nil {
+		return err
+	}
 	path := "/repos/" + repository + "/branch_protections"
 	rule := object{
 		"rule_name": branch, "enable_push": true, "enable_push_whitelist": true, "push_whitelist_usernames": []string{u.name()},
-		"enable_merge_whitelist": true, "protected_file_patterns": protectedpaths.Forgejo(),
+		"enable_merge_whitelist": true, "protected_file_patterns": protectedpaths.Forgejo(name),
 	}
-	err := f.call(ctx, nil, http.MethodPatch, path+"/"+url.PathEscape(branch), rule, nil)
+	err = f.call(ctx, nil, http.MethodPatch, path+"/"+url.PathEscape(branch), rule, nil)
 	if isNotFound(err) {
 		err = f.call(ctx, nil, http.MethodPost, path, rule, nil)
 	}

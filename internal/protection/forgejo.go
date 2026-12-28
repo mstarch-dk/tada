@@ -59,6 +59,7 @@ func (f Forgejo) Check(ctx context.Context, repository string) ([]Difference, er
 	if hasDefinitions(repository) {
 		return f.checkDefinitions(ctx, repository)
 	}
+	_, name, _ := strings.Cut(repository, "/")
 	var found []Difference
 	differs := func(format string, args ...any) {
 		found = append(found, Difference{"forgejo", repository, fmt.Sprintf(format, args...)})
@@ -100,7 +101,7 @@ func (f Forgejo) Check(ctx context.Context, repository string) ([]Difference, er
 		case r.Push && !r.PushList || !r.MergeList || r.PushKeys || len(r.PushTeams)+len(r.MergeTeams)+len(r.Mergers) > 0 ||
 			slices.ContainsFunc(r.Pushers, func(user string) bool { return !runUser.MatchString(user) }):
 			differs("others than a run can write to %s", r.Name)
-		case len(r.Pushers) > 0 && (r.Protected != protectedpaths.Forgejo() || r.NeverProtected != ""):
+		case len(r.Pushers) > 0 && (r.Protected != protectedpaths.Forgejo(name) || r.NeverProtected != ""):
 			// After a run, its user is gone from the rule, and nobody can push.
 			differs("the protected files of %s are not those of the list", r.Name)
 		}
