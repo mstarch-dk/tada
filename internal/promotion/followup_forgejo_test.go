@@ -559,13 +559,11 @@ func TestConflictForAPerson(t *testing.T) {
 	t.Parallel()
 	w := newWorld(t)
 	c, pull := w.opened(t)
-	branch := w.branch(t, c)
-	git(t, w.dir, "fetch", "--quiet", "origin", "refs/heads/"+branch)
-	git(t, w.dir, "checkout", "--quiet", "--detach", "FETCH_HEAD")
-	theirs := w.write(t, "a person's rules", files{"AGENTS.md": "theirs\n"})
-	git(t, w.dir, "push", "--quiet", "origin", "HEAD:refs/heads/"+branch)
-	w.commit(t, files{"AGENTS.md": "of main\n"})
-	require.Eventually(t, func() bool { return w.pulls(t)[0].Head.SHA == theirs }, 20*time.Second, 200*time.Millisecond)
+	before := w.tip(t, c)[0]
+	w.personPull(t, "", "", "squash", func() {
+		git(t, w.dir, "rm", "--quiet", "prices.txt")
+		git(t, w.dir, "commit", "--quiet", "--message", "no prices any more")
+	})
 	w.round(t)
 	w.round(t)
 	w.quiet(t)
@@ -573,6 +571,6 @@ func TestConflictForAPerson(t *testing.T) {
 	w.requireStates(t, c, "open", "needs_person")
 	said := w.comments(t, pull.Number)
 	require.Len(t, said, 1)
-	require.Contains(t, said[0], "Both changed `AGENTS.md`, and no agent may change `AGENTS.md`.")
-	require.Equal(t, theirs, w.tip(t, c)[0])
+	require.Contains(t, said[0], "Both changed `prices.txt`, and git cannot show both sides of `prices.txt`")
+	require.Equal(t, before, w.tip(t, c)[0])
 }

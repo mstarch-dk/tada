@@ -1,15 +1,15 @@
 ---
 id: TASK-21.33
 title: Signed definitions and tools for agents on the pilot
-status: In Progress
+status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-26T19:44:39Z'
-updated_date: '2026-12-28T16:31:35Z'
+updated_date: '2026-12-28T16:41:06Z'
 field_updated_at:
-  status: '2026-12-28T09:17:27.780Z'
+  status: '2026-12-28T16:41:06.194Z'
   assignee: '2026-12-28T09:17:27.780Z'
-  content: '2026-12-28T16:31:35.275Z'
+  content: '2026-12-28T16:41:06.194Z'
 labels:
   - phase-2
   - pilot
@@ -75,6 +75,9 @@ workflow_history:
     checked: {ac: [2]}
   - at: '2026-12-28T16:31:35Z'
     checked: {ac: [3]}
+  - at: '2026-12-28T16:41:06Z'
+    from: In Progress
+    status: Done
 ---
 
 ## Description
@@ -141,4 +144,6 @@ Phase 2, only after that yes: the roll-out by the runbook, with a question befor
 **Signed definitions on the pilot, 2026-12-28, with the owner.** The owner made the key and the user in Forgejo; `platform-config` was made at 16:08 UTC and the check of the rules ran without an error. The owner signed version 1, which was stored at 16:12:23 UTC; its five folders equal those of `302448a4`, and `DefinitionsUnknown` ended. The owner then pushed a tag `v2` without a signature: `definitions: refused v2: it has no signature` at 16:15:23 UTC, only version 1 stayed in Postgres, `DefinitionsRefused` fired, and the owner got its mail. The tag is deleted, and the server counts no refused version any more. Open: the test run with the tools.
 
 **The test run with the tools, 2026-12-28, with the owner's yes.** The owner read and approved five tools: `search`, `read`, `ask`, `note` and `propose`, which are those of the agent for bug fixes. The other six are for plans and stayed hidden, so they are not tried on the pilot. Run `01a2bd78-7e15-7988-8d73-503d6c359ac2` on tada-rehearsal with `mistral-5-flash` cost EUR 0.0309, and the owner said yes to its plan. In `tool_calls`, eight calls, all succeeded: `search` 2, `read` 2, `note` 3, `propose` 1, which made the draft TR-4. `ask` was not called, because it ends the work of the agent. The log of agentgateway shows the calls from the sandbox server with the id of the run; that nothing else is open to a sandbox was shown by the proof of 12:56:25 UTC. At 16:30:53 UTC the five tools were blocked again and the data level went from `eu` back to `none`. The change passed its gates and waits in staging; nobody has to approve it. Left to do: the documents that say "not on the pilot yet".
+
+**Done, 2026-12-28.** The documents and two ADR lines say what runs on the pilot now (pull request 200). Before 12.21 [First real bug fix], the controls 3 to 11 of the security review have to be compared with `302448a4`; only 1 and 2 were. Runs still take their definitions from the binary, and no task changes that.
 <!-- SECTION:NOTES:END -->

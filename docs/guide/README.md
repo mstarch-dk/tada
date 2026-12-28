@@ -2,11 +2,11 @@
 
 For everybody who wants software built with tada (Think, Architect, Develop, Assure): product owners, operators, approvers, and developers with an assistant. You need no knowledge of how tada is built.
 
-**On the pilot, some things of this guide are not there yet** (2026-12-26):
+**On the pilot, some things of this guide are not there yet** (2026-12-28):
 
 | Missing there | So |
 | --- | --- |
-| Tools for agents | Agents cannot search the backlog, ask you something or propose work. An agent that plans needs them, so there are no plans by agents |
+| Tools for agents | They were tried once, and are blocked until the owner lets agents have them. So agents cannot search the backlog, ask you something or propose work. An agent that plans needs them, so there are no plans by agents |
 | The pipeline `work` with a real model | tada fixes bugs only |
 
 ## Begin
