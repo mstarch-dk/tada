@@ -173,17 +173,22 @@ var checks = []check{
 	},
 	{
 		name: "kind-e2e", run: []string{"kind-e2e", "PROTECTED_PATHS=no"}, e2e: true,
-		// Not the packages of the services: compose tests these. The cluster
-		// adds how they start, are configured, and reach each other.
+		// Only what is about Kubernetes. The pilot runs on compose, so the owner
+		// decided on 2026-12-28 that the cluster need not work all the time: what
+		// else can break it only recommends the test, and make e2e-full at the end
+		// of an epic finds the rest.
 		paths: []string{
-			"deploy/helm/", "deploy/release-check.sh", "deploy/temporal-certs.sh",
-			"dev/kind/", "deploy/pilot/test/sniff.py", "dev/seed/", "dev/run-token-keys.sh", "dev/fakes/mcp/", "deploy/agentgateway/", "dev/e2e/tools_test.go", "dev/e2e/run.sh", "dev/e2e/sandbox_test.go", "dev/e2e/flow_test.go", "dev/e2e/snapshots_test.go",
-			"dev/environment/", "internal/environment/registry.go", "internal/sandbox/kubernetes/", "cmd/sandbox-launcher/",
+			"deploy/helm/", "dev/kind/", "deploy/pilot/test/sniff.py", "dev/e2e/snapshots_test.go",
+			"internal/sandbox/kubernetes/", "cmd/sandbox-launcher/", "cmd/orchestrator-worker/provider.go",
 			// env-builder publishes the snapshots there, from the toolchains and the agent.
-			"internal/environment/publish.go", "internal/environment/source.go", "internal/environment/snapshot.go", "cmd/env-builder/",
-			"cmd/api/", "cmd/audit-copier/", "cmd/integrations/", "cmd/model-gateway/", "cmd/orchestrator-worker/",
+			"internal/environment/registry.go", "internal/environment/publish.go", "internal/environment/source.go", "internal/environment/snapshot.go", "cmd/env-builder/",
 		},
 		broad: []string{
+			// How the services start, are configured, and reach each other.
+			"cmd/api/", "cmd/audit-copier/", "cmd/integrations/", "cmd/model-gateway/", "cmd/orchestrator-worker/",
+			"deploy/agentgateway/", "deploy/release-check.sh", "deploy/temporal-certs.sh",
+			"dev/seed/", "dev/run-token-keys.sh", "dev/fakes/mcp/", "dev/environment/",
+			"dev/e2e/run.sh", "dev/e2e/flow_test.go", "dev/e2e/sandbox_test.go", "dev/e2e/tools_test.go",
 			"Makefile", "deploy/Dockerfile", "deploy/Dockerfile.dockerignore", "deploy/package-mirror/", "db/migrations/",
 			"dev/temporal-certs.sh", "dev/schema/database-urls.sh", "internal/temporalclient/", "images/",
 		},

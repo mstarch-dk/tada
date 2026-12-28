@@ -5,6 +5,7 @@ package e2e
 import (
 	"context"
 	"net/http"
+	"os"
 	"os/exec"
 	"strings"
 	"testing"
@@ -62,6 +63,9 @@ func TestWork(t *testing.T) {
 // repository that has chosen the pipeline work, and tada begins them by itself. It
 // is not parallel, because it changes the settings of the repository.
 func TestReleasedWork(t *testing.T) {
+	if os.Getenv("KUBERNETES_URL") != "" {
+		t.Skip("only on compose: the cluster differs in nothing that a release uses, and TestFlow and TestWork run there")
+	}
 	const repository = "acme/go-stockroom"
 	ctx := t.Context()
 	conn, err := pgx.Connect(ctx, env(t, "ADMIN_DATABASE_URL"))

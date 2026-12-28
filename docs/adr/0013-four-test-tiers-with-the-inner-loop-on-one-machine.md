@@ -36,6 +36,8 @@ Tilt is the tool for the loop in kind ([ADR-0002](0002-use-tilt-for-the-inner-lo
 - The plan wants T0, T1 and T2 in CI. To save minutes on the free GitHub plan, CI runs only the secret scan and T0 since 2026-12-18. T1 and T2 run locally, or on GitHub when started by hand. *(Note 2026-12-19, TASK-7: tada is public now, so minutes are no longer the reason. CI stays as it is until the owner decides otherwise.)*
 - The machine needs about 8 GB of memory for Docker, or 12 GB with telemetry.
 
+*Note 2026-12-28, TASK-55: the owner looked at one stack for everything, on kind, and kept both. The pilot runs on compose ([ADR-0024](0024-run-the-platform-server-with-docker-compose.md)), so with kind alone the daily tests would use the sandboxes of Kubernetes, which nothing deployed uses. Kubernetes stays the final target, but need not work all the time: `make kind-e2e` is required only for a change that is about Kubernetes or a security boundary, and otherwise runs at the end of an epic. On GitHub it is off.*
+
 ## Alternatives considered
 
 - **Only Docker Compose:** the simplest, but cannot test network policies, charts or pods.

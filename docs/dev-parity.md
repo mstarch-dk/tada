@@ -86,6 +86,8 @@ What compose does enforce, because the service itself does it: Temporal refuses 
 
 ## T2: kind
 
+**A green `main` does not prove that the cluster works.** `make check` requires `make kind-e2e` only for a change that is about Kubernetes or a security boundary, and otherwise it runs at the end of an epic; see [checks](checks.md#what-the-selection-can-miss). Login through Dex, evaluations, plans, steering of an agent and the start of released items are tested end to end only at T1.
+
 | Proven | Not proven |
 | --- | --- |
 | The charts that staging and prod will use install with `values-kind.yaml`, and every backing service answers in the cluster | The values for staging and prod. `make helm-lint` only checks that they render |
