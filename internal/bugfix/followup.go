@@ -111,7 +111,7 @@ func mayFollow(set *definition.Set, p db.ListPullsToAnswerRow) (rounds int32, er
 	if person.May(auth.StartRun) != nil {
 		return 0, errors.New("nothing answers it, because the person who started its run may not start one any more")
 	}
-	return int32(step.MaxRounds), settings.check(p.DataLevel) //nolint:gosec // the schema has a limit
+	return int32(step.MaxRounds), settings.check(p.DataLevel, p.RealModelInWork) //nolint:gosec // the schema has a limit
 }
 
 func startFollowup(ctx context.Context, pool *pgxpool.Pool, set *definition.Set, seen db.ListPullsToAnswerRow) error {

@@ -46,7 +46,7 @@ func newRunFlags(name string, item bool) *runFlags {
 		f.set.Func("executor", "the `agent`, openhands by default; fake:<script> in a development environment; <role>=<agent> for one role only, as often as needed", forRole(&f.settings.Executor, &f.settings.Executors))
 		if name == "run" || name == "start" {
 			f.settings.Pipeline = "work"
-			f.set.Func("pipeline", "the `pipeline`: work by default, for every type of work and with an independent reviewer; bug or bugfix for the one that only fixes bugs. Until its security review is done, work runs only with the mode fake or replay", func(name string) error {
+			f.set.Func("pipeline", "the `pipeline`: work by default, for every type of work and with an independent reviewer; bug or bugfix for the one that only fixes bugs. work uses a real model only where an administrator allows it: tada repositories shows where", func(name string) error {
 				if name == "bug" {
 					name = "bugfix"
 				}

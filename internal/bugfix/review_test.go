@@ -295,7 +295,7 @@ func TestSettingsOfRole(t *testing.T) {
 		Executor: "fake:fix", Model: "mistral-5-flash", Models: map[string]string{"implementer": "mistral-5-flash", "reviewer": "claude-sonnet-5-5"},
 		Executors: map[string]string{"reviewer": "openhands"}, GatewayMode: "fake", FakeScript: "stockroom-fix", FakeScripts: map[string]string{"reviewer": "review-agent-pass"}, Pipeline: workName,
 	}
-	require.NoError(t, s.check("none"))
+	require.NoError(t, s.check("none", false))
 	own, err := s.of("implementer")
 	require.NoError(t, err)
 	require.Equal(t, []string{"fake:fix", "mistral-5-flash", "stockroom-fix"}, []string{own.Executor, own.Model, own.FakeScript})
@@ -311,7 +311,7 @@ func TestSettingsOfRole(t *testing.T) {
 	} {
 		wrong := s
 		change(&wrong)
-		require.ErrorContains(t, wrong.check("internal"), want)
+		require.ErrorContains(t, wrong.check("internal", true), want)
 	}
 }
 
@@ -349,17 +349,24 @@ func TestFindingsText(t *testing.T) {
 	require.Contains(t, text, "before its last change")
 }
 
-// TestNoRealModel: the general pipeline waits for its security review (TASK-21.24).
-func TestNoRealModel(t *testing.T) {
+// TestRealModelInWork: criteria 1, 3 and 4 of TASK-21.35. The general pipeline
+// needs the decision and the data level, and the refusal names what is missing.
+func TestRealModelInWork(t *testing.T) {
 	recorded := uuid.New()
 	for _, s := range []Settings{{GatewayMode: "live"}, {GatewayMode: "record"}, {GatewayMode: "fake", FakeScript: "s"}, {GatewayMode: "replay", RecordedRun: &recorded}} {
 		s.Executor = "openhands"
-		require.NoError(t, s.check("eu"), s.GatewayMode)
+		require.NoError(t, s.check("eu", false), s.GatewayMode)
 		s.Pipeline = workName
-		if s.GatewayMode == "live" || s.GatewayMode == "record" {
-			require.ErrorContains(t, s.check("eu"), "before its security review")
-		} else {
-			require.NoError(t, s.check("eu"), s.GatewayMode)
+		require.NoError(t, s.check("eu", true), s.GatewayMode)
+		if s.GatewayMode != "live" && s.GatewayMode != "record" {
+			require.NoError(t, s.check("none", false), s.GatewayMode)
+			continue
 		}
+		require.ErrorContains(t, s.check("eu", false), "tada repositories real-model")
+		require.NotContains(t, s.check("eu", false).Error(), "data level")
+		require.ErrorContains(t, s.check("none", true), "its data level is none")
+		require.NotContains(t, s.check("none", true).Error(), "real-model")
+		require.ErrorContains(t, s.check("none", false), "tada repositories real-model")
+		require.ErrorContains(t, s.check("none", false), "its data level is none")
 	}
 }

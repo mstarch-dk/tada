@@ -67,17 +67,22 @@ func (q *Queries) FindRepositoryNames(ctx context.Context, arg FindRepositoryNam
 
 const listDataLevels = `-- name: ListDataLevels :many
 
-SELECT staging_name, product_name, data_level, coalesce(data_level_set_by, '')::text AS set_by, data_level_set_at, coalesce(data_level_reason, '')::text AS reason
+SELECT staging_name, product_name, data_level, coalesce(data_level_set_by, '')::text AS set_by, data_level_set_at, coalesce(data_level_reason, '')::text AS reason,
+       real_model_in_work, coalesce(real_model_set_by, '')::text AS real_model_set_by, real_model_set_at, coalesce(real_model_reason, '')::text AS real_model_reason
 FROM repositories WHERE staging_name LIKE '%/%' ORDER BY staging_name
 `
 
 type ListDataLevelsRow struct {
-	StagingName    string
-	ProductName    string
-	DataLevel      string
-	SetBy          string
-	DataLevelSetAt pgtype.Timestamptz
-	Reason         string
+	StagingName     string
+	ProductName     string
+	DataLevel       string
+	SetBy           string
+	DataLevelSetAt  pgtype.Timestamptz
+	Reason          string
+	RealModelInWork bool
+	RealModelSetBy  string
+	RealModelSetAt  pgtype.Timestamptz
+	RealModelReason string
 }
 
 // The repositories that tada knows, and their data levels. The row here is what
@@ -99,6 +104,10 @@ func (q *Queries) ListDataLevels(ctx context.Context) ([]ListDataLevelsRow, erro
 			&i.SetBy,
 			&i.DataLevelSetAt,
 			&i.Reason,
+			&i.RealModelInWork,
+			&i.RealModelSetBy,
+			&i.RealModelSetAt,
+			&i.RealModelReason,
 		); err != nil {
 			return nil, err
 		}
@@ -138,4 +147,27 @@ func (q *Queries) SetDataLevel(ctx context.Context, arg SetDataLevelParams) (Set
 	var i SetDataLevelRow
 	err := row.Scan(&i.StagingName, &i.ProductName, &i.DataLevelSetAt)
 	return i, err
+}
+
+const setRealModel = `-- name: SetRealModel :exec
+UPDATE repositories SET real_model_in_work = $1, real_model_set_by = $2::text, real_model_set_at = now(), real_model_reason = $3::text
+WHERE id = $4
+`
+
+type SetRealModelParams struct {
+	Allowed bool
+	SetBy   string
+	Reason  string
+	ID      pgtype.UUID
+}
+
+// Whether a real model may work in the general pipeline.
+func (q *Queries) SetRealModel(ctx context.Context, arg SetRealModelParams) error {
+	_, err := q.db.Exec(ctx, setRealModel,
+		arg.Allowed,
+		arg.SetBy,
+		arg.Reason,
+		arg.ID,
+	)
+	return err
 }

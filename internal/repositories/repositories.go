@@ -1,5 +1,6 @@
 // Package repositories makes repositories known to tada, and sets which model
-// providers may see the code of each (ADR-0004). The database is the source of
+// providers may see the code of each (ADR-0004), and where a real model may work
+// in the general pipeline. The database is the source of
 // the data level, and model-gateway reads it for each call.
 package repositories
 
@@ -55,7 +56,12 @@ func (a API) ListRepositories(ctx context.Context, _ *connect.Request[tadav1.Lis
 	}
 	answer := &tadav1.ListRepositoriesResponse{}
 	for _, r := range rows {
-		answer.Repositories = append(answer.Repositories, message(r.StagingName, r.ProductName, r.DataLevel, r.SetBy, r.Reason, r.DataLevelSetAt))
+		m := message(r.StagingName, r.ProductName, r.DataLevel, r.SetBy, r.Reason, r.DataLevelSetAt)
+		m.RealModel, m.RealModelSetBy, m.RealModelReason = r.RealModelInWork, r.RealModelSetBy, r.RealModelReason
+		if r.RealModelSetAt.Valid {
+			m.RealModelSetAt = timestamppb.New(r.RealModelSetAt.Time)
+		}
+		answer.Repositories = append(answer.Repositories, m)
 	}
 	return connect.NewResponse(answer), nil
 }
@@ -128,6 +134,36 @@ func (a API) SetDataLevel(ctx context.Context, req *connect.Request[tadav1.SetDa
 		answer.Before = before.DataLevel
 		answer.Repository = message(now.StagingName, now.ProductName, m.DataLevel, caller.Login, reason, now.DataLevelSetAt)
 		return map[string]any{"before": before.DataLevel, "data_level": m.DataLevel, "reason": reason}, nil
+	})
+	if err != nil {
+		return nil, failure(err)
+	}
+	return connect.NewResponse(answer), nil
+}
+
+// SetRealModel implements tadav1connect.RepositoryServiceHandler. Whoever starts a
+// run asks for this decision: bugfix.Settings.
+func (a API) SetRealModel(ctx context.Context, req *connect.Request[tadav1.SetRealModelRequest]) (*connect.Response[tadav1.SetRealModelResponse], error) {
+	caller, err := callerOf(ctx)
+	if err != nil {
+		return nil, err
+	}
+	m := req.Msg
+	if err := checkName(m.Repository); err != nil {
+		return nil, connect.NewError(connect.CodeInvalidArgument, err)
+	}
+	reason, err := runcontrol.Reason(m.Reason)
+	if err != nil {
+		return nil, connect.NewError(connect.CodeInvalidArgument, err)
+	}
+	answer := &tadav1.SetRealModelResponse{Allowed: m.Allowed}
+	by := runcontrol.By{Service: "api", Person: caller.ID}
+	err = runcontrol.ChangeRepository(ctx, a.Pool, m.Repository, "repository.real_model_changed", by, func(q *db.Queries, before db.GetRepositoryByNameRow) (map[string]any, error) {
+		if err := q.SetRealModel(ctx, db.SetRealModelParams{ID: before.ID, Allowed: m.Allowed, SetBy: caller.Login, Reason: reason}); err != nil {
+			return nil, err
+		}
+		answer.Before, answer.DataLevel = before.RealModelInWork, before.DataLevel
+		return map[string]any{"before": before.RealModelInWork, "allowed": m.Allowed, "reason": reason}, nil
 	})
 	if err != nil {
 		return nil, failure(err)

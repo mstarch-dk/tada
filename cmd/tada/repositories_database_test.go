@@ -102,6 +102,38 @@ func TestRepositories(t *testing.T) {
 	require.NotContains(t, out, "failures:")
 }
 
+// TestRealModel: criteria 2 and 3 of TASK-21.35.
+func TestRealModel(t *testing.T) {
+	c := newCLI(t)
+	out, err := c.as("viewer", "repositories")
+	require.NoError(t, err)
+	require.Contains(t, out, "a real model may not work in the general pipeline")
+	out, err = c.as("admin", "repositories", "real-model", c.repository, "allow", "The", "canary test")
+	require.NoError(t, err)
+	require.Contains(t, out, "is allowed in "+c.repository)
+	require.Contains(t, out, "The data level is still none")
+	out, err = c.as("viewer", "repositories")
+	require.NoError(t, err)
+	require.Contains(t, out, "a real model may work in the general pipeline")
+	require.Regexp(t, `decided by admin on 20.*: The canary test`, out)
+	out, err = c.as("admin", "repositories", "real-model", c.repository, "refuse", "It is over")
+	require.NoError(t, err)
+	require.Contains(t, out, "is refused in "+c.repository)
+	require.Contains(t, out, "Runs that were started before go on")
+	require.Equal(t, "false>true The canary test,true>false It is over", c.text(`SELECT string_agg(concat(data->>'before', '>', data->>'allowed', ' ', data->>'reason'), ',' ORDER BY e.id)
+		FROM events e JOIN repositories r ON r.id = e.repository_id JOIN people p ON p.id = e.person_id AND p.login = 'admin'
+		WHERE e.type = 'repository.real_model_changed' AND r.staging_name = $1`, c.repository))
+
+	for want, args := range map[string][]string{
+		"want allow or refuse": {c.repository, "yes", "why"}, "a reason is needed": {c.repository, "allow", " "},
+		"does not know this repository": {"acme/gone-" + uuid.NewString(), "allow", "why"}, "want the name of a repository": {"failures:eu", "allow", "why"},
+	} {
+		_, err := c.as("admin", append([]string{"repositories", "real-model"}, args...)...)
+		require.ErrorContains(t, err, want)
+	}
+	require.Equal(t, "false", c.text("SELECT real_model_in_work FROM repositories WHERE staging_name = $1", c.repository))
+}
+
 // TestRepositoriesOnlyAdmin: criterion 3 of TASK-36. An agent has only the token
 // of its run.
 func TestRepositoriesOnlyAdmin(t *testing.T) {
@@ -119,8 +151,10 @@ func TestRepositoriesOnlyAdmin(t *testing.T) {
 		require.ErrorContains(t, err, why, who)
 		_, err = c.as(who, "repositories", "level", c.repository, "standard", "why")
 		require.ErrorContains(t, err, why, who)
+		_, err = c.as(who, "repositories", "real-model", c.repository, "allow", "why")
+		require.ErrorContains(t, err, why, who)
 	}
-	require.Equal(t, "none", c.text("SELECT data_level FROM repositories WHERE staging_name = $1", c.repository))
+	require.Equal(t, "none false", c.text("SELECT concat_ws(' ', data_level, real_model_in_work::text) FROM repositories WHERE staging_name = $1", c.repository))
 	require.Equal(t, "0", c.text("SELECT count(*) FROM repositories WHERE staging_name LIKE 'staging/%' || $1", c.repository[5:]))
 	require.Equal(t, "0", c.text("SELECT count(*) FROM events WHERE type LIKE 'repository.%' AND repository_id = (SELECT id FROM repositories WHERE staging_name = $1)", c.repository))
 }
@@ -147,7 +181,9 @@ func TestRepositoriesNeedTheirEntry(t *testing.T) {
 	require.Equal(t, "0", c.text("SELECT count(*) FROM repositories WHERE staging_name = $1", "staging/"+mark))
 	_, err = c.as("admin", "repositories", "level", c.repository, "standard", mark)
 	require.ErrorContains(t, err, "the server has a problem")
-	require.Equal(t, "none", c.text("SELECT data_level FROM repositories WHERE staging_name = $1", c.repository))
+	_, err = c.as("admin", "repositories", "real-model", c.repository, "allow", mark)
+	require.ErrorContains(t, err, "the server has a problem")
+	require.Equal(t, "none false", c.text("SELECT concat_ws(' ', data_level, real_model_in_work::text) FROM repositories WHERE staging_name = $1", c.repository))
 }
 
 type transport func(*http.Request) (*http.Response, error)

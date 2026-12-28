@@ -233,7 +233,7 @@ func start(ctx context.Context, q *db.Queries, set *definition.Set, b beginning)
 	if len(open) > 0 {
 		return nil, nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("the work item waits for a yes to request %d", open[0]))
 	}
-	if err := settings.check(row.DataLevel); err != nil {
+	if err := settings.check(row.DataLevel, row.RealModelInWork); err != nil {
 		return nil, nil, invalid(err.Error())
 	}
 	settings, err = settings.choose(ctx, q, set, row.RepositoryID, row.DataLevel)
