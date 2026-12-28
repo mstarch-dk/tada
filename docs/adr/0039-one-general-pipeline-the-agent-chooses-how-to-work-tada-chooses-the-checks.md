@@ -2,8 +2,8 @@
 
 - **Status:** Accepted
 - **Date:** 2026-12-22
-- **Changed:** 2026-12-28, TASK-34.2
-- **Not built:** `work` with a real model, until its security review is done (21.23 [General pipeline]), and the comparison with `bugfix` (21.28 [Comparison of the pipelines]). That the pull request says first if the plan names another type than the item
+- **Changed:** 2026-12-28, TASK-21.35
+- **Not built:** the comparison with `bugfix` (21.28 [Comparison of the pipelines]). That the pull request says first if the plan names another type than the item
 - **Deciders:** Martin Starch
 
 ## Context
@@ -68,6 +68,8 @@ flowchart LR
 Where a run waits for a person is not a part of the pipeline. It depends on the mode of the item ([ADR-0040](0040-tada-works-unattended-a-person-releases-the-work-and-merges-on-github.md)).
 
 ### Introduction
+
+A real model works in `work` only in a repository where an administrator has allowed it, with a reason.
 
 The older pipeline `bugfix` stays the default for released items until both were compared on the tasks of the baseline. On the ten bugs, `work` may give no fewer usable patches and no more wrong results, and may cost at most twice as much. Then `bugfix` goes. **Until then, a change of `bugfix` has no reviewer, and the minimum above does not count for it:** the promotion asks for a fixed list of gates. *These are starting values, and ten tasks show only large differences.*
 
