@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-12-19
-- **Changed:** 2026-12-28, TASK-34.2: the rules on GitHub are in ADR-0025
+- **Changed:** 2026-12-28, TASK-34.2: the rules on GitHub are in ADR-0025; TASK-49: which pull request counts for rule 1
 - **Deciders:** Martin Starch
 
 ## Context
@@ -68,7 +68,7 @@ The copy of the product's `main` does *not* refuse protected files, because tada
 
 ### Rules for tada on its own repository
 
-1. **Not yet.** First, all of these hold: GitHub enforces the full rules on `mstarch-dk/tada`, an attempt with the app's token was refused there, the staging test passes in the real environment, the minimum controls of the threat model are met, and the pilot has delivered a merged pull request.
+1. **Not yet.** First, all of these hold: GitHub enforces the full rules on `mstarch-dk/tada`, an attempt with the app's token was refused there, the staging test passes in the real environment, the minimum controls of the threat model are met, and the pilot has delivered a merged pull request. The one on `mstarch-dk/tada-rehearsal` counts: it went the whole way, from the run to the merge that tada recorded, although its code holds nothing of value.
 2. **The judge is never the version being judged.** Runs use a deployed release of tada. A change to tada has an effect on runs only after a person merged *and* deployed it.
 3. **tada changes only ordinary code and its tests,** within the types of ADR-0006. Protected paths, migrations, charts and CI are changed by people.
 4. **A run never uses a person's credentials.** A coding assistant that a person steers on their own machine, with their login, counts as that person, who answers for a change to a protected path.
