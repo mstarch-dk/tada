@@ -1,12 +1,13 @@
 ---
 id: TASK-34.1
 title: 'Architecture review: decide on the ADRs that are still proposed'
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-12-23T19:49:50Z'
-updated_date: '2026-12-28T16:43:21Z'
+updated_date: '2026-12-28T16:44:24Z'
 field_updated_at:
-  content: '2026-12-28T16:43:21.318Z'
+  content: '2026-12-28T16:44:24.339Z'
+  status: '2026-12-28T16:44:24.339Z'
 labels:
   - architecture
   - adr
@@ -42,6 +43,10 @@ workflow_history:
     checked: {ac: [1, 2, 3]}
   - at: '2026-12-28T16:43:21Z'
     checked: {ac: [4]}
+  - at: '2026-12-28T16:44:24Z'
+    from: To Do
+    status: Done
+    checked: {ac: [5]}
 ---
 
 ## Description
@@ -65,7 +70,7 @@ Decide on 0026 after TASK-33.1 [No model call paid twice], which may change its 
 - [x] #2 The owner has decided on each one, and its status and the index of the ADRs say so
 - [x] #3 For ADR-0029, the decision says whether the short window without the rule is accepted or an alternative is wanted
 - [x] #4 It is checked that the GitHub App of tada has no access to tada-evals
-- [ ] #5 Changes that follow from a decision are tasks of their own
+- [x] #5 Changes that follow from a decision are tasks of their own
 <!-- AC:END -->
 
 ## Implementation Notes
@@ -79,3 +84,11 @@ Decide on 0026 after TASK-33.1 [No model call paid twice], which may change its 
 
 2026-12-28: the owner looked at the installation of the GitHub App on GitHub: it has only selected repositories, and tada-evals was not among them. They then added it by mistake and removed it again the same day, and confirmed that it is off the list. Whether anything used the access in between was not examined.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+The owner accepted the 14 ADRs that were still proposed after the clean-up of TASK-34.2: 0022, 0026, 0029 to 0035, 0037, and 0043 to 0046. For 0029 this includes the short window without the branch rule. 0048 (OpenScale) stays Proposed until OpenScale has answered.
+
+The statuses came with pull request 193. The owner saw on GitHub that the GitHub App has no access to tada-evals. No change is left without a task: the step pr_followup of ADR-0030 is TASK-21.19, the longer list of protected paths came with pull request 195, and the tool pull_package was dropped.
+<!-- SECTION:FINAL_SUMMARY:END -->
