@@ -7,6 +7,8 @@ ALTER TABLE runs
 COMMENT ON COLUMN runs.notes IS 'The texts of agents that the pull request shows: cleaned, limited and scanned for secrets. The only way for such a text to GitHub. NULL: there are none';
 COMMENT ON COLUMN runs.too_hard IS 'The agents worked, and the result was not good enough or cost too much. Says nothing against the repository, so such an end pauses nothing';
 GRANT UPDATE (notes, too_hard) ON runs TO tada_orchestrator_worker;
+-- It ends the runs of a planner, with the same query.
+GRANT UPDATE (too_hard) ON runs TO tada_backlog_tools;
 
 -- +goose Down
 ALTER TABLE runs DROP COLUMN too_hard, DROP COLUMN notes;
