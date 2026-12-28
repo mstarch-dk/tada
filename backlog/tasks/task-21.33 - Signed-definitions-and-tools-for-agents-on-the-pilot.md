@@ -5,11 +5,11 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-26T19:44:39Z'
-updated_date: '2026-12-28T12:38:20Z'
+updated_date: '2026-12-28T12:39:19Z'
 field_updated_at:
   status: '2026-12-28T09:17:27.780Z'
   assignee: '2026-12-28T09:17:27.780Z'
-  content: '2026-12-28T12:38:20.324Z'
+  content: '2026-12-28T12:39:19.271Z'
 labels:
   - phase-2
   - pilot
@@ -125,4 +125,6 @@ Phase 2, only after that yes: the roll-out by the runbook, with a question befor
 **Tests, 2026-12-28.** `make pilot-test` in full (171 checks) and `make bugfix-test` passed on `302448a4`; `dev-e2e`, `mcp-test`, `definitions-test` and `scan` on `b1dcb5b7`. Skipped, recommended only: `kind-e2e`, `kill-test`. The rehearsal shows that `backlog-tools` can connect to `mcp-gateway`, because a Docker network has no direction; without `hook.key` it gets no decision there. No criterion is ticked: the roll-out waits for the owner's yes.
 
 **The owner said yes on 2026-12-28** to the roll-out in this order, after the list of what it opens, adds and costs: first an update of the pilot to `main` (`efd6352b`), then the three services, the port and the signed definitions, with the tools approved only for one test run on tada-rehearsal and blocked again afterwards. Each step that opens access, costs money or deletes something is asked for again.
+
+**Changed by the owner on 2026-12-28:** no second full rehearsal; the pilot gets the commit that passed it, `302448a4`. It has `main` up to #195 and this change, so the update and the three services are one deployment. The way back is the backup from before it, because it has migrations 50, 51 and 53 to 55. Order: backup, open the sandbox server, `setup` and `secrets` with `TADA_NO_START=1`, `deploy`, close, `proof`. The secrets are in the encrypted file; nothing is on the servers yet.
 <!-- SECTION:NOTES:END -->
