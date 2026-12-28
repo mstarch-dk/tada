@@ -303,17 +303,101 @@ func TestPauseByItself(t *testing.T) {
 	require.NoError(t, Resume(t.Context(), w.pool, Target{Repository: "acme/a"}, tester, "repaired"))
 	require.Empty(t, end("acme/a", "failed"))
 
-	// An unusual cost, also of a run that succeeded.
-	run := w.queue("acme/c", "live")
-	w.admit()
-	w.spend(run, 3*euro/2-1, 0) // a run with two reviews can cost €1
-	require.Empty(t, w.finish(run, "succeeded"))
-	run = w.queue("acme/c", "live")
-	w.admit()
-	w.spend(run, 3*euro/2, 0)
-	require.Contains(t, w.finish(run, "succeeded"), "cost €1.50, and €1.50 is unusual")
-	require.Empty(t, w.finish(run, "succeeded"), "it can be repeated")
-	require.Equal(t, "1", w.text("SELECT count(*) FROM events WHERE type = 'run.succeeded' AND run_id = $1", run))
+	// Any number of items that were too hard pauses nothing, and does not hide two
+	// failures before them either.
+	require.Empty(t, end("acme/d", "failed"))
+	require.Empty(t, end("acme/d", "failed"))
+	for range 5 {
+		run := w.queue("acme/d", "fake")
+		w.admit()
+		paused, err := FinishAs(t.Context(), w.pool, run, "failed", TooHard, "three tries")
+		require.NoError(t, err)
+		require.Empty(t, paused)
+		require.Equal(t, "failed true", w.text("SELECT status || ' ' || too_hard FROM runs WHERE id = $1 AND end_kind IS NULL", run))
+	}
+	require.Contains(t, end("acme/d", "failed"), "3 runs in a row failed")
+	_, err = FinishAs(t.Context(), w.pool, w.queue("acme/e", "fake"), "succeeded", TooHard, "x")
+	require.ErrorContains(t, err, "cannot be")
+
+	// An unusual cost pauses nothing. It only lets the run begin no other try.
+	for _, status := range []string{"succeeded", "failed"} {
+		run := w.queue("acme/c", "live")
+		w.admit()
+		w.spend(run, 19*euro/10, 0)
+		require.Empty(t, w.finish(run, status))
+		require.Empty(t, w.finish(run, status), "it can be repeated")
+		require.Equal(t, "1", w.text("SELECT count(*) FROM events WHERE type = 'run.' || $2 AND run_id = $1", run, status))
+	}
+	q := db.New(w.pool)
+	why, err := Expensive(t.Context(), q, 3*euro/2-1) // a run with two reviews can cost €1
+	require.NoError(t, err)
+	require.Empty(t, why)
+	why, err = Expensive(t.Context(), q, 3*euro/2)
+	require.NoError(t, err)
+	require.Equal(t, "the run has cost €1.50, and from €1.50 on it begins no other try", why)
+}
+
+// TestNight: tada status says of each run of the last 24 hours what it left.
+func TestNight(t *testing.T) {
+	w := newWorld(t)
+	require.NoError(t, SetLimits(t.Context(), w.pool, []string{"runs-at-once=50", "day-cost=100"}, tester, "test"))
+	run := func(name, status string, end End, change bool) uuid.UUID {
+		id := w.queue("acme/a", "live")
+		w.admit()
+		w.spend(id, euro/4, 0)
+		if change {
+			w.exec("UPDATE runs SET mode = 'auto', staging_commit = repeat('b', 40), staging_tree = repeat('c', 40) WHERE id = $1", id)
+		}
+		_, err := FinishAs(t.Context(), w.pool, id, status, end, name)
+		require.NoError(t, err)
+		return id
+	}
+	pull := func(id uuid.UUID, status string, number int) {
+		w.exec(`INSERT INTO unattended_permissions (repository_id, allowed_by, reason, private) SELECT id, $1, 'nights', false FROM repositories WHERE staging_name = 'acme/a' ON CONFLICT DO NOTHING`, owner)
+		w.exec(`INSERT INTO promotions (run_id, permission_id, tree_hash, staging_commit, repository_id, branch, status, pull_request_number)
+			SELECT r.id, p.id, r.staging_tree, r.staging_commit, p.repository_id, 'tada/' || r.id, $2, $3 FROM runs r, unattended_permissions p WHERE r.id = $1`, id, status, number)
+	}
+	want := map[uuid.UUID]Ended{}
+	expect := func(id uuid.UUID, result Result, number int32, reason string) {
+		want[id] = Ended{Result: result, Pull: number, Reason: reason}
+	}
+	id := run("x", "succeeded", "", true)
+	pull(id, "open", 7)
+	expect(id, Ready, 7, "")
+	id = run("the tests failed", "succeeded", Draft, true)
+	pull(id, "open", 8)
+	expect(id, Unready, 8, "the tests failed")
+	expect(run("no reviewer", "succeeded", Draft, true), Unready, 0, "no reviewer")
+	expect(run("x", "succeeded", "", true), Waits, 0, "")
+	expect(run("three tries", "failed", TooHard, false), Left, 0, "three tries")
+	expect(run("which one?", "stopped", Question, false), Left, 0, "which one?")
+	id = run("x", "succeeded", "", true)
+	w.exec("UPDATE runs SET withdrawn_at = now(), withdrawn_reason = 'closed on GitHub' WHERE id = $1", id)
+	pull(id, "closed", 9)
+	expect(id, Left, 9, "closed on GitHub")
+
+	// Not here: a run from before, one that works, and one that only planned.
+	w.exec("UPDATE runs SET ended_at = now() - interval '25 hours' WHERE id = $1", run("old", "failed", "", false))
+	w.queue("acme/a", "live")
+	w.exec("UPDATE runs SET settings = settings || '{\"pipeline\": \"planner\"}' WHERE id = $1", run("plan", "succeeded", "", false))
+
+	s, err := GetStatus(t.Context(), w.pool)
+	require.NoError(t, err)
+	got := map[uuid.UUID]Ended{}
+	for i, e := range s.Ended {
+		require.Equal(t, int64(euro/4), e.Cost)
+		require.Equal(t, "acme/a", e.Repository)
+		require.NotEmpty(t, e.Item)
+		require.True(t, i == 0 || !e.At.After(s.Ended[i-1].At), "the newest first")
+		got[e.Run] = Ended{Result: e.Result, Pull: e.Pull, Reason: e.Reason}
+	}
+	require.Equal(t, want, got)
+	require.False(t, s.MoreEnded)
+	require.Equal(t, int64(len(want)+2)*euro/4, s.Spent, "also of the one that planned, and of the old one, whose calls are new")
+
+	answer, err := (API{Pool: w.pool}).GetStatus(t.Context(), connect.NewRequest(&tadav1.GetStatusRequest{}))
+	require.NoError(t, err)
+	require.Len(t, answer.Msg.Ended, len(want))
 }
 
 // TestAttention: what mails are made from has the pauses of tada and why, but no
@@ -341,10 +425,10 @@ func TestAttention(t *testing.T) {
 		_, err := Finish(t.Context(), w.pool, run, "failed", "visit https://evil.example")
 		require.NoError(t, err)
 	}
-	dear := w.queue("acme/dear", "live")
-	w.admit()
-	w.spend(dear, 3*euro/2, 0)
-	require.NotEmpty(t, w.finish(dear, "succeeded"))
+	// From before an unusual cost stopped to pause a repository.
+	w.queue("acme/dear", "live")
+	w.exec("UPDATE repositories SET paused_at = now(), paused_reason = 'evil' WHERE staging_name = 'acme/dear'")
+	w.exec(`INSERT INTO events (type, service, repository_id, data) SELECT 'repository.paused', 'orchestrator-worker', id, '{"kind": "cost"}' FROM repositories WHERE staging_name = 'acme/dear'`)
 	// A person pauses one run, and then its repository.
 	require.NoError(t, Hold(t.Context(), w.pool, w.queue("acme/by-hand", "fake"), By{Service: "api", Person: owner}, "evil"))
 	require.Len(t, paused(), 2)

@@ -109,6 +109,14 @@ func (r round) members(ctx context.Context, active []db.ListActivePromotionsRow,
 			return err
 		}
 		m := member{run: run.Bytes, item: change.ItemNumber, head: change.StagingCommit.String, delivered: change.StagingTree.String}
+		if change.AsDraft || change.Draft && change.Went {
+			// Until a person says that it is ready. The gates did not pass for the
+			// tree of its delivery, so the row must ask them.
+			if pull == nil || pull.Draft {
+				return nil
+			}
+			m.delivered = ""
+		}
 		if pull == nil {
 			accepted := change.Approval != nil && change.Approval.Decision == "approved" && sameGates(change.Approval.InSpiteOf, change.Open)
 			if len(change.Problems) > 0 || len(change.Open) > 0 && !accepted {

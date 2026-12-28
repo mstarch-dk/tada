@@ -239,7 +239,7 @@ func (q *Queries) ListHeldRepositories(ctx context.Context, most int64) ([]ListH
 const listLastEndings = `-- name: ListLastEndings :many
 SELECT r.status FROM runs r
 JOIN work_items w ON w.id = r.work_item_id
-WHERE w.repository_id = $1 AND r.status IN ('succeeded', 'failed') AND r.ended_at > $2
+WHERE w.repository_id = $1 AND r.status IN ('succeeded', 'failed') AND NOT r.too_hard AND r.ended_at > $2
 ORDER BY r.ended_at DESC, r.id DESC
 LIMIT $3
 `
@@ -250,7 +250,8 @@ type ListLastEndingsParams struct {
 	Count        int32
 }
 
-// A run that a person stopped says nothing about the repository.
+// A run that a person stopped says nothing about the repository, and neither does
+// one whose item was only too hard.
 func (q *Queries) ListLastEndings(ctx context.Context, arg ListLastEndingsParams) ([]string, error) {
 	rows, err := q.db.Query(ctx, listLastEndings, arg.RepositoryID, arg.Since, arg.Count)
 	if err != nil {

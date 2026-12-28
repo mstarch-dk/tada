@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"slices"
+	"strconv"
 	"strings"
 
 	"tada/internal/gates/rule"
@@ -68,6 +69,45 @@ func (j *job) secrets(ctx context.Context) (Result, error) {
 		return j.judge(Secrets, &result, rule.Secrets{Complete: complete, Found: result.Secrets}, problems, "No new secrets in the changed files.")
 	})
 	return result, err
+}
+
+// SecretsIn says of each text whether gitleaks finds a secret in it, in a sandbox
+// of the step of the change. It is for texts of agents that go to GitHub, which
+// no gate sees. If the scan does not end, every text counts as one with a secret.
+func (r *Runner) SecretsIn(ctx context.Context, change Change, texts []string) ([]bool, error) {
+	j, err := r.open(ctx, change)
+	if err != nil {
+		return nil, err
+	}
+	content := files{}
+	for i, text := range texts {
+		content[fmt.Sprintf("%s%d", newFiles, i)] = file{mode: "100644", size: int64(len(text)), made: &text}
+	}
+	hits := make([]bool, len(texts))
+	err = j.in(ctx, content, 1, false, func(p place) error {
+		found, err := p.Run(ctx, scan)
+		if err != nil {
+			return err
+		}
+		complete := found.ExitCode == 0
+		if !complete && found.ExitCode != 124 && found.ExitCode != 137 {
+			return fmt.Errorf("gitleaks ended with %d", found.ExitCode)
+		}
+		var secrets []Secret
+		if complete {
+			report, ok, err := p.Read(ctx, scanReport)
+			if err != nil {
+				return err
+			}
+			secrets, err = newSecrets(report)
+			complete = ok && err == nil
+		}
+		for i := range hits {
+			hits[i] = !complete || slices.ContainsFunc(secrets, func(s Secret) bool { return s.File == strconv.Itoa(i) })
+		}
+		return nil
+	})
+	return hits, err
 }
 
 // newSecrets reads the report of gitleaks and leaves out what was there before.

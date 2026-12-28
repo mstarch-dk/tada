@@ -32,6 +32,61 @@ type Status struct {
 	// In millionths of a euro, for the last 24 hours.
 	Spent, Reserved, DayLimit int64
 	RunsAtOnce                int32
+	// Ended are the runs of the last 24 hours, the newest first. MoreEnded: there
+	// were more.
+	Ended     []Ended
+	MoreEnded bool
+}
+
+// Ended is a run and what became of its item, for whoever looks in the morning.
+type Ended struct {
+	Run                     uuid.UUID
+	Repository, Item, Title string
+	Result                  Result
+	Pull                    int32  // 0: none
+	Reason                  string // what a draft lacks, or why the item was left
+	At                      time.Time
+	Cost                    int64 // in millionths of a euro, without fake and replay
+	MadeUp                  bool
+}
+
+// Result is what a run left.
+type Result int
+
+// The results, as in EndedRun of control.proto.
+const (
+	Ready   Result = iota + 1 // an open pull request
+	Unready                   // a draft
+	Waits                     // a change without a pull request yet
+	Left                      // nothing on GitHub
+	Merged
+)
+
+const maxEnded = 200
+
+func ended(r db.ListLastRunsRow) Ended {
+	e := Ended{
+		Run: r.ID.Bytes, Repository: r.StagingName, Item: r.Item, Title: r.Title, Pull: r.PullRequest, Reason: r.EndReason,
+		At: r.EndedAt.Time, Cost: r.CostMicroeuro, MadeUp: r.MadeUp, Result: Left,
+	}
+	draft := r.EndKind == string(Draft)
+	switch {
+	case !r.HasChange:
+	case r.Promotion == "merged":
+		e.Result, e.Reason = Merged, ""
+	case r.WithdrawnReason != "":
+		e.Reason = r.WithdrawnReason
+	case r.Decision == "rejected":
+		e.Reason = "a person rejected it"
+	// A draft that a person approved in tada became a normal pull request.
+	case draft && r.Decision == "":
+		e.Result = Unready
+	case r.Promotion == "open":
+		e.Result, e.Reason = Ready, ""
+	default:
+		e.Result, e.Reason = Waits, ""
+	}
+	return e
 }
 
 // Pause of a repository, or of everything if that is empty.
@@ -147,6 +202,16 @@ func GetStatus(ctx context.Context, pool *pgxpool.Pool) (s Status, err error) {
 		for _, r := range unattended {
 			s.Unattended = append(s.Unattended, Unattended(r))
 		}
+		last, err := q.ListLastRuns(ctx, db.ListLastRunsParams{Since: pgtype.Timestamptz{Time: time.Now().Add(-24 * time.Hour), Valid: true}, Count: maxEnded + 1})
+		if err != nil {
+			return err
+		}
+		if s.MoreEnded = len(last) > maxEnded; s.MoreEnded {
+			last = last[:maxEnded]
+		}
+		for _, r := range last {
+			s.Ended = append(s.Ended, ended(r))
+		}
 		return nil
 	})
 	return s, err
@@ -178,7 +243,7 @@ var limits = func() []limit {
 	const euro, minutes = 1e6, 60
 	return []limit{
 		add("run-cost", "euros that one run may cost", euro)(big(func(c *db.RunControl) *int64 { return &c.RunCostMicroeuro })),
-		add("unusual-cost", "euros of one run that pause its repository", euro)(big(func(c *db.RunControl) *int64 { return &c.UnusualCostMicroeuro })),
+		add("unusual-cost", "euros of one run after which it begins no other try", euro)(big(func(c *db.RunControl) *int64 { return &c.UnusualCostMicroeuro })),
 		add("day-cost", "euros of all runs in 24 hours", euro)(big(func(c *db.RunControl) *int64 { return &c.DayCostMicroeuro })),
 		add("runs-at-once", "runs that work at the same time", 1)(small(func(c *db.RunControl) *int32 { return &c.RunsAtOnce })),
 		add("steps", "calls of the model in one try of the agent", 1)(small(func(c *db.RunControl) *int32 { return &c.StepLimit })),

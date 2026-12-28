@@ -18,6 +18,9 @@ const (
 	runEnded = "RunEnded"
 	// needsPerson: the message says why.
 	needsPerson = "NeedsPerson"
+	// tooHard is needsPerson for work that was not good enough or cost too much.
+	// That says nothing against the repository.
+	tooHard = "TooHard"
 )
 
 // Point is where the work begins or stands. Everything here is a reference,
@@ -80,6 +83,9 @@ type StepInput struct {
 	// Handed: a person made the newest change, after they had taken the run over.
 	// For Commit: the patch is theirs.
 	Handed bool `json:",omitempty"`
+	// Unready is for Deliver, after the last try: why the change is not good enough.
+	// Then it can only become a draft, and otherwise nothing is delivered.
+	Unready string `json:",omitempty"`
 }
 
 // Committed is the work of an agent on the branch of the run.
@@ -96,6 +102,9 @@ type Delivery struct {
 	// Moved is only for old histories: the new end of staging, when another change
 	// was faster. Now each change stands alone, so it is always empty.
 	Moved string
+	// Draft says what is missing in a change that becomes a draft. Empty: it is
+	// none, and with StepInput.Unready nothing was delivered.
+	Draft string `json:",omitempty"`
 }
 
 // Ending of a run.
@@ -106,6 +115,10 @@ type Ending struct {
 	// With is how the agent ended the run without a change, as in
 	// agentrun.Outcome.Ended. Empty for every other end. The plan has the rest.
 	With string `json:",omitempty"`
+	// Draft: the run succeeded with a change that is not finished.
+	Draft bool `json:",omitempty"`
+	// TooHard: the run failed, and nothing speaks against the repository.
+	TooHard bool `json:",omitempty"`
 }
 
 // activities are tried this often, 15 times in about 20 minutes. Then a person
@@ -136,7 +149,7 @@ func end(ctx workflow.Context, ending Ending, err error) error {
 		ending.Status = "stopped"
 	}
 	if err != nil {
-		ending = Ending{Run: ending.Run, Status: "failed", Reason: reason(err)}
+		ending = Ending{Run: ending.Run, Status: "failed", Reason: reason(err), TooHard: isTooHard(err)}
 	}
 	ctx = workflow.WithActivityOptions(ctx, workflow.ActivityOptions{
 		StartToCloseTimeout: 5 * time.Minute,
@@ -149,7 +162,7 @@ func end(ctx workflow.Context, ending Ending, err error) error {
 
 func reason(err error) string {
 	var known *temporal.ApplicationError
-	if errors.As(err, &known) && known.Type() == needsPerson {
+	if errors.As(err, &known) && (known.Type() == needsPerson || known.Type() == tooHard) {
 		return known.Message()
 	}
 	var child *temporal.ChildWorkflowExecutionError
@@ -161,6 +174,16 @@ func reason(err error) string {
 
 func person(format string, args ...any) error {
 	return temporal.NewNonRetryableApplicationError(fmt.Sprintf(format, args...), needsPerson, nil)
+}
+
+// hard is person for work that was too hard.
+func hard(format string, args ...any) error {
+	return temporal.NewNonRetryableApplicationError(fmt.Sprintf(format, args...), tooHard, nil)
+}
+
+func isTooHard(err error) bool {
+	var known *temporal.ApplicationError
+	return errors.As(err, &known) && known.Type() == tooHard
 }
 
 func flow(ctx workflow.Context, run uuid.UUID) error {

@@ -282,7 +282,7 @@ func (a *Activities) reviewed(ctx context.Context, in StepInput, step uuid.UUID)
 // required is what a change of the pipeline work had to show, for the promotion
 // (ADR-0039), and the value of runs.review. The other pipelines store nothing, and
 // the promotion asks them for its fixed list of gates.
-func (a *Activities) required(in StepInput, run db.GetRunRow, found gates.Findings, review artifact.ReviewFindings) (stored []byte, verdict string, err error) {
+func (a *Activities) required(in StepInput, run db.GetRunRow, found gates.Findings, review artifact.ReviewFindings, unaccepted []string) (r *promotion.Requirements, verdict string, err error) {
 	settings, err := parseSettings(run.Settings)
 	if err != nil {
 		return nil, "", err
@@ -294,7 +294,7 @@ func (a *Activities) required(in StepInput, run db.GetRunRow, found gates.Findin
 	if err != nil {
 		return nil, "", err
 	}
-	r := &promotion.Requirements{Tree: in.Tree, Gates: []promotion.RequiredGate{}, Reviewer: in.Review != nil || len(flow.Reviewers) > 0}
+	r = &promotion.Requirements{Tree: in.Tree, Unaccepted: unaccepted, Gates: []promotion.RequiredGate{}, Reviewer: in.Review != nil || len(flow.Reviewers) > 0}
 	if r.Reviewer && (in.Review == nil || in.Review.Tree != in.Tree) { // it judged nothing, or another change
 		verdict = reviewNone
 	}
@@ -304,6 +304,9 @@ func (a *Activities) required(in StepInput, run db.GetRunRow, found gates.Findin
 	for _, g := range found.NotApplied {
 		r.NotApplied = append(r.NotApplied, promotion.SkippedGate{Gate: string(g.Gate), When: g.When, Why: g.Why})
 	}
+	for _, gate := range found.NotRun {
+		r.NotRun = append(r.NotRun, string(gate))
+	}
 	if verdict != reviewNone {
 		for _, c := range review.Criteria {
 			if !c.Fits {
@@ -311,8 +314,7 @@ func (a *Activities) required(in StepInput, run db.GetRunRow, found gates.Findin
 			}
 		}
 	}
-	stored, err = r.Store()
-	return stored, verdict, err
+	return r, verdict, nil
 }
 
 // criteriaOf puts what the gate criteria found together with what the reviewer

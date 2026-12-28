@@ -49,12 +49,16 @@ func (g flowGates) Judge(ctx context.Context, c bugfix.Change) (bugfix.Verdict, 
 		}
 	}
 	return bugfix.Verdict{
-		Open: open, Passed: report.Passed(), Tree: report.Tree, Stop: report.Decide(1) == gates.ToPerson, Summary: strings.Join(bad, "; "),
+		Safe: report.Safe(), Open: open, Passed: report.Passed(), Tree: report.Tree, Stop: report.Decide(1) == gates.ToPerson, Summary: strings.Join(bad, "; "),
 	}, nil
 }
 
 func (g flowGates) Findings(ctx context.Context, run uuid.UUID, tree string) (gates.Findings, error) {
 	return g.store.Findings(ctx, run, tree)
+}
+
+func (g flowGates) SecretsIn(ctx context.Context, c bugfix.Change, texts []string) ([]bool, error) {
+	return g.runner.SecretsIn(ctx, change(c), texts)
 }
 
 func (g flowGates) Feedback(ctx context.Context, step uuid.UUID) (string, error) {

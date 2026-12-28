@@ -647,7 +647,10 @@ func (r round) promote(ctx context.Context, run uuid.UUID, promotion, permission
 			return err // the branch stays, and a round after the pause goes on
 		}
 		title, body := pullRequest(change)
-		made, err := r.GitHub.OpenPull(ctx, r.repository.ProductName, branch, title, body)
+		made, err := r.GitHub.OpenPull(ctx, r.repository.ProductName, branch, title, body, change.AsDraft)
+		if errors.Is(err, errNoDrafts) { // never as a normal pull request
+			return r.withdraw(ctx, change.GetChangeRow, "tada could not finish this change, and a draft is not possible: "+err.Error())
+		}
 		if err != nil {
 			return err
 		}
@@ -675,7 +678,7 @@ func (r round) promote(ctx context.Context, run uuid.UUID, promotion, permission
 		if err != nil || count == 0 {
 			return err
 		}
-		return event(ctx, q, change.GetChangeRow, "promotion.opened", map[string]any{"pull_request": pull.Number, "tree": tree, "without_approval": permission.Valid})
+		return event(ctx, q, change.GetChangeRow, "promotion.opened", map[string]any{"pull_request": pull.Number, "tree": tree, "without_approval": permission.Valid, "draft": change.AsDraft})
 	})
 }
 

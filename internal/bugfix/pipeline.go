@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"maps"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -73,6 +74,11 @@ type Progress struct {
 	Skip bool `json:",omitempty"`
 	// Lent: a person had the run. It goes back to them when no try is left.
 	Lent bool `json:",omitempty"`
+	// Shown is the tree of Next.Head if the gates found nothing in it that must not
+	// be on GitHub. Empty: they did, or have not judged it.
+	Shown string `json:",omitempty"`
+	// Draft says what is missing in the change with which the run ends.
+	Draft string `json:",omitempty"`
 }
 
 // Flow is a pipeline with what the workflow has to know about its agents.
@@ -93,6 +99,9 @@ func Pipeline(ctx workflow.Context, in PipelineInput) error {
 	ending := Ending{Run: in.Run}
 	if progress != nil {
 		ending.Reason, ending.With = progress.Made, progress.Ended
+		if progress.Draft != "" {
+			ending.Reason, ending.Draft = progress.Draft, true
+		}
 	}
 	return end(ctx, ending, err)
 }
@@ -122,13 +131,31 @@ func interpret(ctx workflow.Context, in PipelineInput) (*Progress, bool, error) 
 	}.Run(ctx, r.Pipeline.Steps, r.Position)
 	if problem, ok := errors.AsType[*interpreter.Problem](err); ok {
 		if problem.Kind == definition.LoopUntil {
-			err = person("the change was not good enough after %d tries of the agent: %s", problem.Rounds, problem.Text)
+			err = hard("the change was not good enough after %d tries of the agent: %s", problem.Rounds, problem.Text)
 		} else {
 			err = person("%v", problem)
 		}
 	}
+	if isTooHard(err) && r.draft(reason(err)) {
+		err = nil
+	}
 	r.Position = next
 	return r.Progress, next != nil, err
+}
+
+// draft delivers a change that is not good enough after the last try, if it is
+// safe to show and nobody has to approve it (ADR-0040). Without that, the run ends
+// as it would have.
+func (r *pipelineRun) draft(why string) bool {
+	if r.Shown == "" {
+		return false
+	}
+	var a *Activities
+	var delivery Delivery
+	r.Next.Tree, r.Next.Unready = r.Shown, why
+	err := r.do(r.short, stepDeliver, a.Deliver, &delivery)
+	r.Next.Unready, r.Draft = "", delivery.Draft
+	return err == nil && r.Draft != ""
 }
 
 // pipelineRun does the steps of one run in the workflow.
@@ -174,6 +201,9 @@ func (r *pipelineRun) judge(step definition.Step, last bool) (Verdict, error) {
 	err := r.do(r.judging, step.ID, a.Judge, &verdict)
 	r.Next.Stages, r.Next.Last = nil, false
 	verdict.Passed = verdict.Passed || last && len(verdict.Open) > 0
+	if r.Shown = ""; err == nil && verdict.Safe && !verdict.Stop {
+		r.Shown = verdict.Tree
+	}
 	if err == nil && verdict.Passed {
 		r.Next.Tree = verdict.Tree
 	}
@@ -243,6 +273,7 @@ func (r *pipelineRun) agent(ctx workflow.Context, step definition.Step, round in
 		return interpreter.Result{Next: interpreter.End}, nil
 	}
 	r.Count[step.ID], r.Count[stepCommit], r.Lost = done.Attempt, in.Commit, done.Lost
+	r.Shown = "" // also if the commit was refused: then nothing of the run is shown
 	if done.Committed.Refused != "" {
 		return r.again(stepCommit, done.Committed.Refused), nil
 	}
@@ -266,7 +297,7 @@ func (r *pipelineRun) gate(ctx workflow.Context, step definition.Step, round int
 		r.again(step.ID, verdict.Summary)
 		return interpreter.Result{Next: interpreter.Restart}, r.lend(ctx, "The gates refuse the change, and no agent may repair that: "+verdict.Summary)
 	case verdict.Stop:
-		return interpreter.Result{}, person("the gates refused the change: %s", verdict.Summary)
+		return interpreter.Result{}, hard("the gates refused the change: %s", verdict.Summary)
 	}
 	return r.again(step.ID, verdict.Summary), nil
 }
@@ -296,6 +327,7 @@ func (r *pipelineRun) approval(ctx workflow.Context, approval definition.Step, _
 	for updates := 0; ; updates++ {
 		var delivery Delivery
 		if err := r.do(r.short, stepDeliver, a.Deliver, &delivery); err != nil || delivery.Moved == "" {
+			r.Draft = delivery.Draft
 			return interpreter.Result{}, err
 		}
 		// Staging would get another tree than the one that was judged. So the
@@ -403,6 +435,10 @@ func AgentStep(ctx workflow.Context, in AgentInput) (AgentResult, error) {
 				if err := workflow.ExecuteActivity(short, a.Drafted, step.Run).Get(ctx, &made); err == nil {
 					problem += ". What it had stored until then stays: " + made
 				}
+			}
+			// Not a limit that ended an agent of which nothing was heard.
+			if outcome.Reason == agentrun.OverLimit && !strings.HasPrefix(outcome.Detail, agentrun.NoProgress) {
+				return AgentResult{}, hard("%s", problem)
 			}
 			return AgentResult{}, person("%s", problem)
 		}

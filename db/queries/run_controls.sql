@@ -152,10 +152,11 @@ JOIN repositories p ON p.id = w.repository_id
 WHERE r.id = $1;
 
 -- name: ListLastEndings :many
--- A run that a person stopped says nothing about the repository.
+-- A run that a person stopped says nothing about the repository, and neither does
+-- one whose item was only too hard.
 SELECT r.status FROM runs r
 JOIN work_items w ON w.id = r.work_item_id
-WHERE w.repository_id = @repository_id AND r.status IN ('succeeded', 'failed') AND r.ended_at > @since
+WHERE w.repository_id = @repository_id AND r.status IN ('succeeded', 'failed') AND NOT r.too_hard AND r.ended_at > @since
 ORDER BY r.ended_at DESC, r.id DESC
 LIMIT @count;
 

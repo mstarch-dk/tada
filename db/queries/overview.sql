@@ -50,6 +50,23 @@ WHERE p.staging_name LIKE '%/%'
 ORDER BY r.id DESC
 LIMIT @count;
 
+-- name: ListLastRuns :many
+-- The runs that ended since a time, for the night in tada status: what became of
+-- the change is as in ListRuns. Those that only plan are not here. Their cost is.
+SELECT r.id, p.staging_name, w.number AS item, r.title, r.status, coalesce(r.end_kind, '')::text AS end_kind, coalesce(r.end_reason, '')::text AS end_reason, r.ended_at,
+       coalesce(r.withdrawn_reason, '')::text AS withdrawn_reason, (r.staging_tree IS NOT NULL AND r.status = 'succeeded')::boolean AS has_change,
+       coalesce(a.decision, '')::text AS decision, coalesce(promotion.status, '')::text AS promotion, coalesce(promotion.pull_request_number, 0)::integer AS pull_request,
+       (SELECT coalesce(sum(c.cost_microeuro), 0)::bigint FROM model_calls c JOIN steps s ON s.id = c.step_id WHERE s.run_id = r.id AND c.provider NOT IN ('fake', 'replay')) AS cost_microeuro,
+       (coalesce(r.settings->>'gateway_mode', 'live') IN ('fake', 'replay') OR coalesce(r.settings->>'executor', '') LIKE 'fake:%')::boolean AS made_up
+FROM runs r
+JOIN work_items w ON w.id = r.work_item_id
+JOIN repositories p ON p.id = w.repository_id
+LEFT JOIN approvals a ON a.run_id = r.id AND a.tree_hash = r.staging_tree
+LEFT JOIN LATERAL (SELECT m.status, m.pull_request_number FROM promotions m WHERE m.run_id = r.id ORDER BY m.created_at DESC, m.id DESC LIMIT 1) promotion ON true
+WHERE p.staging_name LIKE '%/%' AND r.ended_at > @since AND coalesce(r.settings->>'pipeline', '') NOT IN ('planner', 'rework')
+ORDER BY r.ended_at DESC, r.id DESC
+LIMIT @count;
+
 -- name: GetGateEvidence :one
 SELECT a.object_key, a.sha256, a.size_bytes
 FROM gate_results g JOIN artifacts a ON a.id = g.evidence_artifact_id

@@ -199,6 +199,83 @@ func (q *Queries) ListItemsForPerson(ctx context.Context, count int32) ([]ListIt
 	return items, nil
 }
 
+const listLastRuns = `-- name: ListLastRuns :many
+SELECT r.id, p.staging_name, w.number AS item, r.title, r.status, coalesce(r.end_kind, '')::text AS end_kind, coalesce(r.end_reason, '')::text AS end_reason, r.ended_at,
+       coalesce(r.withdrawn_reason, '')::text AS withdrawn_reason, (r.staging_tree IS NOT NULL AND r.status = 'succeeded')::boolean AS has_change,
+       coalesce(a.decision, '')::text AS decision, coalesce(promotion.status, '')::text AS promotion, coalesce(promotion.pull_request_number, 0)::integer AS pull_request,
+       (SELECT coalesce(sum(c.cost_microeuro), 0)::bigint FROM model_calls c JOIN steps s ON s.id = c.step_id WHERE s.run_id = r.id AND c.provider NOT IN ('fake', 'replay')) AS cost_microeuro,
+       (coalesce(r.settings->>'gateway_mode', 'live') IN ('fake', 'replay') OR coalesce(r.settings->>'executor', '') LIKE 'fake:%')::boolean AS made_up
+FROM runs r
+JOIN work_items w ON w.id = r.work_item_id
+JOIN repositories p ON p.id = w.repository_id
+LEFT JOIN approvals a ON a.run_id = r.id AND a.tree_hash = r.staging_tree
+LEFT JOIN LATERAL (SELECT m.status, m.pull_request_number FROM promotions m WHERE m.run_id = r.id ORDER BY m.created_at DESC, m.id DESC LIMIT 1) promotion ON true
+WHERE p.staging_name LIKE '%/%' AND r.ended_at > $1 AND coalesce(r.settings->>'pipeline', '') NOT IN ('planner', 'rework')
+ORDER BY r.ended_at DESC, r.id DESC
+LIMIT $2
+`
+
+type ListLastRunsParams struct {
+	Since pgtype.Timestamptz
+	Count int32
+}
+
+type ListLastRunsRow struct {
+	ID              pgtype.UUID
+	StagingName     string
+	Item            string
+	Title           string
+	Status          string
+	EndKind         string
+	EndReason       string
+	EndedAt         pgtype.Timestamptz
+	WithdrawnReason string
+	HasChange       bool
+	Decision        string
+	Promotion       string
+	PullRequest     int32
+	CostMicroeuro   int64
+	MadeUp          bool
+}
+
+// The runs that ended since a time, for the night in tada status: what became of
+// the change is as in ListRuns. Those that only plan are not here. Their cost is.
+func (q *Queries) ListLastRuns(ctx context.Context, arg ListLastRunsParams) ([]ListLastRunsRow, error) {
+	rows, err := q.db.Query(ctx, listLastRuns, arg.Since, arg.Count)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListLastRunsRow
+	for rows.Next() {
+		var i ListLastRunsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.StagingName,
+			&i.Item,
+			&i.Title,
+			&i.Status,
+			&i.EndKind,
+			&i.EndReason,
+			&i.EndedAt,
+			&i.WithdrawnReason,
+			&i.HasChange,
+			&i.Decision,
+			&i.Promotion,
+			&i.PullRequest,
+			&i.CostMicroeuro,
+			&i.MadeUp,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listRepositoriesWithItems = `-- name: ListRepositoriesWithItems :many
 SELECT p.staging_name, p.product_name,
        (count(w.id) FILTER (WHERE w.state NOT IN ('done', 'declined')))::integer AS open_items,

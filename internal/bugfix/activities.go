@@ -419,6 +419,10 @@ func conflict(files []string) error {
 // this worker dies and another one goes on.
 func (a *Activities) Implement(ctx context.Context, in StepInput) (outcome agentrun.Outcome, err error) {
 	err = a.step(ctx, cmp.Or(in.Name, stepImplement), in, func(ctx context.Context, step uuid.UUID, run db.GetRunRow) error {
+		if expensive, err := a.expensive(ctx, in, step, run); err != nil || expensive != "" {
+			outcome = agentrun.Outcome{Reason: agentrun.OverLimit, Detail: expensive}
+			return errors.Join(err, a.endStep(ctx, step, "failed", expensive))
+		}
 		settings, err := parseSettings(run.Settings)
 		if err != nil {
 			return err
@@ -525,6 +529,20 @@ func (a *Activities) Implement(ctx context.Context, in StepInput) (outcome agent
 		return nil
 	})
 	return outcome, err
+}
+
+// expensive says why no other try begins after what the run has cost already, or
+// nothing. The first try, and an agent that works, go on.
+func (a *Activities) expensive(ctx context.Context, in StepInput, step uuid.UUID, run db.GetRunRow) (string, error) {
+	if in.From == "" {
+		return "", nil
+	}
+	if record, err := a.Runner.Store.Get(ctx, step); err == nil && (record.Ended || !record.Created.IsZero()) {
+		return "", nil
+	} else if err != nil && !errors.Is(err, agentrun.ErrNotRunning) {
+		return "", err
+	}
+	return runcontrol.Expensive(ctx, db.New(a.Pool), run.CostMicroeuro)
 }
 
 func without(tools []string, one string) []string {
@@ -782,7 +800,9 @@ func (a *Activities) Judge(ctx context.Context, in StepInput) (verdict Verdict, 
 }
 
 // Deliver makes the end of the run's branch its change, with what a person sees
-// before the decision. It publishes nothing: the branch is there already.
+// before the decision. It publishes nothing: the branch is there already. After
+// the last try, a change that is not good enough is only delivered if it becomes a
+// draft.
 func (a *Activities) Deliver(ctx context.Context, in StepInput) (delivery Delivery, err error) {
 	err = a.step(ctx, stepDeliver, in, func(ctx context.Context, step uuid.UUID, run db.GetRunRow) error {
 		explanation, note, err := a.words(ctx, in.Run, cmp.Or(in.Agent, stepImplement))
@@ -806,8 +826,37 @@ func (a *Activities) Deliver(ctx context.Context, in StepInput) (delivery Delive
 		}
 		evidence.Note, evidence.Dependencies, evidence.TestIntegrity = note, found.Dependencies, found.TestIntegrity
 		evidence.Criteria = criteriaOf(found.Criteria, review)
+		results, err := a.results(ctx, in)
+		if err != nil {
+			return err
+		}
+		required, verdict, err := a.required(in, run, found, review, unaccepted(results, review))
+		if err != nil {
+			return err
+		}
+		missing, not, err := promotion.Draft(ctx, db.New(a.Pool), in.Run, required, in.Tree, verdict, evidence)
+		if err != nil {
+			return err
+		}
+		if len(missing) > 0 && len(not) == 0 {
+			if delivery.Draft = "tada could not finish the change, so it becomes a draft: " + strings.Join(missing, " "); in.Unready != "" {
+				delivery.Draft += " " + in.Unready
+			}
+			delivery.Draft = shorten(redact.Text(delivery.Draft, nil), 1500)
+		} else if in.Unready != "" {
+			delivery = Delivery{}
+			return a.endStep(ctx, step, "succeeded", "not a draft: "+strings.Join(not, "; "))
+		}
 		delivery.Staging = in.Head
-		required, verdict, err := a.required(in, run, found, review)
+		stored, err := required.Store()
+		if err != nil {
+			return err
+		}
+		notes, err := a.notes(ctx, in, step, run, found, review, results, unaccepted(results, review))
+		if err != nil {
+			return err
+		}
+		shown, err := notes.Store()
 		if err != nil {
 			return err
 		}
@@ -821,7 +870,7 @@ func (a *Activities) Deliver(ctx context.Context, in StepInput) (delivery Delive
 			}
 		}
 		if err := db.New(a.Pool).SetStaging(ctx, db.SetStagingParams{
-			ID: pg.UUID(in.Run), StagingCommit: pg.Text(delivery.Staging.Commit), StagingTree: pg.Text(delivery.Staging.Tree), Review: pg.Text(verdict), Requirements: required,
+			ID: pg.UUID(in.Run), StagingCommit: pg.Text(delivery.Staging.Commit), StagingTree: pg.Text(delivery.Staging.Tree), Review: pg.Text(verdict), Requirements: stored, Notes: shown,
 		}); err != nil {
 			return err
 		}
@@ -887,7 +936,14 @@ func (a *Activities) End(ctx context.Context, e Ending) error {
 	var paused string
 	var err error
 	if e.With == "" {
-		paused, err = runcontrol.Finish(ctx, a.Pool, e.Run, e.Status, shorten(redact.Text(e.Reason, nil), 2000))
+		var as runcontrol.End
+		switch {
+		case e.Draft:
+			as = runcontrol.Draft
+		case e.TooHard:
+			as = runcontrol.TooHard
+		}
+		paused, err = runcontrol.FinishAs(ctx, a.Pool, e.Run, e.Status, as, shorten(redact.Text(e.Reason, nil), 2000))
 	} else {
 		paused, err = a.endWith(ctx, e)
 	}

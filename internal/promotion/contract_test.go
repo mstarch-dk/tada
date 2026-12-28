@@ -189,7 +189,7 @@ func TestGitHubContract(t *testing.T) {
 	signed, err := g.Sign(ctx, repository, change)
 	require.NoError(t, err, "GitHub signs the commit, and the tree stays the same")
 	require.NoError(t, g.SetBranch(ctx, repository, branch, signed))
-	pull, err := g.OpenPull(ctx, repository, branch, "Contract test of tada", "Opened by a test. It can be closed.")
+	pull, err := g.OpenPull(ctx, repository, branch, "Contract test of tada", "Opened by a test. It can be closed.", false)
 	require.NoError(t, err)
 	found, err := g.FindPull(ctx, repository, branch)
 	require.NoError(t, err)

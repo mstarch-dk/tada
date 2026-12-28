@@ -26,10 +26,11 @@ ORDER BY c.id DESC;
 
 -- name: ListRowPlacesToTest :many
 -- Those that a pause does not hold back, the first of each row first. The tree
--- that a run delivered has its results from there.
+-- that a run delivered has its results from there, but the gates did not all pass
+-- for that of a draft.
 SELECT l.run_id, l.repository_id, p.product_name, l.base_commit::text AS base_commit, l.base_tree::text AS base_tree, l.commit_hash::text AS commit_hash, l.tree_hash::text AS tree_hash
 FROM row_places l JOIN runs r ON r.id = l.run_id JOIN repositories p ON p.id = l.repository_id CROSS JOIN run_controls c
-WHERE l.tree_hash IS NOT NULL AND l.tree_hash IS DISTINCT FROM r.staging_tree AND p.paused_at IS NULL AND c.paused_at IS NULL
+WHERE l.tree_hash IS NOT NULL AND (l.tree_hash IS DISTINCT FROM r.staging_tree OR r.end_kind IS NOT DISTINCT FROM 'draft') AND p.paused_at IS NULL AND c.paused_at IS NULL
 ORDER BY l.position, l.changed_at, l.run_id;
 
 -- name: CreateRowCheck :one

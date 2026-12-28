@@ -8,7 +8,6 @@ package promotion
 import (
 	"context"
 	"fmt"
-	"regexp"
 	"slices"
 	"strings"
 	"time"
@@ -43,10 +42,18 @@ type Change struct {
 	NeedsPerson []string
 	// Went: it has a pull request without an approval, which stays when the
 	// permission ends.
-	Went     bool
-	evidence db.GetEvidenceRow
+	Went bool
+	// AsDraft: tada could not finish the change, and it goes to GitHub as a draft
+	// without an approval. Unfinished then says what is missing, and Problems has
+	// only what forbids that too.
+	AsDraft    bool
+	Unfinished []string
+	evidence   db.GetEvidenceRow
 	// required is what the change had to show. Nil: the fixed list of gates.
 	required *Requirements
+	notes    *Notes
+	// judged are those of the problems that a draft may have.
+	judged []string
 }
 
 // Load reads a change and judges it. The approval and the promotion, also one
@@ -82,8 +89,11 @@ func Load(ctx context.Context, q *db.Queries, run uuid.UUID) (Change, error) {
 	if c.required, err = readRequirements(c.Requirements); err != nil {
 		return c, err
 	}
-	problems, open := judge(c.required, c.StagingTree.String, c.WorkType, c.Review.String, c.Results)
-	c.Problems, c.Open = append(c.Problems, problems...), open
+	if c.notes, err = readNotes(c.Notes); err != nil {
+		return c, err
+	}
+	c.judged, c.Open = judge(c.required, c.StagingTree.String, c.WorkType, c.Review.String, c.Results)
+	c.Problems = append(c.Problems, c.judged...)
 
 	switch approval, err := q.GetApproval(ctx, db.GetApprovalParams{RunID: pg.UUID(run), TreeHash: c.StagingTree.String}); {
 	case err == nil:
@@ -127,6 +137,7 @@ func (c *Change) without(ctx context.Context, q *db.Queries) error {
 		return err
 	case err == nil && promotion.PermissionID.Valid && promotion.Status != "opening":
 		c.Went = true
+		c.draft()
 		return nil
 	}
 	now, err := q.GetUnattended(ctx, c.RepositoryID)
@@ -138,13 +149,30 @@ func (c *Change) without(ctx context.Context, q *db.Queries) error {
 	if c.ReadsElsewhere {
 		c.NeedsPerson = append(c.NeedsPerson, "its agents had tools that read private data of elsewhere, which a pull request could show")
 	}
-	if len(c.Open) > 0 {
-		c.NeedsPerson = append(c.NeedsPerson, openText(c.Open))
-	}
 	if c.evidence.Type == typeEvidencePartly {
 		c.NeedsPerson = append(c.NeedsPerson, "the change has files that tada cannot show as text, and a person must look at them")
 	}
+	if len(c.NeedsPerson) == 0 && c.Approval == nil && c.draft() {
+		return nil
+	}
+	if len(c.Open) > 0 {
+		c.NeedsPerson = append(c.NeedsPerson, openText(c.Open))
+	}
+	if c.required != nil && len(c.required.Unaccepted) > 0 {
+		c.NeedsPerson = append(c.NeedsPerson, unacceptedText(c.required.Unaccepted))
+	}
 	return nil
+}
+
+// draft makes the change a draft, if its run ended as one and it is safe to show.
+// Then only what the gates and the reviewer say is no problem any more.
+func (c *Change) draft() bool {
+	if !c.Draft || len(NotSafe(c.required, c.StagingTree.String, c.Results)) > 0 {
+		return false
+	}
+	c.AsDraft, c.Unfinished = true, unfinished(c.required, c.Review.String, c.Results)
+	c.Problems = slices.DeleteFunc(c.Problems, func(p string) bool { return slices.Contains(c.judged, p) })
+	return true
 }
 
 // NeedsNobody says that the change goes to GitHub by itself, without an approval.
@@ -199,10 +227,11 @@ func updateMessage(run uuid.UUID, item string) string {
 }
 
 // pullRequest is what others will see on GitHub. The person sees the same text
-// before the approval, apart from the reason to accept what did not pass. It has
-// no text of an agent, and so no finding of the reviewer: such a text could
-// mention people or close issues. The names of changed tests are from the product. A new
-// name of something in the product is from the change: one word, shown as code.
+// before the approval, apart from the reason to accept what did not pass. What
+// needs attention comes first. A text of an agent is only in the part of Notes,
+// which cleans it: elsewhere, it could mention people or close issues. The names
+// of changed tests are from the product. A new name of something in the product is
+// from the change: one word, shown as code.
 func pullRequest(c Change) (title, body string) {
 	title = strings.Join(strings.Fields(strings.Map(func(r rune) rune {
 		if !unicode.IsPrint(r) {
@@ -214,87 +243,82 @@ func pullRequest(c Change) (title, body string) {
 		title = string(runes[:199]) + "…"
 	}
 	var b strings.Builder
-	made, nobody := "An agent of tada made this change", "Nobody has looked at it in tada:"
+	made, nobody := "An agent of tada made this change", "Nobody has looked at it in tada"
 	if c.ByPersonToo {
-		made, nobody = "An agent of tada and a person, who took the work over, made this change", "Nobody has approved it in tada:"
+		made, nobody = "An agent of tada and a person, who took the work over, made this change", "Nobody has approved it in tada"
 	}
-	if c.byPermission() {
-		b.WriteString(made + ". **" + nobody + "** its gates let it pass, and the owner of tada allowed pull requests without an approval for this repository. Whoever merges it is the first person to decide about it.\n\n")
-	} else {
+	switch {
+	case c.AsDraft:
+		b.WriteString(made + ". **This is a draft, because tada could not finish it.** " + nobody + ". It has no new secret, no protected file and no package that is not allowed, and the owner of tada allowed pull requests without an approval for this repository.\n\n**What is missing:**\n\n")
+		for _, line := range c.Unfinished {
+			b.WriteString("- " + line + "\n")
+		}
+		b.WriteString("\n")
+	case c.byPermission():
+		b.WriteString(made + ". **" + nobody + ":** its gates let it pass, and the owner of tada allowed pull requests without an approval for this repository. Whoever merges it is the first person to decide about it.\n\n")
+	default:
 		b.WriteString(made + ", and a person approved exactly this tree in tada.\n\n")
 	}
-	var withTest string
+	var withTest, without, tests, names, early string
+	quoted := strings.NewReplacer("`", "'", "\n", " ", "\r", " ")
 	for _, result := range c.Results {
-		if result.Gate == string(gates.Criteria) {
-			var without string
+		switch result.Gate {
+		case string(gates.Criteria):
 			// Only numbers: the texts of the backlog may not be for everybody who can
 			// read this repository, and the agent chose the names of the tests.
-			if withTest, without = gates.CriteriaByTest(result.Summary); without != "" {
-				fmt.Fprintf(&b, "**No test shows these acceptance criteria of the item: %s.** %s\n\n", without, whoTook(c.mode()))
-			}
+			withTest, without = gates.CriteriaByTest(result.Summary)
+		case string(gates.Dependencies):
+			early = quoted.Replace(gates.EarlyPackages(result.Summary))
+		case string(gates.TestIntegrity):
+			tests, names = quoted.Replace(gates.ChangedTests(result.Summary)), quoted.Replace(gates.Renames(result.Summary))
 		}
-		if result.Gate == string(gates.Dependencies) {
-			if early := strings.NewReplacer("`", "'", "\n", " ", "\r", " ").Replace(gates.EarlyPackages(result.Summary)); early != "" {
-				fmt.Fprintf(&b, "**Look first at these new versions of packages.** They are newer than this repository wants. tada let them through because they repair a known vulnerability of the version before, and no older version does: `%s`\n\n", early)
-			}
+	}
+	if !c.AsDraft {
+		reason := "the approver has to give one"
+		if c.Approval != nil {
+			reason = c.Approval.Reason.String
 		}
-		if result.Gate != string(gates.TestIntegrity) {
-			continue
-		}
-		quoted := strings.NewReplacer("`", "'", "\n", " ", "\r", " ")
-		if tests := quoted.Replace(gates.ChangedTests(result.Summary)); tests != "" {
-			fmt.Fprintf(&b, "**Look first at these tests of the product.** The change alters them, because its agent named an acceptance criterion that asks for it: `%s`\n\n", tests)
-		}
-		if names := quoted.Replace(gates.Renames(result.Summary)); names != "" {
-			fmt.Fprintf(&b, "**New names in the tests of the product.** The change renamed these in the product and in its tests: `%s`\n\n", names)
-		}
+		b.WriteString(pullInSpiteOf(c.Open, reason))
+	}
+	if tests != "" {
+		fmt.Fprintf(&b, "**Look first at these tests of the product.** The change alters them, because its agent named an acceptance criterion that asks for it: `%s`\n\n", tests)
+	}
+	if names != "" {
+		fmt.Fprintf(&b, "**New names in the tests of the product.** The change renamed these in the product and in its tests: `%s`\n\n", names)
+	}
+	if early != "" {
+		fmt.Fprintf(&b, "**Look first at these new versions of packages.** They are newer than this repository wants. tada let them through because they repair a known vulnerability of the version before, and no older version does: `%s`\n\n", early)
+	}
+	if without != "" {
+		fmt.Fprintf(&b, "**No test shows these acceptance criteria of the item: %s.** %s\n\n", without, whoTook(c.mode()))
 	}
 	b.WriteString(pullDoubts(c.required))
-	reason := "the approver has to give one"
-	if c.Approval != nil {
-		reason = c.Approval.Reason.String
-	}
-	b.WriteString(pullInSpiteOf(c.Open, reason))
+	b.WriteString(pullNotes(c.notes, c.StagingTree.String))
 	fmt.Fprintf(&b, "| | |\n| --- | --- |\n| Item | %s |\n| Run | `%s` |\n| Tree | `%s` |\n", c.ItemNumber, uuid.UUID(c.ID.Bytes), c.StagingTree.String)
 	if withTest != "" {
 		fmt.Fprintf(&b, "| Acceptance criteria with a test that passed | %s |\n", withTest)
 	}
-	names := map[string][]string{}
+	outcomes := map[string][]string{}
 	for _, result := range c.Results {
-		names[result.Outcome] = append(names[result.Outcome], "`"+result.Gate+"`")
+		outcomes[result.Outcome] = append(outcomes[result.Outcome], "`"+result.Gate+"`")
 	}
-	fmt.Fprintf(&b, "| Passed in tada | %s |\n", strings.Join(names[string(gates.Passed)], ", "))
-	if quarantined := names[string(gates.Quarantined)]; len(quarantined) > 0 {
+	fmt.Fprintf(&b, "| Passed in tada | %s |\n", strings.Join(outcomes[string(gates.Passed)], ", "))
+	if quarantined := outcomes[string(gates.Quarantined)]; len(quarantined) > 0 {
 		fmt.Fprintf(&b, "| Only a test that is known to be unstable failed | %s |\n", strings.Join(quarantined, ", "))
 	}
-	if warned := names[string(gates.Warned)]; len(warned) > 0 {
+	if warned := outcomes[string(gates.Warned)]; len(warned) > 0 {
 		fmt.Fprintf(&b, "| Only warned, so look at it | %s |\n", strings.Join(warned, ", "))
 	}
 	b.WriteString(pullNotApplied(c.required))
 	if c.evidence.Type == typeEvidencePartly {
 		b.WriteString("| Not everything was shown | The page of tada did not show the content of some files. The approver confirmed that |\n")
 	}
-	b.WriteString("\nPlease do not push to this branch: nobody has tested or approved what comes after. tada tests the open pull requests together, in the order in which they were opened. After each merge it brings the next one up to date with `main`, so please merge them in this order. For another order, use the button of GitHub: then only GitHub's checks see both together.\n")
+	if c.AsDraft {
+		b.WriteString("\nTo finish it, push to this branch and mark it as ready for review. From then on, tada tests it together with the other open pull requests. While it is a draft, tada changes nothing in it. If you do not want it, close it.\n")
+	} else {
+		b.WriteString("\nPlease do not push to this branch: nobody has tested or approved what comes after. tada tests the open pull requests together, in the order in which they were opened. After each merge it brings the next one up to date with `main`, so please merge them in this order. For another order, use the button of GitHub: then only GitHub's checks see both together.\n")
+	}
 	return "tada: " + title + " (" + c.ItemNumber + ")", b.String()
-}
-
-var (
-	// reference is a number of an issue, such as GH-12, or of an item of tada.
-	reference = regexp.MustCompile(`([A-Za-z])-([0-9])`)
-	marks     = strings.NewReplacer("`", "'", "#", "no. ", "@", "(at) ", "://", ": ", "<", "(", ">", ")")
-)
-
-// harmless makes the reason of a person fit for code in the text of a pull
-// request. A squash can make a commit message of that text, where code does not
-// protect: so nothing in it mentions somebody, links, or closes an issue.
-func harmless(reason string) string {
-	reason = strings.Map(func(r rune) rune {
-		if !unicode.IsPrint(r) {
-			return ' '
-		}
-		return r
-	}, reason)
-	return strings.Join(strings.Fields(reference.ReplaceAllString(marks.Replace(reason), "$1 $2")), " ")
 }
 
 // whoTook says who let criteria without a test pass.

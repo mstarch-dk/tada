@@ -22,6 +22,70 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+type EndedRun_Result int32
+
+const (
+	EndedRun_RESULT_UNSPECIFIED EndedRun_Result = 0
+	// A pull request is open, and a person can merge it.
+	EndedRun_RESULT_READY EndedRun_Result = 1
+	// tada could not finish the change. It is a draft on GitHub, or becomes one.
+	EndedRun_RESULT_DRAFT EndedRun_Result = 2
+	// The change has no pull request yet: it waits for a decision in tada, or for
+	// integrations, which looks every minute.
+	EndedRun_RESULT_WAITS EndedRun_Result = 3
+	// Nothing of it is open on GitHub, and reason says why.
+	EndedRun_RESULT_LEFT EndedRun_Result = 4
+	// A person merged it already.
+	EndedRun_RESULT_MERGED EndedRun_Result = 5
+)
+
+// Enum value maps for EndedRun_Result.
+var (
+	EndedRun_Result_name = map[int32]string{
+		0: "RESULT_UNSPECIFIED",
+		1: "RESULT_READY",
+		2: "RESULT_DRAFT",
+		3: "RESULT_WAITS",
+		4: "RESULT_LEFT",
+		5: "RESULT_MERGED",
+	}
+	EndedRun_Result_value = map[string]int32{
+		"RESULT_UNSPECIFIED": 0,
+		"RESULT_READY":       1,
+		"RESULT_DRAFT":       2,
+		"RESULT_WAITS":       3,
+		"RESULT_LEFT":        4,
+		"RESULT_MERGED":      5,
+	}
+)
+
+func (x EndedRun_Result) Enum() *EndedRun_Result {
+	p := new(EndedRun_Result)
+	*p = x
+	return p
+}
+
+func (x EndedRun_Result) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (EndedRun_Result) Descriptor() protoreflect.EnumDescriptor {
+	return file_tada_v1_control_proto_enumTypes[0].Descriptor()
+}
+
+func (EndedRun_Result) Type() protoreflect.EnumType {
+	return &file_tada_v1_control_proto_enumTypes[0]
+}
+
+func (x EndedRun_Result) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use EndedRun_Result.Descriptor instead.
+func (EndedRun_Result) EnumDescriptor() ([]byte, []int) {
+	return file_tada_v1_control_proto_rawDescGZIP(), []int{3, 0}
+}
+
 type Everything struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -114,7 +178,11 @@ type GetStatusResponse struct {
 	Held []*HeldRepository `protobuf:"bytes,10,rep,name=held,proto3" json:"held,omitempty"`
 	// The open changes of each repository, in the order in which tada expects them
 	// to be merged.
-	Row           []*RowPlace `protobuf:"bytes,11,rep,name=row,proto3" json:"row,omitempty"`
+	Row []*RowPlace `protobuf:"bytes,11,rep,name=row,proto3" json:"row,omitempty"`
+	// The runs that ended in the last 24 hours, the newest first.
+	Ended []*EndedRun `protobuf:"bytes,14,rep,name=ended,proto3" json:"ended,omitempty"`
+	// There were more than ended has.
+	MoreEnded     bool `protobuf:"varint,15,opt,name=more_ended,json=moreEnded,proto3" json:"more_ended,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -226,6 +294,142 @@ func (x *GetStatusResponse) GetRow() []*RowPlace {
 	return nil
 }
 
+func (x *GetStatusResponse) GetEnded() []*EndedRun {
+	if x != nil {
+		return x.Ended
+	}
+	return nil
+}
+
+func (x *GetStatusResponse) GetMoreEnded() bool {
+	if x != nil {
+		return x.MoreEnded
+	}
+	return false
+}
+
+// EndedRun is what a run left, for whoever looks in the morning.
+type EndedRun struct {
+	state      protoimpl.MessageState `protogen:"open.v1"`
+	RunId      string                 `protobuf:"bytes,1,opt,name=run_id,json=runId,proto3" json:"run_id,omitempty"`
+	Repository string                 `protobuf:"bytes,2,opt,name=repository,proto3" json:"repository,omitempty"`
+	// The number of the work item.
+	Item   string          `protobuf:"bytes,3,opt,name=item,proto3" json:"item,omitempty"`
+	Title  string          `protobuf:"bytes,4,opt,name=title,proto3" json:"title,omitempty"`
+	Result EndedRun_Result `protobuf:"varint,5,opt,name=result,proto3,enum=tada.v1.EndedRun_Result" json:"result,omitempty"`
+	// 0: none.
+	PullRequest int32 `protobuf:"varint,6,opt,name=pull_request,json=pullRequest,proto3" json:"pull_request,omitempty"`
+	// What a draft lacks, or why the item was left. It can have text of an agent.
+	Reason  string                 `protobuf:"bytes,7,opt,name=reason,proto3" json:"reason,omitempty"`
+	EndedAt *timestamppb.Timestamp `protobuf:"bytes,8,opt,name=ended_at,json=endedAt,proto3" json:"ended_at,omitempty"`
+	// Without fake and replay.
+	CostMicroeuro int64 `protobuf:"varint,9,opt,name=cost_microeuro,json=costMicroeuro,proto3" json:"cost_microeuro,omitempty"`
+	// A script or a recording did the work, and not a model.
+	MadeUp        bool `protobuf:"varint,10,opt,name=made_up,json=madeUp,proto3" json:"made_up,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *EndedRun) Reset() {
+	*x = EndedRun{}
+	mi := &file_tada_v1_control_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *EndedRun) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*EndedRun) ProtoMessage() {}
+
+func (x *EndedRun) ProtoReflect() protoreflect.Message {
+	mi := &file_tada_v1_control_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use EndedRun.ProtoReflect.Descriptor instead.
+func (*EndedRun) Descriptor() ([]byte, []int) {
+	return file_tada_v1_control_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *EndedRun) GetRunId() string {
+	if x != nil {
+		return x.RunId
+	}
+	return ""
+}
+
+func (x *EndedRun) GetRepository() string {
+	if x != nil {
+		return x.Repository
+	}
+	return ""
+}
+
+func (x *EndedRun) GetItem() string {
+	if x != nil {
+		return x.Item
+	}
+	return ""
+}
+
+func (x *EndedRun) GetTitle() string {
+	if x != nil {
+		return x.Title
+	}
+	return ""
+}
+
+func (x *EndedRun) GetResult() EndedRun_Result {
+	if x != nil {
+		return x.Result
+	}
+	return EndedRun_RESULT_UNSPECIFIED
+}
+
+func (x *EndedRun) GetPullRequest() int32 {
+	if x != nil {
+		return x.PullRequest
+	}
+	return 0
+}
+
+func (x *EndedRun) GetReason() string {
+	if x != nil {
+		return x.Reason
+	}
+	return ""
+}
+
+func (x *EndedRun) GetEndedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.EndedAt
+	}
+	return nil
+}
+
+func (x *EndedRun) GetCostMicroeuro() int64 {
+	if x != nil {
+		return x.CostMicroeuro
+	}
+	return 0
+}
+
+func (x *EndedRun) GetMadeUp() bool {
+	if x != nil {
+		return x.MadeUp
+	}
+	return false
+}
+
 // RowPlace is a change on the main that is foreseen after the merges before it.
 type RowPlace struct {
 	state      protoimpl.MessageState `protogen:"open.v1"`
@@ -246,7 +450,7 @@ type RowPlace struct {
 
 func (x *RowPlace) Reset() {
 	*x = RowPlace{}
-	mi := &file_tada_v1_control_proto_msgTypes[3]
+	mi := &file_tada_v1_control_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -258,7 +462,7 @@ func (x *RowPlace) String() string {
 func (*RowPlace) ProtoMessage() {}
 
 func (x *RowPlace) ProtoReflect() protoreflect.Message {
-	mi := &file_tada_v1_control_proto_msgTypes[3]
+	mi := &file_tada_v1_control_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -271,7 +475,7 @@ func (x *RowPlace) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RowPlace.ProtoReflect.Descriptor instead.
 func (*RowPlace) Descriptor() ([]byte, []int) {
-	return file_tada_v1_control_proto_rawDescGZIP(), []int{3}
+	return file_tada_v1_control_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *RowPlace) GetRepository() string {
@@ -334,7 +538,7 @@ type HeldRepository struct {
 
 func (x *HeldRepository) Reset() {
 	*x = HeldRepository{}
-	mi := &file_tada_v1_control_proto_msgTypes[4]
+	mi := &file_tada_v1_control_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -346,7 +550,7 @@ func (x *HeldRepository) String() string {
 func (*HeldRepository) ProtoMessage() {}
 
 func (x *HeldRepository) ProtoReflect() protoreflect.Message {
-	mi := &file_tada_v1_control_proto_msgTypes[4]
+	mi := &file_tada_v1_control_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -359,7 +563,7 @@ func (x *HeldRepository) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use HeldRepository.ProtoReflect.Descriptor instead.
 func (*HeldRepository) Descriptor() ([]byte, []int) {
-	return file_tada_v1_control_proto_rawDescGZIP(), []int{4}
+	return file_tada_v1_control_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *HeldRepository) GetRepository() string {
@@ -399,7 +603,7 @@ type Unattended struct {
 
 func (x *Unattended) Reset() {
 	*x = Unattended{}
-	mi := &file_tada_v1_control_proto_msgTypes[5]
+	mi := &file_tada_v1_control_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -411,7 +615,7 @@ func (x *Unattended) String() string {
 func (*Unattended) ProtoMessage() {}
 
 func (x *Unattended) ProtoReflect() protoreflect.Message {
-	mi := &file_tada_v1_control_proto_msgTypes[5]
+	mi := &file_tada_v1_control_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -424,7 +628,7 @@ func (x *Unattended) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Unattended.ProtoReflect.Descriptor instead.
 func (*Unattended) Descriptor() ([]byte, []int) {
-	return file_tada_v1_control_proto_rawDescGZIP(), []int{5}
+	return file_tada_v1_control_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *Unattended) GetRepository() string {
@@ -505,7 +709,7 @@ type AllowUnattendedRequest struct {
 
 func (x *AllowUnattendedRequest) Reset() {
 	*x = AllowUnattendedRequest{}
-	mi := &file_tada_v1_control_proto_msgTypes[6]
+	mi := &file_tada_v1_control_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -517,7 +721,7 @@ func (x *AllowUnattendedRequest) String() string {
 func (*AllowUnattendedRequest) ProtoMessage() {}
 
 func (x *AllowUnattendedRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_tada_v1_control_proto_msgTypes[6]
+	mi := &file_tada_v1_control_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -530,7 +734,7 @@ func (x *AllowUnattendedRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AllowUnattendedRequest.ProtoReflect.Descriptor instead.
 func (*AllowUnattendedRequest) Descriptor() ([]byte, []int) {
-	return file_tada_v1_control_proto_rawDescGZIP(), []int{6}
+	return file_tada_v1_control_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *AllowUnattendedRequest) GetRepository() string {
@@ -570,7 +774,7 @@ type AllowUnattendedResponse struct {
 
 func (x *AllowUnattendedResponse) Reset() {
 	*x = AllowUnattendedResponse{}
-	mi := &file_tada_v1_control_proto_msgTypes[7]
+	mi := &file_tada_v1_control_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -582,7 +786,7 @@ func (x *AllowUnattendedResponse) String() string {
 func (*AllowUnattendedResponse) ProtoMessage() {}
 
 func (x *AllowUnattendedResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_tada_v1_control_proto_msgTypes[7]
+	mi := &file_tada_v1_control_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -595,7 +799,7 @@ func (x *AllowUnattendedResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AllowUnattendedResponse.ProtoReflect.Descriptor instead.
 func (*AllowUnattendedResponse) Descriptor() ([]byte, []int) {
-	return file_tada_v1_control_proto_rawDescGZIP(), []int{7}
+	return file_tada_v1_control_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *AllowUnattendedResponse) GetUnattended() *Unattended {
@@ -615,7 +819,7 @@ type EndUnattendedRequest struct {
 
 func (x *EndUnattendedRequest) Reset() {
 	*x = EndUnattendedRequest{}
-	mi := &file_tada_v1_control_proto_msgTypes[8]
+	mi := &file_tada_v1_control_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -627,7 +831,7 @@ func (x *EndUnattendedRequest) String() string {
 func (*EndUnattendedRequest) ProtoMessage() {}
 
 func (x *EndUnattendedRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_tada_v1_control_proto_msgTypes[8]
+	mi := &file_tada_v1_control_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -640,7 +844,7 @@ func (x *EndUnattendedRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EndUnattendedRequest.ProtoReflect.Descriptor instead.
 func (*EndUnattendedRequest) Descriptor() ([]byte, []int) {
-	return file_tada_v1_control_proto_rawDescGZIP(), []int{8}
+	return file_tada_v1_control_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *EndUnattendedRequest) GetRepository() string {
@@ -665,7 +869,7 @@ type EndUnattendedResponse struct {
 
 func (x *EndUnattendedResponse) Reset() {
 	*x = EndUnattendedResponse{}
-	mi := &file_tada_v1_control_proto_msgTypes[9]
+	mi := &file_tada_v1_control_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -677,7 +881,7 @@ func (x *EndUnattendedResponse) String() string {
 func (*EndUnattendedResponse) ProtoMessage() {}
 
 func (x *EndUnattendedResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_tada_v1_control_proto_msgTypes[9]
+	mi := &file_tada_v1_control_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -690,7 +894,7 @@ func (x *EndUnattendedResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EndUnattendedResponse.ProtoReflect.Descriptor instead.
 func (*EndUnattendedResponse) Descriptor() ([]byte, []int) {
-	return file_tada_v1_control_proto_rawDescGZIP(), []int{9}
+	return file_tada_v1_control_proto_rawDescGZIP(), []int{10}
 }
 
 type AskingRun struct {
@@ -708,7 +912,7 @@ type AskingRun struct {
 
 func (x *AskingRun) Reset() {
 	*x = AskingRun{}
-	mi := &file_tada_v1_control_proto_msgTypes[10]
+	mi := &file_tada_v1_control_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -720,7 +924,7 @@ func (x *AskingRun) String() string {
 func (*AskingRun) ProtoMessage() {}
 
 func (x *AskingRun) ProtoReflect() protoreflect.Message {
-	mi := &file_tada_v1_control_proto_msgTypes[10]
+	mi := &file_tada_v1_control_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -733,7 +937,7 @@ func (x *AskingRun) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AskingRun.ProtoReflect.Descriptor instead.
 func (*AskingRun) Descriptor() ([]byte, []int) {
-	return file_tada_v1_control_proto_rawDescGZIP(), []int{10}
+	return file_tada_v1_control_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *AskingRun) GetRunId() string {
@@ -783,7 +987,7 @@ type Pause struct {
 
 func (x *Pause) Reset() {
 	*x = Pause{}
-	mi := &file_tada_v1_control_proto_msgTypes[11]
+	mi := &file_tada_v1_control_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -795,7 +999,7 @@ func (x *Pause) String() string {
 func (*Pause) ProtoMessage() {}
 
 func (x *Pause) ProtoReflect() protoreflect.Message {
-	mi := &file_tada_v1_control_proto_msgTypes[11]
+	mi := &file_tada_v1_control_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -808,7 +1012,7 @@ func (x *Pause) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Pause.ProtoReflect.Descriptor instead.
 func (*Pause) Descriptor() ([]byte, []int) {
-	return file_tada_v1_control_proto_rawDescGZIP(), []int{11}
+	return file_tada_v1_control_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *Pause) GetRepository() string {
@@ -843,7 +1047,7 @@ type ActiveRun struct {
 
 func (x *ActiveRun) Reset() {
 	*x = ActiveRun{}
-	mi := &file_tada_v1_control_proto_msgTypes[12]
+	mi := &file_tada_v1_control_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -855,7 +1059,7 @@ func (x *ActiveRun) String() string {
 func (*ActiveRun) ProtoMessage() {}
 
 func (x *ActiveRun) ProtoReflect() protoreflect.Message {
-	mi := &file_tada_v1_control_proto_msgTypes[12]
+	mi := &file_tada_v1_control_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -868,7 +1072,7 @@ func (x *ActiveRun) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ActiveRun.ProtoReflect.Descriptor instead.
 func (*ActiveRun) Descriptor() ([]byte, []int) {
-	return file_tada_v1_control_proto_rawDescGZIP(), []int{12}
+	return file_tada_v1_control_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *ActiveRun) GetRunId() string {
@@ -903,7 +1107,7 @@ type WaitingRun struct {
 
 func (x *WaitingRun) Reset() {
 	*x = WaitingRun{}
-	mi := &file_tada_v1_control_proto_msgTypes[13]
+	mi := &file_tada_v1_control_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -915,7 +1119,7 @@ func (x *WaitingRun) String() string {
 func (*WaitingRun) ProtoMessage() {}
 
 func (x *WaitingRun) ProtoReflect() protoreflect.Message {
-	mi := &file_tada_v1_control_proto_msgTypes[13]
+	mi := &file_tada_v1_control_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -928,7 +1132,7 @@ func (x *WaitingRun) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WaitingRun.ProtoReflect.Descriptor instead.
 func (*WaitingRun) Descriptor() ([]byte, []int) {
-	return file_tada_v1_control_proto_rawDescGZIP(), []int{13}
+	return file_tada_v1_control_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *WaitingRun) GetRunId() string {
@@ -967,7 +1171,7 @@ type StopRequest struct {
 
 func (x *StopRequest) Reset() {
 	*x = StopRequest{}
-	mi := &file_tada_v1_control_proto_msgTypes[14]
+	mi := &file_tada_v1_control_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -979,7 +1183,7 @@ func (x *StopRequest) String() string {
 func (*StopRequest) ProtoMessage() {}
 
 func (x *StopRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_tada_v1_control_proto_msgTypes[14]
+	mi := &file_tada_v1_control_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -992,7 +1196,7 @@ func (x *StopRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StopRequest.ProtoReflect.Descriptor instead.
 func (*StopRequest) Descriptor() ([]byte, []int) {
-	return file_tada_v1_control_proto_rawDescGZIP(), []int{14}
+	return file_tada_v1_control_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *StopRequest) GetTarget() isStopRequest_Target {
@@ -1067,7 +1271,7 @@ type StopResponse struct {
 
 func (x *StopResponse) Reset() {
 	*x = StopResponse{}
-	mi := &file_tada_v1_control_proto_msgTypes[15]
+	mi := &file_tada_v1_control_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1079,7 +1283,7 @@ func (x *StopResponse) String() string {
 func (*StopResponse) ProtoMessage() {}
 
 func (x *StopResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_tada_v1_control_proto_msgTypes[15]
+	mi := &file_tada_v1_control_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1092,7 +1296,7 @@ func (x *StopResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StopResponse.ProtoReflect.Descriptor instead.
 func (*StopResponse) Descriptor() ([]byte, []int) {
-	return file_tada_v1_control_proto_rawDescGZIP(), []int{15}
+	return file_tada_v1_control_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *StopResponse) GetRunIds() []string {
@@ -1116,7 +1320,7 @@ type ResumeRequest struct {
 
 func (x *ResumeRequest) Reset() {
 	*x = ResumeRequest{}
-	mi := &file_tada_v1_control_proto_msgTypes[16]
+	mi := &file_tada_v1_control_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1128,7 +1332,7 @@ func (x *ResumeRequest) String() string {
 func (*ResumeRequest) ProtoMessage() {}
 
 func (x *ResumeRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_tada_v1_control_proto_msgTypes[16]
+	mi := &file_tada_v1_control_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1141,7 +1345,7 @@ func (x *ResumeRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResumeRequest.ProtoReflect.Descriptor instead.
 func (*ResumeRequest) Descriptor() ([]byte, []int) {
-	return file_tada_v1_control_proto_rawDescGZIP(), []int{16}
+	return file_tada_v1_control_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *ResumeRequest) GetTarget() isResumeRequest_Target {
@@ -1200,7 +1404,7 @@ type ResumeResponse struct {
 
 func (x *ResumeResponse) Reset() {
 	*x = ResumeResponse{}
-	mi := &file_tada_v1_control_proto_msgTypes[17]
+	mi := &file_tada_v1_control_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1212,7 +1416,7 @@ func (x *ResumeResponse) String() string {
 func (*ResumeResponse) ProtoMessage() {}
 
 func (x *ResumeResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_tada_v1_control_proto_msgTypes[17]
+	mi := &file_tada_v1_control_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1225,7 +1429,7 @@ func (x *ResumeResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResumeResponse.ProtoReflect.Descriptor instead.
 func (*ResumeResponse) Descriptor() ([]byte, []int) {
-	return file_tada_v1_control_proto_rawDescGZIP(), []int{17}
+	return file_tada_v1_control_proto_rawDescGZIP(), []int{18}
 }
 
 var File_tada_v1_control_proto protoreflect.FileDescriptor
@@ -1235,7 +1439,7 @@ const file_tada_v1_control_proto_rawDesc = "" +
 	"\x15tada/v1/control.proto\x12\atada.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\f\n" +
 	"\n" +
 	"Everything\"\x12\n" +
-	"\x10GetStatusRequest\"\xf3\x03\n" +
+	"\x10GetStatusRequest\"\xbb\x04\n" +
 	"\x11GetStatusResponse\x12&\n" +
 	"\x06pauses\x18\x01 \x03(\v2\x0e.tada.v1.PauseR\x06pauses\x12*\n" +
 	"\x06active\x18\x02 \x03(\v2\x12.tada.v1.ActiveRunR\x06active\x12-\n" +
@@ -1251,7 +1455,31 @@ const file_tada_v1_control_proto_rawDesc = "" +
 	"unattended\x12+\n" +
 	"\x04held\x18\n" +
 	" \x03(\v2\x17.tada.v1.HeldRepositoryR\x04held\x12#\n" +
-	"\x03row\x18\v \x03(\v2\x11.tada.v1.RowPlaceR\x03row\"\xc2\x01\n" +
+	"\x03row\x18\v \x03(\v2\x11.tada.v1.RowPlaceR\x03row\x12'\n" +
+	"\x05ended\x18\x0e \x03(\v2\x11.tada.v1.EndedRunR\x05ended\x12\x1d\n" +
+	"\n" +
+	"more_ended\x18\x0f \x01(\bR\tmoreEnded\"\xcb\x03\n" +
+	"\bEndedRun\x12\x15\n" +
+	"\x06run_id\x18\x01 \x01(\tR\x05runId\x12\x1e\n" +
+	"\n" +
+	"repository\x18\x02 \x01(\tR\n" +
+	"repository\x12\x12\n" +
+	"\x04item\x18\x03 \x01(\tR\x04item\x12\x14\n" +
+	"\x05title\x18\x04 \x01(\tR\x05title\x120\n" +
+	"\x06result\x18\x05 \x01(\x0e2\x18.tada.v1.EndedRun.ResultR\x06result\x12!\n" +
+	"\fpull_request\x18\x06 \x01(\x05R\vpullRequest\x12\x16\n" +
+	"\x06reason\x18\a \x01(\tR\x06reason\x125\n" +
+	"\bended_at\x18\b \x01(\v2\x1a.google.protobuf.TimestampR\aendedAt\x12%\n" +
+	"\x0ecost_microeuro\x18\t \x01(\x03R\rcostMicroeuro\x12\x17\n" +
+	"\amade_up\x18\n" +
+	" \x01(\bR\x06madeUp\"z\n" +
+	"\x06Result\x12\x16\n" +
+	"\x12RESULT_UNSPECIFIED\x10\x00\x12\x10\n" +
+	"\fRESULT_READY\x10\x01\x12\x10\n" +
+	"\fRESULT_DRAFT\x10\x02\x12\x10\n" +
+	"\fRESULT_WAITS\x10\x03\x12\x0f\n" +
+	"\vRESULT_LEFT\x10\x04\x12\x11\n" +
+	"\rRESULT_MERGED\x10\x05\"\xc2\x01\n" +
 	"\bRowPlace\x12\x1e\n" +
 	"\n" +
 	"repository\x18\x01 \x01(\tR\n" +
@@ -1368,58 +1596,64 @@ func file_tada_v1_control_proto_rawDescGZIP() []byte {
 	return file_tada_v1_control_proto_rawDescData
 }
 
-var file_tada_v1_control_proto_msgTypes = make([]protoimpl.MessageInfo, 18)
+var file_tada_v1_control_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
+var file_tada_v1_control_proto_msgTypes = make([]protoimpl.MessageInfo, 19)
 var file_tada_v1_control_proto_goTypes = []any{
-	(*Everything)(nil),              // 0: tada.v1.Everything
-	(*GetStatusRequest)(nil),        // 1: tada.v1.GetStatusRequest
-	(*GetStatusResponse)(nil),       // 2: tada.v1.GetStatusResponse
-	(*RowPlace)(nil),                // 3: tada.v1.RowPlace
-	(*HeldRepository)(nil),          // 4: tada.v1.HeldRepository
-	(*Unattended)(nil),              // 5: tada.v1.Unattended
-	(*AllowUnattendedRequest)(nil),  // 6: tada.v1.AllowUnattendedRequest
-	(*AllowUnattendedResponse)(nil), // 7: tada.v1.AllowUnattendedResponse
-	(*EndUnattendedRequest)(nil),    // 8: tada.v1.EndUnattendedRequest
-	(*EndUnattendedResponse)(nil),   // 9: tada.v1.EndUnattendedResponse
-	(*AskingRun)(nil),               // 10: tada.v1.AskingRun
-	(*Pause)(nil),                   // 11: tada.v1.Pause
-	(*ActiveRun)(nil),               // 12: tada.v1.ActiveRun
-	(*WaitingRun)(nil),              // 13: tada.v1.WaitingRun
-	(*StopRequest)(nil),             // 14: tada.v1.StopRequest
-	(*StopResponse)(nil),            // 15: tada.v1.StopResponse
-	(*ResumeRequest)(nil),           // 16: tada.v1.ResumeRequest
-	(*ResumeResponse)(nil),          // 17: tada.v1.ResumeResponse
-	(*timestamppb.Timestamp)(nil),   // 18: google.protobuf.Timestamp
+	(EndedRun_Result)(0),            // 0: tada.v1.EndedRun.Result
+	(*Everything)(nil),              // 1: tada.v1.Everything
+	(*GetStatusRequest)(nil),        // 2: tada.v1.GetStatusRequest
+	(*GetStatusResponse)(nil),       // 3: tada.v1.GetStatusResponse
+	(*EndedRun)(nil),                // 4: tada.v1.EndedRun
+	(*RowPlace)(nil),                // 5: tada.v1.RowPlace
+	(*HeldRepository)(nil),          // 6: tada.v1.HeldRepository
+	(*Unattended)(nil),              // 7: tada.v1.Unattended
+	(*AllowUnattendedRequest)(nil),  // 8: tada.v1.AllowUnattendedRequest
+	(*AllowUnattendedResponse)(nil), // 9: tada.v1.AllowUnattendedResponse
+	(*EndUnattendedRequest)(nil),    // 10: tada.v1.EndUnattendedRequest
+	(*EndUnattendedResponse)(nil),   // 11: tada.v1.EndUnattendedResponse
+	(*AskingRun)(nil),               // 12: tada.v1.AskingRun
+	(*Pause)(nil),                   // 13: tada.v1.Pause
+	(*ActiveRun)(nil),               // 14: tada.v1.ActiveRun
+	(*WaitingRun)(nil),              // 15: tada.v1.WaitingRun
+	(*StopRequest)(nil),             // 16: tada.v1.StopRequest
+	(*StopResponse)(nil),            // 17: tada.v1.StopResponse
+	(*ResumeRequest)(nil),           // 18: tada.v1.ResumeRequest
+	(*ResumeResponse)(nil),          // 19: tada.v1.ResumeResponse
+	(*timestamppb.Timestamp)(nil),   // 20: google.protobuf.Timestamp
 }
 var file_tada_v1_control_proto_depIdxs = []int32{
-	11, // 0: tada.v1.GetStatusResponse.pauses:type_name -> tada.v1.Pause
-	12, // 1: tada.v1.GetStatusResponse.active:type_name -> tada.v1.ActiveRun
-	13, // 2: tada.v1.GetStatusResponse.waiting:type_name -> tada.v1.WaitingRun
-	10, // 3: tada.v1.GetStatusResponse.asking:type_name -> tada.v1.AskingRun
-	5,  // 4: tada.v1.GetStatusResponse.unattended:type_name -> tada.v1.Unattended
-	4,  // 5: tada.v1.GetStatusResponse.held:type_name -> tada.v1.HeldRepository
-	3,  // 6: tada.v1.GetStatusResponse.row:type_name -> tada.v1.RowPlace
-	18, // 7: tada.v1.Unattended.allowed_at:type_name -> google.protobuf.Timestamp
-	5,  // 8: tada.v1.AllowUnattendedResponse.unattended:type_name -> tada.v1.Unattended
-	18, // 9: tada.v1.AskingRun.since:type_name -> google.protobuf.Timestamp
-	18, // 10: tada.v1.Pause.since:type_name -> google.protobuf.Timestamp
-	18, // 11: tada.v1.ActiveRun.since:type_name -> google.protobuf.Timestamp
-	0,  // 12: tada.v1.StopRequest.everything:type_name -> tada.v1.Everything
-	0,  // 13: tada.v1.ResumeRequest.everything:type_name -> tada.v1.Everything
-	1,  // 14: tada.v1.ControlService.GetStatus:input_type -> tada.v1.GetStatusRequest
-	14, // 15: tada.v1.ControlService.Stop:input_type -> tada.v1.StopRequest
-	16, // 16: tada.v1.ControlService.Resume:input_type -> tada.v1.ResumeRequest
-	6,  // 17: tada.v1.ControlService.AllowUnattended:input_type -> tada.v1.AllowUnattendedRequest
-	8,  // 18: tada.v1.ControlService.EndUnattended:input_type -> tada.v1.EndUnattendedRequest
-	2,  // 19: tada.v1.ControlService.GetStatus:output_type -> tada.v1.GetStatusResponse
-	15, // 20: tada.v1.ControlService.Stop:output_type -> tada.v1.StopResponse
-	17, // 21: tada.v1.ControlService.Resume:output_type -> tada.v1.ResumeResponse
-	7,  // 22: tada.v1.ControlService.AllowUnattended:output_type -> tada.v1.AllowUnattendedResponse
-	9,  // 23: tada.v1.ControlService.EndUnattended:output_type -> tada.v1.EndUnattendedResponse
-	19, // [19:24] is the sub-list for method output_type
-	14, // [14:19] is the sub-list for method input_type
-	14, // [14:14] is the sub-list for extension type_name
-	14, // [14:14] is the sub-list for extension extendee
-	0,  // [0:14] is the sub-list for field type_name
+	13, // 0: tada.v1.GetStatusResponse.pauses:type_name -> tada.v1.Pause
+	14, // 1: tada.v1.GetStatusResponse.active:type_name -> tada.v1.ActiveRun
+	15, // 2: tada.v1.GetStatusResponse.waiting:type_name -> tada.v1.WaitingRun
+	12, // 3: tada.v1.GetStatusResponse.asking:type_name -> tada.v1.AskingRun
+	7,  // 4: tada.v1.GetStatusResponse.unattended:type_name -> tada.v1.Unattended
+	6,  // 5: tada.v1.GetStatusResponse.held:type_name -> tada.v1.HeldRepository
+	5,  // 6: tada.v1.GetStatusResponse.row:type_name -> tada.v1.RowPlace
+	4,  // 7: tada.v1.GetStatusResponse.ended:type_name -> tada.v1.EndedRun
+	0,  // 8: tada.v1.EndedRun.result:type_name -> tada.v1.EndedRun.Result
+	20, // 9: tada.v1.EndedRun.ended_at:type_name -> google.protobuf.Timestamp
+	20, // 10: tada.v1.Unattended.allowed_at:type_name -> google.protobuf.Timestamp
+	7,  // 11: tada.v1.AllowUnattendedResponse.unattended:type_name -> tada.v1.Unattended
+	20, // 12: tada.v1.AskingRun.since:type_name -> google.protobuf.Timestamp
+	20, // 13: tada.v1.Pause.since:type_name -> google.protobuf.Timestamp
+	20, // 14: tada.v1.ActiveRun.since:type_name -> google.protobuf.Timestamp
+	1,  // 15: tada.v1.StopRequest.everything:type_name -> tada.v1.Everything
+	1,  // 16: tada.v1.ResumeRequest.everything:type_name -> tada.v1.Everything
+	2,  // 17: tada.v1.ControlService.GetStatus:input_type -> tada.v1.GetStatusRequest
+	16, // 18: tada.v1.ControlService.Stop:input_type -> tada.v1.StopRequest
+	18, // 19: tada.v1.ControlService.Resume:input_type -> tada.v1.ResumeRequest
+	8,  // 20: tada.v1.ControlService.AllowUnattended:input_type -> tada.v1.AllowUnattendedRequest
+	10, // 21: tada.v1.ControlService.EndUnattended:input_type -> tada.v1.EndUnattendedRequest
+	3,  // 22: tada.v1.ControlService.GetStatus:output_type -> tada.v1.GetStatusResponse
+	17, // 23: tada.v1.ControlService.Stop:output_type -> tada.v1.StopResponse
+	19, // 24: tada.v1.ControlService.Resume:output_type -> tada.v1.ResumeResponse
+	9,  // 25: tada.v1.ControlService.AllowUnattended:output_type -> tada.v1.AllowUnattendedResponse
+	11, // 26: tada.v1.ControlService.EndUnattended:output_type -> tada.v1.EndUnattendedResponse
+	22, // [22:27] is the sub-list for method output_type
+	17, // [17:22] is the sub-list for method input_type
+	17, // [17:17] is the sub-list for extension type_name
+	17, // [17:17] is the sub-list for extension extendee
+	0,  // [0:17] is the sub-list for field type_name
 }
 
 func init() { file_tada_v1_control_proto_init() }
@@ -1427,12 +1661,12 @@ func file_tada_v1_control_proto_init() {
 	if File_tada_v1_control_proto != nil {
 		return
 	}
-	file_tada_v1_control_proto_msgTypes[14].OneofWrappers = []any{
+	file_tada_v1_control_proto_msgTypes[15].OneofWrappers = []any{
 		(*StopRequest_RunId)(nil),
 		(*StopRequest_Repository)(nil),
 		(*StopRequest_Everything)(nil),
 	}
-	file_tada_v1_control_proto_msgTypes[16].OneofWrappers = []any{
+	file_tada_v1_control_proto_msgTypes[17].OneofWrappers = []any{
 		(*ResumeRequest_Repository)(nil),
 		(*ResumeRequest_Everything)(nil),
 	}
@@ -1441,13 +1675,14 @@ func file_tada_v1_control_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_tada_v1_control_proto_rawDesc), len(file_tada_v1_control_proto_rawDesc)),
-			NumEnums:      0,
-			NumMessages:   18,
+			NumEnums:      1,
+			NumMessages:   19,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
 		GoTypes:           file_tada_v1_control_proto_goTypes,
 		DependencyIndexes: file_tada_v1_control_proto_depIdxs,
+		EnumInfos:         file_tada_v1_control_proto_enumTypes,
 		MessageInfos:      file_tada_v1_control_proto_msgTypes,
 	}.Build()
 	File_tada_v1_control_proto = out.File
