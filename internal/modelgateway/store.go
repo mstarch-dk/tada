@@ -23,6 +23,21 @@ type Run struct {
 	StepCostLimit, SpentByStep int64
 	// Calls that the step has made, and how many an agent may make in one.
 	Calls, StepLimit int64
+	// Planning is there if no run calls, but work on the backlog itself. Its
+	// budget is then in Limit and Spent.
+	Planning *Planning
+}
+
+// Planning is what holds for all work on the backlog itself, outside of runs.
+type Planning struct {
+	Paused bool // everything, or the repository
+	// Of all planning in 24 hours, in millionths of a euro.
+	Limit, Spent int64
+	// Of everything that tada does in 24 hours. Active runs count with all that
+	// they may still spend, so planning takes nothing from them.
+	DayLimit, DaySpent int64
+	Kind               string    // such as criteria
+	Item               uuid.UUID // what it is for, if it is stored already
 }
 
 // Call is a model call before it is sent.
@@ -53,6 +68,8 @@ const (
 	StopBudget = "over_budget"
 	// StopStepBudget is the same for the money of the step.
 	StopStepBudget = "over_step_budget"
+	// StopPlanning is the same for the money of planning, or of the day.
+	StopPlanning = "over_planning_budget"
 	// StopSteps means that the call was refused, because the agent did not stop
 	// at its limit on steps.
 	StopSteps = "over_steps"
@@ -61,7 +78,7 @@ const (
 	StopRepeated = "repeated"
 )
 
-var errUnknownRun = errors.New("the run or the step does not exist")
+var errUnknownRun = errors.New("the run, the step or the planning work does not exist")
 
 // Store keeps the calls.
 type Store interface {
@@ -69,6 +86,9 @@ type Store interface {
 	// error from decide, it records a refused call and returns that error. No
 	// other call of the same run is decided at the same time.
 	Begin(ctx context.Context, runID, stepID uuid.UUID, decide func(Run) (Call, error)) (uuid.UUID, error)
+	// BeginPlanning is Begin for work on the backlog itself. No other call for
+	// planning is decided at the same time.
+	BeginPlanning(ctx context.Context, planningID uuid.UUID, decide func(Run) (Call, error)) (uuid.UUID, error)
 	Finish(ctx context.Context, id uuid.UUID, r Result) error
 	// Record notes where a request or an answer is stored.
 	Record(ctx context.Context, stepID, callID uuid.UUID, o Object) error
@@ -113,26 +133,72 @@ func (p Postgres) Begin(ctx context.Context, runID, stepID uuid.UUID, decide fun
 			StepCostLimit: row.StepCostLimitMicroeuro, SpentByStep: spent.MicroeuroOfStep,
 			Calls: spent.CallsOfStep, StepLimit: int64(row.StepLimit),
 		})
-		params := db.CreateModelCallParams{
-			StepID: pg.UUID(stepID), Provider: call.Provider, Endpoint: call.Endpoint, Model: call.Model, ModelVersion: call.Version,
-			Status: "pending", CostMicroeuro: call.Highest, Settings: call.Settings,
-		}
-		if refused != nil {
-			params.Status, params.CostMicroeuro, params.Error = "refused", 0, pgText(refused.Error())
-			if r := (refusal{}); errors.As(refused, &r) && r.stop != "" {
-				params.StopReason = pgText(r.stop)
-			}
-		}
-		if params.Settings == nil {
-			params.Settings = []byte("{}")
-		}
-		id, err = q.CreateModelCall(ctx, params)
+		id, err = create(ctx, q, db.CreateModelCallParams{StepID: pg.UUID(stepID)}, call, refused)
 		return err
 	})
 	if err != nil {
 		return uuid.Nil, err
 	}
 	return id.Bytes, refused
+}
+
+// BeginPlanning implements Store.
+func (p Postgres) BeginPlanning(ctx context.Context, planningID uuid.UUID, decide func(Run) (Call, error)) (uuid.UUID, error) {
+	var id pgtype.UUID
+	var refused error
+	err := pgx.BeginFunc(ctx, p.Pool, func(tx pgx.Tx) error {
+		q := db.New(tx)
+		if err := q.LockPlanning(ctx); err != nil {
+			return err
+		}
+		// Statements of their own after the lock, as in Begin.
+		row, err := q.GetPlanningForModelCall(ctx, pg.UUID(planningID))
+		if errors.Is(err, pgx.ErrNoRows) {
+			return errUnknownRun
+		}
+		if err != nil {
+			return err
+		}
+		spent, err := q.GetSpentByPlanning(ctx)
+		if err != nil {
+			return err
+		}
+		use, err := q.GetUse(ctx)
+		if err != nil {
+			return err
+		}
+		var call Call
+		call, refused = decide(Run{
+			Active: row.Active, Level: row.DataLevel, Limit: row.CostLimitMicroeuro, Spent: row.SpentMicroeuro,
+			StepCostLimit: row.CostLimitMicroeuro, SpentByStep: row.SpentMicroeuro,
+			Planning: &Planning{
+				Paused: row.Paused, Limit: row.PlanningCostMicroeuro, Spent: spent, DayLimit: row.DayCostMicroeuro,
+				DaySpent: use.SpentMicroeuro + use.ReservedMicroeuro, Kind: row.Kind, Item: row.ItemID.Bytes,
+			},
+		})
+		id, err = create(ctx, q, db.CreateModelCallParams{PlanningID: pg.UUID(planningID)}, call, refused)
+		return err
+	})
+	if err != nil {
+		return uuid.Nil, err
+	}
+	return id.Bytes, refused
+}
+
+// create records a call for whoever params names.
+func create(ctx context.Context, q *db.Queries, params db.CreateModelCallParams, call Call, refused error) (pgtype.UUID, error) {
+	params.Provider, params.Endpoint, params.Model, params.ModelVersion = call.Provider, call.Endpoint, call.Model, call.Version
+	params.Status, params.CostMicroeuro, params.Settings = "pending", call.Highest, call.Settings
+	if refused != nil {
+		params.Status, params.CostMicroeuro, params.Error = "refused", 0, pgText(refused.Error())
+		if r := (refusal{}); errors.As(refused, &r) && r.stop != "" {
+			params.StopReason = pgText(r.stop)
+		}
+	}
+	if params.Settings == nil {
+		params.Settings = []byte("{}")
+	}
+	return q.CreateModelCall(ctx, params)
 }
 
 // Finish implements Store.

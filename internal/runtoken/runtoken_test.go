@@ -177,3 +177,31 @@ func TestWrongKeyFiles(t *testing.T) {
 		t.Error("signs with another kind of key")
 	}
 }
+
+// A token for planning names no run, and opens nothing but model-gateway.
+func TestVerifyPlanning(t *testing.T) {
+	key, public := newKey(t)
+	file := filepath.Join(t.TempDir(), "public.pem")
+	if err := os.WriteFile(file, public, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	work := uuid.New()
+	verify := func(audience string, c Claims) (Claims, error) {
+		token, err := Sign(key, audience, time.Minute, c)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return Verify(file, audience, token)
+	}
+	if got, err := verify(ModelGateway, Claims{PlanningID: work}); err != nil || got.PlanningID != work {
+		t.Errorf("%+v, %v", got, err)
+	}
+	for _, audience := range []string{Artifacts, MCPGateway} {
+		if _, err := verify(audience, Claims{PlanningID: work}); err == nil {
+			t.Errorf("%s accepts it", audience)
+		}
+	}
+	if _, err := verify(ModelGateway, Claims{PlanningID: work, RunID: uuid.New(), StepID: uuid.New()}); err == nil {
+		t.Error("it names a run too")
+	}
+}

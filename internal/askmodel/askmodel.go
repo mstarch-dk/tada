@@ -1,7 +1,7 @@
-// Package askmodel sends one question to one model, without an agent. The
-// request leaves from a sandbox that reaches nothing but model-gateway, because
-// whoever asks has no way there. The gateway counts and limits it like any
-// call of a run.
+// Package askmodel sends one question to one model, without an agent. With Ask,
+// the request leaves from a sandbox that reaches nothing but model-gateway, for
+// whoever has no way there. With Send, the caller has one. The gateway counts and
+// limits both like any call of a run.
 package askmodel
 
 import (
@@ -11,6 +11,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net/http"
 	"strings"
 	"time"
 
@@ -85,6 +86,47 @@ func Ask(ctx context.Context, from From, question Request) (_ Answer, err error)
 		return Answer{}, fmt.Errorf("model-gateway: %.1000s %.1000s", strings.TrimSpace(out.String()), strings.TrimSpace(problem.String()))
 	}
 	return read(out.Bytes())
+}
+
+// Refused is what model-gateway says about a question that it did not answer. The
+// message is its own, and has nothing of the provider in it.
+type Refused struct{ Message string }
+
+func (r Refused) Error() string { return r.Message }
+
+// Send sends the question straight to model-gateway, at this address.
+func Send(ctx context.Context, client *http.Client, gateway, token string, question Request) (Answer, error) {
+	body, err := json.Marshal(question)
+	if err != nil {
+		return Answer{}, err
+	}
+	request, err := http.NewRequestWithContext(ctx, http.MethodPost, gateway+"/v1/messages", bytes.NewReader(body))
+	if err != nil {
+		return Answer{}, err
+	}
+	request.Header.Set("Content-Type", "application/json")
+	request.Header.Set("X-Api-Key", token)
+	response, err := client.Do(request)
+	if err != nil {
+		return Answer{}, err
+	}
+	defer func() { _ = response.Body.Close() }()
+	reply, err := io.ReadAll(io.LimitReader(response.Body, maxReply))
+	if err != nil {
+		return Answer{}, err
+	}
+	if response.StatusCode == http.StatusOK {
+		return read(reply)
+	}
+	var problem struct {
+		Error struct {
+			Message string `json:"message"`
+		} `json:"error"`
+	}
+	if json.Unmarshal(reply, &problem) != nil || problem.Error.Message == "" {
+		return Answer{}, fmt.Errorf("model-gateway: status %d", response.StatusCode)
+	}
+	return Answer{}, Refused{Message: problem.Error.Message}
 }
 
 func read(reply []byte) (Answer, error) {

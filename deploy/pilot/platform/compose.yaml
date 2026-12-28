@@ -269,7 +269,7 @@ services:
       - /run/tada/secrets/run-token-public:/etc/run-token-keys:ro
       - /run/tada/secrets/provider-keys:/run/provider-keys:ro
     ports: ["10.79.0.2:8080:8080"]
-    networks: [gateway-postgres, out-gateway]
+    networks: [gateway-postgres, worker-gateway, out-gateway]
 
   orchestrator-worker:
     <<: *service
@@ -286,6 +286,7 @@ services:
     environment:
       TEMPORAL_ADDRESS: temporal:7233
       TEMPORAL_TLS: /run/temporal-certificate
+      MODEL_GATEWAY_URL: http://model-gateway:8080
       S3_ENDPOINT: http://minio:9000
       S3_ACCESS_KEY: orchestrator-worker
       FORGEJO_URL: http://forgejo:3000
@@ -301,7 +302,7 @@ services:
       - /run/tada/secrets/temporal-certificates/orchestrator-worker:/run/temporal-certificate:ro
       - /run/tada/secrets/run-token-private:/run/run-token-signing-key:ro
       - /run/tada/secrets/worker-ssh:/run/ssh:ro
-    networks: [worker-postgres, worker-temporal, worker-minio, worker-forgejo, worker-mirror, out-worker]
+    networks: [worker-postgres, worker-temporal, worker-minio, worker-forgejo, worker-mirror, worker-gateway, out-worker]
 
   # The only service that can write to GitHub (ADR-0025). Nothing connects to it,
   # and firewall.nft lets it reach GitHub only. The timer tada-github looks
@@ -436,6 +437,7 @@ networks:
   worker-minio: *internal
   worker-forgejo: *internal
   worker-mirror: *internal
+  worker-gateway: *internal
   integrations-postgres: *internal
   integrations-forgejo: *internal
   protection-forgejo: *internal

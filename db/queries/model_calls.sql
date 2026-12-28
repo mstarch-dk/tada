@@ -27,9 +27,21 @@ FROM model_calls c
 JOIN steps s ON s.id = c.step_id
 WHERE s.run_id = @run_id;
 
+-- name: LockPlanning :exec
+-- The calls for planning wait for each other until the end of the transaction,
+-- so that two cannot spend the same rest of the budget.
+SELECT pg_advisory_xact_lock(hashtext('planning_work'));
+
+-- name: GetPlanningForModelCall :one
+SELECT (w.ended_at IS NULL)::boolean AS active, w.kind, w.item_id, w.cost_limit_microeuro, p.data_level,
+       (c.paused_at IS NOT NULL OR p.paused_at IS NOT NULL)::boolean AS paused, c.planning_cost_microeuro, c.day_cost_microeuro,
+       (SELECT coalesce(sum(m.cost_microeuro), 0) FROM model_calls m WHERE m.planning_id = w.id)::bigint AS spent_microeuro
+FROM planning_work w JOIN repositories p ON p.id = w.repository_id, run_controls c
+WHERE w.id = @id;
+
 -- name: CreateModelCall :one
-INSERT INTO model_calls (step_id, provider, endpoint, model, model_version, status, error, cost_microeuro, settings, stop_reason, ended_at)
-VALUES (@step_id, @provider, @endpoint, @model, @model_version, @status, @error, @cost_microeuro, @settings, @stop_reason,
+INSERT INTO model_calls (step_id, planning_id, provider, endpoint, model, model_version, status, error, cost_microeuro, settings, stop_reason, ended_at)
+VALUES (sqlc.narg(step_id), sqlc.narg(planning_id), @provider, @endpoint, @model, @model_version, @status, @error, @cost_microeuro, @settings, @stop_reason,
         CASE WHEN @status <> 'pending' THEN now() END)
 RETURNING id;
 

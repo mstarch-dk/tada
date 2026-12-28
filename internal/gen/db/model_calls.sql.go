@@ -12,14 +12,15 @@ import (
 )
 
 const createModelCall = `-- name: CreateModelCall :one
-INSERT INTO model_calls (step_id, provider, endpoint, model, model_version, status, error, cost_microeuro, settings, stop_reason, ended_at)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10,
-        CASE WHEN $6 <> 'pending' THEN now() END)
+INSERT INTO model_calls (step_id, planning_id, provider, endpoint, model, model_version, status, error, cost_microeuro, settings, stop_reason, ended_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11,
+        CASE WHEN $7 <> 'pending' THEN now() END)
 RETURNING id
 `
 
 type CreateModelCallParams struct {
 	StepID        pgtype.UUID
+	PlanningID    pgtype.UUID
 	Provider      string
 	Endpoint      string
 	Model         string
@@ -34,6 +35,7 @@ type CreateModelCallParams struct {
 func (q *Queries) CreateModelCall(ctx context.Context, arg CreateModelCallParams) (pgtype.UUID, error) {
 	row := q.db.QueryRow(ctx, createModelCall,
 		arg.StepID,
+		arg.PlanningID,
 		arg.Provider,
 		arg.Endpoint,
 		arg.Model,
@@ -116,6 +118,43 @@ func (q *Queries) FinishModelCall(ctx context.Context, arg FinishModelCallParams
 	return result.RowsAffected(), nil
 }
 
+const getPlanningForModelCall = `-- name: GetPlanningForModelCall :one
+SELECT (w.ended_at IS NULL)::boolean AS active, w.kind, w.item_id, w.cost_limit_microeuro, p.data_level,
+       (c.paused_at IS NOT NULL OR p.paused_at IS NOT NULL)::boolean AS paused, c.planning_cost_microeuro, c.day_cost_microeuro,
+       (SELECT coalesce(sum(m.cost_microeuro), 0) FROM model_calls m WHERE m.planning_id = w.id)::bigint AS spent_microeuro
+FROM planning_work w JOIN repositories p ON p.id = w.repository_id, run_controls c
+WHERE w.id = $1
+`
+
+type GetPlanningForModelCallRow struct {
+	Active                bool
+	Kind                  string
+	ItemID                pgtype.UUID
+	CostLimitMicroeuro    int64
+	DataLevel             string
+	Paused                bool
+	PlanningCostMicroeuro int64
+	DayCostMicroeuro      int64
+	SpentMicroeuro        int64
+}
+
+func (q *Queries) GetPlanningForModelCall(ctx context.Context, id pgtype.UUID) (GetPlanningForModelCallRow, error) {
+	row := q.db.QueryRow(ctx, getPlanningForModelCall, id)
+	var i GetPlanningForModelCallRow
+	err := row.Scan(
+		&i.Active,
+		&i.Kind,
+		&i.ItemID,
+		&i.CostLimitMicroeuro,
+		&i.DataLevel,
+		&i.Paused,
+		&i.PlanningCostMicroeuro,
+		&i.DayCostMicroeuro,
+		&i.SpentMicroeuro,
+	)
+	return i, err
+}
+
 const getRecordedAnswer = `-- name: GetRecordedAnswer :one
 SELECT answer.object_key, answer.sha256
 FROM recorded_activities request
@@ -177,6 +216,17 @@ func (q *Queries) GetSpentByRun(ctx context.Context, arg GetSpentByRunParams) (G
 	var i GetSpentByRunRow
 	err := row.Scan(&i.Microeuro, &i.MicroeuroOfStep, &i.CallsOfStep)
 	return i, err
+}
+
+const lockPlanning = `-- name: LockPlanning :exec
+SELECT pg_advisory_xact_lock(hashtext('planning_work'))
+`
+
+// The calls for planning wait for each other until the end of the transaction,
+// so that two cannot spend the same rest of the budget.
+func (q *Queries) LockPlanning(ctx context.Context) error {
+	_, err := q.db.Exec(ctx, lockPlanning)
+	return err
 }
 
 const lockRunForModelCall = `-- name: LockRunForModelCall :one

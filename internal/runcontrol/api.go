@@ -74,6 +74,7 @@ func (a API) GetStatus(ctx context.Context, _ *connect.Request[tadav1.GetStatusR
 	}
 	answer := &tadav1.GetStatusResponse{
 		RunsAtOnce: s.RunsAtOnce, SpentMicroeuro: s.Spent, ReservedMicroeuro: s.Reserved, DayLimitMicroeuro: s.DayLimit,
+		PlanningSpentMicroeuro: s.PlanningSpent, PlanningLimitMicroeuro: s.PlanningLimit,
 	}
 	for _, p := range s.Pauses {
 		answer.Pauses = append(answer.Pauses, &tadav1.Pause{Repository: p.Repository, Since: timestamppb.New(p.Since), Reason: p.Reason})

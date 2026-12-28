@@ -114,9 +114,13 @@ type GetStatusResponse struct {
 	Held []*HeldRepository `protobuf:"bytes,10,rep,name=held,proto3" json:"held,omitempty"`
 	// The open changes of each repository, in the order in which tada expects them
 	// to be merged.
-	Row           []*RowPlace `protobuf:"bytes,11,rep,name=row,proto3" json:"row,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Row []*RowPlace `protobuf:"bytes,11,rep,name=row,proto3" json:"row,omitempty"`
+	// What planning has spent of spent_microeuro, and may spend: models that work
+	// on the backlog itself, outside of runs.
+	PlanningSpentMicroeuro int64 `protobuf:"varint,12,opt,name=planning_spent_microeuro,json=planningSpentMicroeuro,proto3" json:"planning_spent_microeuro,omitempty"`
+	PlanningLimitMicroeuro int64 `protobuf:"varint,13,opt,name=planning_limit_microeuro,json=planningLimitMicroeuro,proto3" json:"planning_limit_microeuro,omitempty"`
+	unknownFields          protoimpl.UnknownFields
+	sizeCache              protoimpl.SizeCache
 }
 
 func (x *GetStatusResponse) Reset() {
@@ -224,6 +228,20 @@ func (x *GetStatusResponse) GetRow() []*RowPlace {
 		return x.Row
 	}
 	return nil
+}
+
+func (x *GetStatusResponse) GetPlanningSpentMicroeuro() int64 {
+	if x != nil {
+		return x.PlanningSpentMicroeuro
+	}
+	return 0
+}
+
+func (x *GetStatusResponse) GetPlanningLimitMicroeuro() int64 {
+	if x != nil {
+		return x.PlanningLimitMicroeuro
+	}
+	return 0
 }
 
 // RowPlace is a change on the main that is foreseen after the merges before it.
@@ -1235,7 +1253,7 @@ const file_tada_v1_control_proto_rawDesc = "" +
 	"\x15tada/v1/control.proto\x12\atada.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\f\n" +
 	"\n" +
 	"Everything\"\x12\n" +
-	"\x10GetStatusRequest\"\xf3\x03\n" +
+	"\x10GetStatusRequest\"\xe7\x04\n" +
 	"\x11GetStatusResponse\x12&\n" +
 	"\x06pauses\x18\x01 \x03(\v2\x0e.tada.v1.PauseR\x06pauses\x12*\n" +
 	"\x06active\x18\x02 \x03(\v2\x12.tada.v1.ActiveRunR\x06active\x12-\n" +
@@ -1251,7 +1269,9 @@ const file_tada_v1_control_proto_rawDesc = "" +
 	"unattended\x12+\n" +
 	"\x04held\x18\n" +
 	" \x03(\v2\x17.tada.v1.HeldRepositoryR\x04held\x12#\n" +
-	"\x03row\x18\v \x03(\v2\x11.tada.v1.RowPlaceR\x03row\"\xc2\x01\n" +
+	"\x03row\x18\v \x03(\v2\x11.tada.v1.RowPlaceR\x03row\x128\n" +
+	"\x18planning_spent_microeuro\x18\f \x01(\x03R\x16planningSpentMicroeuro\x128\n" +
+	"\x18planning_limit_microeuro\x18\r \x01(\x03R\x16planningLimitMicroeuro\"\xc2\x01\n" +
 	"\bRowPlace\x12\x1e\n" +
 	"\n" +
 	"repository\x18\x01 \x01(\tR\n" +

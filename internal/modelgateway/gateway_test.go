@@ -78,6 +78,10 @@ func (m *memory) Begin(_ context.Context, _, _ uuid.UUID, decide func(Run) (Call
 	return uuid.UUID{15: byte(len(m.calls))}, nil
 }
 
+func (m *memory) BeginPlanning(ctx context.Context, id uuid.UUID, decide func(Run) (Call, error)) (uuid.UUID, error) {
+	return m.Begin(ctx, id, id, decide)
+}
+
 func (m *memory) Finish(_ context.Context, id uuid.UUID, r Result) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()

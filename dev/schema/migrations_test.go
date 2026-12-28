@@ -67,6 +67,9 @@ INSERT INTO tools (server, tool, offered_id, approved_id, approved_by, approved_
 INSERT INTO tool_calls (step_id, server, tool, definition_id, arguments, argument_bytes, status, trace_id) VALUES (id(1), 's', 'a', id(1), '{}', 2, 'pending', repeat('a', 32));
 INSERT INTO assistant_tokens (token_sha256, person_id, name) VALUES (sha256('assistant'), id(1), 'claude');
 INSERT INTO role_models (repository_id, role, model, set_by) VALUES (NULL, 'implementer', 'm', id(1)), (id(1), 'implementer', 'n', id(1));
+INSERT INTO planning_work (id, repository_id, item_id, kind, cost_limit_microeuro) VALUES (id(1), id(1), id(1), 'criteria', 1);
+INSERT INTO model_calls (planning_id, provider, endpoint, model, status) VALUES (id(1), 'fake', 'local', 'fake', 'pending');
+INSERT INTO criteria_questions (planning_id, person_id, given) VALUES (id(1), id(1), '{}');
 INSERT INTO definition_versions (version, sha256, commit_sha, files, signed) VALUES (1, repeat('a', 64), repeat('a', 40), '{}', 's');
 INSERT INTO eval_suites (id, name, sha256) VALUES (id(1), 's', repeat('a', 64)), (id(2), 's', repeat('b', 64));
 INSERT INTO eval_cases (id, suite_id, name, title, body, base_commit, environment, snapshot_sha256, patch, guard_checks, verdict)
