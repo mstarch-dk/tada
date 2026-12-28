@@ -5,11 +5,11 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-26T19:44:39Z'
-updated_date: '2026-12-28T12:33:40Z'
+updated_date: '2026-12-28T12:38:20Z'
 field_updated_at:
   status: '2026-12-28T09:17:27.780Z'
   assignee: '2026-12-28T09:17:27.780Z'
-  content: '2026-12-28T12:33:40.388Z'
+  content: '2026-12-28T12:38:20.324Z'
 labels:
   - phase-2
   - pilot
@@ -67,6 +67,8 @@ workflow_history:
   - at: '2026-12-28T09:17:27Z'
     from: To Do
     status: In Progress
+  - at: '2026-12-28T12:38:20Z'
+    checked: {ac: [1]}
 ---
 
 ## Description
@@ -84,7 +86,7 @@ The yes of the owner to the first real run excludes tools for agents (docs/admin
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 The owner has said yes to the roll-out, with a list of what it opens, adds and costs
+- [x] #1 The owner has said yes to the roll-out, with a list of what it opens, adds and costs
 - [ ] #2 The signed definitions are synced on the pilot, and an unsigned version is refused there
 - [ ] #3 A sandbox on the pilot reaches tools only through the gateway, and the backlog tools are approved and answer
 - [ ] #4 make pilot-test passed before the deployment, and the proof of the pilot covers the new services after it
@@ -121,4 +123,6 @@ Phase 2, only after that yes: the roll-out by the runbook, with a question befor
 - The steps are in `docs/runbooks/update-pilot.md`, "Definitions and tools for the first time".
 
 **Tests, 2026-12-28.** `make pilot-test` in full (171 checks) and `make bugfix-test` passed on `302448a4`; `dev-e2e`, `mcp-test`, `definitions-test` and `scan` on `b1dcb5b7`. Skipped, recommended only: `kind-e2e`, `kill-test`. The rehearsal shows that `backlog-tools` can connect to `mcp-gateway`, because a Docker network has no direction; without `hook.key` it gets no decision there. No criterion is ticked: the roll-out waits for the owner's yes.
+
+**The owner said yes on 2026-12-28** to the roll-out in this order, after the list of what it opens, adds and costs: first an update of the pilot to `main` (`efd6352b`), then the three services, the port and the signed definitions, with the tools approved only for one test run on tada-rehearsal and blocked again afterwards. Each step that opens access, costs money or deletes something is asked for again.
 <!-- SECTION:NOTES:END -->
