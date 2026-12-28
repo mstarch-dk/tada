@@ -263,6 +263,17 @@ func (a *Activities) Start(ctx context.Context, run uuid.UUID) (plan Plan, err e
 		if plan.Base, err = a.main(ctx, row.StagingName); err != nil {
 			return err
 		}
+		f, err := followupOf(ctx, q, run)
+		if err != nil {
+			return err
+		}
+		if f != nil {
+			var head Point
+			if plan.Base, head, err = a.startAt(ctx, run, row.StagingName); err != nil {
+				return err
+			}
+			plan.Head = &head
+		}
 		plan.Product = plan.Base.Commit
 		base, err := q.BeginRun(ctx, db.BeginRunParams{ID: pg.UUID(run), BaseCommit: plan.Base.Commit})
 		if err != nil {
@@ -487,13 +498,14 @@ func (a *Activities) Implement(ctx context.Context, in StepInput) (outcome agent
 			}
 			// The workflow BugFix, which names no agent, only knows a change.
 			if in.Definition != "" && slices.Contains(agent.Outputs, definition.Plan) {
-				only, err := db.New(a.Pool).FixOnlyPlan(ctx, db.FixOnlyPlanParams{ID: pg.UUID(step), May: in.Awaits && in.Head == in.Plan.Base && in.From == ""})
+				only, err := db.New(a.Pool).FixOnlyPlan(ctx, db.FixOnlyPlanParams{ID: pg.UUID(step), May: in.Awaits && in.Head == in.Plan.begins() && in.From == ""})
 				if err != nil {
 					return err
 				}
 				plan = a.planOf(in, step, only)
-				if only || in.Awaits && run.Mode == backlog.ModeManual {
-					// It ends the run, and what the agent asks in its plan does not.
+				if only || in.Awaits && run.Mode == backlog.ModeManual || in.Plan.Head != nil {
+					// It ends the run, and what the agent asks in its plan does not, or is
+					// for the people on the pull request.
 					tools = without(tools, askTool)
 				}
 			}
@@ -845,9 +857,11 @@ func (a *Activities) Deliver(ctx context.Context, in StepInput) (delivery Delive
 		if err != nil {
 			return err
 		}
-		missing, not, err := promotion.Draft(ctx, db.New(a.Pool), in.Run, required, in.Tree, verdict, evidence)
-		if err != nil {
-			return err
+		var missing, not []string
+		if in.Plan.Head == nil { // the pull request of a follow-up is there already, so what did not pass needs a person
+			if missing, not, err = promotion.Draft(ctx, db.New(a.Pool), in.Run, required, in.Tree, verdict, evidence); err != nil {
+				return err
+			}
 		}
 		if len(missing) > 0 && len(not) == 0 {
 			if delivery.Draft = "tada could not finish the change, so it becomes a draft: " + strings.Join(missing, " "); in.Unready != "" {

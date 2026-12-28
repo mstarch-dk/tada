@@ -279,8 +279,20 @@ var realModel = origin{"live", "mistral", "codex"}
 // the rows that a finished run leaves behind.
 func (w *world) deliver(t *testing.T, from origin, content files) change {
 	t.Helper()
-	ctx, run := t.Context(), uuid.Must(uuid.NewV7()) // as real ones, whose order is that of their start
+	run := uuid.Must(uuid.NewV7()) // as real ones, whose order is that of their start
 	base := w.checkoutCopy(t)
+	w.exec(t, `INSERT INTO work_items (id, repository_id, type, state, title, body, created_by, source_url)
+		VALUES ($1, $2, 'bug_fix', 'in_progress', 'A wrong total', 'b', $3, 'https://github.com/acme/x/issues/1')`, run, w.id, w.startedBy)
+	w.exec(t, `INSERT INTO runs (id, work_item_id, status, title, body, base_commit, cost_limit_microeuro, started_by, ended_at, staging_commit, staging_tree)
+		VALUES ($1, $1, 'running', 'A wrong total', 'b', $2, 1000000, $3, NULL, NULL, NULL)`, run, base, w.startedBy)
+	return w.finish(t, run, run, base, from, content)
+}
+
+// finish commits the work of a run in the clone, pushes its branch, and writes the
+// rows that a finished run leaves behind.
+func (w *world) finish(t *testing.T, run, item uuid.UUID, base string, from origin, content files) change {
+	t.Helper()
+	ctx := t.Context()
 	c := change{run, w.write(t, "work of an agent", content), ""}
 	c.Tree = git(t, w.dir, "rev-parse", "HEAD^{tree}")
 	git(t, w.dir, "push", "--quiet", w.staging.git(w.name), "HEAD:refs/heads/"+runcreds.Branch(run))
@@ -288,10 +300,7 @@ func (w *world) deliver(t *testing.T, from origin, content files) change {
 	require.NoError(t, err)
 
 	code, checked := uuid.New(), uuid.New()
-	w.exec(t, `INSERT INTO work_items (id, repository_id, type, state, title, body, created_by, source_url)
-		VALUES ($1, $2, 'bug_fix', 'in_progress', 'A wrong total', 'b', $3, 'https://github.com/acme/x/issues/1')`, run, w.id, w.startedBy)
-	w.exec(t, `INSERT INTO runs (id, work_item_id, status, title, body, base_commit, cost_limit_microeuro, started_by, ended_at, staging_commit, staging_tree)
-		VALUES ($1, $1, 'succeeded', 'A wrong total', 'b', $2, 1000000, $3, now(), $4, $5)`, run, base, w.startedBy, c.Commit, c.Tree)
+	w.exec(t, `UPDATE runs SET status = 'succeeded', base_commit = $2, ended_at = now(), staging_commit = $3, staging_tree = $4 WHERE id = $1`, run, base, c.Commit, c.Tree)
 	w.exec(t, `INSERT INTO steps (id, run_id, name, status, ended_at) VALUES ($1, $3, 'code', 'succeeded', now()), ($2, $3, 'gates', 'succeeded', now())`, code, checked, run)
 	if from != (origin{}) {
 		w.exec(t, `INSERT INTO run_manifests (step_id, tada_version, executor, executor_version, model, gateway_mode, data_level, image_digest, environment_sha256, prompt_sha256)
@@ -301,7 +310,7 @@ func (w *world) deliver(t *testing.T, from origin, content files) change {
 	evidence, err := Describe(ctx, w.clone, base, c.Commit, "The total is right.\nBefore: 3\nAfter: 4")
 	require.NoError(t, err)
 	evidence.Note = &backlog.ClosingNote{Step: code, Done: "Rounds once", Decided: "Late, for the cents", NotChecked: "Other currencies"}
-	w.exec(t, `INSERT INTO run_notes (step_id, run_id, item_id, done, decided, not_checked) VALUES ($1, $2, $2, 'Rounds once', 'Late, for the cents', 'Other currencies')`, code, run)
+	w.exec(t, `INSERT INTO run_notes (step_id, run_id, item_id, done, decided, not_checked) VALUES ($1, $2, $3, 'Rounds once', 'Late, for the cents', 'Other currencies')`, code, run, item)
 	evidence.Criteria = w.criteria
 	require.NoError(t, evidence.Store(ctx, db.New(w.fixtures), storage(t, "orchestrator-worker"), bucket, run, checked))
 	for _, gate := range gates.All {

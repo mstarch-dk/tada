@@ -282,8 +282,8 @@ export type RunSummary = Message<"tada.v1.RunSummary"> & {
 
   /**
    * What became of the change: undecided, approved, rejected, withdrawn, or the
-   * status of its pull request (opening, open, merged or closed). Empty: the run
-   * brought no change to staging.
+   * status of its pull request (opening, open, merged or closed). replaced: a later
+   * run has its pull request. Empty: the run brought no change to staging.
    *
    * @generated from field: string change = 10;
    */

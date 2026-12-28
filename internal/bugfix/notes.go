@@ -41,14 +41,19 @@ func (a *Activities) notes(ctx context.Context, in StepInput, step uuid.UUID, ru
 	if in.Unready != "" {
 		raw = append(raw, promotion.Note{Kind: promotion.NoteFailed, About: "how the run ended", Text: in.Unready})
 	}
-	return promotion.NewNotes(in.Tree, raw, func(texts []string) ([]bool, error) {
+	return promotion.NewNotes(in.Tree, raw, a.scan(ctx, in, step, run))
+}
+
+// scan says which texts look like they have a secret in them.
+func (a *Activities) scan(ctx context.Context, in StepInput, step uuid.UUID, run db.GetRunRow) func([]string) ([]bool, error) {
+	return func(texts []string) ([]bool, error) {
 		change, remove, err := a.change(ctx, step, run, in)
 		if err != nil {
 			return nil, err
 		}
 		defer remove()
 		return a.Gates.SecretsIn(ctx, change, texts)
-	})
+	}
 }
 
 // lastPlan is what the agent that made the change wrote about it. Nil: it left

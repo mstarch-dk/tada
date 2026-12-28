@@ -34,6 +34,9 @@ type Point struct {
 // Plan is what stays the same during a run.
 type Plan struct {
 	Base Point
+	// Head is the end of the pull request, where the agent of a follow-up begins. Nil
+	// in every other run: it begins at Base.
+	Head *Point `json:",omitempty"`
 	// Product has the files with instructions for agents. It is the base, except in
 	// a run from before every change stood alone.
 	Product string

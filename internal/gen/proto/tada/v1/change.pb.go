@@ -1966,7 +1966,7 @@ func (x *Decision) GetInSpiteOf() []string {
 
 type Promotion struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// opening, open, merged or closed.
+	// opening, open, merged, closed, or replaced: a later run has the pull request.
 	Status            string `protobuf:"bytes,1,opt,name=status,proto3" json:"status,omitempty"`
 	PullRequestNumber int32  `protobuf:"varint,2,opt,name=pull_request_number,json=pullRequestNumber,proto3" json:"pull_request_number,omitempty"`
 	unknownFields     protoimpl.UnknownFields

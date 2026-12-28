@@ -560,8 +560,8 @@ func (w *world) judgedWith(t *testing.T, run uuid.UUID) string {
 // onlyReferences: the workflows of a run have none of these texts.
 func (w *world) onlyReferences(t *testing.T, run uuid.UUID, texts ...string) {
 	t.Helper()
-	events := 0
-	for _, id := range []string{bugfix.WorkflowID(run), bugfix.WorkflowID(run) + "-implement-1"} {
+	events, agent := 0, w.text(t, `SELECT name FROM steps WHERE run_id = $1 AND name IN ('implement', 'answer') LIMIT 1`, run)
+	for _, id := range []string{bugfix.WorkflowID(run), bugfix.WorkflowID(run) + "-" + agent + "-1"} {
 		history := w.temporal.GetWorkflowHistory(t.Context(), id, "", false, enums.HISTORY_EVENT_FILTER_TYPE_ALL_EVENT)
 		for history.HasNext() {
 			event, err := history.Next()

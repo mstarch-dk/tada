@@ -66,7 +66,7 @@ export const mayChange = (roles: string[]) => roles.some((role) => ["operator", 
 // brings, asks for a look.
 const good = new Set(["passed", "succeeded", "merged", "approved", "done", "finished"]);
 const bad = new Set(["failed", "error", "rejected", "stopped"]);
-const quiet = new Set(["queued", "draft", "closed", "withdrawn", "declined", ""]);
+const quiet = new Set(["queued", "draft", "closed", "replaced", "withdrawn", "declined", ""]);
 
 export function Badge({ children }: { children: string }) {
   const tone = good.has(children) ? "good" : bad.has(children) ? "bad" : quiet.has(children) ? "quiet" : "notice";
