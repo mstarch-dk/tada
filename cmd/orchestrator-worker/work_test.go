@@ -247,6 +247,25 @@ func TestDrafts(t *testing.T) {
 	assert.Empty(t, w.text(t, "SELECT coalesce(paused_reason, '') FROM repositories WHERE id = $1", repo), "nothing is paused")
 }
 
+// TestUnusualCost: criterion 4 of TASK-30.3. A run that has cost too much begins no
+// other try. The next run of the repository begins.
+func TestUnusualCost(t *testing.T) {
+	w := newWorld(t)
+	w.reset(t)
+	w.worker(t, "TEST_GATES=quick")
+	run := w.start(t, "never-good", issue)
+	w.until(t, run, "the first try", func(r *tadav1.GetRunResponse) bool { return slices.Contains(names(r), "implement 1 running") })
+	_, err := w.fixtures.Exec(t.Context(), `INSERT INTO model_calls (step_id, provider, endpoint, model, status, cost_microeuro, started_at, ended_at)
+		SELECT id, 'mistral', 'eu', 'm', 'succeeded', 1600000, now(), now() FROM steps WHERE run_id = $1 AND name = 'implement'`, run)
+	require.NoError(t, err)
+	state := w.end(t, run)
+	assert.Equal(t, "failed", state.Status)
+	assert.Contains(t, state.EndReason, "the run has cost €1.60, and from €1.50 on it begins no other try")
+	assert.Equal(t, []string{"baseline 1 succeeded", "implement 1 succeeded", "commit 1 succeeded", "gates 1 failed", "implement 2 failed"}, names(state), "the first try goes on")
+	assert.Equal(t, 1, w.count(t, "SELECT count(*) FROM agent_runs a JOIN steps s ON s.id = a.step_id WHERE s.run_id = $1", run), "no agent began again")
+	w.delivered(t, w.start(t, "fix", issue))
+}
+
 // TestKillReview kills the worker while a reviewer works, and after it. It belongs
 // to make kill-test.
 func TestKillReview(t *testing.T) {
