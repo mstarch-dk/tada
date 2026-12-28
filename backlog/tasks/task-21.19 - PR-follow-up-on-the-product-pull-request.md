@@ -5,11 +5,11 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-22T07:39:39Z'
-updated_date: '2026-12-28T15:40:46Z'
+updated_date: '2026-12-28T15:41:25Z'
 field_updated_at:
   status: '2026-12-28T15:26:39.266Z'
   assignee: '2026-12-28T15:26:39.266Z'
-  content: '2026-12-28T15:40:46.650Z'
+  content: '2026-12-28T15:41:25.037Z'
 labels:
   - phase-2
   - tools
@@ -123,6 +123,8 @@ Left out
 2026-12-23: changed for several open pull requests, closing as rejection, and drafts (ADR-0040).
 
 2026-12-28: the owner wants conflicts with main repaired here (question 4), so criterion 8 and part D of the plan are new. Still open: questions 1 to 3, and the owner's yes to the whole plan with the exception in TestNothingMerges.
+
+2026-12-28: the owner said yes to the plan, with the exception in TestNothingMerges that only reads reviews. The yes came through the coordinating session. Not covered: how a conflict is repaired (part D, no code before their yes), the wording of the ADRs, the pilot and the settings at GitHub.
 <!-- SECTION:NOTES:END -->
 
 ## Questions & answers
@@ -134,17 +136,29 @@ Asked 2026-12-28T15:26:40Z by @claude
 
 > 1. May the GitHub App get the read permissions Checks and Actions? Without Checks, tada cannot see a failed check; without Actions, the agent gets only its name and not the log. Whoever steals the key could then read logs too. The owner would click it at GitHub before the pilot. Recommended: yes, both.
 
+Answered 2026-12-28T15:41:21Z by @claude
+
+> Yes, both, as recommended. The owner sets them at GitHub. The owner's words on 2026-12-28, in the coordinating session: "yes to the rest of the PR follow-up plan".
+
 ### Q2
 
 Asked 2026-12-28T15:26:41Z by @claude
 
 > 2. What happens after the last round? Recommended: the pull request stays open and says what failed, and the item goes to a person. Making it a draft needs GitHub's GraphQL interface, which can also merge and which a test forbids in tada's code.
 
+Answered 2026-12-28T15:41:22Z by @claude
+
+> As recommended: the pull request stays open and says what failed, and the item goes to a person. Same yes of the owner, 2026-12-28.
+
 ### Q3
 
 Asked 2026-12-28T15:26:43Z by @claude
 
 > 3. Does every comment of somebody with write access start work, or only one that names tada? Recommended: every one, as criterion 1 says. The price: two people who talk to each other there also start a round.
+
+Answered 2026-12-28T15:41:23Z by @claude
+
+> As recommended: every comment of somebody with write access. Same yes of the owner, 2026-12-28.
 
 ### Q4
 
