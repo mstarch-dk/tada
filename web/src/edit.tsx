@@ -64,10 +64,10 @@ export function Overtaken({ began, stored }: { began: string; stored: string }) 
   );
 }
 
-export function Buttons({ busy, unchanged, onClose, save = "Save" }: { busy: boolean; unchanged?: boolean; onClose: () => void; save?: string }) {
+export function Buttons({ busy, unchanged, onClose, save = "Save", describedBy }: { busy: boolean; unchanged?: boolean; onClose: () => void; save?: string; describedBy?: string }) {
   return (
     <div className="actions">
-      <button className="primary" type="submit" disabled={busy || unchanged}>
+      <button className="primary" type="submit" disabled={busy || unchanged} aria-describedby={describedBy}>
         {save}
       </button>
       <button type="button" disabled={busy} onClick={onClose}>

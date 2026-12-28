@@ -328,7 +328,8 @@ type Version struct {
 const mostAtOnce = 100
 
 // EditAll makes the same change in several items, or in none if one refuses it.
-// It returns their ids in the same order.
+// It returns their ids in the same order. With several items, a label is removed
+// from those that have it, and only one that none of them has is refused.
 func (b Backlog) EditAll(ctx context.Context, a Actor, repository uuid.UUID, items []Version, c Change) (ids []uuid.UUID, err error) {
 	if err := a.may(auth.ChangeBacklog); err != nil {
 		return nil, err
@@ -339,6 +340,7 @@ func (b Backlog) EditAll(ctx context.Context, a Actor, repository uuid.UUID, ite
 	case len(items) > mostAtOnce:
 		return nil, refuse(ErrInvalid, "at most %d items at once", mostAtOnce)
 	}
+	remove, had := c.Labels.Remove, map[string]bool{}
 	err = b.write(ctx, a, repository, func(q *db.Queries, _ db.Backlog) error {
 		for _, one := range items {
 			id, err := byNumber(ctx, q, pg.UUID(repository), one.Number)
@@ -350,6 +352,14 @@ func (b Backlog) EditAll(ctx context.Context, a Actor, repository uuid.UUID, ite
 			}
 			item, err := lockVersion(ctx, q, id, one.Version)
 			if err == nil {
+				if len(items) > 1 {
+					c.Labels.Remove = nil
+					for _, label := range remove {
+						if slices.Contains(item.Labels, strings.TrimSpace(label)) {
+							c.Labels.Remove, had[label] = append(c.Labels.Remove, label), true
+						}
+					}
+				}
 				err = b.edit(ctx, q, a, item, c)
 			}
 			if err = explain(err); len(items) > 1 && errors.As(err, new(refusal)) {
@@ -359,6 +369,11 @@ func (b Backlog) EditAll(ctx context.Context, a Actor, repository uuid.UUID, ite
 				return err
 			}
 			ids = append(ids, id.Bytes)
+		}
+		for _, label := range remove {
+			if len(items) > 1 && !had[label] {
+				return refuse(ErrInvalid, "none of these items has the label %q. Nothing was changed", label)
+			}
 		}
 		return nil
 	})

@@ -1,5 +1,5 @@
 import { create, type MessageInitShape } from "@bufbuild/protobuf";
-import { ValueSchema } from "@bufbuild/protobuf/wkt";
+import { TimestampSchema, ValueSchema } from "@bufbuild/protobuf/wkt";
 import { Code, ConnectError, createRouterTransport } from "@connectrpc/connect";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
@@ -299,6 +299,148 @@ test("active filters are removed one by one or all at once, and the keyboard goe
   await screen.findByText("There are no open items.");
 });
 
+const tick = (number: string) => fireEvent.click(screen.getByLabelText(new RegExp(`^Select ${number} `)));
+const button = (name: string | RegExp) => screen.getByRole<HTMLButtonElement>("button", { name });
+const outcome = () => document.querySelector(".outcome")!.textContent;
+
+test("several items get a milestone, a priority and labels together, and the page says before how many change and how", async () => {
+  open(`${backlog}?view=list`, {
+    items: [item("MR-1", { priority: "high", labels: ["old", "ui"] }), item("MR-2", { version: 7, priority: "low", milestone: "m-2", labels: ["ui"] }), item("MR-3", { milestone: "m-1", priority: "high", labels: ["ui"] }), item("MR-4")],
+    milestones: [{ key: "m-1", title: "Phase 1" }, { key: "m-2", title: "Phase 2" }, { key: "m-3", title: "Phase 0", archived: true }],
+  });
+  await screen.findByLabelText("Select MR-1 Title of MR-1");
+  const all = screen.getByLabelText<HTMLInputElement>("Select all 4 items");
+  for (const number of ["MR-1", "MR-2", "MR-3"]) tick(number);
+  expect(screen.getByRole("group", { name: "Selected items" }).textContent).toContain("3 items selected");
+  expect([all.checked, all.indeterminate]).toEqual([false, true]);
+  fireEvent.click(button("Change them together"));
+  expect(document.activeElement).toBe(screen.getByRole("heading", { name: "Change 3 items together" }));
+  expect(outcome()).toBe("Nothing is chosen yet, so nothing changes.");
+  expect(button("Change 0 items").disabled).toBe(true);
+  expect(screen.queryByRole("option", { name: "Phase 0" })).toBeNull();
+  const field = (name: string) => screen.getAllByLabelText<HTMLSelectElement>(name).find((e) => e.closest("section"))!; // the filters have the same names
+  fireEvent.change(field("Priority"), { target: { value: "=high" } });
+  expect(outcome()).toBe("1 of 3 items will change.Priority: high instead of low (1 item)");
+  fireEvent.change(field("Milestone"), { target: { value: "=m-1" } });
+  type("Add labels", "ui");
+  press("Add labels", "Enter");
+  type("Add labels", "new"); // counts, although nobody pressed Enter
+  fireEvent.click(box("Remove labels"));
+  type("Remove labels", "ol");
+  expect(suggested()).toEqual(["old"]);
+  press("Remove labels", "ArrowDown", "Enter");
+  expect(outcome()).toBe(
+    "3 of 3 items will change.Milestone: Phase 1 instead of none (1 item), Phase 2 (1 item)Priority: high instead of low (1 item)Add the label ui: all of them have it alreadyAdd the label new: 3 itemsRemove the label old: 1 item",
+  );
+  expect(document.getElementById(button("Change 3 items").getAttribute("aria-describedby")!)!.textContent).toBe(outcome());
+  expect(edits).toHaveLength(0);
+  fireEvent.click(button("Change 3 items"));
+  await waitFor(() => expect(edits).toHaveLength(1));
+  expect(edits[0]).toMatchObject({
+    repository: "acme/market-radar", items: [{ number: "MR-1", version: 3 }, { number: "MR-2", version: 7 }, { number: "MR-3", version: 3 }], change: { milestone: "m-1", priority: "high", labels: { add: ["ui", "new"], remove: ["old"] } },
+  });
+  const said = await screen.findByText("3 items were changed.");
+  await waitFor(() => expect(document.activeElement).toBe(said));
+  expect(screen.queryByRole("region", { name: "Change the selected items" })).toBeNull();
+  await waitFor(() => expect(screen.getByLabelText<HTMLInputElement>(/^Select MR-1/).checked).toBe(false));
+});
+
+test("only what was chosen is sent, a field can be emptied, and one label cannot come and go", async () => {
+  open(`${backlog}?view=list`, { items: [item("MR-1", { milestone: "m-1", labels: ["ui"] }), item("MR-2", { labels: ["ui"] })], milestones: [{ key: "m-1", title: "Phase 1" }] });
+  fireEvent.click(await screen.findByLabelText("Select all 2 items"));
+  fireEvent.click(button("Change them together"));
+  type("Add labels", "ui");
+  type("Remove labels", "ui");
+  expect(screen.getByRole("alert").textContent).toContain("To add and to remove at the same time: ui.");
+  expect(button("Change 2 items").disabled).toBe(true);
+  type("Add labels", "");
+  type("Remove labels", "typo");
+  expect(outcome()).toBe("0 of 2 items will change.Remove the label typo: none of them has it");
+  expect(button("Change 0 items").disabled).toBe(true);
+  fireEvent.change(screen.getAllByLabelText("Milestone").find((e) => e.tagName === "SELECT")!, { target: { value: "=" } });
+  expect(outcome()).toContain("1 of 2 items will change.Milestone: none instead of Phase 1 (1 item)");
+  fireEvent.click(button("Change 1 item"));
+  await waitFor(() => expect(edits).toHaveLength(1));
+  expect(edits[0]!.change).toMatchObject({ milestone: "", labels: { add: [], remove: [] } });
+  expect(edits[0]!.change!.priority).toBeUndefined();
+});
+
+test("somebody who was faster on one of several items is named with the item, and the selection stays", async () => {
+  const at = (seconds: number) => ({ seconds: BigInt(seconds), nanos: 5000 });
+  open(`${backlog}?view=list`, { items: [item("MR-1", { updatedAt: at(10) }), item("MR-2", { updatedAt: at(10) }), item("MR-3")] });
+  await screen.findByLabelText(/^Select MR-1/);
+  tick("MR-1");
+  tick("MR-2");
+  fireEvent.click(button("Change them together"));
+  const priority = () => screen.getAllByLabelText<HTMLSelectElement>("Priority").find((e) => e.closest("section"))!;
+  fireEvent.change(priority(), { target: { value: "=high" } });
+  server.refuse = new ConnectError("MR-2: MR-2 was changed since you read it", Code.Aborted);
+  server.items = [server.items[0]!, item("MR-2", { version: 4, title: "A newer title", updatedAt: at(20) }), server.items[2]!];
+  server.history = [{ ...change("created", "mona"), changedAt: create(TimestampSchema, at(10)) }, { ...change("title", "claude, the assistant of ada"), changedAt: create(TimestampSchema, at(20)) }];
+  fireEvent.click(button("Change 2 items"));
+  const alert = await screen.findByRole("alert");
+  expect(alert.textContent).toContain("Somebody was faster, so nothing was saved.");
+  expect([...alert.querySelectorAll("li")].map((e) => e.textContent)).toEqual(["MR-2 Title of MR-2 was changed by claude, the assistant of ada: title"]);
+  const ticked = () => [...document.querySelectorAll<HTMLInputElement>("tbody input")].map((e) => e.checked);
+  expect(ticked()).toEqual([true, true, false]);
+  expect(edits).toHaveLength(0);
+  // Nothing newer is loaded before the person wants it.
+  expect(screen.queryByText(/A newer title/)).toBeNull();
+  server.refuse = undefined;
+  fireEvent.click(button("Show it as it is now"));
+  await screen.findByText(/A newer title/);
+  expect(document.activeElement).toBe(screen.getByRole("heading", { name: "Change 2 items together" }));
+  expect(ticked()).toEqual([true, true, false]);
+  expect(priority().value).toBe("=high");
+  await waitFor(() => expect(button("Change 2 items").disabled).toBe(false));
+  fireEvent.click(button("Change 2 items"));
+  await waitFor(() => expect(edits).toHaveLength(1));
+  expect(edits[0]!.items).toMatchObject([{ number: "MR-1", version: 3 }, { number: "MR-2", version: 4 }]);
+});
+
+test("another refusal of several items says why, and keeps the selection", async () => {
+  open(`${backlog}?view=list`, { items: [item("MR-1")], refuse: new ConnectError("there is no item MR-1 in this repository", Code.NotFound) });
+  fireEvent.click(await screen.findByLabelText("Select the item"));
+  fireEvent.click(button("Change them together"));
+  type("Add labels", "ui");
+  fireEvent.click(button("Change 1 item"));
+  expect((await screen.findByRole("alert")).textContent).toBe("there is no item MR-1 in this repository");
+  screen.getByText("Nothing was saved.");
+  expect(screen.getByLabelText<HTMLInputElement>(/^Select MR-1/).checked).toBe(true);
+});
+
+test("more than 100 items are not changed together, and one click keeps the first 100", async () => {
+  open(`${backlog}?view=list`, { items: Array.from({ length: 102 }, (_, i) => item(`MR-${i + 1}`)) });
+  fireEvent.click(await screen.findByLabelText("Select all 102 items"));
+  fireEvent.click(button("Change them together"));
+  type("Add labels", "ui");
+  expect(screen.getByRole("alert").textContent).toContain("At most 100 items can change together.");
+  expect(button("Change 102 items").disabled).toBe(true);
+  fireEvent.click(button("Keep the first 100"));
+  expect(screen.queryByRole("alert")).toBeNull();
+  expect(document.activeElement).toBe(screen.getByRole("heading", { name: "Change 100 items together" }));
+  fireEvent.click(button("Change 100 items"));
+  await waitFor(() => expect(edits).toHaveLength(1));
+  expect(edits[0]!.items.map(({ number }) => number)).toEqual(Array.from({ length: 100 }, (_, i) => `MR-${i + 1}`));
+});
+
+test("a selected item that a filter hides does not change, and the keyboard goes on after closing", async () => {
+  open(`${backlog}?view=list`, { items: [item("MR-1"), item("MR-2")] });
+  await screen.findByLabelText(/^Select MR-1/);
+  tick("MR-1");
+  tick("MR-2");
+  server.items = [item("MR-2")];
+  fireEvent.change(screen.getByLabelText("Type"), { target: { value: "bug" } });
+  await screen.findByText("1 item selected, and 1 that this list does not show and that will not change");
+  fireEvent.click(button("Change them together"));
+  screen.getByRole("heading", { name: "Change 1 item together" });
+  fireEvent.click(button("Cancel"));
+  expect(document.activeElement).toBe(button("Change them together"));
+  fireEvent.click(button("Select none"));
+  expect(document.activeElement).toBe(screen.getByLabelText("Select the item"));
+  expect(screen.queryByText(/selected/)).toBeNull();
+});
+
 test("a new item has what the person wrote", async () => {
   open(`${backlog}/new?parent=MR-1`);
   fireEvent.change(await screen.findByLabelText("Title"), { target: { value: "Totals" } });
@@ -585,6 +727,7 @@ test("a viewer sees everything and changes nothing", async () => {
   await screen.findByText(/MR-2/);
   expect(screen.queryByText("New item")).toBeNull();
   expect(screen.queryByLabelText("Move MR-2 up")).toBeNull();
+  expect(screen.queryByLabelText(/^Select/)).toBeNull();
   cleanup();
   open(`${backlog}/new`);
   await screen.findByText("To create an item you need the role operator.");
@@ -647,6 +790,15 @@ test("hostile text on the map and in the list is only text", async () => {
     onlyText(list.container);
     fireEvent.blur(box(name));
   }
+  fireEvent.click(await screen.findByLabelText("Select all 4 items"));
+  fireEvent.click(button("Change them together"));
+  type("Add labels", attack);
+  type("Remove labels", "IMG");
+  fireEvent.change(screen.getAllByLabelText("Priority").find((e) => e.closest("section"))!, { target: { value: "=high" } });
+  server.refuse = new ConnectError(attack, Code.Aborted);
+  fireEvent.click(button("Change 4 items"));
+  await screen.findByText(/^Somebody was faster/);
+  onlyText(list.container);
   expect(fetched).not.toHaveBeenCalled();
 });
 
