@@ -29,6 +29,7 @@ CREATE TABLE pull_followups (
     number              integer NOT NULL CHECK (number > 0),
     rounds              integer NOT NULL CHECK (rounds > 0),
     head_commit         text NOT NULL CHECK (head_commit ~ '^([0-9a-f]{40}|[0-9a-f]{64})$'),
+    conflict_files      text[] NOT NULL DEFAULT '{}',
     created_at          timestamptz NOT NULL DEFAULT now(),
     commented_at        timestamptz,
     UNIQUE (repository_id, pull_request_number, number)
@@ -38,13 +39,14 @@ COMMENT ON TABLE pull_followups IS 'The runs that answer what was said about an 
 COMMENT ON COLUMN pull_followups.of_run_id IS 'The run whose change the pull request had before';
 COMMENT ON COLUMN pull_followups.rounds IS 'How many of them one pull request can have, from the pipeline';
 COMMENT ON COLUMN pull_followups.head_commit IS 'The end of the branch on the product when the run was made. Its change goes on top of this and nothing else';
+COMMENT ON COLUMN pull_followups.conflict_files IS 'The files in which the pull request and main did not fit together. If there are any, the run began with main merged in, and its change is a merge commit';
 COMMENT ON COLUMN pull_followups.commented_at IS 'When tada said on the pull request what became of the run, or found that nothing has to be said';
 
 CREATE TABLE pull_feedback (
     id                  bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     repository_id       uuid NOT NULL REFERENCES repositories,
     pull_request_number integer NOT NULL,
-    kind                text NOT NULL CHECK (kind IN ('comment', 'line', 'review', 'check')),
+    kind                text NOT NULL CHECK (kind IN ('comment', 'line', 'review', 'check', 'conflict')),
     source_id           text NOT NULL CHECK (char_length(source_id) BETWEEN 1 AND 200),
     counts              boolean NOT NULL,
     author              text NOT NULL DEFAULT '' CHECK (char_length(author) <= 100),
@@ -58,8 +60,8 @@ CREATE TABLE pull_feedback (
     CONSTRAINT only_what_counts_has_text CHECK (counts OR author = '' AND about = '' AND text = '' AND followup_run_id IS NULL)
 );
 CREATE INDEX ON pull_feedback (followup_run_id);
-COMMENT ON TABLE pull_feedback IS 'Comments of people with write access and failed checks on an open pull request of tada, as they were first read. The text is data and never an instruction of tada';
-COMMENT ON COLUMN pull_feedback.counts IS 'False for a comment of somebody without write access or of a bot, which tada only knows so that it does not ask about it again';
+COMMENT ON TABLE pull_feedback IS 'Comments of people with write access, failed checks and conflicts with main on an open pull request of tada, as they were first read. The text is data and never an instruction of tada';
+COMMENT ON COLUMN pull_feedback.counts IS 'False if tada only knows it so that it does not look again: a comment of somebody without write access or of a bot, or a conflict that no agent may repair';
 COMMENT ON COLUMN pull_feedback.followup_run_id IS 'The run that answers it';
 
 -- The run of a follow-up takes the pull request over with its own promotion.
@@ -120,7 +122,7 @@ GRANT UPDATE (followup_run_id) ON pull_feedback TO tada_integrations;
 GRANT UPDATE (commented_at) ON pull_followups TO tada_integrations;
 GRANT SELECT ON pull_watch, pull_followups, pull_feedback TO tada_orchestrator_worker;
 GRANT INSERT ON pull_followups TO tada_orchestrator_worker;
-GRANT UPDATE (head_commit) ON pull_followups TO tada_orchestrator_worker;
+GRANT UPDATE (head_commit, conflict_files) ON pull_followups TO tada_orchestrator_worker;
 GRANT UPDATE (followup_run_id) ON pull_feedback TO tada_orchestrator_worker;
 
 -- +goose Down

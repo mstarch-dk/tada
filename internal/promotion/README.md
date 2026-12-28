@@ -121,7 +121,8 @@ The evidence has each acceptance criterion of the item with its tests and their 
 
 ## Limits
 
-- **A change that is left out of the row waits for a person.** Only `tada status` says why; the pull request does not. No agent repairs a conflict yet.
+- **A change that is left out of the row waits for a person.** Only `tada status` says why; the pull request does not. The exception is [a conflict with `main`](../../docs/architecture/promotion.md#a-comment-on-the-pull-request).
+- **A conflict is repaired only on an open pull request.** A change that does not fit before that goes to a person.
 - **A failed check that somebody repeats** within the five minutes, and that passes then, still starts a run.
 - **`code_edited` is about the last change of tada.** A commit of a person that a follow-up built on does not count as an edit.
 - **A person of GitHub is not matched to one of tada.** The run after a comment belongs to who started the first one, and its input names the login at GitHub.
@@ -143,7 +144,7 @@ make promotion-test RUN=TestSideBySide  # several pull requests, merged one afte
 make promotion-test RUN=TestRow         # the prepared row; the answers of the gates are made up
 make promotion-test RUN='TestWithoutApproval|TestNeedsPerson|TestPermissionEnds|TestGroundOfAPromotion'  # without an approval
 make promotion-test RUN='TestDraftOnGitHub|TestNeverADraft|TestNoDraftsThere'  # drafts
-make promotion-test RUN='^TestAnswer|TestChecksThatFail'  # comments and failed checks
+make promotion-test RUN='^TestAnswer|TestChecksThatFail|^TestConflict'  # comments, failed checks and conflicts
 make promotion-test RUN=TestItems       # pull requests of people that complete items
 make promotion-test RUN=TestOutcomes    # merges in three ways, reverts and blames
 make github-contract-test               # by hand: a test repository at GitHub, with the app

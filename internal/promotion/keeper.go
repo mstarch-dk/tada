@@ -395,7 +395,7 @@ func (r round) follow(ctx context.Context, promotion db.ListActivePromotionsRow)
 		return r.withdraw(ctx, change, "somebody changed the pull request to the branch "+pull.Base.Ref)
 	default: // a person merges or closes it, and the row brings it up to date
 		r.pulls.open[promotion.RunID] = pull
-		return r.listen(ctx, pull, promotion.Branch)
+		return r.listen(ctx, promotion.RunID, pull, promotion.Branch)
 	}
 	if err := r.remove(ctx, promotion.Branch); err != nil {
 		return err

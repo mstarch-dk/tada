@@ -1,6 +1,7 @@
 package promotion
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -19,7 +20,7 @@ import (
 )
 
 // The follow-up of an open pull request (TASK-21.19). This file keeps what people
-// with write access and CI say about it. orchestrator-worker sees that in the
+// with write access and CI say about it, and whether it fits together with main. orchestrator-worker sees that in the
 // database and starts a run, which this service cannot. The change of the run comes
 // back here like every other one, and goes on top of the pull request (renew).
 // Nothing here waits: each look does what can be done now.
@@ -39,7 +40,7 @@ const (
 func PullRef(number int32, commit string) string { return fmt.Sprintf("pull/%d/%s", number, commit) }
 
 // listen keeps what is new about an open pull request.
-func (r round) listen(ctx context.Context, pull Pull, branch string) error {
+func (r round) listen(ctx context.Context, run pgtype.UUID, pull Pull, branch string) error {
 	q, id := db.New(r.Pool), r.repository.ID
 	if err := q.StartPullWatch(ctx, db.StartPullWatchParams{RepositoryID: id, PullRequestNumber: pull.Number}); err != nil {
 		return err
@@ -74,7 +75,66 @@ func (r round) listen(ctx context.Context, pull Pull, branch string) error {
 			}
 		}
 	}
+	// A run that works for it merges main itself, if it has to.
+	if !pull.Draft && !r.busy[pull.Number] && r.main != "" {
+		if err := r.meet(ctx, watch, run, branch, head); err != nil {
+			failed = errors.Join(failed, fmt.Errorf("pull request %d and main: %w", pull.Number, err))
+		}
+	}
 	return failed
+}
+
+// meet keeps that the pull request does not fit together with main, once for each
+// end of its branch. Somebody has to repair that: an agent, or a person if no agent
+// may.
+func (r round) meet(ctx context.Context, watch db.PullWatch, run pgtype.UUID, branch, head string) error {
+	q, id, number := db.New(r.Pool), watch.RepositoryID, watch.PullRequestNumber
+	if !has(ctx, r.clone, head) { // the clone is new
+		remote, err := r.GitHub.Remote(ctx, r.repository.ProductName, branch)
+		if err != nil {
+			return err
+		}
+		if now, err := r.clone.Fetch(ctx, remote, "refs/sync/pull"); err != nil || now != head {
+			return err // the next look has the newer one
+		}
+	}
+	clash, err := Meet(ctx, r.clone, r.repository.ProductName, r.main, head)
+	if err != nil {
+		return err
+	}
+	if len(clash.Files) == 0 {
+		return q.DropConflict(ctx, db.DropConflictParams{RepositoryID: id, PullRequestNumber: number})
+	}
+	row := db.AddConflictParams{RepositoryID: id, PullRequestNumber: number, HeadCommit: head, Counts: clash.Hopeless == ""}
+	if row.Counts {
+		row.Text = shorten(strings.Join(clash.Files, "\n"), mostRemark)
+		count, err := q.AddConflict(ctx, row)
+		if err == nil && count > 0 {
+			log.Printf("promotion: pull request %d of %s does not fit together with main, and tada repairs it", number, r.repository.StagingName)
+		}
+		return err
+	}
+	known, err := q.ListKnownFeedback(ctx, db.ListKnownFeedbackParams{RepositoryID: id, PullRequestNumber: number, Kind: kindConflict})
+	if err != nil || slices.Contains(known, head) {
+		return err
+	}
+	text := fmt.Sprintf("**This pull request does not fit together with `main`, and tada does not repair it.** Both changed %s, and %s. The item waits for a person. Merge `main` into this branch yourself, or close the pull request.\n",
+		allQuoted(clash.Files), clash.Hopeless)
+	if err := r.say(ctx, number, fmt.Sprintf("<!-- tada conflict %s -->", head), text); err != nil {
+		return err
+	}
+	return pgx.BeginFunc(ctx, r.Pool, func(tx pgx.Tx) error {
+		q := db.New(tx)
+		count, err := q.AddConflict(ctx, row)
+		if err != nil || count == 0 {
+			return err
+		}
+		change, err := q.GetChange(ctx, run)
+		if err != nil {
+			return err
+		}
+		return errors.Join(q.GiveToPerson(ctx, run), event(ctx, q, change, "promotion.conflict", map[string]any{"pull_request": number, "files": len(clash.Files)}))
+	})
 }
 
 // keepHead brings the end of the pull request to Forgejo, where a run can begin.
@@ -244,7 +304,7 @@ func followupOf(ctx context.Context, q *db.Queries, run pgtype.UUID) (*db.PullFo
 }
 
 // renew puts the change of a follow-up on its pull request: one commit, on top of
-// the end that the run began at. It never forces. If a person has pushed since then,
+// the end that the run began at. After a conflict, main is its second parent. It never forces. If a person has pushed since then,
 // their commit stays, and another run begins there with the same remarks.
 func (r round) renew(ctx context.Context, change Change, f db.PullFollowup, promotion, permission pgtype.UUID, tree, branch string) error {
 	if change.WithdrawnReason.Valid {
@@ -327,7 +387,7 @@ func (r round) present(ctx context.Context, change db.GetChangeRow, f db.PullFol
 	if err != nil {
 		return false, "", err
 	}
-	ours := tree + " " + f.HeadCommit + " " + commitMessage(change.ID.Bytes, change.ItemNumber)
+	ours := tree + " " + strings.Join(parents(change, f), " ") + " " + commitMessage(change.ID.Bytes, change.ItemNumber)
 	for line := range strings.Lines(out) {
 		if strings.TrimSpace(line) == ours {
 			return true, tip, nil
@@ -336,12 +396,21 @@ func (r round) present(ctx context.Context, change db.GetChangeRow, f db.PullFol
 	return false, tip, nil
 }
 
+// parents are those of the commit of a follow-up. If it repaired a conflict, it is a
+// merge with the main that the gates compared it with.
+func parents(change db.GetChangeRow, f db.PullFollowup) []string {
+	if len(f.ConflictFiles) > 0 {
+		return []string{f.HeadCommit, change.BaseCommit.String}
+	}
+	return []string{f.HeadCommit}
+}
+
 func (r round) putOnTop(ctx context.Context, change Change, f db.PullFollowup, tree, branch string) error {
 	head, err := r.clone.Read(ctx, change.StagingCommit.String)
 	if err != nil {
 		return err
 	}
-	hash, err := r.clone.Write(ctx, tree, commitMessage(change.ID.Bytes, change.ItemNumber), head.Date, head.Date, f.HeadCommit)
+	hash, err := r.clone.Write(ctx, tree, commitMessage(change.ID.Bytes, change.ItemNumber), head.Date, head.Date, parents(change.GetChangeRow, f)...)
 	if err != nil {
 		return err
 	}
@@ -456,7 +525,10 @@ func answerText(f db.ListFollowupsToTellRow) (string, error) {
 			said = append(said, fmt.Sprintf("%d %s", c.count, c.many))
 		}
 	}
-	about := strings.Join(said, " and ")
+	if len(f.ConflictFiles) > 0 {
+		said = append([]string{"the conflict with `main` in " + allQuoted(f.ConflictFiles)}, said...)
+	}
+	about := cmp.Or(strings.Join(said, " and "), "a conflict with `main`, which was gone already")
 	var b strings.Builder
 	switch {
 	case f.Promoted:

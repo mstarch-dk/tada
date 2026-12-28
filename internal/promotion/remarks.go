@@ -29,10 +29,11 @@ type remark struct {
 
 // The kinds of pull_feedback.
 const (
-	kindComment = "comment"
-	kindLine    = "line"
-	kindReview  = "review"
-	kindCheck   = "check"
+	kindComment  = "comment"
+	kindLine     = "line"
+	kindReview   = "review"
+	kindCheck    = "check"
+	kindConflict = "conflict"
 )
 
 // mostPages of 50 of one kind are read. What comes after that has to wait for a person.

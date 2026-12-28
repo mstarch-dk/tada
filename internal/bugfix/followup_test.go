@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/google/uuid"
+	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
 	"go.temporal.io/sdk/activity"
@@ -16,7 +17,7 @@ import (
 )
 
 func TestRemarksText(t *testing.T) {
-	text := remarksText([]db.ListFeedbackOfRunRow{
+	text := remarksText(nil, []db.ListFeedbackOfRunRow{
 		{Kind: "comment", Author: "dev", Text: "Why\u202e?\n"},
 		{Kind: "line", Author: "dev", About: "a.go:9, at the line: x := 1", Text: "Name it"},
 		{Kind: "review", Author: "dev", Text: "Not yet"},
@@ -25,7 +26,7 @@ func TestRemarksText(t *testing.T) {
 	require.Equal(t, "1. dev wrote:\nWhy?\n\n2. dev wrote about a.go:9, at the line: x := 1:\nName it\n\n3. dev wrote in a review:\nNot yet\n\n4. The check \"unit tests\" failed on GitHub:\nexit code 1", text)
 
 	long := db.ListFeedbackOfRunRow{Kind: "comment", Author: "dev", Text: strings.Repeat("x", 20000)}
-	text = remarksText([]db.ListFeedbackOfRunRow{long, long, long, {Kind: "comment", Author: "dev", Text: "short"}})
+	text = remarksText(nil, []db.ListFeedbackOfRunRow{long, long, long, {Kind: "comment", Author: "dev", Text: "short"}})
 	require.Less(t, len(text), mostFeedback+200)
 	require.Contains(t, text, "4. dev wrote:\nshort")
 	require.Contains(t, text, "1 more did not fit here.")
@@ -80,4 +81,12 @@ func TestFollowUpBeginsAtTheHead(t *testing.T) {
 	workflows["Pipeline"](env)
 	require.NoError(t, env.GetWorkflowError())
 	require.Equal(t, "succeeded", ending.Status, ending.Reason)
+}
+
+func TestRemarksTextConflict(t *testing.T) {
+	t.Parallel()
+	conflict := db.ListFeedbackOfRunRow{Kind: "conflict", Text: "old.go"}
+	said := db.ListFeedbackOfRunRow{Kind: "comment", Author: "dev", Text: "Keep both."}
+	assert.Equal(t, "Conflict with main in these files:\n- \"a\\nb.go\"\n\n1. dev wrote:\nKeep both.", remarksText([]string{"a\nb.go"}, []db.ListFeedbackOfRunRow{conflict, said}), "what is so now counts")
+	assert.Contains(t, remarksText(nil, []db.ListFeedbackOfRunRow{conflict}), "is not any more")
 }

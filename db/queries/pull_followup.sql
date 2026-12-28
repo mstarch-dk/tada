@@ -31,6 +31,19 @@ INSERT INTO pull_feedback (repository_id, pull_request_number, kind, source_id, 
 VALUES (@repository_id, @pull_request_number, @kind, @source_id, @counts, @author, @about, @text, sqlc.narg(commit_sha))
 ON CONFLICT DO NOTHING;
 
+-- name: AddConflict :execrows
+-- Once for each end of the pull request, also when main moves on. Not if a run has
+-- tried this one already, because of something else that was said.
+INSERT INTO pull_feedback (repository_id, pull_request_number, kind, source_id, counts, text, commit_sha)
+SELECT @repository_id, @pull_request_number, 'conflict', @head_commit::text, @counts, @text, @head_commit::text
+WHERE NOT EXISTS (SELECT FROM pull_followups f WHERE f.repository_id = @repository_id AND f.pull_request_number = @pull_request_number
+                  AND f.head_commit = @head_commit::text AND f.conflict_files <> '{}')
+ON CONFLICT DO NOTHING;
+
+-- name: DropConflict :exec
+-- main moved again, and the pull request fits.
+DELETE FROM pull_feedback WHERE repository_id = $1 AND pull_request_number = $2 AND kind = 'conflict' AND followup_run_id IS NULL;
+
 -- name: GetFollowup :one
 SELECT * FROM pull_followups WHERE run_id = $1;
 
@@ -44,11 +57,11 @@ WHERE f.repository_id = $1 AND (r.ended_at IS NULL OR r.status = 'succeeded' AND
 -- name: ListFollowupsToTell :many
 -- The runs that have ended, and of which the pull request says nothing yet. One
 -- whose change waits for a person is not here.
-SELECT f.run_id, f.pull_request_number, f.number, f.rounds, r.status, coalesce(r.end_kind, '')::text AS end_kind, (r.withdrawn_at IS NOT NULL)::boolean AS withdrawn,
+SELECT f.run_id, f.pull_request_number, f.number, f.rounds, f.conflict_files, r.status, coalesce(r.end_kind, '')::text AS end_kind, (r.withdrawn_at IS NOT NULL)::boolean AS withdrawn,
        coalesce(r.staging_tree, '')::text AS staging_tree, r.notes, coalesce(a.decision, '')::text AS decision,
        EXISTS (SELECT FROM promotions p WHERE p.run_id = r.id AND p.status = 'open')::boolean AS promoted,
        EXISTS (SELECT FROM promotions p WHERE p.repository_id = f.repository_id AND p.pull_request_number = f.pull_request_number AND p.status = 'open')::boolean AS still_open,
-       (SELECT count(*) FROM pull_feedback b WHERE b.followup_run_id = r.id AND b.kind <> 'check') AS comments,
+       (SELECT count(*) FROM pull_feedback b WHERE b.followup_run_id = r.id AND b.kind NOT IN ('check', 'conflict')) AS comments,
        (SELECT count(*) FROM pull_feedback b WHERE b.followup_run_id = r.id AND b.kind = 'check') AS checks,
        ARRAY(SELECT g.gate FROM gate_results g WHERE g.outcome NOT IN ('passed', 'warned', 'quarantined') AND g.step_id = (
            SELECT s.id FROM steps s WHERE s.run_id = r.id AND EXISTS (SELECT FROM gate_results own WHERE own.step_id = s.id)
@@ -68,7 +81,7 @@ SELECT w.pull_request_number, p.run_id FROM pull_watch w
 JOIN promotions p ON p.repository_id = w.repository_id AND p.pull_request_number = w.pull_request_number AND p.status = 'open'
 WHERE w.repository_id = $1 AND w.exhausted_at IS NULL
   AND EXISTS (SELECT FROM pull_feedback b WHERE b.repository_id = w.repository_id AND b.pull_request_number = w.pull_request_number AND b.counts AND b.followup_run_id IS NULL
-              AND (b.kind <> 'check' OR b.commit_sha = w.head_commit))
+              AND (b.commit_sha IS NULL OR b.commit_sha = w.head_commit))
   AND EXISTS (SELECT FROM pull_followups f WHERE f.repository_id = w.repository_id AND f.pull_request_number = w.pull_request_number AND f.number >= f.rounds)
   AND NOT EXISTS (SELECT FROM pull_followups f JOIN runs r ON r.id = f.run_id
                   WHERE f.repository_id = w.repository_id AND f.pull_request_number = w.pull_request_number AND f.commented_at IS NULL)
@@ -111,7 +124,7 @@ UPDATE pull_feedback SET followup_run_id = NULL WHERE followup_run_id = @run_id:
 -- The open pull requests about which something was said, and for the last time a
 -- while ago, so that one run answers all of it. Not while a run answers already,
 -- while something is paused, or if a person has taken the item. A failed check
--- counts only for the newest commit.
+-- and a conflict count only for the newest commit.
 SELECT p.run_id, p.repository_id, p.pull_request_number::integer AS pull_request_number, w.head_commit::text AS head_commit, r.work_item_id, r.settings, r.started_by,
        coalesce((SELECT max(f.number) FROM pull_followups f WHERE f.repository_id = p.repository_id AND f.pull_request_number = p.pull_request_number), 0)::integer AS followups,
        ARRAY(SELECT b.role FROM role_bindings b WHERE b.person_id = r.started_by)::text[] AS roles, s.data_level
@@ -121,7 +134,7 @@ WHERE p.status = 'open' AND r.withdrawn_at IS NULL AND w.head_commit IS NOT NULL
   AND i.state IN ('in_progress', 'needs_person') AND NOT EXISTS (SELECT FROM actors a WHERE a.id = i.taken_by AND a.kind <> 'tada')
   AND coalesce(r.settings->>'gateway_mode', 'live') <> 'replay'
   AND (SELECT max(b.seen_at) FROM pull_feedback b WHERE b.repository_id = p.repository_id AND b.pull_request_number = p.pull_request_number AND b.counts AND b.followup_run_id IS NULL
-       AND (b.kind <> 'check' OR b.commit_sha = w.head_commit)) < now() - make_interval(secs => @quiet_seconds::integer)
+       AND (b.commit_sha IS NULL OR b.commit_sha = w.head_commit)) < now() - make_interval(secs => @quiet_seconds::integer)
   AND NOT EXISTS (SELECT FROM runs o WHERE o.work_item_id = i.id AND o.ended_at IS NULL)
   AND NOT EXISTS (SELECT FROM pull_followups f JOIN runs o ON o.id = f.run_id
                   WHERE f.repository_id = p.repository_id AND f.pull_request_number = p.pull_request_number AND f.commented_at IS NULL)
@@ -140,15 +153,18 @@ VALUES (@run_id, @of_run_id::uuid, @repository_id, @pull_request_number, @number
 -- name: TakeFeedback :execrows
 UPDATE pull_feedback b SET followup_run_id = f.run_id FROM pull_followups f
 WHERE f.run_id = @run_id AND b.repository_id = f.repository_id AND b.pull_request_number = f.pull_request_number AND b.counts AND b.followup_run_id IS NULL
-  AND (b.kind <> 'check' OR b.commit_sha = f.head_commit);
+  AND (b.commit_sha IS NULL OR b.commit_sha = f.head_commit);
 
 -- name: BeginFollowup :one
 -- Somebody can have pushed while the run waited for its place. With its first step,
--- the commit is fixed.
+-- the commit is fixed, or when main was merged into it.
 UPDATE pull_followups f SET head_commit = coalesce(
     (SELECT w.head_commit FROM pull_watch w WHERE w.repository_id = f.repository_id AND w.pull_request_number = f.pull_request_number
-     AND NOT EXISTS (SELECT FROM steps s WHERE s.run_id = f.run_id)), f.head_commit)
+     AND f.conflict_files = '{}' AND NOT EXISTS (SELECT FROM steps s WHERE s.run_id = f.run_id)), f.head_commit)
 WHERE f.run_id = $1 RETURNING f.head_commit, f.pull_request_number;
+
+-- name: SetConflictFiles :exec
+UPDATE pull_followups SET conflict_files = coalesce(@files::text[], '{}') WHERE run_id = @run_id;
 
 -- name: ListFeedbackOfRun :many
 SELECT kind, author, about, text, seen_at FROM pull_feedback WHERE followup_run_id = @run_id::uuid ORDER BY id;

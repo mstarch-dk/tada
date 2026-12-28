@@ -259,8 +259,8 @@ erDiagram
 | `planning_work` | Work of a model on the backlog itself, outside of runs. It has the cost, and never a text | **id**, repository_id → repositories, item_id → work_items, kind, cost_limit_microeuro, created_at, ended_at |
 | `criteria_questions` | Questions of people for acceptance criteria, and what a model proposed. Deleted after a day | **planning_id** → planning_work, person_id → people, given, asked_at, taken_at, ended_at, answer, problem |
 | `pull_watch` | How far integrations has read an open pull request of tada | **repository_id** → repositories, **pull_request_number**, counts_from, read_until, head_commit, checks_commit, checks_seen_at, exhausted_at |
-| `pull_followups` | The runs that answer what was said about an open pull request, one after the other | **run_id** → runs, of_run_id → runs, repository_id → repositories, pull_request_number, number, rounds, head_commit, created_at, commented_at |
-| `pull_feedback` | Comments of people with write access and failed checks on an open pull request of tada, as they were first read. The text is data and never an instruction of tada | **id**, repository_id → repositories, pull_request_number, kind, source_id, counts, author, about, text, commit_sha, seen_at, followup_run_id → pull_followups |
+| `pull_followups` | The runs that answer what was said about an open pull request, one after the other | **run_id** → runs, of_run_id → runs, repository_id → repositories, pull_request_number, number, rounds, head_commit, conflict_files, created_at, commented_at |
+| `pull_feedback` | Comments of people with write access, failed checks and conflicts with main on an open pull request of tada, as they were first read. The text is data and never an instruction of tada | **id**, repository_id → repositories, pull_request_number, kind, source_id, counts, author, about, text, commit_sha, seen_at, followup_run_id → pull_followups |
 
 **Bold** columns are the primary key, and an arrow names the table that a column points to. Types, limits and rules are in [db/migrations/](../../db/migrations/README.md).
 

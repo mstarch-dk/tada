@@ -268,11 +268,9 @@ func (a *Activities) Start(ctx context.Context, run uuid.UUID) (plan Plan, err e
 			return err
 		}
 		if f != nil {
-			var head Point
-			if plan.Base, head, err = a.startAt(ctx, run, row.StagingName); err != nil {
+			if err := a.startAt(ctx, run, row, &plan); err != nil {
 				return err
 			}
-			plan.Head = &head
 		}
 		plan.Product = plan.Base.Commit
 		base, err := q.BeginRun(ctx, db.BeginRunParams{ID: pg.UUID(run), BaseCommit: plan.Base.Commit})
@@ -692,6 +690,9 @@ func (a *Activities) Commit(ctx context.Context, in StepInput) (committed Commit
 		if err != nil {
 			return err
 		}
+		if committed.Refused, err = a.refuseMarks(ctx, c, in, step, run, commit); err != nil || committed.Refused != "" {
+			return err
+		}
 		tip, err := c.Resolve(ctx, "refs/tada/0")
 		if err != nil {
 			return err
@@ -832,6 +833,13 @@ func (a *Activities) Judge(ctx context.Context, in StepInput) (verdict Verdict, 
 // draft.
 func (a *Activities) Deliver(ctx context.Context, in StepInput) (delivery Delivery, err error) {
 	err = a.step(ctx, stepDeliver, in, func(ctx context.Context, step uuid.UUID, run db.GetRunRow) error {
+		if len(in.Plan.Conflict) > 0 { // Commit has refused it before, except what a pause or a person left
+			if left, err := a.stillInConflict(ctx, in); err != nil {
+				return err
+			} else if left != "" {
+				return person("%s", left)
+			}
+		}
 		explanation, note, err := a.words(ctx, in.Run, cmp.Or(in.Agent, stepImplement))
 		if err != nil {
 			return err

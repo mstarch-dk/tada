@@ -539,14 +539,14 @@ type Promotion struct {
 	ChosenWithout pgtype.Bool
 }
 
-// Comments of people with write access and failed checks on an open pull request of tada, as they were first read. The text is data and never an instruction of tada
+// Comments of people with write access, failed checks and conflicts with main on an open pull request of tada, as they were first read. The text is data and never an instruction of tada
 type PullFeedback struct {
 	ID                int64
 	RepositoryID      pgtype.UUID
 	PullRequestNumber int32
 	Kind              string
 	SourceID          string
-	// False for a comment of somebody without write access or of a bot, which tada only knows so that it does not ask about it again
+	// False if tada only knows it so that it does not look again: a comment of somebody without write access or of a bot, or a conflict that no agent may repair
 	Counts    bool
 	Author    string
 	About     string
@@ -569,7 +569,9 @@ type PullFollowup struct {
 	Rounds int32
 	// The end of the branch on the product when the run was made. Its change goes on top of this and nothing else
 	HeadCommit string
-	CreatedAt  pgtype.Timestamptz
+	// The files in which the pull request and main did not fit together. If there are any, the run began with main merged in, and its change is a merge commit
+	ConflictFiles []string
+	CreatedAt     pgtype.Timestamptz
 	// When tada said on the pull request what became of the run, or found that nothing has to be said
 	CommentedAt pgtype.Timestamptz
 }

@@ -413,3 +413,166 @@ func TestChecksThatFail(t *testing.T) {
 	require.Equal(t, "open", w.status(t, next))
 	require.Contains(t, w.comments(t, pull.Number)[0], "about 1 failed check.")
 }
+
+// inConflict is an open pull request, and a main that changed the same line.
+func (w *world) inConflict(t *testing.T) (change, Pull) {
+	t.Helper()
+	c, pull := w.opened(t)
+	w.commit(t, files{"prices.txt": strings.Replace(lines, "one", "uno", 1)})
+	w.round(t)
+	w.requireStates(t, c, "open", "in_progress")
+	return c, pull
+}
+
+// repair is what orchestrator-worker leaves behind: main merged into the end of the
+// pull request, and the work of an agent on top.
+func (w *world) repair(t *testing.T, content files) (next change, main string) {
+	t.Helper()
+	run, p := w.begin(t)
+	git(t, w.dir, "fetch", "--quiet", "origin", "+refs/heads/main:refs/remotes/origin/main")
+	main = git(t, w.dir, "rev-parse", "refs/remotes/origin/main")
+	git(t, w.dir, "fetch", "--quiet", w.staging.git(w.name), "refs/tada/"+PullRef(p.PullRequestNumber, p.HeadCommit))
+	git(t, w.dir, "checkout", "--quiet", "--detach", p.HeadCommit)
+	git(t, w.dir, "merge", "--quiet", "--strategy=ours", "--message", "in conflict", main)
+	w.exec(t, `UPDATE pull_followups SET conflict_files = '{prices.txt}' WHERE run_id = $1`, run)
+	return w.finish(t, run, uuid.UUID(p.WorkItemID.Bytes), main, realModel, content), main
+}
+
+var bothSides = files{"prices.txt": strings.Replace(lines, "one", "UNO", 1)}
+
+// TestConflict is criterion 8: a pull request in conflict with main gets one merge
+// commit, whenever the service stops, and what a person pushed meanwhile stays.
+func TestConflict(t *testing.T) {
+	t.Parallel()
+	for _, when := range []point{"", answering, answered, told} {
+		t.Run("stops at "+string(when), func(t *testing.T) {
+			t.Parallel()
+			w := newWorld(t)
+			c, pull := w.inConflict(t)
+			before := w.tip(t, c)[0]
+			require.Equal(t, "conflict prices.txt "+before, w.text(t, `SELECT string_agg(kind || ' ' || text || ' ' || commit_sha, ',') FROM pull_feedback WHERE repository_id = $1`, w.id))
+			w.round(t)
+			next, main := w.repair(t, bothSides)
+			if when != "" {
+				killed := errors.New("killed")
+				w.keeper.at = func(p point) error {
+					if p == when {
+						return killed
+					}
+					return nil
+				}
+				require.ErrorIs(t, w.tryRound(t), killed)
+				w.keeper.at, w.keeper.Dir = nil, t.TempDir()
+			}
+			w.round(t)
+			w.round(t)
+			require.Equal(t, []string{"replaced", "open"}, []string{w.status(t, c), w.status(t, next)})
+			tip := w.tip(t, c)
+			require.Equal(t, []string{next.Tree, before, main}, tip[1:], "one merge of the pull request and main, without the marks")
+			said := w.comments(t, pull.Number)
+			require.Len(t, said, 1)
+			require.Contains(t, said[0], "**tada has added a commit** about the conflict with `main` in `prices.txt`.")
+			w.quiet(t)
+			require.Empty(t, w.toAnswer(t))
+			require.Equal(t, "ready", w.text(t, `SELECT state FROM row_places WHERE run_id = $1`, next.run), "the gates have seen this tree on this main")
+			w.mergeAs(t, pull.Number, "squash")
+			w.round(t)
+			require.Equal(t, "merged", w.status(t, next))
+		})
+	}
+	t.Run("a person pushes", func(t *testing.T) {
+		t.Parallel()
+		w := newWorld(t)
+		c, pull := w.inConflict(t)
+		branch := w.branch(t, c)
+		next, _ := w.repair(t, bothSides)
+		git(t, w.dir, "fetch", "--quiet", "origin", "refs/heads/"+branch)
+		git(t, w.dir, "checkout", "--quiet", "--detach", "FETCH_HEAD")
+		theirs := w.write(t, "a person helps", files{"person.txt": "mine\n"})
+		git(t, w.dir, "push", "--quiet", "origin", "HEAD:refs/heads/"+branch)
+		w.round(t)
+		w.round(t)
+		require.Equal(t, theirs, w.tip(t, c)[0])
+		require.Equal(t, "closed", w.status(t, next))
+		require.Empty(t, w.comments(t, pull.Number))
+		again, _ := w.repair(t, bothSides) // theirs is in conflict too
+		w.round(t)
+		w.round(t)
+		require.Equal(t, "open", w.status(t, again))
+		require.Equal(t, theirs, w.tip(t, c)[2])
+	})
+	t.Run("main moves", func(t *testing.T) {
+		t.Parallel()
+		w := newWorld(t)
+		c, _ := w.inConflict(t)
+		next, main := w.repair(t, bothSides)
+		w.commit(t, files{"prices.txt": strings.Replace(lines, "one", "eins", 1)})
+		w.round(t)
+		w.round(t)
+		require.Equal(t, "open", w.status(t, next), "what was repaired gets there")
+		tip := w.tip(t, c)
+		require.Equal(t, main, tip[3])
+		w.quiet(t)
+		require.Equal(t, tip[0], w.toAnswer(t)[0].HeadCommit, "and the new conflict is another round")
+	})
+}
+
+// TestConflictEnds: a conflict is tried in one round for each end of the pull
+// request, and again only after a person did something.
+func TestConflictEnds(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t)
+	c, pull := w.inConflict(t)
+	before := w.tip(t, c)[0]
+	run, _ := w.begin(t)
+	w.exec(t, `UPDATE pull_followups SET conflict_files = '{prices.txt}' WHERE run_id = $1`, run)
+	w.exec(t, `UPDATE runs SET status = 'failed', end_reason = 'x', ended_at = now() WHERE id = $1`, run)
+	w.round(t)
+	w.commit(t, files{"prices.txt": strings.Replace(lines, "one", "eins", 1)})
+	w.round(t)
+	w.quiet(t)
+	require.Empty(t, w.toAnswer(t), "not because main moved")
+	require.Equal(t, before, w.tip(t, c)[0])
+	said := w.comments(t, pull.Number)
+	require.Len(t, said, 1)
+	require.Contains(t, said[0], "tada could not make a change about the conflict with `main` in `prices.txt` that is good enough")
+	w.remark(t, w.user(t, "writer"), pull.Number, "The price of main is right.")
+	w.round(t)
+	w.quiet(t)
+	require.Len(t, w.toAnswer(t), 1)
+}
+
+// TestConflictGone: main fits again before a run began.
+func TestConflictGone(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t)
+	w.inConflict(t)
+	w.commit(t, files{"prices.txt": lines})
+	w.round(t)
+	w.quiet(t)
+	require.Empty(t, w.toAnswer(t))
+}
+
+// TestConflictForAPerson: what no agent may repair starts nothing. The pull request
+// says it once.
+func TestConflictForAPerson(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t)
+	c, pull := w.opened(t)
+	branch := w.branch(t, c)
+	git(t, w.dir, "fetch", "--quiet", "origin", "refs/heads/"+branch)
+	git(t, w.dir, "checkout", "--quiet", "--detach", "FETCH_HEAD")
+	theirs := w.write(t, "a person's rules", files{"AGENTS.md": "theirs\n"})
+	git(t, w.dir, "push", "--quiet", "origin", "HEAD:refs/heads/"+branch)
+	w.commit(t, files{"AGENTS.md": "of main\n"})
+	require.Eventually(t, func() bool { return w.pulls(t)[0].Head.SHA == theirs }, 20*time.Second, 200*time.Millisecond)
+	w.round(t)
+	w.round(t)
+	w.quiet(t)
+	require.Empty(t, w.toAnswer(t))
+	w.requireStates(t, c, "open", "needs_person")
+	said := w.comments(t, pull.Number)
+	require.Len(t, said, 1)
+	require.Contains(t, said[0], "Both changed `AGENTS.md`, and no agent may change `AGENTS.md`.")
+	require.Equal(t, theirs, w.tip(t, c)[0])
+}

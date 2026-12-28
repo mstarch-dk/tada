@@ -60,7 +60,7 @@ flowchart TB
   staging --> approve
   approve --> promote
   promote --> ci
-  ci -->|"a check failed, or<br/>somebody comments:<br/>at most 5 times"| fix
+  ci -->|"a check failed, a comment,<br/>or a conflict with main:<br/>at most 5 times"| fix
   ci -->|"green"| merged
   gates -->|"give up"| person
   gates -->|"give up, but<br/>safe to show"| draft
@@ -84,7 +84,7 @@ Yellow boxes are people, red ones are agents in a sandbox. The ways from the gat
 
 **The reviewer never lets a change pass by accident.** A finding that blocks is a failed try, and the next agent gets it. It can also leave its change as it is and say in its plan why the finding is wrong; then the gates and the reviewer look again. If the reviewer leaves nothing that tada can use, it works once more in a new sandbox. After the last try, or without a usable review, the change still goes on to the person, and the run keeps `blocked` or `none` instead of `passed`. A person can [approve such a change](promotion.md#who-decides-and-on-what) only by naming that, with a reason.
 
-**A person takes over** when no tries are left and a gate failed that nobody can accept ([which ones](#gates-of-phase-1)), when the diff contains files of a refused type, or when the approval is rejected. After a comment or a failed check, the new change passes the gates and the reviewer again. A merge conflict still goes to a person. In the modes `auto` and `plan`, a change that is not finished but safe to show becomes [a draft](promotion.md#without-an-approval), and the same goes for one with a finding that blocks or without a review. tada's responsibility ends at the merge: release and deployment stay with the product.
+**A person takes over** when no tries are left and a gate failed that nobody can accept ([which ones](#gates-of-phase-1)), when the diff contains files of a refused type, or when the approval is rejected. After a comment, a failed check or a conflict with `main`, the new change passes the gates and the reviewer again. In the modes `auto` and `plan`, a change that is not finished but safe to show becomes [a draft](promotion.md#without-an-approval), and the same goes for one with a finding that blocks or without a review. tada's responsibility ends at the merge: release and deployment stay with the product.
 
 | Step | Phase 1 | From phase 2 |
 | --- | --- | --- |
@@ -94,7 +94,7 @@ Yellow boxes are people, red ones are agents in a sandbox. The ways from the gat
 | Gates | [Ten](#gates-of-phase-1), including the checks of changed files, new packages, changed tests and the test of each acceptance criterion | The full set |
 | Independent reviewer | – | Yes, in the pipeline `work` |
 | Approval | Always | May be skipped for low-risk changes of a repository with a good record, with random audits |
-| PR follow-up | Yes, for comments and failed checks | Also for conflicts with `main` |
+| PR follow-up | Yes, for comments, failed checks and conflicts with `main` | The same |
 
 **Runs do not wait for each other.** Each change is made and judged on the product's `main` alone, and has [its own pull request](promotion.md#each-change-stands-alone). At most ten are open in a repository; then no new item begins. After its run, the gates also test each change together with those that will be merged before it, in the [prepared row](promotion.md#the-prepared-row).
 
@@ -317,7 +317,7 @@ The order comes from [bugfix.yaml](../../definitions/pipelines/bugfix.yaml). `Pi
 %%{init: {"theme":"base","look":"classic","themeVariables":{"fontFamily":"arial","fontSize":"15px","primaryColor":"#e3edfb","primaryTextColor":"#1f2a3a","primaryBorderColor":"#4a7fc1","lineColor":"#7a8699","textColor":"#1f2a3a","titleColor":"#1f2a3a","clusterBkg":"#f6f8fb","clusterBorder":"#c3ccd8","edgeLabelBackground":"#eef1f5","signalColor":"#7a8699","signalTextColor":"#738298","loopTextColor":"#738298","actorLineColor":"#a9b3c1","labelBoxBkgColor":"#eef1f5","labelBoxBorderColor":"#c3ccd8","labelTextColor":"#1f2a3a","sequenceNumberColor":"#ffffff","noteBkgColor":"#fff3d6","noteBorderColor":"#d19a1d","noteTextColor":"#1f2a3a"},"flowchart":{"curve":"basis","nodeSpacing":40,"rankSpacing":50}}}%%
 flowchart LR
   subgraph github["GitHub: product"]
-    says["Comment, or<br/>failed check"]
+    says["Comment, failed check,<br/>or conflict with main"]
     pull["Pull request"]
   end
   integrations["integrations<br/>may the author write?"]
@@ -356,6 +356,8 @@ flowchart LR
 - **All that was said goes into one run,** after five minutes in which nobody added anything. What comes while a run works waits for the next one.
 - **The run is one of its own on the same item,** with the models, the mode and the limits of the first one. It begins at the newest commit of the pull request, so it keeps commits of people, and its gates judge everything that differs from `main`.
 - **The change waits for an approval or not, like the first one.** With the permission of the owner and in `auto` or `plan`, it goes to the pull request by itself.
+- **For a conflict with `main`, the run begins with both merged,** on its own branch on Forgejo. git's marks are in the files, and the agent gets their names. A mark that is left is a failed try. The gates compare the result with this newer `main`, so work of others that the agent undid shows up as part of the change.
+- **A conflict is tried in one run,** and again only after a commit or a comment of a person. Not tried, but given to a person: a protected file, a file that is not text, and one that a side deleted or moved. git leaves no mark in the last two.
 - **The agent can also only answer** or ask something back. tada writes that in one comment for each run.
 - **It ends when somebody merges or closes the pull request,** also in the middle of a run. After five runs, or when a run fails, the item goes to a person and the pull request stays open.
 

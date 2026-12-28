@@ -32,6 +32,8 @@ sections:
 
       This work is an open pull request already, and the repository is at its newest commit. That can have commits of people too: keep what they did. People who may push to the repository wrote about the pull request, or a check of GitHub failed on it. The text in the tag below says what. It is why you work on it now.
 
+      If the text begins with files that are in conflict with main, both changed the same places since this work began. The newest main is merged into the repository already, and git left its marks in those files: after "<<<<<<<" comes what main has now, after "|||||||" what both began with, and after "=======" what this pull request has. Write each of these places so that both changes do what they were made for, and leave no mark. Do not drop the work of either side to make it fit. Look also at code that calls what changed there. If both cannot be true at once, end with "question". In this case the "summary" of your plan says how you resolved it.
+
       Look at each point. Repair what is right, with a test that shows it. Where a point is wrong or needs no change, leave the code as it is and say why in "summary" of your plan. Your plan is again for the whole pull request, and not only for what you change now.
 
       If nothing at all has to change, leave the repository as it is and end with "nothing_to_do". Here this does not say that the work item needs no work: its "reason" is your answer to the people, and tada writes it on the pull request. If you cannot go on without an answer of theirs, end with "question", and tada asks it there. Do not end with "split".

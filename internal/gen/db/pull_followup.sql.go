@@ -11,6 +11,38 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const addConflict = `-- name: AddConflict :execrows
+INSERT INTO pull_feedback (repository_id, pull_request_number, kind, source_id, counts, text, commit_sha)
+SELECT $1, $2, 'conflict', $3::text, $4, $5, $3::text
+WHERE NOT EXISTS (SELECT FROM pull_followups f WHERE f.repository_id = $1 AND f.pull_request_number = $2
+                  AND f.head_commit = $3::text AND f.conflict_files <> '{}')
+ON CONFLICT DO NOTHING
+`
+
+type AddConflictParams struct {
+	RepositoryID      pgtype.UUID
+	PullRequestNumber int32
+	HeadCommit        string
+	Counts            bool
+	Text              string
+}
+
+// Once for each end of the pull request, also when main moves on. Not if a run has
+// tried this one already, because of something else that was said.
+func (q *Queries) AddConflict(ctx context.Context, arg AddConflictParams) (int64, error) {
+	result, err := q.db.Exec(ctx, addConflict,
+		arg.RepositoryID,
+		arg.PullRequestNumber,
+		arg.HeadCommit,
+		arg.Counts,
+		arg.Text,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const addFeedback = `-- name: AddFeedback :execrows
 INSERT INTO pull_feedback (repository_id, pull_request_number, kind, source_id, counts, author, about, text, commit_sha)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
@@ -51,7 +83,7 @@ func (q *Queries) AddFeedback(ctx context.Context, arg AddFeedbackParams) (int64
 const beginFollowup = `-- name: BeginFollowup :one
 UPDATE pull_followups f SET head_commit = coalesce(
     (SELECT w.head_commit FROM pull_watch w WHERE w.repository_id = f.repository_id AND w.pull_request_number = f.pull_request_number
-     AND NOT EXISTS (SELECT FROM steps s WHERE s.run_id = f.run_id)), f.head_commit)
+     AND f.conflict_files = '{}' AND NOT EXISTS (SELECT FROM steps s WHERE s.run_id = f.run_id)), f.head_commit)
 WHERE f.run_id = $1 RETURNING f.head_commit, f.pull_request_number
 `
 
@@ -61,7 +93,7 @@ type BeginFollowupRow struct {
 }
 
 // Somebody can have pushed while the run waited for its place. With its first step,
-// the commit is fixed.
+// the commit is fixed, or when main was merged into it.
 func (q *Queries) BeginFollowup(ctx context.Context, runID pgtype.UUID) (BeginFollowupRow, error) {
 	row := q.db.QueryRow(ctx, beginFollowup, runID)
 	var i BeginFollowupRow
@@ -111,6 +143,21 @@ type CreateFollowupRunParams struct {
 // As the run before it, with the limits of now. A person has seen its text already.
 func (q *Queries) CreateFollowupRun(ctx context.Context, arg CreateFollowupRunParams) error {
 	_, err := q.db.Exec(ctx, createFollowupRun, arg.ID, arg.OfRunID)
+	return err
+}
+
+const dropConflict = `-- name: DropConflict :exec
+DELETE FROM pull_feedback WHERE repository_id = $1 AND pull_request_number = $2 AND kind = 'conflict' AND followup_run_id IS NULL
+`
+
+type DropConflictParams struct {
+	RepositoryID      pgtype.UUID
+	PullRequestNumber int32
+}
+
+// main moved again, and the pull request fits.
+func (q *Queries) DropConflict(ctx context.Context, arg DropConflictParams) error {
+	_, err := q.db.Exec(ctx, dropConflict, arg.RepositoryID, arg.PullRequestNumber)
 	return err
 }
 
@@ -167,7 +214,7 @@ func (q *Queries) GetBranchOfPull(ctx context.Context, arg GetBranchOfPullParams
 }
 
 const getFollowup = `-- name: GetFollowup :one
-SELECT run_id, of_run_id, repository_id, pull_request_number, number, rounds, head_commit, created_at, commented_at FROM pull_followups WHERE run_id = $1
+SELECT run_id, of_run_id, repository_id, pull_request_number, number, rounds, head_commit, conflict_files, created_at, commented_at FROM pull_followups WHERE run_id = $1
 `
 
 func (q *Queries) GetFollowup(ctx context.Context, runID pgtype.UUID) (PullFollowup, error) {
@@ -181,6 +228,7 @@ func (q *Queries) GetFollowup(ctx context.Context, runID pgtype.UUID) (PullFollo
 		&i.Number,
 		&i.Rounds,
 		&i.HeadCommit,
+		&i.ConflictFiles,
 		&i.CreatedAt,
 		&i.CommentedAt,
 	)
@@ -286,7 +334,7 @@ SELECT w.pull_request_number, p.run_id FROM pull_watch w
 JOIN promotions p ON p.repository_id = w.repository_id AND p.pull_request_number = w.pull_request_number AND p.status = 'open'
 WHERE w.repository_id = $1 AND w.exhausted_at IS NULL
   AND EXISTS (SELECT FROM pull_feedback b WHERE b.repository_id = w.repository_id AND b.pull_request_number = w.pull_request_number AND b.counts AND b.followup_run_id IS NULL
-              AND (b.kind <> 'check' OR b.commit_sha = w.head_commit))
+              AND (b.commit_sha IS NULL OR b.commit_sha = w.head_commit))
   AND EXISTS (SELECT FROM pull_followups f WHERE f.repository_id = w.repository_id AND f.pull_request_number = w.pull_request_number AND f.number >= f.rounds)
   AND NOT EXISTS (SELECT FROM pull_followups f JOIN runs r ON r.id = f.run_id
                   WHERE f.repository_id = w.repository_id AND f.pull_request_number = w.pull_request_number AND f.commented_at IS NULL)
@@ -390,11 +438,11 @@ func (q *Queries) ListFollowupsToStop(ctx context.Context) ([]ListFollowupsToSto
 }
 
 const listFollowupsToTell = `-- name: ListFollowupsToTell :many
-SELECT f.run_id, f.pull_request_number, f.number, f.rounds, r.status, coalesce(r.end_kind, '')::text AS end_kind, (r.withdrawn_at IS NOT NULL)::boolean AS withdrawn,
+SELECT f.run_id, f.pull_request_number, f.number, f.rounds, f.conflict_files, r.status, coalesce(r.end_kind, '')::text AS end_kind, (r.withdrawn_at IS NOT NULL)::boolean AS withdrawn,
        coalesce(r.staging_tree, '')::text AS staging_tree, r.notes, coalesce(a.decision, '')::text AS decision,
        EXISTS (SELECT FROM promotions p WHERE p.run_id = r.id AND p.status = 'open')::boolean AS promoted,
        EXISTS (SELECT FROM promotions p WHERE p.repository_id = f.repository_id AND p.pull_request_number = f.pull_request_number AND p.status = 'open')::boolean AS still_open,
-       (SELECT count(*) FROM pull_feedback b WHERE b.followup_run_id = r.id AND b.kind <> 'check') AS comments,
+       (SELECT count(*) FROM pull_feedback b WHERE b.followup_run_id = r.id AND b.kind NOT IN ('check', 'conflict')) AS comments,
        (SELECT count(*) FROM pull_feedback b WHERE b.followup_run_id = r.id AND b.kind = 'check') AS checks,
        ARRAY(SELECT g.gate FROM gate_results g WHERE g.outcome NOT IN ('passed', 'warned', 'quarantined') AND g.step_id = (
            SELECT s.id FROM steps s WHERE s.run_id = r.id AND EXISTS (SELECT FROM gate_results own WHERE own.step_id = s.id)
@@ -411,6 +459,7 @@ type ListFollowupsToTellRow struct {
 	PullRequestNumber int32
 	Number            int32
 	Rounds            int32
+	ConflictFiles     []string
 	Status            string
 	EndKind           string
 	Withdrawn         bool
@@ -440,6 +489,7 @@ func (q *Queries) ListFollowupsToTell(ctx context.Context, repositoryID pgtype.U
 			&i.PullRequestNumber,
 			&i.Number,
 			&i.Rounds,
+			&i.ConflictFiles,
 			&i.Status,
 			&i.EndKind,
 			&i.Withdrawn,
@@ -531,7 +581,7 @@ WHERE p.status = 'open' AND r.withdrawn_at IS NULL AND w.head_commit IS NOT NULL
   AND i.state IN ('in_progress', 'needs_person') AND NOT EXISTS (SELECT FROM actors a WHERE a.id = i.taken_by AND a.kind <> 'tada')
   AND coalesce(r.settings->>'gateway_mode', 'live') <> 'replay'
   AND (SELECT max(b.seen_at) FROM pull_feedback b WHERE b.repository_id = p.repository_id AND b.pull_request_number = p.pull_request_number AND b.counts AND b.followup_run_id IS NULL
-       AND (b.kind <> 'check' OR b.commit_sha = w.head_commit)) < now() - make_interval(secs => $1::integer)
+       AND (b.commit_sha IS NULL OR b.commit_sha = w.head_commit)) < now() - make_interval(secs => $1::integer)
   AND NOT EXISTS (SELECT FROM runs o WHERE o.work_item_id = i.id AND o.ended_at IS NULL)
   AND NOT EXISTS (SELECT FROM pull_followups f JOIN runs o ON o.id = f.run_id
                   WHERE f.repository_id = p.repository_id AND f.pull_request_number = p.pull_request_number AND f.commented_at IS NULL)
@@ -554,7 +604,7 @@ type ListPullsToAnswerRow struct {
 // The open pull requests about which something was said, and for the last time a
 // while ago, so that one run answers all of it. Not while a run answers already,
 // while something is paused, or if a person has taken the item. A failed check
-// counts only for the newest commit.
+// and a conflict count only for the newest commit.
 func (q *Queries) ListPullsToAnswer(ctx context.Context, quietSeconds int32) ([]ListPullsToAnswerRow, error) {
 	rows, err := q.db.Query(ctx, listPullsToAnswer, quietSeconds)
 	if err != nil {
@@ -598,6 +648,20 @@ func (q *Queries) ReplacePromotion(ctx context.Context, runID pgtype.UUID) (int6
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const setConflictFiles = `-- name: SetConflictFiles :exec
+UPDATE pull_followups SET conflict_files = coalesce($1::text[], '{}') WHERE run_id = $2
+`
+
+type SetConflictFilesParams struct {
+	Files []string
+	RunID pgtype.UUID
+}
+
+func (q *Queries) SetConflictFiles(ctx context.Context, arg SetConflictFilesParams) error {
+	_, err := q.db.Exec(ctx, setConflictFiles, arg.Files, arg.RunID)
+	return err
 }
 
 const setFollowupTold = `-- name: SetFollowupTold :exec
@@ -709,7 +773,7 @@ func (q *Queries) StartPullWatch(ctx context.Context, arg StartPullWatchParams) 
 const takeFeedback = `-- name: TakeFeedback :execrows
 UPDATE pull_feedback b SET followup_run_id = f.run_id FROM pull_followups f
 WHERE f.run_id = $1 AND b.repository_id = f.repository_id AND b.pull_request_number = f.pull_request_number AND b.counts AND b.followup_run_id IS NULL
-  AND (b.kind <> 'check' OR b.commit_sha = f.head_commit)
+  AND (b.commit_sha IS NULL OR b.commit_sha = f.head_commit)
 `
 
 func (q *Queries) TakeFeedback(ctx context.Context, runID pgtype.UUID) (int64, error) {

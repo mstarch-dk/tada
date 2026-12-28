@@ -156,6 +156,11 @@ func (a *Activities) takePlan(ctx context.Context, in StepInput, step uuid.UUID,
 	if only && plan.End == artifact.EndChange && plan.Problem == "" {
 		return endPlan, "", nil // whatever it has changed is not kept
 	}
+	if len(in.Plan.Conflict) > 0 && len(patch) == 0 && plan.End != artifact.EndQuestion {
+		if failure, err := a.stillInConflict(ctx, in); err != nil || failure != "" {
+			return "", failure, err
+		}
+	}
 	if in.Unfinished && len(patch) == 0 && in.Head.Tree != in.Plan.begins().Tree && !slices.Contains([]string{artifact.EndQuestion, artifact.EndSplit, artifact.EndNothingToDo}, plan.End) {
 		// The agent before the pause had done the work, and this one agrees. Also
 		// after a finding of the reviewer: the next steps need the new difference.

@@ -167,10 +167,10 @@ How the backlog is built, and who may do what in it, is decided in [ADR-0038](ad
 - [x] Work that did not pass everything comes as a draft that says what is missing
 - [x] In the morning, one screen shows what is ready, what is a draft, what was left and what it cost
 
-**Today:** two runs work at a time, and released items follow by themselves. After a comment or a failed check on the pull request, tada works on it again. In a repository [with the permission of the owner](admin/unattended.md), each change becomes a pull request of its own without an approval in tada, and an unfinished one a draft. `tada status` shows [what the night left](guide/runs.md#after-a-night). What is still missing:
+**Today:** two runs work at a time, and released items follow by themselves. After a comment, a failed check or a conflict with `main`, tada works on the pull request again. In a repository [with the permission of the owner](admin/unattended.md), each change becomes a pull request of its own without an approval in tada, and an unfinished one a draft. `tada status` shows [what the night left](guide/runs.md#after-a-night). What is still missing:
 
 - **No real model works in the pipeline for this** until 21.24 [Security review of the pipeline].
-- **A change that no longer fits [goes to a person](../internal/promotion/README.md#limits).** No agent repairs a conflict yet: 21.19 [PR follow-up].
+- **A change that no longer fits before it has a pull request [goes to a person](../internal/promotion/README.md#limits).**
 - **Nobody is told** that a run needs them. The operator has to look.
 
 ### 7. Share the backlog with manual work

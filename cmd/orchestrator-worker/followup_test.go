@@ -151,3 +151,52 @@ func TestFollowUpReviewed(t *testing.T) {
 	assert.Equal(t, "passed bug_fix", w.text(t, `SELECT review || ' ' || work_type FROM runs WHERE id = $1`, second))
 	assert.Contains(t, w.handed(t, second), "review-again 1 reads diff of answer 1")
 }
+
+// TestConflict: a run that begins in conflict with main gets both sides from git. A
+// mark that is left is a failed try, and the change of a repair is compared with the
+// newest main.
+func TestConflict(t *testing.T) {
+	w := newWorld(t)
+	w.reset(t)
+	w.worker(t, "TEST_GATES=quick")
+	const number, page = 74, "internal/page/page.go"
+	first := w.start(t, "repairs-a-conflict", issue)
+	w.delivered(t, first)
+	w.pulled(t, first, number)
+	_, head := w.read(t, runcreds.Branch(first))
+	// main changes the same line, and a file that the user of no run may push.
+	change := func(from, to string) {
+		clone, main := w.read(t, "main")
+		tree, err := clone.Apply(t.Context(), main.Hash, []byte("diff --git a/"+page+" b/"+page+"\n--- a/"+page+"\n+++ b/"+page+"\n@@ -5,3 +5,3 @@\n func Count(total, size int) int {\n-"+from+"\n+"+to+"\n }\n"+
+			"diff --git a/.github/"+to[len(to)-1:]+" b/.github/"+to[len(to)-1:]+"\nnew file mode 100644\n--- /dev/null\n+++ b/.github/"+to[len(to)-1:]+"\n@@ -0,0 +1 @@\n+of main\n"))
+		require.NoError(t, err)
+		w.setMain(t, clone, tree)
+	}
+	change("\treturn total / size", "\treturn total / max(size, 1) // careless")
+
+	run := w.remark(t, number, "conflict", page)
+	state := w.end(t, run)
+	assert.Equal(t, []string{"failed", "needs_person"}, []string{state.Status, state.WorkItemState})
+	assert.Contains(t, state.EndReason, `after 3 tries of the agent: The change was not taken, because marks of the conflict are left in ["`+page+`"]`)
+	assert.Contains(t, w.handed(t, run), "answer 2 reads gate-results of commit 1")
+	assert.Equal(t, page, w.text(t, `SELECT array_to_string(conflict_files, ' ') FROM pull_followups WHERE run_id = $1`, run))
+
+	w.exec(t, `UPDATE pull_followups SET commented_at = now() WHERE run_id = $1`, run)
+	change("\treturn total / max(size, 1) // careless", "\treturn total / max(size, 1)")
+	run = w.remark(t, number, "comment", "Keep both.")
+	state = w.delivered(t, run)
+	assert.Equal(t, []string{"baseline 1 succeeded", "answer 1 succeeded", "commit 1 succeeded", "gates-again 1 succeeded", "deliver 1 succeeded"}, names(state))
+	_, main := w.read(t, "main")
+	clone, end := w.read(t, runcreds.Branch(run))
+	merge, err := clone.Read(t.Context(), end.Parents[0])
+	require.NoError(t, err)
+	assert.Equal(t, []string{head.Hash, main.Hash}, merge.Parents)
+	assert.Equal(t, main.Hash, w.text(t, `SELECT base_commit FROM runs WHERE id = $1`, run), "the gates compare it with the newest main")
+	files, err := clone.Changed(t.Context(), main.Hash, end.Hash)
+	require.NoError(t, err)
+	require.Len(t, files, 2, "nothing of main is undone")
+	content, err := clone.Content(t.Context(), files[0], 10000)
+	require.NoError(t, err)
+	assert.Contains(t, content, "\tsize = max(size, 1)\n\treturn (total + size - 1) / size\n}")
+	assert.Contains(t, w.taskOf(t, run), "Conflict with main in these files:\n- \""+page+"\"\n\n1. octo-dev wrote:\nKeep both.")
+}

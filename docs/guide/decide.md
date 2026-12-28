@@ -154,7 +154,9 @@ Write a comment on the pull request, on a line of it, or in a review. You need t
 - **At most five times on one pull request.** Then the item goes to a person. The pull request stays open.
 - **If you push while tada works,** your commit stays, and that of tada is dropped. Write another comment if you still need it.
 - **To end it,** close or merge the pull request. A run that works on it stops.
-- **A conflict with `main`** is not repaired yet: solve it on the branch.
+- **A conflict with `main` starts the same.** The agent gets both sides, and tada adds one merge commit. Look first at the files that its comment names: there, an agent decided what stays of both changes.
+- **tada tries a conflict once.** If that fails, the pull request stays as it was, and a comment says so. Solve it on the branch, or write a comment that helps, and tada tries again.
+- **Some conflicts are for you at once:** in a [protected file](../adr/0016-protected-paths-and-dogfooding-rules.md), in a file that is not text, or when one side deleted or moved the file.
 
 *The service that opens pull requests is not on the pilot yet, so no change of tada has reached a real product so far. This part is tested with a stand-in for GitHub and with a test repository.*
 

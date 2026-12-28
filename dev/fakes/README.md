@@ -49,6 +49,7 @@ A script is a list with one answer per model call. An answer is a text, or a lis
 | `adds-a-sensitive-file` | Does a small feature in a directory whose name sets the risk tier `high`, and says in its plan that the tier is low |
 | `fixes-after-a-review` | The same as `fix`. In its second try it adds the test that `review-blocks-once` asks for |
 | `answers-on-the-pull-request` | The same as `fix`. In the run that answers the first comment on its pull request it adds a test, and after that it only answers |
+| `repairs-a-conflict` | The same as `fix`. In a run that begins in conflict with `main`, it keeps both changes, but leaves a mark of git if the side of `main` has the word `careless` |
 | `keeps-its-change` | The same as `fix`. After a finding of a reviewer it changes nothing, and says in its plan why |
 | `review-passes`, `review-blocks`, `review-blocks-once`, `review-writes-nothing` | A reviewer, for the role `reviewer`: without a finding, with one that blocks each change, with one that blocks until the change has a test for it, and without a usable review |
 | `adds-a-file` | Adds a file that has nothing to do with the bug, for two runs at once |

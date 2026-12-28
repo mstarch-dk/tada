@@ -112,7 +112,7 @@ flowchart LR
 - **No change contains another one.** Its pull request is one commit, with the approved tree, on the `main` where its run began. So people see only its own difference, and can merge in any order.
 - **Results and an approval belong to the tree of the change,** and stay when `main` moves.
 - **When `main` has moved,** GitHub asks for a branch that is up to date before the merge. tada does that for the next pull request, with a tree that its gates have [tested in advance](#the-prepared-row).
-- **A change that no longer fits** goes to a person before it has a pull request: when both changed the same place, or when the product already has it. An open pull request stays open and as it is. `tada status` has the reason, and GitHub shows a conflict.
+- **A change that no longer fits** goes to a person before it has a pull request: when both changed the same place, or when the product already has it. An open pull request stays open, and tada [tries to repair a conflict](#a-comment-on-the-pull-request). `tada status` has the reason.
 - **At most ten changes of a repository are open.** Runs that work and changes that wait for a decision count too, so an approval never waits for a place. At the limit, no new item begins. Runs of a script or a recording and plans do not count, because they never get to GitHub.
 - **A change counts as merged when its pull request says so.** After a squash or a rebase, no hash shows it.
 - **If somebody rewrote the history of GitHub's `main`,** tada opens nothing more there and asks a person ([what to do](../runbooks/changes-side-by-side.md#the-product-was-rewritten)).
@@ -164,7 +164,7 @@ flowchart LR
 - **A result belongs to a tree and the environment,** so it still counts after a merge or a squash, and in another order.
 - **Only the next pull request is updated,** with a merge commit and never by force. If somebody pushed to it at that moment, their commit stays, and the row is made again with it.
 - **The approval in tada stays,** because the update adds only what `main` has already. GitHub removes the approval that somebody gave there before.
-- **A change that conflicts, or that the gates refuse twice together with others, is left out.** Its pull request stays as it is, and the row goes on without it. A person decides. An agent does not repair a conflict yet.
+- **A change that conflicts, or that the gates refuse twice together with others, is left out.** Its pull request stays as it is, and the row goes on without it. An agent [tries to repair](#a-comment-on-the-pull-request) a conflict with `main`, and a person decides about the rest. A conflict only with a change before it in the row starts nothing, because that one may never be merged.
 - **`candidate` is the presumed `main`,** for looking and trying. No run starts there, and nothing is promoted from there. It can have changes that nobody has approved, so it stays on Forgejo.
 - **Any other event makes only what follows it new:** a commit on `main`, a merge in another order, a rejection. Those states are then tested once more.
 
@@ -173,7 +173,7 @@ flowchart LR
 | `testing` | The gates have not answered yet |
 | `passed` | Tested. Its turn comes after the ones before it |
 | `ready` | Up to date with `main`, and tested: merge this one next |
-| `conflict` | It changed the same place as `main`, or as a change before it |
+| `conflict` | It changed the same place as `main`, which tada tries to repair, or as a change before it |
 | `refused` | The gates refuse it together with `main`, or with the changes before it |
 | `broken` | `main` itself does not pass its checks, so no change is blamed |
 
@@ -225,9 +225,10 @@ The plan calls the part that copies `main` the *sync controller*. It is in `inte
 
 ## A comment on the pull request
 
-A comment by somebody who may push there, or a failed check, starts [another run](pipeline.md#when-somebody-comments-on-the-pull-request). What it changes becomes one more commit on the same pull request:
+A comment by somebody who may push there, a failed check, or a conflict with `main` starts [another run](pipeline.md#when-somebody-comments-on-the-pull-request). What it changes becomes one more commit on the same pull request:
 
-- **On top of what was there when the run began,** and never by force. If somebody pushed meanwhile, their commit stays, the change of tada does not go there, and a comment says so. The next run begins at their commit.
+- **On top of what was there when the run began,** and never by force. If somebody pushed meanwhile, their commit stays, and the change of tada does not go there. The next run begins at their commit.
+- **After a conflict, it is a merge commit:** its first parent is what was there, and its second one the `main` that the gates compared it with. The state with git's marks stays on Forgejo. If `main` moved meanwhile, the result still goes there, and the next look brings it up to date or finds a new conflict.
 - **The new change takes the place of the old one.** Its row in `promotions` takes over the number of the pull request, and the old row becomes `replaced`. So the approval, the gates and the numbers belong to what is there now.
 - **While a run works on it,** the pull request stays out of the prepared row. The others go on.
 - **Each run writes at most one comment:** what changed, the answer or question of the agent, or why nothing came of it. [Texts of agents](../../internal/promotion/README.md#texts-of-agents-on-the-pull-request) in it are cleaned like those on the pull request.
@@ -325,7 +326,7 @@ This is the goal. The merge queue is not built.
 | A person pushes to the pull request | The gates run for the row with their commit, and the next run of tada begins there. After the merge, tada records in `outcome_metrics.code_edited` that the code was edited |
 | A rebase in the merge queue | Only the result on the rebased tip counts |
 | A conflict in the merge queue | Back to the agent a limited number of times, then to a person |
-| A conflict with a commit on GitHub's `main` | Before the pull request, the change goes to a person. Afterwards it is left out of the row |
+| A conflict with a commit on GitHub's `main` | Before the pull request, the change goes to a person. Afterwards an agent tries to repair it once, and it stays out of the row until then |
 | A change before it leaves the row without a merge | The changes after it were tested together with it, so their gates run again |
 | A squash merge on GitHub | Commit hashes differ; the `promotions` table keeps the link between both sides |
 

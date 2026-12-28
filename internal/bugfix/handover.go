@@ -31,6 +31,7 @@ import (
 // The names of the results for a commit that was refused before the gates.
 const (
 	protectedFiles = "protected_files" // by staging: no agent may change the file
+	conflictMarks  = "conflict_marks"  // of git, in a file that the agent had to repair
 	changeSize     = "change_size"     // over changelimits
 	unusablePatch  = "unusable_patch"  // of an agent that a pause stopped
 )
@@ -107,7 +108,7 @@ func (a *Activities) inputs(ctx context.Context, in StepInput, step uuid.UUID, r
 		}
 	}
 	if _, ok := agent.Inputs[definition.PRFeedback]; ok && f != nil {
-		if texts[definition.PRFeedback], err = a.feedbackText(ctx, in.Run); err != nil {
+		if texts[definition.PRFeedback], err = a.feedbackText(ctx, in); err != nil {
 			return nil, false, err
 		}
 	}
