@@ -122,8 +122,9 @@ var rules = map[string]Action{
 }
 
 // Check returns the interceptor that every handler of the API must have. It
-// refuses a request without a session or without the needed role. A stream is
-// checked only when it starts.
+// refuses a request without a session or without the needed role, and one with a
+// secret that the person has not confirmed (secrets.go). A stream is checked only
+// when it starts, so its handler looks for secrets with ConfirmSecrets.
 func (s *Sessions) Check() connect.Interceptor { return check{s} }
 
 type check struct{ sessions *Sessions }
@@ -148,11 +149,19 @@ func (c check) authorize(ctx context.Context, procedure string, header http.Head
 
 func (c check) WrapUnary(next connect.UnaryFunc) connect.UnaryFunc {
 	return func(ctx context.Context, req connect.AnyRequest) (connect.AnyResponse, error) {
-		ctx, err := c.authorize(ctx, req.Spec().Procedure, req.Header())
+		procedure := req.Spec().Procedure
+		ctx, err := c.authorize(ctx, procedure, req.Header())
 		if err != nil {
 			return nil, err
 		}
-		return next(ctx, req)
+		if stores(procedure) {
+			ctx = c.sessions.withConfirmer(ctx, procedure, req.Header())
+			if err := confirmMessage(ctx, req.Any()); err != nil {
+				return nil, err
+			}
+		}
+		answer, err := next(ctx, req)
+		return answer, withoutSecrets(err)
 	}
 }
 
@@ -162,7 +171,7 @@ func (c check) WrapStreamingHandler(next connect.StreamingHandlerFunc) connect.S
 		if err != nil {
 			return err
 		}
-		return next(ctx, conn)
+		return withoutSecrets(next(c.sessions.withConfirmer(ctx, conn.Spec().Procedure, conn.RequestHeader()), conn))
 	}
 }
 
