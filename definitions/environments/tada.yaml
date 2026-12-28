@@ -1,0 +1,21 @@
+# tada's own repository (docs/adr/0016-protected-paths-and-dogfooding-rules.md).
+# Only the Go code: the pages in web/ need Node, and definitions/refused-files
+# keeps agents out of them. The suites on throwaway stacks need Docker, so here
+# only the unit tests run, as in CI.
+repository: https://github.com/mstarch-dk/tada
+toolchain: go
+date: real # Go does not ask the C library for the time, so it cannot be fixed
+install:
+  - go mod download
+  # Fills the build cache, so that a run does not compile everything.
+  - go vet ./... && go test -run '^$' ./...
+build: [go build ./...]
+lint: [golangci-lint run ./...]
+test_files: ["*_test.go", testdata]
+tests:
+  # Some tests ask git for the files of the repository, and a gate has none.
+  - run: git init --quiet && git add --all && go test -count=1 -json ./... | tee "$RESULTS"
+    results: go
+limits: {cpu: 4, memory_mb: 3072, processes: 2048, disk_mb: 2560}
+rounds: 2
+timeout_minutes: 15
