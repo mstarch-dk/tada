@@ -1,7 +1,7 @@
 // Package planning lets a model work on the backlog itself, outside of runs: it
 // helps to make items ready. The first such work proposes acceptance criteria
 // (TASK-31.7). It has a budget of its own, and its cost is known for each item
-// (ADR-0050).
+// (see the README).
 package planning
 
 import (

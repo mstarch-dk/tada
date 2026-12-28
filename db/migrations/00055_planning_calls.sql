@@ -1,5 +1,5 @@
 -- Models also work on the backlog itself, outside of runs: they help to make
--- items ready (TASK-31.7, ADR-0050). That has a budget of its own, and its cost
+-- items ready (TASK-31.7). That has a budget of its own, and its cost
 -- is known for each item.
 
 -- +goose Up

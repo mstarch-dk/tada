@@ -83,4 +83,4 @@ tada models set criteria claude-sonnet-5-5
 - **The model reads** the title, the description and the criteria of the item, and its epic. The data level of the repository decides which model may, and a pause holds it back.
 - **`tada models unset criteria`** stops it.
 
-Why planning has its own budget is in [ADR-0050](../adr/0050-planning-asks-models-without-a-run-with-a-budget-of-its-own.md).
+Why planning has its own budget, and how it works, is in [internal/planning](../../internal/planning/README.md#why-it-is-built-this-way).

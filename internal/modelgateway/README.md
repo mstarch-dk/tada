@@ -16,7 +16,7 @@ A refusal is recorded too, unless the token was not valid.
 
 ## Calls without a run
 
-A token can name planning work instead of a run and a step ([ADR-0050](../../docs/adr/0050-planning-asks-models-without-a-run-with-a-budget-of-its-own.md)). Then the work must be open, and the money is checked against its own limit, that of all planning in 24 hours and that of everything in 24 hours. Pauses and the data level count as for a run. Only the modes `live` and `fake` are allowed. The call is in `model_calls` with `planning_id` in place of `step_id`, and an answer is never given to a second request.
+A token can name planning work instead of a run and a step ([planning](../planning/README.md)). Then the work must be open, and the money is checked against its own limit, that of all planning in 24 hours and that of everything in 24 hours. Pauses and the data level count as for a run. Only the modes `live` and `fake` are allowed. The call is in `model_calls` with `planning_id` in place of `step_id`, and an answer is never given to a second request.
 
 ## An agent that asks again
 

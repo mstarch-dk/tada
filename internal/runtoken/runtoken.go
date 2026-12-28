@@ -44,7 +44,7 @@ type Claims struct {
 	RunID  uuid.UUID `json:"run_id"`
 	StepID uuid.UUID `json:"step_id"`
 	// PlanningID is there instead of the two above in a token for work on the
-	// backlog itself, outside of runs (ADR-0050). Only ModelGateway accepts it.
+	// backlog itself, outside of runs (internal/planning). Only ModelGateway accepts it.
 	PlanningID uuid.UUID `json:"planning_id,omitzero"`
 	Models     []string  `json:"models,omitempty"`
 	// Mode is empty for Live. The gateway must allow it too, so a wrong setting
