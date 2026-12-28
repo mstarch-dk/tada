@@ -55,6 +55,7 @@ export function Limits({ api, roles }: { api: Api; roles: string[] }) {
             note="A change counts at once for what begins next, and stops nothing that works. Each value goes up to its ceiling, which only a server administrator can raise."
           >
             <form
+              className="limits"
               onSubmit={(e) => {
                 e.preventDefault();
                 void save();
