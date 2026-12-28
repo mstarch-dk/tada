@@ -259,7 +259,7 @@ func TestQuestion(t *testing.T) {
 	w.exec("UPDATE run_controls SET run_cost_microeuro = 1, day_cost_microeuro = 1")
 	work()
 	assert.Empty(t, p.asked, "over the limit for a day")
-	w.exec("UPDATE run_controls SET day_cost_microeuro = 100000000")
+	w.exec("UPDATE run_controls SET day_cost_microeuro = 100000000, day_cost_ceiling_microeuro = 100000000")
 
 	work()
 	work()

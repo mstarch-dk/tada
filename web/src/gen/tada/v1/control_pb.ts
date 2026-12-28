@@ -12,7 +12,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file tada/v1/control.proto.
  */
 export const file_tada_v1_control: GenFile = /*@__PURE__*/
-  fileDesc("ChV0YWRhL3YxL2NvbnRyb2wucHJvdG8SB3RhZGEudjEiDAoKRXZlcnl0aGluZyISChBHZXRTdGF0dXNSZXF1ZXN0IvMDChFHZXRTdGF0dXNSZXNwb25zZRIeCgZwYXVzZXMYASADKAsyDi50YWRhLnYxLlBhdXNlEiIKBmFjdGl2ZRgCIAMoCzISLnRhZGEudjEuQWN0aXZlUnVuEiQKB3dhaXRpbmcYAyADKAsyEy50YWRhLnYxLldhaXRpbmdSdW4SFAoMcnVuc19hdF9vbmNlGAQgASgFEhcKD3NwZW50X21pY3JvZXVybxgFIAEoAxIaChJyZXNlcnZlZF9taWNyb2V1cm8YBiABKAMSGwoTZGF5X2xpbWl0X21pY3JvZXVybxgHIAEoAxIiCgZhc2tpbmcYCCADKAsyEi50YWRhLnYxLkFza2luZ1J1bhInCgp1bmF0dGVuZGVkGAkgAygLMhMudGFkYS52MS5VbmF0dGVuZGVkEiUKBGhlbGQYCiADKAsyFy50YWRhLnYxLkhlbGRSZXBvc2l0b3J5Eh4KA3JvdxgLIAMoCzIRLnRhZGEudjEuUm93UGxhY2USIAoYcGxhbm5pbmdfc3BlbnRfbWljcm9ldXJvGAwgASgDEiAKGHBsYW5uaW5nX2xpbWl0X21pY3JvZXVybxgNIAEoAxIgCgVlbmRlZBgOIAMoCzIRLnRhZGEudjEuRW5kZWRSdW4SEgoKbW9yZV9lbmRlZBgPIAEoCCLuAgoIRW5kZWRSdW4SDgoGcnVuX2lkGAEgASgJEhIKCnJlcG9zaXRvcnkYAiABKAkSDAoEaXRlbRgDIAEoCRINCgV0aXRsZRgEIAEoCRIoCgZyZXN1bHQYBSABKA4yGC50YWRhLnYxLkVuZGVkUnVuLlJlc3VsdBIUCgxwdWxsX3JlcXVlc3QYBiABKAUSDgoGcmVhc29uGAcgASgJEiwKCGVuZGVkX2F0GAggASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIWCg5jb3N0X21pY3JvZXVybxgJIAEoAxIPCgdtYWRlX3VwGAogASgIInoKBlJlc3VsdBIWChJSRVNVTFRfVU5TUEVDSUZJRUQQABIQCgxSRVNVTFRfUkVBRFkQARIQCgxSRVNVTFRfRFJBRlQQAhIQCgxSRVNVTFRfV0FJVFMQAxIPCgtSRVNVTFRfTEVGVBAEEhEKDVJFU1VMVF9NRVJHRUQQBSKDAQoIUm93UGxhY2USEgoKcmVwb3NpdG9yeRgBIAEoCRIQCghwb3NpdGlvbhgCIAEoBRIMCgRpdGVtGAMgASgJEg4KBnJ1bl9pZBgEIAEoCRIUCgxwdWxsX3JlcXVlc3QYBSABKAUSDQoFc3RhdGUYBiABKAkSDgoGcmVhc29uGAcgASgJIjQKDkhlbGRSZXBvc2l0b3J5EhIKCnJlcG9zaXRvcnkYASABKAkSDgoGcmVhc29uGAIgASgJIuEBCgpVbmF0dGVuZGVkEhIKCnJlcG9zaXRvcnkYASABKAkSDwoHcHJvZHVjdBgCIAEoCRIPCgdhbGxvd2VkGAMgASgIEhIKCmFsbG93ZWRfYnkYBCABKAkSLgoKYWxsb3dlZF9hdBgFIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASDgoGcmVhc29uGAYgASgJEg8KB21pc3NpbmcYByADKAkSGQoRb25seV9wdWJsaWNfaXRlbXMYCCABKAgSHQoVcmVsZWFzZWRfd2l0aG91dF9tYXJrGAkgASgFIm8KFkFsbG93VW5hdHRlbmRlZFJlcXVlc3QSEgoKcmVwb3NpdG9yeRgBIAEoCRIOCgZyZWFzb24YAiABKAkSGgoSY29uZmlybV9leGNlcHRpb25zGAMgASgIEhUKDWNvbmZpcm1fdG9rZW4YBCABKAgiQgoXQWxsb3dVbmF0dGVuZGVkUmVzcG9uc2USJwoKdW5hdHRlbmRlZBgBIAEoCzITLnRhZGEudjEuVW5hdHRlbmRlZCI6ChRFbmRVbmF0dGVuZGVkUmVxdWVzdBISCgpyZXBvc2l0b3J5GAEgASgJEg4KBnJlYXNvbhgCIAEoCSIXChVFbmRVbmF0dGVuZGVkUmVzcG9uc2UidgoJQXNraW5nUnVuEg4KBnJ1bl9pZBgBIAEoCRISCgpyZXBvc2l0b3J5GAIgASgJEgwKBGl0ZW0YAyABKAkSDAoEa2luZBgEIAEoCRIpCgVzaW5jZRgFIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAiVgoFUGF1c2USEgoKcmVwb3NpdG9yeRgBIAEoCRIpCgVzaW5jZRgCIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASDgoGcmVhc29uGAMgASgJIloKCUFjdGl2ZVJ1bhIOCgZydW5faWQYASABKAkSEgoKcmVwb3NpdG9yeRgCIAEoCRIpCgVzaW5jZRgDIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAiQAoKV2FpdGluZ1J1bhIOCgZydW5faWQYASABKAkSEgoKcmVwb3NpdG9yeRgCIAEoCRIOCgZyZWFzb24YAyABKAkiegoLU3RvcFJlcXVlc3QSEAoGcnVuX2lkGAEgASgJSAASFAoKcmVwb3NpdG9yeRgCIAEoCUgAEikKCmV2ZXJ5dGhpbmcYAyABKAsyEy50YWRhLnYxLkV2ZXJ5dGhpbmdIABIOCgZyZWFzb24YBCABKAlCCAoGdGFyZ2V0Ih8KDFN0b3BSZXNwb25zZRIPCgdydW5faWRzGAEgAygJImoKDVJlc3VtZVJlcXVlc3QSFAoKcmVwb3NpdG9yeRgBIAEoCUgAEikKCmV2ZXJ5dGhpbmcYAiABKAsyEy50YWRhLnYxLkV2ZXJ5dGhpbmdIABIOCgZyZWFzb24YAyABKAlCCAoGdGFyZ2V0IhAKDlJlc3VtZVJlc3BvbnNlMvQCCg5Db250cm9sU2VydmljZRJECglHZXRTdGF0dXMSGS50YWRhLnYxLkdldFN0YXR1c1JlcXVlc3QaGi50YWRhLnYxLkdldFN0YXR1c1Jlc3BvbnNlIgASNQoEU3RvcBIULnRhZGEudjEuU3RvcFJlcXVlc3QaFS50YWRhLnYxLlN0b3BSZXNwb25zZSIAEjsKBlJlc3VtZRIWLnRhZGEudjEuUmVzdW1lUmVxdWVzdBoXLnRhZGEudjEuUmVzdW1lUmVzcG9uc2UiABJWCg9BbGxvd1VuYXR0ZW5kZWQSHy50YWRhLnYxLkFsbG93VW5hdHRlbmRlZFJlcXVlc3QaIC50YWRhLnYxLkFsbG93VW5hdHRlbmRlZFJlc3BvbnNlIgASUAoNRW5kVW5hdHRlbmRlZBIdLnRhZGEudjEuRW5kVW5hdHRlbmRlZFJlcXVlc3QaHi50YWRhLnYxLkVuZFVuYXR0ZW5kZWRSZXNwb25zZSIAQoABCgtjb20udGFkYS52MUIMQ29udHJvbFByb3RvUAFaJnRhZGEvaW50ZXJuYWwvZ2VuL3Byb3RvL3RhZGEvdjE7dGFkYXYxogIDVFhYqgIHVGFkYS5WMcoCB1RhZGFcVjHiAhNUYWRhXFYxXEdQQk1ldGFkYXRh6gIIVGFkYTo6VjFiBnByb3RvMw", [file_google_protobuf_timestamp]);
+  fileDesc("ChV0YWRhL3YxL2NvbnRyb2wucHJvdG8SB3RhZGEudjEiDAoKRXZlcnl0aGluZyISChBHZXRTdGF0dXNSZXF1ZXN0IvMDChFHZXRTdGF0dXNSZXNwb25zZRIeCgZwYXVzZXMYASADKAsyDi50YWRhLnYxLlBhdXNlEiIKBmFjdGl2ZRgCIAMoCzISLnRhZGEudjEuQWN0aXZlUnVuEiQKB3dhaXRpbmcYAyADKAsyEy50YWRhLnYxLldhaXRpbmdSdW4SFAoMcnVuc19hdF9vbmNlGAQgASgFEhcKD3NwZW50X21pY3JvZXVybxgFIAEoAxIaChJyZXNlcnZlZF9taWNyb2V1cm8YBiABKAMSGwoTZGF5X2xpbWl0X21pY3JvZXVybxgHIAEoAxIiCgZhc2tpbmcYCCADKAsyEi50YWRhLnYxLkFza2luZ1J1bhInCgp1bmF0dGVuZGVkGAkgAygLMhMudGFkYS52MS5VbmF0dGVuZGVkEiUKBGhlbGQYCiADKAsyFy50YWRhLnYxLkhlbGRSZXBvc2l0b3J5Eh4KA3JvdxgLIAMoCzIRLnRhZGEudjEuUm93UGxhY2USIAoYcGxhbm5pbmdfc3BlbnRfbWljcm9ldXJvGAwgASgDEiAKGHBsYW5uaW5nX2xpbWl0X21pY3JvZXVybxgNIAEoAxIgCgVlbmRlZBgOIAMoCzIRLnRhZGEudjEuRW5kZWRSdW4SEgoKbW9yZV9lbmRlZBgPIAEoCCLuAgoIRW5kZWRSdW4SDgoGcnVuX2lkGAEgASgJEhIKCnJlcG9zaXRvcnkYAiABKAkSDAoEaXRlbRgDIAEoCRINCgV0aXRsZRgEIAEoCRIoCgZyZXN1bHQYBSABKA4yGC50YWRhLnYxLkVuZGVkUnVuLlJlc3VsdBIUCgxwdWxsX3JlcXVlc3QYBiABKAUSDgoGcmVhc29uGAcgASgJEiwKCGVuZGVkX2F0GAggASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIWCg5jb3N0X21pY3JvZXVybxgJIAEoAxIPCgdtYWRlX3VwGAogASgIInoKBlJlc3VsdBIWChJSRVNVTFRfVU5TUEVDSUZJRUQQABIQCgxSRVNVTFRfUkVBRFkQARIQCgxSRVNVTFRfRFJBRlQQAhIQCgxSRVNVTFRfV0FJVFMQAxIPCgtSRVNVTFRfTEVGVBAEEhEKDVJFU1VMVF9NRVJHRUQQBSKDAQoIUm93UGxhY2USEgoKcmVwb3NpdG9yeRgBIAEoCRIQCghwb3NpdGlvbhgCIAEoBRIMCgRpdGVtGAMgASgJEg4KBnJ1bl9pZBgEIAEoCRIUCgxwdWxsX3JlcXVlc3QYBSABKAUSDQoFc3RhdGUYBiABKAkSDgoGcmVhc29uGAcgASgJIjQKDkhlbGRSZXBvc2l0b3J5EhIKCnJlcG9zaXRvcnkYASABKAkSDgoGcmVhc29uGAIgASgJIuEBCgpVbmF0dGVuZGVkEhIKCnJlcG9zaXRvcnkYASABKAkSDwoHcHJvZHVjdBgCIAEoCRIPCgdhbGxvd2VkGAMgASgIEhIKCmFsbG93ZWRfYnkYBCABKAkSLgoKYWxsb3dlZF9hdBgFIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASDgoGcmVhc29uGAYgASgJEg8KB21pc3NpbmcYByADKAkSGQoRb25seV9wdWJsaWNfaXRlbXMYCCABKAgSHQoVcmVsZWFzZWRfd2l0aG91dF9tYXJrGAkgASgFIm8KFkFsbG93VW5hdHRlbmRlZFJlcXVlc3QSEgoKcmVwb3NpdG9yeRgBIAEoCRIOCgZyZWFzb24YAiABKAkSGgoSY29uZmlybV9leGNlcHRpb25zGAMgASgIEhUKDWNvbmZpcm1fdG9rZW4YBCABKAgiQgoXQWxsb3dVbmF0dGVuZGVkUmVzcG9uc2USJwoKdW5hdHRlbmRlZBgBIAEoCzITLnRhZGEudjEuVW5hdHRlbmRlZCI6ChRFbmRVbmF0dGVuZGVkUmVxdWVzdBISCgpyZXBvc2l0b3J5GAEgASgJEg4KBnJlYXNvbhgCIAEoCSIXChVFbmRVbmF0dGVuZGVkUmVzcG9uc2UidgoJQXNraW5nUnVuEg4KBnJ1bl9pZBgBIAEoCRISCgpyZXBvc2l0b3J5GAIgASgJEgwKBGl0ZW0YAyABKAkSDAoEa2luZBgEIAEoCRIpCgVzaW5jZRgFIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAiVgoFUGF1c2USEgoKcmVwb3NpdG9yeRgBIAEoCRIpCgVzaW5jZRgCIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASDgoGcmVhc29uGAMgASgJIloKCUFjdGl2ZVJ1bhIOCgZydW5faWQYASABKAkSEgoKcmVwb3NpdG9yeRgCIAEoCRIpCgVzaW5jZRgDIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAiQAoKV2FpdGluZ1J1bhIOCgZydW5faWQYASABKAkSEgoKcmVwb3NpdG9yeRgCIAEoCRIOCgZyZWFzb24YAyABKAkiegoLU3RvcFJlcXVlc3QSEAoGcnVuX2lkGAEgASgJSAASFAoKcmVwb3NpdG9yeRgCIAEoCUgAEikKCmV2ZXJ5dGhpbmcYAyABKAsyEy50YWRhLnYxLkV2ZXJ5dGhpbmdIABIOCgZyZWFzb24YBCABKAlCCAoGdGFyZ2V0Ih8KDFN0b3BSZXNwb25zZRIPCgdydW5faWRzGAEgAygJImoKDVJlc3VtZVJlcXVlc3QSFAoKcmVwb3NpdG9yeRgBIAEoCUgAEikKCmV2ZXJ5dGhpbmcYAiABKAsyEy50YWRhLnYxLkV2ZXJ5dGhpbmdIABIOCgZyZWFzb24YAyABKAlCCAoGdGFyZ2V0IhAKDlJlc3VtZVJlc3BvbnNlIhIKEEdldExpbWl0c1JlcXVlc3QiMwoRR2V0TGltaXRzUmVzcG9uc2USHgoGbGltaXRzGAEgAygLMg4udGFkYS52MS5MaW1pdCJVCgVMaW1pdBIMCgRuYW1lGAEgASgJEg0KBWFib3V0GAIgASgJEg0KBXZhbHVlGAMgASgBEhQKB2NlaWxpbmcYBCABKAFIAIgBAUIKCghfY2VpbGluZyJJChBTZXRMaW1pdHNSZXF1ZXN0EiUKB2NoYW5nZXMYASADKAsyFC50YWRhLnYxLkxpbWl0Q2hhbmdlEg4KBnJlYXNvbhgCIAEoCSI6CgtMaW1pdENoYW5nZRIMCgRuYW1lGAEgASgJEg0KBXZhbHVlGAIgASgBEg4KBmJlZm9yZRgDIAEoASITChFTZXRMaW1pdHNSZXNwb25zZTKABAoOQ29udHJvbFNlcnZpY2USRAoJR2V0U3RhdHVzEhkudGFkYS52MS5HZXRTdGF0dXNSZXF1ZXN0GhoudGFkYS52MS5HZXRTdGF0dXNSZXNwb25zZSIAEjUKBFN0b3ASFC50YWRhLnYxLlN0b3BSZXF1ZXN0GhUudGFkYS52MS5TdG9wUmVzcG9uc2UiABI7CgZSZXN1bWUSFi50YWRhLnYxLlJlc3VtZVJlcXVlc3QaFy50YWRhLnYxLlJlc3VtZVJlc3BvbnNlIgASVgoPQWxsb3dVbmF0dGVuZGVkEh8udGFkYS52MS5BbGxvd1VuYXR0ZW5kZWRSZXF1ZXN0GiAudGFkYS52MS5BbGxvd1VuYXR0ZW5kZWRSZXNwb25zZSIAElAKDUVuZFVuYXR0ZW5kZWQSHS50YWRhLnYxLkVuZFVuYXR0ZW5kZWRSZXF1ZXN0Gh4udGFkYS52MS5FbmRVbmF0dGVuZGVkUmVzcG9uc2UiABJECglHZXRMaW1pdHMSGS50YWRhLnYxLkdldExpbWl0c1JlcXVlc3QaGi50YWRhLnYxLkdldExpbWl0c1Jlc3BvbnNlIgASRAoJU2V0TGltaXRzEhkudGFkYS52MS5TZXRMaW1pdHNSZXF1ZXN0GhoudGFkYS52MS5TZXRMaW1pdHNSZXNwb25zZSIAQoABCgtjb20udGFkYS52MUIMQ29udHJvbFByb3RvUAFaJnRhZGEvaW50ZXJuYWwvZ2VuL3Byb3RvL3RhZGEvdjE7dGFkYXYxogIDVFhYqgIHVGFkYS5WMcoCB1RhZGFcVjHiAhNUYWRhXFYxXEdQQk1ldGFkYXRh6gIIVGFkYTo6VjFiBnByb3RvMw", [file_google_protobuf_timestamp]);
 
 /**
  * @generated from message tada.v1.Everything
@@ -743,6 +743,138 @@ export const ResumeResponseSchema: GenMessage<ResumeResponse> = /*@__PURE__*/
   messageDesc(file_tada_v1_control, 18);
 
 /**
+ * @generated from message tada.v1.GetLimitsRequest
+ */
+export type GetLimitsRequest = Message<"tada.v1.GetLimitsRequest"> & {
+};
+
+/**
+ * Describes the message tada.v1.GetLimitsRequest.
+ * Use `create(GetLimitsRequestSchema)` to create a new message.
+ */
+export const GetLimitsRequestSchema: GenMessage<GetLimitsRequest> = /*@__PURE__*/
+  messageDesc(file_tada_v1_control, 19);
+
+/**
+ * @generated from message tada.v1.GetLimitsResponse
+ */
+export type GetLimitsResponse = Message<"tada.v1.GetLimitsResponse"> & {
+  /**
+   * @generated from field: repeated tada.v1.Limit limits = 1;
+   */
+  limits: Limit[];
+};
+
+/**
+ * Describes the message tada.v1.GetLimitsResponse.
+ * Use `create(GetLimitsResponseSchema)` to create a new message.
+ */
+export const GetLimitsResponseSchema: GenMessage<GetLimitsResponse> = /*@__PURE__*/
+  messageDesc(file_tada_v1_control, 20);
+
+/**
+ * @generated from message tada.v1.Limit
+ */
+export type Limit = Message<"tada.v1.Limit"> & {
+  /**
+   * As the command on the server calls it, such as day-cost.
+   *
+   * @generated from field: string name = 1;
+   */
+  name: string;
+
+  /**
+   * What it limits, with its unit.
+   *
+   * @generated from field: string about = 2;
+   */
+  about: string;
+
+  /**
+   * @generated from field: double value = 3;
+   */
+  value: number;
+
+  /**
+   * The highest value that SetLimits accepts. Not set: SetLimits cannot change it.
+   *
+   * @generated from field: optional double ceiling = 4;
+   */
+  ceiling?: number | undefined;
+};
+
+/**
+ * Describes the message tada.v1.Limit.
+ * Use `create(LimitSchema)` to create a new message.
+ */
+export const LimitSchema: GenMessage<Limit> = /*@__PURE__*/
+  messageDesc(file_tada_v1_control, 21);
+
+/**
+ * @generated from message tada.v1.SetLimitsRequest
+ */
+export type SetLimitsRequest = Message<"tada.v1.SetLimitsRequest"> & {
+  /**
+   * @generated from field: repeated tada.v1.LimitChange changes = 1;
+   */
+  changes: LimitChange[];
+
+  /**
+   * @generated from field: string reason = 2;
+   */
+  reason: string;
+};
+
+/**
+ * Describes the message tada.v1.SetLimitsRequest.
+ * Use `create(SetLimitsRequestSchema)` to create a new message.
+ */
+export const SetLimitsRequestSchema: GenMessage<SetLimitsRequest> = /*@__PURE__*/
+  messageDesc(file_tada_v1_control, 22);
+
+/**
+ * @generated from message tada.v1.LimitChange
+ */
+export type LimitChange = Message<"tada.v1.LimitChange"> & {
+  /**
+   * @generated from field: string name = 1;
+   */
+  name: string;
+
+  /**
+   * @generated from field: double value = 2;
+   */
+  value: number;
+
+  /**
+   * The value that the person saw. Another one now refuses the change.
+   *
+   * @generated from field: double before = 3;
+   */
+  before: number;
+};
+
+/**
+ * Describes the message tada.v1.LimitChange.
+ * Use `create(LimitChangeSchema)` to create a new message.
+ */
+export const LimitChangeSchema: GenMessage<LimitChange> = /*@__PURE__*/
+  messageDesc(file_tada_v1_control, 23);
+
+/**
+ * @generated from message tada.v1.SetLimitsResponse
+ */
+export type SetLimitsResponse = Message<"tada.v1.SetLimitsResponse"> & {
+};
+
+/**
+ * Describes the message tada.v1.SetLimitsResponse.
+ * Use `create(SetLimitsResponseSchema)` to create a new message.
+ */
+export const SetLimitsResponseSchema: GenMessage<SetLimitsResponse> = /*@__PURE__*/
+  messageDesc(file_tada_v1_control, 24);
+
+/**
  * ControlService stops runs, and shows why runs wait. The same stops work on the
  * server without this service: docs/runbooks/stop-runs.md.
  *
@@ -799,6 +931,27 @@ export const ControlService: GenService<{
     methodKind: "unary";
     input: typeof EndUnattendedRequestSchema;
     output: typeof EndUnattendedResponseSchema;
+  },
+  /**
+   * GetLimits shows the limits of runs that are in the database (ADR-0026).
+   *
+   * @generated from rpc tada.v1.ControlService.GetLimits
+   */
+  getLimits: {
+    methodKind: "unary";
+    input: typeof GetLimitsRequestSchema;
+    output: typeof GetLimitsResponseSchema;
+  },
+  /**
+   * SetLimits changes limits that have a ceiling, all or none. Only the command
+   * on the server raises a ceiling, and changes the others.
+   *
+   * @generated from rpc tada.v1.ControlService.SetLimits
+   */
+  setLimits: {
+    methodKind: "unary";
+    input: typeof SetLimitsRequestSchema;
+    output: typeof SetLimitsResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_tada_v1_control, 0);

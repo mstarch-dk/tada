@@ -46,6 +46,12 @@ const (
 	// ControlServiceEndUnattendedProcedure is the fully-qualified name of the ControlService's
 	// EndUnattended RPC.
 	ControlServiceEndUnattendedProcedure = "/tada.v1.ControlService/EndUnattended"
+	// ControlServiceGetLimitsProcedure is the fully-qualified name of the ControlService's GetLimits
+	// RPC.
+	ControlServiceGetLimitsProcedure = "/tada.v1.ControlService/GetLimits"
+	// ControlServiceSetLimitsProcedure is the fully-qualified name of the ControlService's SetLimits
+	// RPC.
+	ControlServiceSetLimitsProcedure = "/tada.v1.ControlService/SetLimits"
 )
 
 // ControlServiceClient is a client for the tada.v1.ControlService service.
@@ -61,6 +67,11 @@ type ControlServiceClient interface {
 	AllowUnattended(context.Context, *connect.Request[v1.AllowUnattendedRequest]) (*connect.Response[v1.AllowUnattendedResponse], error)
 	// EndUnattended takes that back. Every change then needs an approval again.
 	EndUnattended(context.Context, *connect.Request[v1.EndUnattendedRequest]) (*connect.Response[v1.EndUnattendedResponse], error)
+	// GetLimits shows the limits of runs that are in the database (ADR-0026).
+	GetLimits(context.Context, *connect.Request[v1.GetLimitsRequest]) (*connect.Response[v1.GetLimitsResponse], error)
+	// SetLimits changes limits that have a ceiling, all or none. Only the command
+	// on the server raises a ceiling, and changes the others.
+	SetLimits(context.Context, *connect.Request[v1.SetLimitsRequest]) (*connect.Response[v1.SetLimitsResponse], error)
 }
 
 // NewControlServiceClient constructs a client for the tada.v1.ControlService service. By default,
@@ -104,6 +115,18 @@ func NewControlServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 			connect.WithSchema(controlServiceMethods.ByName("EndUnattended")),
 			connect.WithClientOptions(opts...),
 		),
+		getLimits: connect.NewClient[v1.GetLimitsRequest, v1.GetLimitsResponse](
+			httpClient,
+			baseURL+ControlServiceGetLimitsProcedure,
+			connect.WithSchema(controlServiceMethods.ByName("GetLimits")),
+			connect.WithClientOptions(opts...),
+		),
+		setLimits: connect.NewClient[v1.SetLimitsRequest, v1.SetLimitsResponse](
+			httpClient,
+			baseURL+ControlServiceSetLimitsProcedure,
+			connect.WithSchema(controlServiceMethods.ByName("SetLimits")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -114,6 +137,8 @@ type controlServiceClient struct {
 	resume          *connect.Client[v1.ResumeRequest, v1.ResumeResponse]
 	allowUnattended *connect.Client[v1.AllowUnattendedRequest, v1.AllowUnattendedResponse]
 	endUnattended   *connect.Client[v1.EndUnattendedRequest, v1.EndUnattendedResponse]
+	getLimits       *connect.Client[v1.GetLimitsRequest, v1.GetLimitsResponse]
+	setLimits       *connect.Client[v1.SetLimitsRequest, v1.SetLimitsResponse]
 }
 
 // GetStatus calls tada.v1.ControlService.GetStatus.
@@ -141,6 +166,16 @@ func (c *controlServiceClient) EndUnattended(ctx context.Context, req *connect.R
 	return c.endUnattended.CallUnary(ctx, req)
 }
 
+// GetLimits calls tada.v1.ControlService.GetLimits.
+func (c *controlServiceClient) GetLimits(ctx context.Context, req *connect.Request[v1.GetLimitsRequest]) (*connect.Response[v1.GetLimitsResponse], error) {
+	return c.getLimits.CallUnary(ctx, req)
+}
+
+// SetLimits calls tada.v1.ControlService.SetLimits.
+func (c *controlServiceClient) SetLimits(ctx context.Context, req *connect.Request[v1.SetLimitsRequest]) (*connect.Response[v1.SetLimitsResponse], error) {
+	return c.setLimits.CallUnary(ctx, req)
+}
+
 // ControlServiceHandler is an implementation of the tada.v1.ControlService service.
 type ControlServiceHandler interface {
 	// GetStatus shows what runs, what waits and why, and what is paused.
@@ -154,6 +189,11 @@ type ControlServiceHandler interface {
 	AllowUnattended(context.Context, *connect.Request[v1.AllowUnattendedRequest]) (*connect.Response[v1.AllowUnattendedResponse], error)
 	// EndUnattended takes that back. Every change then needs an approval again.
 	EndUnattended(context.Context, *connect.Request[v1.EndUnattendedRequest]) (*connect.Response[v1.EndUnattendedResponse], error)
+	// GetLimits shows the limits of runs that are in the database (ADR-0026).
+	GetLimits(context.Context, *connect.Request[v1.GetLimitsRequest]) (*connect.Response[v1.GetLimitsResponse], error)
+	// SetLimits changes limits that have a ceiling, all or none. Only the command
+	// on the server raises a ceiling, and changes the others.
+	SetLimits(context.Context, *connect.Request[v1.SetLimitsRequest]) (*connect.Response[v1.SetLimitsResponse], error)
 }
 
 // NewControlServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -193,6 +233,18 @@ func NewControlServiceHandler(svc ControlServiceHandler, opts ...connect.Handler
 		connect.WithSchema(controlServiceMethods.ByName("EndUnattended")),
 		connect.WithHandlerOptions(opts...),
 	)
+	controlServiceGetLimitsHandler := connect.NewUnaryHandler(
+		ControlServiceGetLimitsProcedure,
+		svc.GetLimits,
+		connect.WithSchema(controlServiceMethods.ByName("GetLimits")),
+		connect.WithHandlerOptions(opts...),
+	)
+	controlServiceSetLimitsHandler := connect.NewUnaryHandler(
+		ControlServiceSetLimitsProcedure,
+		svc.SetLimits,
+		connect.WithSchema(controlServiceMethods.ByName("SetLimits")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/tada.v1.ControlService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case ControlServiceGetStatusProcedure:
@@ -205,6 +257,10 @@ func NewControlServiceHandler(svc ControlServiceHandler, opts ...connect.Handler
 			controlServiceAllowUnattendedHandler.ServeHTTP(w, r)
 		case ControlServiceEndUnattendedProcedure:
 			controlServiceEndUnattendedHandler.ServeHTTP(w, r)
+		case ControlServiceGetLimitsProcedure:
+			controlServiceGetLimitsHandler.ServeHTTP(w, r)
+		case ControlServiceSetLimitsProcedure:
+			controlServiceSetLimitsHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -232,4 +288,12 @@ func (UnimplementedControlServiceHandler) AllowUnattended(context.Context, *conn
 
 func (UnimplementedControlServiceHandler) EndUnattended(context.Context, *connect.Request[v1.EndUnattendedRequest]) (*connect.Response[v1.EndUnattendedResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("tada.v1.ControlService.EndUnattended is not implemented"))
+}
+
+func (UnimplementedControlServiceHandler) GetLimits(context.Context, *connect.Request[v1.GetLimitsRequest]) (*connect.Response[v1.GetLimitsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("tada.v1.ControlService.GetLimits is not implemented"))
+}
+
+func (UnimplementedControlServiceHandler) SetLimits(context.Context, *connect.Request[v1.SetLimitsRequest]) (*connect.Response[v1.SetLimitsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("tada.v1.ControlService.SetLimits is not implemented"))
 }

@@ -482,6 +482,7 @@ Whoever may use Temporal can start workflows, send an approval signal and read t
 - **Built (TASK-42, [ADR-0049](adr/0049-encrypt-between-servers-and-only-the-orchestrator-uses-temporal.md)), and on the pilot since 2026-12-28:**
   - `api` has no certificate for Temporal and no way there, so a flaw in it cannot send a signal or read a history.
   - What goes between the two servers of the pilot is encrypted with WireGuard, and in a cluster what goes from node to node. Before, Hetzner, or whoever got into its private network, could read code, prompts and the tokens of runs.
+- **Built (TASK-58 [Limits page]):** `api` can change four limits: the cost of a day and of planning, the runs at once and the open changes. Postgres refuses a value above the ceiling, and `api` has no right to change a ceiling or another limit. So who takes it over can spend at most what the server administrator allowed.
 - **Remaining:**
   - Each certificate for Temporal gives all rights there. `orchestrator-worker` has one, which needs them, and the Temporal UI, which is set to show only. Approvals are not signals: they are in Postgres, and `integrations`, which acts on them, does not use Temporal.
   - `api` can add an approval in the name of any person, and give roles, because that is its work. A flaw there still leads to a promotion, if the gates passed.

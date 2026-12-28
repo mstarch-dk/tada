@@ -213,11 +213,12 @@ func TestReleasedStarts(t *testing.T) {
 	// Not more than ten changes are open: at the limit no new item begins.
 	w.limits("runs-at-once=20")
 	var more []uuid.UUID
-	for i := range runcontrol.MaxOpenChanges {
+	const mostOpen = 10 // the limit in the database
+	for i := range mostOpen {
 		more = append(more, w.item(fmt.Sprint("more ", i), backlog.Change{}))
 	}
 	w.release(w.operator, more...)
-	require.Len(t, w.start(), runcontrol.MaxOpenChanges-2)
+	require.Len(t, w.start(), mostOpen-2)
 	require.Empty(t, w.start())
 }
 

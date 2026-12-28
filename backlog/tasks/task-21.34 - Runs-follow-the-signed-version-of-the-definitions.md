@@ -4,6 +4,9 @@ title: Runs follow the signed version of the definitions
 status: To Do
 assignee: []
 created_date: '2026-12-28T15:46:09Z'
+updated_date: '2026-12-28T20:05:01Z'
+field_updated_at:
+  content: '2026-12-28T20:05:01.055Z'
 labels: []
 dependencies:
   - TASK-21.33
@@ -33,3 +36,9 @@ Found in the review of the general pipeline (TASK-21.24); the owner agreed to th
 - [ ] #4 The manifest names the version that the run followed
 - [ ] #5 The owner has accepted the new text of ADR-0036, and the threat model and the runbook say what the signature now protects
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+From the assessment of hardcoded values on 2026-12-28, for later and not in the scope of this task: quarantine, package-age, licences, environments and products are compiled in too. Quarantine is the likeliest to hurt, because one unstable test needs a deploy. They could join the signed versions after this task. Protected paths stay in the repository (ADR-0016).
+<!-- SECTION:NOTES:END -->

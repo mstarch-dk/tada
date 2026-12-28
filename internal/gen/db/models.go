@@ -791,6 +791,12 @@ type RunControl struct {
 	PausedReason         pgtype.Text
 	// For all planning in 24 hours. It counts in day_cost_microeuro too
 	PlanningCostMicroeuro int64
+	OpenChanges           int32
+	// api can change the four limits that have a ceiling, and no ceiling (threat T24)
+	DayCostCeilingMicroeuro      int64
+	PlanningCostCeilingMicroeuro int64
+	RunsAtOnceCeiling            int32
+	OpenChangesCeiling           int32
 }
 
 type RunEnd struct {

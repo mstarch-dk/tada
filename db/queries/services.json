@@ -200,6 +200,7 @@
     "SetAnswer",
     "SetCriterion",
     "SetDataLevel",
+    "SetLimitsBelowCeilings",
     "SetModeOfRelease",
     "SetModeOfRun",
     "SetPlanned",
