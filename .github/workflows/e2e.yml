@@ -13,7 +13,7 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # The end-to-end test from a clean checkout, on compose and on kind.
+  # The end-to-end test from a clean checkout, on compose.
   e2e-compose:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
@@ -33,7 +33,11 @@ jobs:
       - if: failure()
         run: docker compose -f dev/compose/compose.yaml --profile '*' logs --no-color --tail 200
 
+  # The same on kind. Off since 2026-12-28 (TASK-55): the cluster need not work
+  # all the time, and its sandboxes need more than the 4 CPUs of this runner
+  # (TASK-53). To switch it on again, remove the line with `if`.
   e2e-kind:
+    if: false
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:

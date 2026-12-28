@@ -58,17 +58,19 @@ The quick checks are `test`, `generate-check`, `lint`, `helm-lint`, `supply-chai
 | `make scan` | a Go module or an image of the pilot has a vulnerability to act on |
 | `make diagrams-check` | a Mermaid diagram in `docs/` does not render |
 | `make dev-e2e` | the services do not work together in the local stack, an agent can change a protected path, or a secret of a run is in what tada records |
-| `make kind-e2e` | the same in Kubernetes, or a network policy lets through too much. Only for a change of the charts, the image, the migrations or how a service starts |
+| `make kind-e2e` | the same in Kubernetes, or a network policy lets through too much. Required only for a change of the charts, `dev/kind/`, the Kubernetes sandboxes or a security boundary. A change of the image, the migrations or how a service starts only recommends it |
 
 ## What the selection can miss
 
-**The selection misses** two changes that only fail together, or a rule that is wrong. `make e2e-full` runs both end-to-end suites completely, about 2 to 3 minutes. Run it on `main` now and then. Nothing starts it for you, but `make check` reminds you when the last one is more than a day old and `main` has changed since. The reminder names the merges since then that skipped a recommended check, as far as the runs recorded on this machine show. From a clean checkout, the suites also run on GitHub:
+**The selection misses** two changes that only fail together, or a rule that is wrong. `make e2e-full` runs both end-to-end suites completely, about 15 minutes. Run it on `main` now and then. Nothing starts it for you, but `make check` reminds you when the last one is more than a day old and `main` has changed since. The reminder names the merges since then that skipped a recommended check, as far as the runs recorded on this machine show. From a clean checkout, `make dev-e2e` also runs on GitHub. The job for kind is switched off there; [e2e.yml](../.github/workflows/e2e.yml) says why:
 
 ```bash
 gh workflow run e2e.yml --ref <branch>
 ```
 
 Nothing runs on `main` after a merge, so bring a branch up to date with `main` before you merge it.
+
+**The cluster is tested less often than compose.** The pilot runs on compose, and Kubernetes is where tada goes later. So a change that only `make kind-e2e` finds wrong can reach `main`, and is found by `make e2e-full` at the end of the epic.
 
 ## The rules for `main`
 

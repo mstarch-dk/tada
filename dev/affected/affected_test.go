@@ -122,7 +122,8 @@ func TestSelection(t *testing.T) {
 		{files("internal/gen/db/models.go"), []string{"dev-e2e"}},
 		{files("internal/auth/dev.go"), []string{"auth-test", "dev-e2e"}},
 		{files("dev/e2e/login_test.go"), []string{"dev-e2e"}},
-		{files("cmd/api/main.go"), []string{"dev-e2e", "kind-e2e"}},
+		{files("cmd/api/main.go"), []string{"dev-e2e", "kind-e2e?"}},
+		{files("internal/sandbox/kubernetes/kubernetes.go"), []string{"dev-e2e", "kind-e2e", "kind-sandbox-test", "kind-gvisor-test"}},
 		{files("deploy/helm/tada/values.yaml"), []string{"kind-e2e"}},
 		{files("definitions/protected-paths/common.txt"), []string{
 			"dev-e2e", "protected paths on compose", "protected paths on kind", "promotion-test", "protection-test", "credentials-test", "gates-test",
@@ -136,8 +137,9 @@ func TestSelection(t *testing.T) {
 		{files("images/agent/Dockerfile"), []string{"kind-e2e?", "agentrun-test", "gates-test?", "environment-test"}}, // kind-app builds the agent layer for env-builder
 		{files("db/migrations/00099_something.sql"), []string{"migrations-test", "dev-e2e?", "kind-e2e?"}},
 		// A direct file wins over a broad one.
-		{files("deploy/Dockerfile", "dev/e2e/run.sh"), []string{"dev-e2e", "kind-e2e", "pilot-test?"}},
+		{files("deploy/Dockerfile", "dev/e2e/run.sh"), []string{"dev-e2e", "kind-e2e?", "pilot-test?"}},
 		// Pinned files are required in broad too.
+		{files("deploy/release-check.sh"), []string{"dev-e2e", "kind-e2e", "pilot-test"}},
 		{files("db/migrations/00004_database_roles.sql"), []string{"migrations-test", "audit-test", "dev-e2e", "kind-e2e"}},
 		// The kill test is run by hand: no change requires it, also not of its target.
 		{files("internal/bugfix/activities.go"), []string{"dev-e2e", "bugfix-test", "kill-test?"}},
