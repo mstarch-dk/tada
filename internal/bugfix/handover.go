@@ -26,7 +26,7 @@ import (
 	"tada/internal/runcreds"
 )
 
-// What the steps of a run hand to each other, as typed artifacts (ADR-0041).
+// What the steps of a run hand to each other, as typed artifacts (ADR-0033).
 
 // The names of the results for a commit that was refused before the gates.
 const (

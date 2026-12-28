@@ -46,7 +46,7 @@ The ID of that image covers the toolchain, the dependencies, the specification, 
 
 ### In a cluster
 
-A CronJob runs `env-builder publish` with the repositories of `envBuilder.repositories` ([ADR-0028](../../docs/adr/0028-a-job-in-the-cluster-publishes-snapshots-and-alone-may-write-them.md)). For each one it:
+A CronJob runs `env-builder publish` with the repositories of `envBuilder.repositories` ([ADR-0022](../../docs/adr/0022-environment-snapshots-are-images-with-one-unopened-archive.md)). For each one it:
 
 1. clones the default branch, and stops if the newest snapshot is of its tip, with the same specification, toolchain and agent;
 2. installs in a sandbox of its own namespace (`envBuilder.namespace`, a second release of `tada-sandboxes` that opens only `package-mirror`);

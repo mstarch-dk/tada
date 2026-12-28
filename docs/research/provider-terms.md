@@ -90,7 +90,7 @@ Gemini CLI was replaced by Antigravity CLI for unpaid users in June 2026. Its te
 
 ## Mistral
 
-Approved for the levels `standard` and `eu` in [ADR-0017](../adr/0017-approve-mistral-for-public-and-private-code.md), including private code. Examined on 2026-12-19 for the test in TASK-8: [Commercial Terms](https://legal.mistral.ai/terms/commercial-terms-of-service) (25 September 2026), [Data Processing Addendum](https://legal.mistral.ai/terms/data-processing-addendum) (27 July 2026), [Usage Policy](https://legal.mistral.ai/terms/usage-policy) (11 June 2026).
+Approved for the levels `standard` and `eu` in [ADR-0004](../adr/0004-model-providers-api-keys-only-and-a-data-level-per-repository.md), including private code. Examined on 2026-12-19 for the test in TASK-8: [Commercial Terms](https://legal.mistral.ai/terms/commercial-terms-of-service) (25 September 2026), [Data Processing Addendum](https://legal.mistral.ai/terms/data-processing-addendum) (27 July 2026), [Usage Policy](https://legal.mistral.ai/terms/usage-policy) (11 June 2026).
 
 | Topic | What it says |
 | --- | --- |
@@ -104,7 +104,7 @@ Approved for the levels `standard` and `eu` in [ADR-0017](../adr/0017-approve-mi
 | Data processing agreement | Part of the terms |
 | Spending limit | [Per key, workspace or organization](https://docs.mistral.ai/llms/admin/billing-usage/limits/llms.txt). Requests then fail with status 402 |
 
-Mistral 5 Flash does not meet the level `eu` as ADR-0004 defined it, because content may be stored. The owner accepted this and the training on 2026-12-19, in ADR-0017, which limits `eu` to the EU endpoint.
+For Mistral 5 Flash, content may be stored and used for training. The owner accepted this on 2026-12-19, so the level `eu` promises only that requests are processed in the EU ([ADR-0004](../adr/0004-model-providers-api-keys-only-and-a-data-level-per-repository.md)).
 
 ## OpenScale
 

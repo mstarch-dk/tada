@@ -30,7 +30,7 @@ type GitHub struct {
 type Tokens interface {
 	Token(ctx context.Context, repository string) (string, error)
 	// Signs says that GitHub signs commits that are made with this credential
-	// through its API. The rules of ADR-0016 demand signed commits on main.
+	// through its API. The rules of ADR-0025 demand signed commits on main.
 	Signs() bool
 }
 

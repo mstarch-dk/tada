@@ -1,44 +1,56 @@
 # ADR-0022: Environment snapshots are images with one unopened archive
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-20
-- **Deciders:** Martin Starch, by merging it
+- **Changed:** 2026-12-28, TASK-34.2: with ADR-0028
+- **Deciders:** Martin Starch
 
 ## Context
 
-A run needs the dependencies of a repository at once, and must not be able to change them for the next run (threat [T23](../threat-model.md#t23-cache-and-snapshot-poisoning)). [Plan v3, section 7](../../plans/01-platform-plan-v3.md#7-execution-environments-and-sandboxing) asks for snapshots and read-only caches, but not how they are made.
+A run needs the dependencies of a repository at once, and must not be able to change them for the next run ([T23](../threat-model.md#t23-cache-and-snapshot-poisoning)). Installing them runs code of others, so the result is hostile data until the opposite is shown (T19). And whoever may write snapshots can poison all later runs of a repository.
 
-Two things narrow the choice. Sandboxes have a read-only root, and writable directories that start empty and are kept in memory. And installing runs code of others, so the result is hostile data until the opposite is shown (T19).
+Sandboxes have a read-only root, and writable directories that start empty and are kept in memory.
 
 ## Decision
 
-**A snapshot is a Docker image: a toolchain, plus one tar with the installed dependencies that tada never unpacks itself. Each run unpacks its own copy inside its sandbox.**
+**A snapshot is an image: a toolchain, plus one tar with the installed dependencies that tada never unpacks itself. Each run unpacks its own copy inside its sandbox. In a cluster, only the job that builds snapshots may write them.**
 
-1. **Specifications are in tada,** in `definitions/environments`, and are built into the binary. They are a protected path.
-2. **The job `env-builder` installs inside a sandbox,** through `sandbox.Provider`, with the package mirror as the only way out and no credentials. It clones only the default branch of the product.
-3. **The ID of the image is the hash in the manifest.** It covers the toolchain, the dependencies, the commit, the agent and the specification, which is in a label. Asking for an image by its ID cannot give another one.
-4. **Agent and gates use the same snapshot,** in different sandboxes. The agent is one directory, `/opt/tada`, that `env-builder` copies into the snapshot on request.
-5. **Snapshots stay on the sandbox server,** in its Docker. There is no table and no registry yet.
+1. **What a repository needs is a specification in tada,** in `definitions/environments`. It is a protected path.
+2. **The job `env-builder` installs inside a sandbox,** with the package mirror as the only way out and no credentials. It clones only the default branch of the product.
+3. **The hash of the image is in the manifest of a run.** It covers the toolchain, the dependencies, the commit, the agent and the specification.
+4. **Agent and gates use the same snapshot,** in different sandboxes.
+
+| | On a server with Docker, as the pilot | In a cluster |
+| --- | --- | --- |
+| **Built by** | `env-builder build`, started by a person | A CronJob, `env-builder publish`, when the default branch, the specification, the toolchain or the agent changed |
+| **How the image is made** | `docker build` puts the tar into it | The job puts the layers together itself, because a cluster has no Docker to give it |
+| **Where it is** | In the Docker of the sandbox server, which has no internet | In an image registry of its own |
+| **Who may write** | The server administrator, who builds them on their own machine and ships them. The worker can only read | Only the job, with a login that no other pod has. The worker and the nodes have one that only reads |
+
+In the registry, each snapshot gets a tag of its own, and the tag with the name of the repository moves last. So a build that fails leaves the snapshot before in use. The job installs in a namespace of its own, because the worker removes sandboxes in its namespace that it does not know.
+
+[internal/environment](../../internal/environment/README.md) has the details.
 
 ## Consequences
 
-- **Read-only follows from the sandbox.** No mount or change to the interface of `sandbox` was needed.
-- **Package managers behave as usual:** a run may change its copy, so `go get` and `uv add` work for a run that may pull.
-- **It costs memory and a few seconds per run,** because the copy is in memory. The numbers are in the [reports](../readiness/). Plan the sandbox server for it.
-- **A snapshot takes as much disk as its dependencies,** and nothing removes old ones yet. A run that is repeated later needs its snapshot, or an equal one made from the same commit.
+- **Package managers behave as usual.** A run may change its copy, so `go get` and `uv add` work.
+- **It costs memory and a few seconds per run,** because the copy is in memory. The numbers are in the [reports](../readiness/).
+- **Old snapshots stay,** because a repeat of a run needs its own. Nothing deletes them yet. That is to be decided with the first real registry.
 - **The gates may get an image with the agent in it.** It does not run there. A new version of the agent needs new snapshots.
-- Object storage holds no snapshots, unlike the plan and ADR-0009 expected. Changed: [services.md](../architecture/services.md), [agent-run.md](../architecture/agent-run.md) and [deployment.md](../architecture/deployment.md).
+- **Staging and prod have no registry yet.** Their values files have placeholders.
 
 ## Alternatives considered
 
-- **`docker build` with the install commands:** simplest, and what the baseline does. But a build runs outside our sandbox, with the internet and the normal runtime.
-- **`docker commit` of the sandbox:** does not include directories in memory, which is where everything is installed.
+- **`docker build` with the install commands:** the simplest. But a build runs outside our sandbox, with the internet and the normal runtime.
 - **Unpacked files in the image, linked into the checkout:** no copy per run, but `.venv` and `node_modules` would be read-only, and package managers fail or behave in another way.
-- **A volume or a mount of the host, read-only:** saves memory. But the provider has no mounts, by design, and Kubernetes would need another solution.
-- **An archive in object storage:** each run would download it, and the worker would have to check its hash. Better when there is more than one sandbox server.
+- **A volume or a mount of the host, read-only:** saves memory. But the provider has no mounts, by design.
+- **An archive in object storage:** each run would download it, and the worker would have to check its hash.
+- **Docker in the cluster, or a builder such as BuildKit or Kaniko:** needs privileges or a daemon next to code of others. The image is simple enough to write without one.
+- **The registry of tada's images for snapshots too:** one login for both would let the job change tada's own images.
 
 ## Revisit trigger
 
-- A second sandbox server, or Kubernetes: then snapshots need a registry. *Note 2026-12-20, TASK-12.6 [Sandbox provider for Kubernetes]: a worker in a cluster [reads them from one](../../internal/environment/README.md#where-snapshots-are). The pilot does not change.* *Note 2026-12-21, TASK-16 [Publish environment snapshots]: a job in the cluster builds and publishes them there, without Docker ([ADR-0028](0028-a-job-in-the-cluster-publishes-snapshots-and-alone-may-write-them.md)).*
+- The first real registry for staging or prod is chosen: then decide how long old snapshots stay.
 - Unpacking takes more than 30 seconds, or memory limits the number of runs.
-- The disk of the sandbox server fills up.
+- The disk of the sandbox server or the registry fills up.
+- A private repository needs a credential for its clone.

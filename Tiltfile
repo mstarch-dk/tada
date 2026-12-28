@@ -1,5 +1,5 @@
 # Live update of Go services in the kind cluster; run it with `make kind-dev`.
-# Why Tilt: docs/adr/0002-use-tilt-for-the-inner-loop-in-kind.md
+# Why Tilt: docs/adr/0013-four-test-tiers-with-the-inner-loop-on-one-machine.md
 allow_k8s_contexts('kind-tada')
 analytics_settings(enable=False)
 version_settings(check_updates=False)  # the version is pinned in tools.mk

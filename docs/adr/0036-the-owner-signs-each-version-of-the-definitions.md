@@ -2,11 +2,13 @@
 
 - **Status:** Accepted
 - **Date:** 2026-12-22
+- **Changed:** 2026-12-28, TASK-34.2
+- **Not built:** that runs take their definitions from these versions, and the pilot (21.33 [Signed definitions and tools on the pilot])
 - **Deciders:** Martin Starch
 
 ## Context
 
-Definitions decide what agents may do and how they are judged ([threat T17](../threat-model.md#t17-tampering-with-definitions-gates-or-eval-cases)). [Plan v3, section 4](../../plans/01-platform-plan-v3.md#4-definition-layer) keeps them in the repository `platform-config`, and copies them into Postgres as signed versions that never change. It does not say who signs. [ADR-0020](0020-pin-images-by-digest-and-sign-them-when-a-cluster-can-check-it.md) postponed the signing of images, because the same machine would sign and check. That is a different question: here, a person decides and a server checks.
+Definitions decide what agents may do and how they are judged ([threat T17](../threat-model.md#t17-tampering-with-definitions-gates-or-eval-cases)). They are in the repository `platform-config`, and are copied into Postgres as versions that never change. Unlike the signature of an image ([ADR-0020](0020-pin-images-by-digest-and-sign-them-when-a-cluster-can-check-it.md)), which the same machine would make and check, here a person decides and a server checks.
 
 [ADR-0016](0016-protected-paths-and-dogfooding-rules.md) protects `main` of `platform-config` with rules of Forgejo: a pull request, the approval of the owner, and only the owner merges. These rules are not enough by themselves:
 
@@ -38,7 +40,7 @@ So a signature must come from a key that none of them has.
 2. The name in the signed text is that of the tag, so nobody can give an old signature a new number.
 3. The commit is on `main`, so it passed the rules of Forgejo.
 4. The content has the signed SHA-256.
-5. The definitions are valid for this version of tada ([ADR-0030](0030-a-small-definition-language-of-four-kinds-and-seven-steps.md)).
+5. The definitions are valid for this version of tada ([ADR-0030](0030-a-small-definition-language.md)).
 6. The number does not exist yet. The same number with another content is refused and logged.
 
 A service can add versions, and cannot change or delete one. **The highest number is the current version.** So nobody without the key can go back to an old version: the owner does that by signing its content with a new number.
@@ -47,7 +49,7 @@ A service can add versions, and cannot change or delete one. **The highest numbe
 
 ### Commits need no signature
 
-ADR-0016 also demands signed commits on `main` of `platform-config`. The owner dropped this on 2026-12-22, after a test: Forgejo then refuses every merge, also a fast-forward of signed commits, unless the server has a signing key of its own. Whoever takes over Forgejo could use that key. The signature on the version covers the content of every file, so nothing is lost.
+The owner decided against it on 2026-12-22, after a test: Forgejo then refuses every merge, also a fast-forward of signed commits, unless the server has a signing key of its own. Whoever takes over Forgejo could use that key. The signature on the version covers the content of every file, so nothing is lost.
 
 ### When the key changes or is lost
 
@@ -71,16 +73,14 @@ martin 42- sk-ssh-ed25519@openssh.com AAAA...
 - **A taken-over service can still do harm:** hold back a new version, or ignore the definitions altogether, because it runs the code that reads them. The signature only stops a false definition that a healthy service would use.
 - **Who can deploy tada can change the list of keys.** That is the owner, who can also change the code.
 - The owner is one person, so nobody else approves the owner's own changes. The same holds for tada's repository.
-- New dependency: `golang.org/x/crypto/ssh`, to check SSH signatures without another program in the image.
-- Moves to `platform-config` now: agents, pipelines, gates and prompts. Protected paths, environments and refused files follow when something reads them from there.
+- `platform-config` has agents, pipelines, gates, prompts and guides. Protected paths, environments and refused files follow when something reads them from there.
 - **Runs do not take their definitions from these versions yet.** They use those in the binary of tada, and the manifest of a run names for each one its hash and the newest version with the same text.
 - The local seed signs version 1 with a key without a passphrase, only for development.
-- [promotion.md](../architecture/promotion.md#how-a-definition-gets-to-tada) has a new diagram.
 
 ## Alternatives considered
 
 - **Forgejo signs each merge with a key of its own, and tada trusts what Forgejo calls verified.** No extra step. But whoever can merge gets the signature, and `orchestrator-worker` holds a token that can lift the rules. It stops only changes made directly in Postgres.
-- **A service of tada signs after it has checked the approval, such as with cosign, as plan v3 says.** No extra step either. The key is then on the server, so whoever takes over that service signs what they want. A key service such as a KMS does not help: it signs for the same service. It becomes better when several people approve and no single one should hold a key.
+- **A service of tada signs after it has checked the approval, such as with cosign.** No extra step either. The key is then on the server, so whoever takes over that service signs what they want. A key service such as a KMS does not help: it signs for the same service. It becomes better when several people approve and no single one should hold a key.
 
 ## Revisit trigger
 

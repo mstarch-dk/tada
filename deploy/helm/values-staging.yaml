@@ -22,7 +22,7 @@
 #                         mcp-gateway, and the key of each MCP server, once
 #                         mcpGateway.enabled is true
 #   snapshot-writer       user and password, of the only account that may push
-#                         snapshots, once envBuilder.enabled is true (ADR-0028)
+#                         snapshots, once envBuilder.enabled is true (ADR-0022)
 #   snapshot-reader       in this namespace and in that of the sandboxes, of the
 #                         type kubernetes.io/dockerconfigjson: an account that may
 #                         only pull snapshots (docs/environments.md)

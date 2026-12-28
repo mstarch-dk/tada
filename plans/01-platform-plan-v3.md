@@ -69,7 +69,7 @@ Services (one Go monorepo, one binary per `cmd/`):
 ---
 
 ## 2. Data model (Postgres)
-Tooling: goose/atlas, sqlc, pgvector. Blobs in S3-compatible storage (MinIO locally, Hetzner Object Storage in production). Append-only `events` as the audit log. *(Note 2026-12-19, TASK-1.28: goose, see [ADR-0001](../docs/adr/0001-use-goose-for-database-migrations.md).)*
+Tooling: goose/atlas, sqlc, pgvector. Blobs in S3-compatible storage (MinIO locally, Hetzner Object Storage in production). Append-only `events` as the audit log. *(Note 2026-12-19, TASK-1.28: goose, see [ADR-0009](../docs/adr/0009-postgres-as-the-only-database.md).)*
 
 - **Org/tenancy:** orgs, users, teams, role_bindings, projects.
 - **Repos:** repositories (`layer ∈ {scratch, staging, product}`, provider, upstream link, **supported/readiness status and score**), repo_credentials (references only), `repo_environments` (spec, service sidecars, snapshot id, deps hash, built_at, status), `repo_context_files` (AGENTS.md/CLAUDE.md content + hash), `protected_paths`.
@@ -368,7 +368,7 @@ WSL2 resource limits (document `.wslconfig`); Docker socket exposure (proxy); co
 
 *(Note 2026-12-18, TASK-1.18: in phase 1, an `openhands` executor replaces the `claude-code` CLI executor, and the model-gateway supports Hetzner as well as Anthropic. Phase 1 starts with a trial run on Hetzner. See [ADR-0003](../docs/adr/0003-run-agents-with-the-openhands-agent-server.md).)*
 
-*(Note 2026-12-19, TASK-8: the model-gateway supports Mistral as a third provider in phase 1. See [ADR-0017](../docs/adr/0017-approve-mistral-for-public-and-private-code.md).)*
+*(Note 2026-12-19, TASK-8: the model-gateway supports Mistral as a third provider in phase 1. See [ADR-0004](../docs/adr/0004-model-providers-api-keys-only-and-a-data-level-per-repository.md).)*
 
 **MVP:** end of phase 3. **First real value:** phase 1 (about week 4–5). **Gate for continuing past phase 1:** the pilot shows at least baseline-level outcomes at comparable or lower human review time; otherwise reconsider build vs adopt.
 
@@ -401,10 +401,10 @@ WSL2 resource limits (document `.wslconfig`); Docker socket exposure (proxy); co
 6. model-gateway (Anthropic + metering + replay/record/fake) → env-builder v1 → `claude-code` executor → hard-coded bugfix flow → reconciliation prototype.
 
 ## 19. Open questions
-- Which repo is the pilot (languages, CI, test runtime, service dependencies)? *(Note 2026-12-18, TASK-1.27: market-radar, see [ADR-0014](../docs/adr/0014-market-radar-is-the-pilot-repository.md).)*
+- Which repo is the pilot (languages, CI, test runtime, service dependencies)? *(Note 2026-12-18, TASK-1.27: market-radar, see [pilot-candidates.md](../docs/research/pilot-candidates.md#the-decision).)*
 - Team size and on-call capacity (decides how much of the growth-path infrastructure is realistic)?
 - Adopt or wrap OpenHands, or build the runtime (phase 0 ADR)? *(Note 2026-12-18, TASK-1.18: wrap the OpenHands agent server in a thin layer of our own, see [ADR-0003](../docs/adr/0003-run-agents-with-the-openhands-agent-server.md).)*
 - Which provider agreements and credentials will be used, and what are the data-retention and residency requirements? *(Note 2026-12-18, TASK-1.21: answered in [ADR-0004](../docs/adr/0004-model-providers-api-keys-only-and-a-data-level-per-repository.md), which lists the points that still need a provider or a lawyer.)*
 - Local machine budget: is 8 GB (core) / 12 GB (with obs and kind) available to Docker under WSL2?
-- Tilt vs Skaffold vs Make for the kind loop (short phase 0 spike). *(Note 2026-12-18, TASK-1.11: Tilt, see [ADR-0002](../docs/adr/0002-use-tilt-for-the-inner-loop-in-kind.md).)*
+- Tilt vs Skaffold vs Make for the kind loop (short phase 0 spike). *(Note 2026-12-18, TASK-1.11: Tilt, see [ADR-0013](../docs/adr/0013-four-test-tiers-with-the-inner-loop-on-one-machine.md).)*
 - Is tada responsible for release/deploy at any point (default: no)?

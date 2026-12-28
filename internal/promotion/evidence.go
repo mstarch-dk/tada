@@ -33,7 +33,7 @@ import (
 const Prefix = "changes/"
 
 // Types of artifacts. The second one names files whose content it does not show;
-// the approver must confirm that. The third is from before ADR-0042: it does not
+// the approver must confirm that. The third is from before ADR-0046: it does not
 // say everything that is missing, and cannot be approved.
 const (
 	typeEvidence       = "change"

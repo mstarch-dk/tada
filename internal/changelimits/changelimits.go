@@ -1,6 +1,6 @@
 // Package changelimits has the limits on the size of a change, for everybody who
 // refuses one: the commit of a try and the gate for changed files. What passes
-// them, a person can approve (ADR-0042): internal/promotion has no limit of its
+// them, a person can approve (ADR-0046): internal/promotion has no limit of its
 // own that refuses. So an agent hears of a change that is too large while it can
 // still repair it.
 //
