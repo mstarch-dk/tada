@@ -34,7 +34,7 @@ If `gate-results` has criteria that tests show, the task names these tests, and 
 
 The task names each gate that ended as `warned`, and the agent says whether what it warns about is right for this change.
 
-- **It stops nothing by itself.** What follows from an answer is for the approver and, in the mode `auto`, for 30.3 [Mode auto].
+- **It stops nothing by itself.** The approver sees the answer. In the modes `auto` and `plan`, a change with a warning that the reviewer did not accept becomes a [draft](../bugfix/README.md#drafts-and-notes).
 - **Two answers about one gate:** the one that doubts counts. No answer goes to `not_checked`.
 
 ## In the sandbox

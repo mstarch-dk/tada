@@ -690,7 +690,7 @@ var mcpTools = []mcpTool{
 	},
 	{
 		name: "read_status", title: "Read the status of tada", reads: true,
-		about: "What runs now, which runs wait for their turn and why (waiting), which wait for a person (asking), what is paused and why, and what was spent in the last 24 hours. Of all repositories.",
+		about: "What runs now, which runs wait for their turn and why (waiting), which wait for a person (asking), what is paused and why, and what was spent in the last 24 hours and what the runs left then (ended). Of all repositories.",
 		call: func(c mcpCall) (proto.Message, error) {
 			return unpack(tadav1connect.NewControlServiceClient(http.DefaultClient, apiURL(), c.session).GetStatus(c, connect.NewRequest(&tadav1.GetStatusRequest{})))
 		},

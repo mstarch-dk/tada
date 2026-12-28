@@ -128,7 +128,7 @@ func (q *Queries) CreateWorkItem(ctx context.Context, arg CreateWorkItemParams) 
 }
 
 const endRun = `-- name: EndRun :execrows
-UPDATE runs SET status = $2, end_reason = $3, end_kind = $4, ended_at = now() WHERE id = $1 AND ended_at IS NULL
+UPDATE runs SET status = $2, end_reason = $3, end_kind = $4, too_hard = $5, ended_at = now() WHERE id = $1 AND ended_at IS NULL
 `
 
 type EndRunParams struct {
@@ -136,6 +136,7 @@ type EndRunParams struct {
 	Status    string
 	EndReason pgtype.Text
 	EndKind   pgtype.Text
+	TooHard   bool
 }
 
 func (q *Queries) EndRun(ctx context.Context, arg EndRunParams) (int64, error) {
@@ -144,6 +145,7 @@ func (q *Queries) EndRun(ctx context.Context, arg EndRunParams) (int64, error) {
 		arg.Status,
 		arg.EndReason,
 		arg.EndKind,
+		arg.TooHard,
 	)
 	if err != nil {
 		return 0, err
@@ -616,7 +618,7 @@ func (q *Queries) ReleaseWorkItem(ctx context.Context, id pgtype.UUID) error {
 }
 
 const setStaging = `-- name: SetStaging :exec
-UPDATE runs SET staging_commit = $2, staging_tree = $3, review = $4, requirements = $5 WHERE id = $1 AND ended_at IS NULL
+UPDATE runs SET staging_commit = $2, staging_tree = $3, review = $4, requirements = $5, notes = $6 WHERE id = $1 AND ended_at IS NULL
 `
 
 type SetStagingParams struct {
@@ -625,6 +627,7 @@ type SetStagingParams struct {
 	StagingTree   pgtype.Text
 	Review        pgtype.Text
 	Requirements  []byte
+	Notes         []byte
 }
 
 // The change of the run: the end of its branch on Forgejo.
@@ -635,6 +638,7 @@ func (q *Queries) SetStaging(ctx context.Context, arg SetStagingParams) error {
 		arg.StagingTree,
 		arg.Review,
 		arg.Requirements,
+		arg.Notes,
 	)
 	return err
 }

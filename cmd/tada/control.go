@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"fmt"
+	"io"
 	"strings"
 	"time"
 
@@ -11,6 +12,7 @@ import (
 
 	tadav1 "tada/internal/gen/proto/tada/v1"
 	"tada/internal/gen/proto/tada/v1/tadav1connect"
+	"tada/internal/untrusted"
 )
 
 func control() (tadav1connect.ControlServiceClient, error) {
@@ -64,10 +66,58 @@ func status(ctx context.Context, _ []string) error {
 			printUnattended(stdout, u)
 		}
 	}
+	printNight(stdout, s.Ended, s.MoreEnded)
 	printf("%d of %d runs at once; %.2f of %.2f EUR spent in 24 hours, and active runs may still spend %.2f EUR\n",
 		len(s.Active), s.RunsAtOnce, float64(s.SpentMicroeuro)/1e6, float64(s.DayLimitMicroeuro)/1e6, float64(s.ReservedMicroeuro)/1e6)
 	printf("planning, which works on the backlog itself: %.2f of %.2f EUR of that in 24 hours\n", float64(s.PlanningSpentMicroeuro)/1e6, float64(s.PlanningLimitMicroeuro)/1e6)
 	return nil
+}
+
+// printNight shows what the runs of the last 24 hours left: first what a person can
+// merge, then what they can finish, then what waits, then what was left.
+func printNight(to io.Writer, runs []*tadav1.EndedRun, more bool) {
+	if len(runs) == 0 {
+		return
+	}
+	line := func(format string, args ...any) { _, _ = fmt.Fprintf(to, format, args...) }
+	var cost int64
+	var counts []string
+	line("the last 24 hours:\n")
+	for _, group := range []struct {
+		result tadav1.EndedRun_Result
+		name   string
+	}{
+		{tadav1.EndedRun_RESULT_READY, "ready"}, {tadav1.EndedRun_RESULT_DRAFT, "draft"}, {tadav1.EndedRun_RESULT_WAITS, "undecided"},
+		{tadav1.EndedRun_RESULT_LEFT, "left"}, {tadav1.EndedRun_RESULT_MERGED, "merged"},
+	} {
+		count := 0
+		for _, r := range runs {
+			if r.Result != group.result {
+				continue
+			}
+			count++
+			cost += r.CostMicroeuro
+			where := "tada show " + r.RunId
+			if r.PullRequest > 0 && r.Result != tadav1.EndedRun_RESULT_LEFT {
+				where = fmt.Sprintf("pull request %d", r.PullRequest)
+			}
+			about := ""
+			if r.MadeUp {
+				about = " (a test without a model)"
+			}
+			if r.Reason != "" {
+				about += ": " + untrusted.Shorten(oneLine(r.Reason), 200)
+			}
+			line("  %-9s %s %s %q, %.2f EUR, %s%s\n", group.name, oneLine(r.Repository), oneLine(r.Item), untrusted.Shorten(oneLine(r.Title), 60), float64(r.CostMicroeuro)/1e6, where, about)
+		}
+		if count > 0 {
+			counts = append(counts, fmt.Sprintf("%d %s", count, group.name))
+		}
+	}
+	if more {
+		counts = append(counts, "and older ones that are not shown")
+	}
+	line("  together  %s; these runs cost %.2f EUR\n", strings.Join(counts, ", "), float64(cost)/1e6)
 }
 
 // inRow is a line about an open change.

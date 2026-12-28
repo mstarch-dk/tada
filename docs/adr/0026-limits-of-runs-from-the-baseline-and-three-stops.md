@@ -2,8 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-12-21
-- **Changed:** 2026-12-28, TASK-31.7; TASK-34.2: with the budgets of ADR-0041
-- **Not built:** that hard items and an unusual cost no longer pause a repository ([ADR-0040](0040-tada-works-unattended-a-person-releases-the-work-and-merges-on-github.md), 30.3 [Drafts and notes])
+- **Changed:** 2026-12-28, TASK-30.3, TASK-31.7
 - **Deciders:** Martin Starch
 
 ## Context
@@ -27,7 +26,7 @@ The limits are for Mistral, with which the pilot begins.
 | Limit | Value | Reason |
 | --- | --- | --- |
 | Cost of a run, all tries together | €2 | Three tries at the highest cost of Mistral are €1.20. `model-gateway` also holds back the highest possible cost of a call before it sends it |
-| Unusual cost, which pauses the repository | €1.50 | A run with two reviews can cost €1 without any fault ([estimate](../research/general-pipeline.md#what-a-run-costs)) |
+| Unusual cost, after which the run begins no other try | €1.50 | A run with two reviews can cost €1 without any fault ([estimate](../research/general-pipeline.md#what-a-run-costs)) |
 | Cost of all runs and of planning in 24 hours | €10 | Five runs at their limit. What active runs may still spend counts as spent. Planning has a limit of its own within it ([ADR-0052](0052-planning-asks-models-without-a-run-and-has-an-account-of-its-own.md)) |
 | Runs at the same time | 2 | A sandbox of market-radar may use 7.1 GB, and the server has 16 |
 | Calls of the model in a try | 150 | 1.5 times the highest |
@@ -35,7 +34,7 @@ The limits are for Mistral, with which the pilot begins.
 | Time without an event of the agent | 20 min | 2.5 times the longest silence, which was a test run |
 | Time of a run | 4 h | Three tries, each with a round of gates at about 25 minutes |
 | Time without any sign of life | 90 min | Longer than the gates need |
-| Failed runs in a row, which pause the repository | 3 | If one of five fails, three in a row happen by chance in less than 1 of 100 |
+| Failed runs in a row, which pause the repository. An item that was only too hard does not count | 3 | If one of five fails, three in a row happen by chance in less than 1 of 100 |
 
 ### How limits work
 

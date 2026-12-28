@@ -101,7 +101,7 @@ While a repository or everything is paused, tada opens no pull request on GitHub
 
 ## When tada paused a repository itself
 
-`tada status`, `tada whoami` and `tada run` show it, with the reason. On the pilot, [a mail](../admin/alerts.md#repositorypaused) tells of it, without the reason in full: that can quote an agent. Elsewhere nobody gets a message, so look there when a run waits. tada pauses a repository when several runs in a row failed, or one run had an unusual cost.
+`tada status`, `tada whoami` and `tada run` show it, with the reason. On the pilot, [a mail](../admin/alerts.md#repositorypaused) tells of it, without the reason in full: that can quote an agent. Elsewhere nobody gets a message, so look there when a run waits. tada pauses a repository when several runs in a row failed. A run whose item was only too hard does not count: its tries were used up, the gates refused the change, or it reached a limit. An unusual cost pauses nothing. It lets the run begin no other try.
 
 1. Read the reason, and the end of the runs that it names.
 2. Look at what the last agent left: `orchestrator-worker patch <run id>` on the server prints it.

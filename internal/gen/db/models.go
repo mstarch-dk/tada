@@ -679,6 +679,10 @@ type Run struct {
 	ReadsElsewhere bool
 	// The change may become a pull request without an approval in tada, while the permission of the repository counts
 	WithoutApproval bool
+	// The texts of agents that the pull request shows: cleaned, limited and scanned for secrets. The only way for such a text to GitHub. NULL: there are none
+	Notes []byte
+	// The agents worked, and the result was not good enough or cost too much. Says nothing against the repository, so such an end pauses nothing
+	TooHard bool
 }
 
 type RunClass struct {

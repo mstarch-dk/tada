@@ -48,6 +48,43 @@ message GetStatusResponse {
   // on the backlog itself, outside of runs.
   int64 planning_spent_microeuro = 12;
   int64 planning_limit_microeuro = 13;
+  // The runs that ended in the last 24 hours, the newest first.
+  repeated EndedRun ended = 14;
+  // There were more than ended has.
+  bool more_ended = 15;
+}
+
+// EndedRun is what a run left, for whoever looks in the morning.
+message EndedRun {
+  enum Result {
+    RESULT_UNSPECIFIED = 0;
+    // A pull request is open, and a person can merge it.
+    RESULT_READY = 1;
+    // tada could not finish the change. It is a draft on GitHub, or becomes one.
+    RESULT_DRAFT = 2;
+    // The change has no pull request yet: it waits for a decision in tada, or for
+    // integrations, which looks every minute.
+    RESULT_WAITS = 3;
+    // Nothing of it is open on GitHub, and reason says why.
+    RESULT_LEFT = 4;
+    // A person merged it already.
+    RESULT_MERGED = 5;
+  }
+  string run_id = 1;
+  string repository = 2;
+  // The number of the work item.
+  string item = 3;
+  string title = 4;
+  Result result = 5;
+  // 0: none.
+  int32 pull_request = 6;
+  // What a draft lacks, or why the item was left. It can have text of an agent.
+  string reason = 7;
+  google.protobuf.Timestamp ended_at = 8;
+  // Without fake and replay.
+  int64 cost_microeuro = 9;
+  // A script or a recording did the work, and not a model.
+  bool made_up = 10;
 }
 
 // RowPlace is a change on the main that is foreseen after the merges before it.

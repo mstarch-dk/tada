@@ -22,6 +22,9 @@ type Gates interface {
 	Judge(ctx context.Context, change Change) (Verdict, error)
 	// Findings returns what Judge found in the change of a run, for the approver.
 	Findings(ctx context.Context, run uuid.UUID, tree string) (gates.Findings, error)
+	// SecretsIn says of each text whether it looks like it has a secret. The step of
+	// the change runs, and does not end.
+	SecretsIn(ctx context.Context, change Change, texts []string) ([]bool, error)
 	// Feedback tells the agent what a step found, after Judge. Only for a run from
 	// before TASK-21.26, whose gates wrote no artifact.
 	Feedback(ctx context.Context, step uuid.UUID) (string, error)
@@ -52,6 +55,9 @@ type Verdict struct {
 	Tree   string
 	// Stop means that another try cannot help.
 	Stop bool
+	// Safe: the checks passed without which nothing is shown on GitHub. So the
+	// change can become a draft if no later try is better.
+	Safe bool `json:",omitempty"`
 	// Open are the gates that failed and that a person can approve in spite of,
 	// after the last try and if nothing else failed.
 	Open []string `json:",omitempty"`

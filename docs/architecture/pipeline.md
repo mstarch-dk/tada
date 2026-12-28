@@ -49,6 +49,7 @@ flowchart TB
   ci{"GitHub CI"}
   merged["Merged"]
   person["Person takes over"]
+  draft["Draft on GitHub<br/>says what is missing"]
 
   reproduce -->|"test is frozen"| fix
   fix --> gates
@@ -62,6 +63,8 @@ flowchart TB
   ci -->|"failed: follow-up"| fix
   ci -->|"green"| merged
   gates -->|"give up"| person
+  gates -->|"give up, but<br/>safe to show"| draft
+  draft --> person
 
   classDef person fill:#fff3d6,stroke:#d19a1d,color:#1f2a3a
   classDef service fill:#e3edfb,stroke:#4a7fc1,color:#1f2a3a
@@ -71,7 +74,7 @@ flowchart TB
   class approve,person person
   class gates,staging,promote service
   class reproduce,fix,review sandbox
-  class ci,merged external
+  class ci,merged,draft external
   class reproduce,ci planned
 ```
 
@@ -81,7 +84,7 @@ Yellow boxes are people, red ones are agents in a sandbox. The ways from the gat
 
 **The reviewer never lets a change pass by accident.** A finding that blocks is a failed try, and the next agent gets it. It can also leave its change as it is and say in its plan why the finding is wrong; then the gates and the reviewer look again. If the reviewer leaves nothing that tada can use, it works once more in a new sandbox. After the last try, or without a usable review, the change still goes on to the person, and the run keeps `blocked` or `none` instead of `passed`. A person can [approve such a change](promotion.md#who-decides-and-on-what) only by naming that, with a reason.
 
-**A person takes over** when no tries are left and a gate failed that nobody can accept ([which ones](#gates-of-phase-1)), when the diff contains files of a refused type, or when the approval is rejected. The PR follow-up also handles review comments and merge conflicts, and its changes pass the gates again. tada's responsibility ends at the merge: release and deployment stay with the product.
+**A person takes over** when no tries are left and a gate failed that nobody can accept ([which ones](#gates-of-phase-1)), when the diff contains files of a refused type, or when the approval is rejected. The PR follow-up also handles review comments and merge conflicts, and its changes pass the gates again. In the modes `auto` and `plan`, a change that is not finished but safe to show becomes [a draft](promotion.md#without-an-approval), and the same goes for one with a finding that blocks or without a review. tada's responsibility ends at the merge: release and deployment stay with the product.
 
 | Step | Phase 1 | From phase 2 |
 | --- | --- | --- |
@@ -405,7 +408,7 @@ flowchart LR
   waits["Run waits"]
   allowed{"Not paused,<br/>place free,<br/>money for the day"}
   works["Run works"]
-  ended{"Several failures or<br/>unusual cost"}
+  ended{"Several failures<br/>in a row"}
   paused["Repository<br/>is paused"]
   resume["Admin resumes"]
 
@@ -480,6 +483,6 @@ flowchart LR
 
 This happens after the run and changes nothing in it. `orchestrator-worker` looks at every failed run, also older ones. Each class has one cause: the model, the item, tada, the provider or the environment, and only the first counts against a model. The rules read only what tada and `model-gateway` noted, and no text of an agent or a repository. The model answers from a sandbox, once for each run at most. A proposal that takes the blame off a model counts only after a person has confirmed it ([internal/failures](../../internal/failures/README.md)). `tada scoreboard` puts the causes together with what became of the changes, for each model and role ([internal/scoreboard](../../internal/scoreboard/README.md)). It only informs, and changes no model.
 
-Of the ends that are no failure, a proposal to split, nothing to do and a draft have a place in the database, and no run ends like this yet.
+Some ends are no failure: a proposal to split, nothing to do, and a draft. An item that was too hard is a failed run, but does not count for the pause of the repository.
 
 Sources: plan sections [3](../../plans/01-platform-plan-v3.md#3-intake-triggers-and-scope), 4, [6](../../plans/01-platform-plan-v3.md#6-verification-and-gates) and 16, [ADR-0006](../adr/0006-supported-and-refused-task-types-for-the-mvp.md), [ADR-0034](../adr/0034-a-gate-is-a-check-in-code-and-a-pass-rule-in-cel.md). How code moves between the repositories is in [promotion.md](promotion.md).

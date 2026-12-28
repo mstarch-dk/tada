@@ -30,6 +30,7 @@ A script is a list with one answer per model call. An answer is a text, or a lis
 | `asks-and-fixes` | The same, after a call of the model |
 | `second-try` | Is wrong first, and right after the gates have answered |
 | `never-good` | Never fixes the bug |
+| `breaks-a-test` | Breaks a test of the product in each try, and leaves a plan with a hostile text and a made-up token among its assumptions |
 | `leaves-a-finding` | Fixes the bug, and leaves something in each try that the linter finds |
 | `plans-and-fixes` | The same as `fix`, and leaves a plan, which it corrects while it works |
 | `asks-in-its-plan`, `finds-nothing-to-do`, `proposes-to-split` | End the run without a change, each in its own way |

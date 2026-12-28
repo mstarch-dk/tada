@@ -391,6 +391,10 @@ func TestGates(t *testing.T) {
 	stored, err := json.Marshal(report)
 	require.NoError(t, err)
 	require.NotContains(t, string(stored), key)
+	// The same scan reads the texts of agents that go to GitHub.
+	hits, err := l.runner.SecretsIn(t.Context(), l.change(l.commit(nil)), []string{"nothing", "a key: " + key, "it's `$(false)`\n\x00", "const k = \"" + key + "\" // gitleaks:allow"})
+	require.NoError(t, err)
+	require.Equal(t, []bool{false, true, false, true}, hits)
 
 	// A change that does not build, and one that no linter likes.
 	l.patched(test, fix)

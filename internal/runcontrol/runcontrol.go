@@ -446,7 +446,11 @@ const (
 	Question  End = "question"   // it needs an answer of a person
 	Split     End = "split"      // the item should become several
 	NotNeeded End = "not_needed" // there is nothing to do
-	Draft     End = "draft"      // a change that a person should look at before it goes on
+	Draft     End = "draft"      // a change that tada could not finish, and a person can
+	// TooHard is the end of a run that failed: its agents worked, and the result
+	// was not good enough or cost too much. It says nothing against the repository,
+	// so it does not count for a pause. It is runs.too_hard and no end_kind.
+	TooHard End = "too_hard"
 )
 
 // Finish ends a run that was not stopped, with its steps, and gives its work
@@ -457,7 +461,7 @@ func Finish(ctx context.Context, pool *pgxpool.Pool, run uuid.UUID, status, reas
 }
 
 // FinishAs is Finish for a run with an end that is no failure. The status is
-// succeeded or stopped. An empty end is Finish.
+// succeeded or stopped, and failed for TooHard. An empty end is Finish.
 func FinishAs(ctx context.Context, pool *pgxpool.Pool, run uuid.UUID, status string, end End, reason string) (paused string, err error) {
 	return finish(ctx, pool, run, status, end, func(*db.Queries) (string, error) { return reason, nil })
 }
@@ -470,7 +474,8 @@ func FinishWith(ctx context.Context, pool *pgxpool.Pool, run uuid.UUID, end End,
 }
 
 func finish(ctx context.Context, pool *pgxpool.Pool, run uuid.UUID, status string, end End, settle func(q *db.Queries) (reason string, err error)) (paused string, err error) {
-	if end != "" && status != "succeeded" && status != "stopped" {
+	tooHard := end == TooHard
+	if tooHard && status != "failed" || end != "" && !tooHard && status != "succeeded" && status != "stopped" {
 		return "", fmt.Errorf("a run with the end %q cannot be %q", end, status)
 	}
 	by := By{Service: "orchestrator-worker"}
@@ -483,7 +488,7 @@ func finish(ctx context.Context, pool *pgxpool.Pool, run uuid.UUID, status strin
 				return err
 			}
 		}
-		count, err := q.EndRun(ctx, db.EndRunParams{ID: pg.UUID(run), Status: status, EndReason: pg.Text(reason), EndKind: pgtype.Text{String: string(end), Valid: end != ""}})
+		count, err := q.EndRun(ctx, db.EndRunParams{ID: pg.UUID(run), Status: status, EndReason: pg.Text(reason), EndKind: pgtype.Text{String: string(end), Valid: end != "" && !tooHard}, TooHard: tooHard})
 		if err != nil {
 			return err
 		}
@@ -528,15 +533,23 @@ func about(reason string, end End) map[string]string {
 // The kinds of a pause that tada makes itself. The reason next to it is for a
 // person who looks, and can have text of an agent; the kind can go into a mail.
 const (
-	pauseCost     = "cost"
 	pauseFailures = "failures"
+	pauseCost     = "cost" // only from before TASK-30.3 [Drafts and night overview]; it lasts until somebody ends it
 )
+
+// Expensive says why a run begins no other try of an agent, or nothing if it may.
+// The limit is below that of the run, which cuts the model off in the middle of
+// its work. An unusual cost ends only this run (ADR-0040).
+func Expensive(ctx context.Context, q *db.Queries, costMicroeuro int64) (string, error) {
+	c, err := q.GetControls(ctx)
+	if err != nil || costMicroeuro < c.UnusualCostMicroeuro {
+		return "", err
+	}
+	return fmt.Sprintf("the run has cost %s, and from %s on it begins no other try", Euro(costMicroeuro), Euro(c.UnusualCostMicroeuro)), nil
+}
 
 // unusual says why the repository of a run that has just ended needs a look.
 func unusual(ctx context.Context, q *db.Queries, c db.RunControl, run uuid.UUID, about db.GetRunCostRow, reason string) (kind, problem string, err error) {
-	if about.CostMicroeuro >= c.UnusualCostMicroeuro {
-		return pauseCost, fmt.Sprintf("the run %s cost %s, and %s is unusual", run, Euro(about.CostMicroeuro), Euro(c.UnusualCostMicroeuro)), nil
-	}
 	last, err := q.ListLastEndings(ctx, db.ListLastEndingsParams{RepositoryID: about.RepositoryID, Since: about.FailuresCountFrom, Count: c.FailuresInARow})
 	if err != nil || len(last) < int(c.FailuresInARow) {
 		return "", "", err

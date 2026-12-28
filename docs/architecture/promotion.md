@@ -164,7 +164,7 @@ flowchart LR
 - **A result belongs to a tree and the environment,** so it still counts after a merge or a squash, and in another order.
 - **Only the next pull request is updated,** with a merge commit and never by force. If somebody pushed to it at that moment, their commit stays, and the row is made again with it.
 - **The approval in tada stays,** because the update adds only what `main` has already. GitHub removes the approval that somebody gave there before.
-- **A change that conflicts, or that the gates refuse twice together with others, is left out.** Its pull request stays as it is, and the row goes on without it. A person decides; the repair by an agent comes with TASK-30.3 [Changes requested on GitHub].
+- **A change that conflicts, or that the gates refuse twice together with others, is left out.** Its pull request stays as it is, and the row goes on without it. A person decides; the repair by an agent comes with TASK-21.19 [PR follow-up].
 - **`candidate` is the presumed `main`,** for looking and trying. No run starts there, and nothing is promoted from there. It can have changes that nobody has approved, so it stays on Forgejo.
 - **Any other event makes only what follows it new:** a commit on `main`, a merge in another order, a rejection. Those states are then tested once more.
 
@@ -241,7 +241,9 @@ The plan calls the part that copies `main` the *sync controller*. It is in `inte
 The owner can [allow a repository to work without an approval in tada](../admin/unattended.md). The mode of the run then decides: a change in `auto` or `plan` goes on by itself, and one in `manual` waits. The merge on GitHub is the decision of a person.
 
 - **A promotion names either an approval or the permission.** Postgres demands exactly one of them. With the permission, it also demands that the mode of the run is `auto` or `plan`, and that its agents read no private data from elsewhere, that the permission is of this repository, and that the tree is the one that the run delivered.
-- **The same check as before an approval** asks for every gate and a real model. What a person would have to accept or confirm makes the change wait for one, except criteria without a test, which the pull request lists.
+- **The same check as before an approval** asks for every gate and a real model. Criteria without a test are listed on the pull request. A change with a file that tada cannot show waits for a person.
+- **An unfinished change becomes a draft,** if it is safe to show: a gate failed after the last try, a finding stands, no reviewer looked, or a warning was not accepted. Safe means that its files, the secret scan and its packages passed for this tree. The draft says what is missing, counts as open, and stays out of the prepared row until a person marks it as ready. If GitHub has no drafts there, a person gets the change.
+- **What needs attention stands first,** with texts of agents. The worker cleans them and scans them for secrets, and they are shown as plain text ([internal/promotion](../../internal/promotion/README.md#texts-of-agents-on-the-pull-request)).
 - **It looks twice:** when it begins, and right before the pull request opens. If something is missing by then, the branch goes away again and the change waits for an approval.
 - **tada's own repository always needs an approval.** That is in the code, and a permission in the database does not change it.
 - **No call of tada merges, approves or switches on auto-merge.** Tests look at the code and at each call, and the rules on GitHub refuse it too.

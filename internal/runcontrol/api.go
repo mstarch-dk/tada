@@ -97,6 +97,13 @@ func (a API) GetStatus(ctx context.Context, _ *connect.Request[tadav1.GetStatusR
 	for _, u := range s.Unattended {
 		answer.Unattended = append(answer.Unattended, u.message(time.Now()))
 	}
+	answer.MoreEnded = s.MoreEnded
+	for _, e := range s.Ended {
+		answer.Ended = append(answer.Ended, &tadav1.EndedRun{
+			RunId: e.Run.String(), Repository: e.Repository, Item: e.Item, Title: e.Title, Result: tadav1.EndedRun_Result(e.Result), PullRequest: e.Pull, //nolint:gosec // five values
+			Reason: e.Reason, EndedAt: timestamppb.New(e.At), CostMicroeuro: e.Cost, MadeUp: e.MadeUp,
+		})
+	}
 	return connect.NewResponse(answer), nil
 }
 

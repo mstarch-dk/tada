@@ -365,7 +365,7 @@ limits:
     why: ADR-0026, ADR-0037
   - id: unusual-cost
     area: runs
-    what: Cost of a run that pauses its repository
+    what: Cost of a run after which it begins no other try
     value: €1.50
     by: orchestrator-worker
     set: database row
@@ -373,12 +373,12 @@ limits:
     at: ['db/migrations/00046_release_every_type_of_work.sql: unusual_cost_microeuro SET DEFAULT 1500000']
     per: run
     protects: money
-    effect: waits
-    message: the run … cost …, and … is unusual
+    effect: stops
+    message: the run has cost …, and from … on it begins no other try
     message_in: internal/runcontrol/runcontrol.go
-    seen: '`tada status`, log of `orchestrator-worker`'
-    note: Also after a run that succeeded.
-    why: ADR-0026. ADR-0040 decided to change it, which is not built
+    seen: End reason of the run, `tada status`
+    note: An agent that works goes on until the limit of the run. The change of the try before can become a draft.
+    why: ADR-0026, ADR-0040
   - id: day-cost
     area: runs
     what: Cost of all runs in 24 hours
@@ -1719,6 +1719,35 @@ limits:
     seen: '`tada status` shows the repository as `HELD`'
     note: Runs that work and changes that wait for a decision count too. Those of a script or a recording, and runs that only plan, do not.
     why: ADR-0040, more would only bury the reader. A starting value
+  - id: pull-notes
+    area: product
+    what: Texts of agents of one kind on a pull request
+    value: '10'
+    by: orchestrator-worker
+    set: constant
+    at: ['internal/promotion/notes.go: maxNotes     = 10']
+    per: change
+    protects: quality
+    effect: cuts
+    message: 'and … more, which only tada shows'
+    message_in: internal/promotion/notes.go
+    seen: Pull request
+    note: Findings that block come first.
+    why: The reader must see the end of it, and GitHub takes 65536 characters
+  - id: pull-note-length
+    area: product
+    what: Length of a text of an agent on a pull request
+    value: 400 characters, 150 for a name
+    compare: 400 characters
+    by: orchestrator-worker
+    set: constant
+    at: ['internal/promotion/notes.go: maxNoteText  = 400', 'internal/promotion/notes.go: maxNoteAbout = 150']
+    per: change
+    protects: quality
+    effect: cuts
+    seen: Pull request, the text ends with …
+    note: tada has the whole text.
+    why: The reader must see the end of it, and GitHub takes 65536 characters
   - id: row-checks
     area: product
     what: States of the prepared row that are tested at the same time
@@ -3256,10 +3285,10 @@ paths:
     title: A run from start to end
     question: Why does a run wait, or why did it end?
     steps:
-      - {at: It waits, limits: [waiting-runs, startable-items, runs-at-once, open-changes, day-cost, unusual-cost, failures]}
+      - {at: It waits, limits: [waiting-runs, startable-items, runs-at-once, open-changes, day-cost, failures]}
       - {at: The agent works, limits: [agent-start, quiet-time, try-time, model-calls, step-cost, run-cost, stuck, run-token, sandbox-lifetime]}
       - {at: The gates run, limits: [command-time, gate-lifetime, lost-time]}
-      - {at: It begins again, limits: [tries, staging-moved, lost-sandboxes, activity-attempts, heartbeat]}
+      - {at: It begins again, limits: [tries, unusual-cost, staging-moved, lost-sandboxes, activity-attempts, heartbeat]}
       - {at: It ends, limits: [run-time, run-late, end-time]}
     effective:
       - {limit: run-cost, why: 'The money. All tries share it, and the limit of one try is as high'}
@@ -3324,7 +3353,7 @@ symptoms:
   - {what: 'An agent says that it has no tools', limits: [openhands-tool-time, tool-definition, tool-count], look: '`tada tools`, log of `mcp-gateway`'}
   - {what: 'Calls of a model fail, and tada shows no error', limits: [model-request, model-request-time], look: 'Transcript of the run. The gateway writes nothing'}
   - {what: 'A run was more expensive than its answers', limits: [model-attempt-time, model-answer-kept, model-stop-time, terminal-quiet], look: '`model_calls` of the run, for calls that failed or are pending'}
-  - {what: 'A run does not start', limits: [runs-at-once, day-cost, unusual-cost, failures, open-changes], look: '`tada status` has the reason'}
+  - {what: 'A run does not start', limits: [runs-at-once, day-cost, failures, open-changes], look: '`tada status` has the reason'}
   - {what: 'A run began, and its agent or gate does not', limits: [sandboxes-memory, sandbox-room-time], look: 'Log of `orchestrator-worker`: "a sandbox waits for memory"'}
   - {what: 'An item does not start', limits: [release-types, failures, startable-items], look: 'The page of the item, and `tada status`'}
   - {what: 'A run ended without a clear reason', limits: [sandbox-lifetime, stuck, activity-attempts], look: 'The Temporal UI, within 72 hours. `docker-proxy` and the alerts for the server'}
@@ -3343,7 +3372,6 @@ revise:
   - {kind: silent, limits: [plan-faults], what: 'New faults are not written if the text of an item is full'}
   - {kind: contradictory, limits: [run-token, definition-ranges], what: 'A definition may ask for a try of 6 hours, but a token lasts 2. Today''s 45 minutes are safe'}
   - {kind: contradictory, limits: [lost-time, gate-lifetime], what: 'A gate may work for up to 270 minutes, and counts as lost after 90'}
-  - {kind: contradictory, limits: [run-cost, unusual-cost], what: 'A run may cost €2, and one that costs €1 pauses its repository, also when it succeeded'}
   - {kind: no effect, limits: [run-cost, step-cost], what: '€2 stands in the database, in the pipeline and in the agent. Raising one changes nothing'}
   - {kind: no effect, limits: [tool-arguments, agentgateway-body, tool-server-body], what: 'The setting accepts 8 MiB and `backlog-tools` 9 MiB, but agentgateway stops at 2 MiB'}
   - {kind: no effect, limits: [definition-ranges], what: 'The highest values of the schemas are far above the row `run_controls`, which counts'}
@@ -3354,6 +3382,7 @@ revise:
   - {kind: unclear, limits: [postgres-pool, postgres-time, service-memory], what: 'Limits that are missing: nothing stops a query that is stuck, or a service that takes the memory of the others'}
 
 left_out:
+  - {in: internal/runcontrol/status.go, text: 'const maxEnded = 200', reason: 'How many runs of the last 24 hours tada status lists. It says if there were more, and the limit of a day is far below'}
   - {in: internal/bugfix/wait.go, text: 'const most = 100', reason: 'How many files the agent gets by name that changed while the run waited. It is told how many more there are, and has the repository'}
   - {in: db/migrations/00038_waiting_runs.sql, text: 'char_length(moved)', reason: 'tada writes this text, and shortens it before'}
   - {in: db/queries/runs.sql, text: "interval '10 seconds'", reason: 'How long a run is ready before its workflow is woken again; the next look repeats it'}

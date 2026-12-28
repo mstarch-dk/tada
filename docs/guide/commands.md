@@ -73,7 +73,7 @@ Commands that read have `--json` for programs.
 
 | Command | What it does | Role |
 | --- | --- | --- |
-| `tada status` | Which runs work, wait, or ask a person something, what is paused, where nothing new begins and why, what planning cost, and which repositories may work without an approval | viewer |
+| `tada status` | Which runs work, wait, or ask a person something, what is paused, where nothing new begins and why, what planning cost, which repositories may work without an approval, and [what the last 24 hours left](runs.md#after-a-night) | viewer |
 | `tada follow <run id>` | Follows a run until it ends or asks something. Ctrl-C ends only the following | viewer |
 | `tada show <run id>` | Why it ended, what it cost, where its results are, and what became of its change: whether it waits for a decision, or was approved, merged, rejected or withdrawn. If it waits for a person: its plan and its questions, or who paused it or has taken it over. Also who stepped in, when and at which step | viewer |
 | `tada answer <run id> <version> [<number>=<answer>]...` | [Answers a run that waits](runs.md#answer-a-run), or lets it do its plan. `--comment` adds something. An assistant may only answer questions | operator |

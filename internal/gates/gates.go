@@ -184,6 +184,30 @@ func (r Report) Passed() bool {
 	return true
 }
 
+// Shown are the checks without which nothing of a change is shown outside of tada,
+// whatever else failed: a protected path and a refused type, a secret, and a
+// package, whose code would run in the checks of GitHub.
+var Shown = []Gate{ChangedFiles, Secrets, Dependencies}
+
+// Safe says that all of Shown passed. A warning is not enough.
+func (r Report) Safe() bool {
+	for _, check := range Shown {
+		ran := false
+		for _, result := range r.Results {
+			if result.Check != check {
+				continue
+			}
+			if ran = true; result.Outcome != Passed {
+				return false
+			}
+		}
+		if !ran {
+			return false
+		}
+	}
+	return true
+}
+
 // Open returns the gates that failed, if a person can approve the change in spite
 // of all of them and every other gate let it go on. Otherwise there are none: a
 // gate that did not run could hide something worse.

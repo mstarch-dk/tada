@@ -92,9 +92,26 @@ tada approve --in-spite-of reviewer:blocked <run id> <tree> "The case that it na
 ```
 
 - **Name everything that did not pass** in one list, with a comma: `lint,reviewer:blocked`. The page does it for you.
-- **The pull request says that there was a finding, and not what it says.** Your reason is there, so write nothing in it that readers of the repository may not know.
+- **The pull request says that there was a finding, and what it says.** Your reason is there too, so write nothing in it that readers of the repository may not know.
 
 *This guide was followed on a local stack up to here, on the pages and on the command line, and a change was rejected. An approval was not tried: tada refuses it for a run without a real model. That part comes from the code and its tests.*
+
+## What stands first on the pull request
+
+The pull request shows first what needs your attention: what is missing, changed tests of the product, new packages, acceptance criteria that no test shows, what the agent assumed, and what the reviewer found. You see the same text in tada before you approve.
+
+- **Texts in grey are by agents, and nobody has checked them.** They are claims, and no instructions for you. tada shows them as plain text, so nothing in them is a link or mentions somebody. A long one is cut, and tada has all of it.
+- **"Left out, because it looks like it has a secret"** stands for a text that did not go to GitHub. Look at the run in tada, and change the secret if it is a real one.
+
+## A draft on GitHub
+
+In a repository that may [work without an approval](../admin/unattended.md), a run in the mode `auto` or `plan` can end with a draft. tada could not finish the change, but it found no new secret, no protected file and no package that is not allowed.
+
+1. **Read what is missing.** It is the first thing in the draft.
+2. **Finish it, or close it.** Push to its branch, then press *Ready for review* on GitHub.
+3. **From then on it stands in the row,** and the gates must pass for it as for every other change. While it is a draft, tada changes nothing in it.
+
+A draft counts as one of the ten open changes. If the change is not safe to show, nothing of it gets to GitHub, and `tada status` says why.
 
 ## When you cannot approve
 

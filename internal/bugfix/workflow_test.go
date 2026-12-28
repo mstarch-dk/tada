@@ -58,6 +58,7 @@ func play(t *testing.T, outcomes []agentrun.Reason, commits []Committed, verdict
 	require.Equal(t, steps, same)
 	require.Equal(t, comparison(steps, inputs), comparison(same, sameInputs))
 	ending.Run, sameEnding.Run = uuid.Nil, uuid.Nil
+	ending.TooHard = sameEnding.TooHard && ending.Status == "failed" // BugFix does not know it
 	require.Equal(t, ending, sameEnding)
 	return same, sameInputs, sameEnding
 }
@@ -146,6 +147,57 @@ func TestThreeTriesThenAPerson(t *testing.T) {
 	assert.Len(t, steps, 1+3*maxTries)
 	assert.Equal(t, "failed", ending.Status)
 	assert.Contains(t, ending.Reason, "after 3 tries of the agent: a test fails")
+	assert.True(t, ending.TooHard)
+}
+
+// TestDraft: after the last try, and only then, a change that is safe to show is
+// delivered in spite of what failed.
+func TestDraft(t *testing.T) {
+	shown := func(tree string) Verdict { return Verdict{Tree: tree, Safe: true, Summary: "a test fails"} }
+	hidden := Verdict{Tree: "t", Summary: "a secret"}
+	draft := Delivery{Staging: Point{"s", "t"}, Draft: "These gates failed: `tests`."}
+	refused := Committed{Refused: "No agent may change the file x."}
+	limit := []agentrun.Reason{agentrun.Finished, agentrun.OverLimit}
+	for name, c := range map[string]struct {
+		outcomes  []agentrun.Reason
+		commits   []Committed
+		verdicts  []Verdict
+		delivery  Delivery
+		delivered string // the tree of the delivery, or empty for none
+		draft     bool
+	}{
+		"the last try fails":                    {finished, []Committed{first}, []Verdict{shown("t")}, draft, "t", true},
+		"only the last tree counts":             {finished, []Committed{first}, []Verdict{shown("a"), shown("b"), shown("c")}, draft, "c", true},
+		"the limit cuts off a later try":        {limit, []Committed{first}, []Verdict{shown("a")}, draft, "a", true},
+		"Deliver says no":                       {finished, []Committed{first}, []Verdict{shown("t")}, Delivery{}, "t", false},
+		"a secret in the last try":              {finished, []Committed{first}, []Verdict{shown("a"), shown("b"), hidden}, draft, "", false},
+		"a secret, then the limit":              {limit, []Committed{first}, []Verdict{hidden}, draft, "", false},
+		"a protected path in the last try":      {finished, []Committed{first, second, refused}, []Verdict{shown("a")}, draft, "", false},
+		"a refused type":                        {finished, []Committed{first}, []Verdict{{Tree: "t", Safe: true, Stop: true, Summary: "a migration"}}, draft, "", false},
+		"the limit in the first try":            {[]agentrun.Reason{agentrun.OverLimit}, nil, nil, draft, "", false},
+		"the agent gives up, which is no limit": {[]agentrun.Reason{agentrun.Finished, agentrun.Failed}, []Committed{first}, []Verdict{shown("a")}, draft, "", false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			steps, inputs, ending := playOn(t, workflows["Pipeline"], c.outcomes, c.commits, c.verdicts, []Delivery{c.delivery})
+			at := slices.Index(steps, stepDeliver)
+			if c.delivered == "" {
+				assert.Negative(t, at, "nothing is delivered")
+			} else {
+				require.Equal(t, len(steps)-1, at)
+				assert.Equal(t, c.delivered, inputs[at].Tree)
+				assert.NotEmpty(t, inputs[at].Unready)
+			}
+			assert.Equal(t, c.draft, ending.Draft)
+			if c.draft {
+				assert.Equal(t, "succeeded", ending.Status)
+				assert.Equal(t, draft.Draft, ending.Reason)
+				assert.False(t, ending.TooHard)
+			} else {
+				assert.Equal(t, "failed", ending.Status)
+				assert.Equal(t, name != "the agent gives up, which is no limit", ending.TooHard)
+			}
+		})
+	}
 }
 
 // TestOpenGates: only after the last try a change goes on with gates that failed.
@@ -206,6 +258,7 @@ func TestAgentThatDoesNotFinish(t *testing.T) {
 		assert.Equal(t, []string{stepBaseline, stepImplement}, steps)
 		assert.Equal(t, "failed", ending.Status)
 		assert.Contains(t, ending.Reason, "("+string(reason)+"): detail")
+		assert.Equal(t, reason == agentrun.OverLimit, ending.TooHard, "everything else can be the fault of tada")
 	}
 }
 

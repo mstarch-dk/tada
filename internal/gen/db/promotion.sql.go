@@ -112,7 +112,7 @@ func (q *Queries) GetApproval(ctx context.Context, arg GetApprovalParams) (GetAp
 }
 
 const getChange = `-- name: GetChange :one
-SELECT r.id, r.status, r.title, r.staging_commit, r.staging_tree, r.review, r.requirements, coalesce(r.work_type, '')::text AS work_type, r.withdrawn_reason, r.work_item_id, r.ended_at,
+SELECT r.id, r.status, r.title, r.staging_commit, r.staging_tree, r.review, r.requirements, r.notes, (r.end_kind IS NOT DISTINCT FROM 'draft')::boolean AS draft, r.end_reason, coalesce(r.work_type, '')::text AS work_type, r.withdrawn_reason, r.work_item_id, r.ended_at,
        w.number AS item_number, w.state AS work_item_state, w.source_url, w.repository_id, p.staging_name, p.product_name,
        r.base_commit, r.created_at, r.without_approval, coalesce(r.mode, '')::text AS mode, r.reads_elsewhere, w.public, (p.side_by_side_at IS NOT NULL)::boolean AS side_by_side,
        EXISTS (SELECT FROM takeovers t WHERE t.run_id = r.id AND t.landed_at IS NOT NULL) AS by_person_too,
@@ -131,6 +131,9 @@ type GetChangeRow struct {
 	StagingTree     pgtype.Text
 	Review          pgtype.Text
 	Requirements    []byte
+	Notes           []byte
+	Draft           bool
+	EndReason       pgtype.Text
 	WorkType        string
 	WithdrawnReason pgtype.Text
 	WorkItemID      pgtype.UUID
@@ -164,6 +167,9 @@ func (q *Queries) GetChange(ctx context.Context, id pgtype.UUID) (GetChangeRow, 
 		&i.StagingTree,
 		&i.Review,
 		&i.Requirements,
+		&i.Notes,
+		&i.Draft,
+		&i.EndReason,
 		&i.WorkType,
 		&i.WithdrawnReason,
 		&i.WorkItemID,

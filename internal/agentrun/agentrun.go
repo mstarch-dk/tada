@@ -166,6 +166,10 @@ const (
 	SandboxLost  Reason = "sandbox_lost"  // not the fault of the agent
 )
 
+// NoProgress begins the detail of an attempt that ended because nothing happened,
+// which says more about the model or the sandbox than about the work.
+const NoProgress = "no progress"
+
 // ErrNotRunning means that the step has no agent that works.
 var ErrNotRunning = errors.New("the step has no running agent")
 
@@ -629,7 +633,7 @@ func (a Attempt) over(created, progress time.Time) string {
 	case now.After(created.Add(a.MaxTime)):
 		return fmt.Sprintf("the time limit of %s for one try", a.MaxTime)
 	case a.MaxQuiet > 0 && now.After(progress.Add(a.MaxQuiet)):
-		return fmt.Sprintf("no progress for %s", a.MaxQuiet)
+		return fmt.Sprintf("no progress for %s", a.MaxQuiet) // begins with NoProgress
 	}
 	return ""
 }

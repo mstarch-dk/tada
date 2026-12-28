@@ -274,8 +274,9 @@ func TestStarter(t *testing.T) {
 	require.Equal(t, "#!/bin/sh\nexport A='1'\nexport B='it'\\''s'\nexec \"$@\"\n", starter(map[string]string{"B": "it's", "A": "1"}))
 }
 
-// TestNoWayToGitHub: nothing that writes to GitHub can read findings. Who
-// changes that has to show them in the approval first (threat T20).
+// TestNoWayToGitHub: nothing that writes to GitHub can read findings or plans. The
+// one way for texts of agents is promotion.Notes, which orchestrator-worker cleans
+// and scans before it stores them (threat T20).
 func TestNoWayToGitHub(t *testing.T) {
 	for _, dir := range []string{"../promotion", "../../cmd/integrations"} {
 		found := 0

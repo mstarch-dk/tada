@@ -181,6 +181,7 @@ func (g GitHub) About(ctx context.Context, repository string) (About, error) {
 type Pull struct {
 	Number      int32      `json:"number"`
 	State       string     `json:"state"` // open or closed
+	Draft       bool       `json:"draft"`
 	Merged      bool       `json:"merged"`
 	MergedAt    *time.Time `json:"merged_at"`
 	MergeCommit string     `json:"merge_commit_sha"`
@@ -228,10 +229,30 @@ func (g GitHub) FindPull(ctx context.Context, repository, branch string) (*Pull,
 	return nil, nil
 }
 
-// OpenPull opens a pull request to main.
-func (g GitHub) OpenPull(ctx context.Context, repository, branch, title, body string) (Pull, error) {
+// errNoDrafts means that GitHub has no drafts in this repository, such as in a
+// private one of an account without a paid plan.
+var errNoDrafts = errors.New("GitHub does not allow drafts in this repository")
+
+// OpenPull opens a pull request to main, or a draft of one. If there can be no
+// draft, it opens nothing.
+func (g GitHub) OpenPull(ctx context.Context, repository, branch, title, body string, draft bool) (Pull, error) {
+	about := map[string]any{"title": title, "body": body, "head": branch, "base": "main"}
+	if draft {
+		if about["draft"] = true; g.standIn() { // which knows a draft by its title
+			about["title"] = "WIP: " + title
+		}
+	}
 	var pull Pull
-	err := g.call(ctx, repository, http.MethodPost, "/pulls", map[string]any{"title": title, "body": body, "head": branch, "base": "main"}, &pull)
+	err := g.call(ctx, repository, http.MethodPost, "/pulls", about, &pull)
+	var status *StatusError
+	if draft && errors.As(err, &status) && status.Status == http.StatusUnprocessableEntity && strings.Contains(strings.ToLower(status.text), "draft pull request") {
+		return pull, errNoDrafts
+	}
+	if err == nil && draft && !pull.Draft {
+		// It must not look finished. Whoever called withdraws the change, and that
+		// closes it.
+		return pull, fmt.Errorf("%w: it opened pull request %d as a normal one", errNoDrafts, pull.Number)
+	}
 	return pull, err
 }
 

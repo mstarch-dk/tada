@@ -26,6 +26,13 @@ type Requirements struct {
 	// Doubted are the numbers of the criteria whose tests do not fit, in the
 	// opinion of the reviewer.
 	Doubted []int `json:"doubted,omitempty"`
+	// NotRun are gates that applied and did not run, because one before them
+	// failed. Only a draft has some.
+	NotRun []string `json:"not_run,omitempty"`
+	// Unaccepted are gates that warned, and the reviewer did not say that this is
+	// right for the change. For a person they are a line to read; without one, the
+	// change is not finished.
+	Unaccepted []string `json:"unaccepted,omitempty"`
 }
 
 // RequiredGate has the check too, because a definition can give a gate any name.
@@ -141,6 +148,9 @@ func judge(required *Requirements, tree, workType, review string, results []db.L
 	}
 	for _, gate := range required.Gates {
 		needs(gate.Gate)
+	}
+	for _, gate := range required.NotRun {
+		needs(gate)
 	}
 	for _, r := range results { // a failure counts, also of a gate that nobody asked for
 		if !slices.ContainsFunc(required.Gates, func(g RequiredGate) bool { return g.Gate == r.Gate }) {

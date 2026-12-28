@@ -132,6 +132,15 @@ func (g quickGates) Findings(_ context.Context, _ uuid.UUID, tree string) (gates
 	return gates.Findings{Criteria: &found}, nil
 }
 
+// SecretsIn finds one word, as a secret in the text of an agent.
+func (g quickGates) SecretsIn(_ context.Context, _ bugfix.Change, texts []string) ([]bool, error) {
+	hits := make([]bool, len(texts))
+	for i, text := range texts {
+		hits[i] = strings.Contains(text, "QUICK-SECRET")
+	}
+	return hits, nil
+}
+
 // Feedback is for runs from before the artifacts, and no test has one.
 func (g quickGates) Feedback(context.Context, uuid.UUID) (string, error) {
 	return "", errors.New("the feedback did not come from the artifact")
