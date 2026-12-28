@@ -2,15 +2,12 @@
 
 - **Status:** Accepted
 - **Date:** 2026-12-18
+- **Changed:** 2026-12-28, TASK-34.2: contains the approval of Mistral, which was ADR-0017
 - **Deciders:** Martin Starch
 
 ## Context
 
-tada sends source code to model providers from automated runs. Before it processes a real repository, three things must be clear: whether the terms allow this, which credentials it may use, and which code may go where. Plan v3 asks for this decision in section 13, and the threat model in T07 and T09.
-
-[ADR-0003](0003-run-agents-with-the-openhands-agent-server.md) makes Anthropic and Hetzner the providers of phase 1. OpenAI and Google follow in phase 3. Wrapped CLIs come later.
-
-The evidence, with quotes and dates, is in [provider-terms.md](../research/provider-terms.md). It is an engineer's reading and not legal advice.
+tada sends source code to model providers from automated runs. Three things must be clear before that: whether the terms allow it, which credentials tada may use, and which code may go where. The evidence, with quotes and dates, is in [provider-terms.md](../research/provider-terms.md). It is an engineer's reading and not legal advice.
 
 ## Decision
 
@@ -20,7 +17,7 @@ The evidence, with quotes and dates, is in [provider-terms.md](../research/provi
 
 1. **API keys or cloud credentials only.** Logins of consumer subscriptions (Claude Pro or Max, ChatGPT, a personal Google account) are never used in tada, also not in local development through the gateway.
 2. **Only the gateway has them.** Sandboxes get run tokens.
-3. **One key per provider and environment,** with a spending limit at the provider. Keys are rotated at least every 90 days. Hetzner tokens have no expiry date that we could find, so nothing does this for us.
+3. **One key per provider and environment,** with a spending limit at the provider, rotated at least every 90 days.
 4. **Only paid services.** Unpaid tiers can use the data for training.
 5. **The gateway does not hide what it is.** It sends no false client name, and does not spread requests over keys or accounts to get around a limit.
 
@@ -29,82 +26,72 @@ The evidence, with quotes and dates, is in [provider-terms.md](../research/provi
 | Level | Code may go to | For |
 | --- | --- | --- |
 | `none` (default) | No provider. Only the `fake` and `replay` modes work | Every new repository, until the owner decides |
-| `eu` | Only routes that process in the EU and store no content. Today that is Hetzner | Private code that should stay in the EU |
-| `standard` | All approved providers, up to 30 days of storage, also outside the EU. In phase 1: Anthropic and Hetzner | Public code, and private code for which the owner accepts this |
+| `eu` | Routes that process in the EU or EFTA | Code that should be processed there |
+| `standard` | All approved providers, also outside the EU, which may store it for up to 30 days, and Mistral's preview models without that limit | Public code, and private code for which the owner accepts this |
 
-- **Who sets it:** the owner of the repository, as an administrator of tada, with name, date and reason. It is stored in tada's database, and `tada repositories level` changes it. An agent and an assistant cannot, and each change is in the audit log ([why](#where-the-level-is-stored)).
-- **What must be true for `eu` or `standard`:** the secret scan is clean; no production data or customer data is in the repository; no contract forbids sending the code to a subcontractor; the data processing agreement with each provider is accepted.
-- **How it is enforced:** the gateway reads the level through the run token and refuses any other route before it sends anything. This covers every agent, including reviewers, evaluations and embeddings. A fallback never leaves the level. The run manifest records the level and the route.
-- **Derived data keeps the level** of its repository: issues, transcripts, memories and evaluation cases. If a run uses several repositories, the strictest level applies.
-- **Changing to a stricter level** stops new requests at once. Data that a provider already has stays there until its storage period ends.
+**No level except `none` keeps code out of training,** and `eu` does not promise that nothing is stored. Both follow from Mistral's preview models, see below. Whoever sets a level must know this.
 
-### Where the level is stored
+- **Who sets it:** the owner of the repository, as an administrator of tada, with a reason, by `tada repositories level`. An agent and an assistant cannot. Each change is in the audit log.
+- **What must be true for `eu` or `standard`:** the secret scan is clean; no production or customer data is in the repository; no contract forbids sending the code to a subcontractor; the data processing agreement with each provider is accepted.
+- **How it is enforced:** the gateway reads the level through the run token and refuses any other route before it sends anything. This covers every agent, reviewers and evaluations included. A fallback never leaves the level. The run manifest records the level and the route.
+- **Derived data keeps the level** of its repository: items, transcripts, memories, evaluation cases, and a security fix that is not released yet. If a run uses several repositories, the strictest level applies.
+- **A stricter level** stops new requests at once. Data that a provider already has stays there until its storage period ends, and what was used for training stays for good.
 
-*Changed 2026-12-25, TASK-36. The owner decided it. Before, this ADR named `platform-config`, which was never built for the level.*
-
-**The row in the database is the source, and there is no copy elsewhere.**
-
-- **A stricter level has to work at once.** With one command it counts from the next call. In `platform-config` it would first need a merge, a signature of the owner and a synchronisation ([ADR-0036](0036-the-owner-signs-each-version-of-the-definitions.md)).
-- **The models of the roles and the permission for unattended work are stored the same way,** each with a person and an entry in the audit log.
-- **What it costs:** whoever takes over a service of tada that can write to the database can raise a level. A signed file would prevent this only if `model-gateway` checked the signature itself.
-- **No login of less than 1 hour ago is needed,** unlike for an approval. A session ends after 12 hours, or 1 hour without use, so it would add little.
+**The row in tada's database is the source of the level,** so that a stricter one counts from the next call. In the signed definitions ([ADR-0036](0036-the-owner-signs-each-version-of-the-definitions.md)) it would first need a merge, a signature and a synchronisation. The price: whoever takes over a service that can write to the database can raise a level.
 
 ### Approved providers
 
-| Provider | Status | Conditions |
+| Provider | Levels | Conditions |
 | --- | --- | --- |
-| Hetzner | Approved for `eu` and `standard` | Agreement on data processing accepted in the account |
-| Anthropic, direct API | Approved for `standard` | Not for `eu`: the direct API has no EU region |
-| OpenAI, Google | Not approved yet | Checked again before phase 3 |
+| Hetzner | `eu`, `standard` | Processes in Germany and Finland, and stores nothing |
+| Mistral | `standard`; `eu` only through `api.eu.mistral.ai`, without a fallback to another address | **May train on code sent to its preview models, and store it.** The switch against training is on, for the models where it works |
+| Anthropic, direct API | `standard` | No EU region |
+| OpenAI, Google | Not approved | To be checked before they are used |
 
-*Note 2026-12-19, TASK-8: [ADR-0017](0017-approve-mistral-for-public-and-private-code.md) adds Mistral, approved for `standard` and, through its EU endpoint, for `eu`. Mistral may train on code sent to its preview models and may store it, so both levels now include that.*
+Each needs a key made for tada and an accepted data processing agreement. [ADR-0048](0048-approve-openscale-for-the-level-standard-after-its-answers.md) proposes OpenScale.
 
-*Note 2026-12-26, TASK-48.1: [ADR-0048](0048-approve-openscale-for-the-level-standard-after-its-answers.md) proposes OpenScale for `standard`. It is not approved before its questions are answered.*
-
-Claude in the EU is possible through Amazon Bedrock or Google Cloud. It is not part of phase 1. It becomes interesting when an `eu` repository needs Claude.
+**The owner accepted the training by Mistral on 2026-12-19, also for private code,** because Mistral 5 Flash gave a usable patch for all twelve tasks of the [baseline](../research/baseline.md#comparison-of-the-models) at a fraction of the price of the others.
 
 ### Use of outputs
 
-tada does not train or fine-tune models with outputs of any provider. Recorded runs are used to evaluate and improve tada's own prompts and pipelines, and not as training data. They are not passed on for that purpose either.
+tada does not train or fine-tune models with outputs of any provider. Recorded runs serve to evaluate and improve tada's own prompts and pipelines, and are not passed on as training data.
 
 ## Open points
 
 These need an answer from a provider or a lawyer. **All are unresolved.**
 
-| # | Question | Who can answer | Needed before |
+| # | Question | Who can answer | Matters for |
 | --- | --- | --- | --- |
-| U1 | Anthropic forbids using its services "to build a competing product or service". Does a platform for coding agents count, for own use and if offered to others? Google Cloud has a similar clause | Anthropic sales, lawyer | Offering tada to anyone else. For own use, the owner accepts the risk until it is answered |
+| U1 | Anthropic forbids using its services "to build a competing product or service". Does a platform for coding agents count? Google Cloud has a similar clause | Anthropic sales, lawyer | Others who run tada. The owner chose a licence that allows this ([ADR-0047](0047-publish-tada-under-the-functional-source-license.md)) knowing that it is open, and accepts the risk for own use |
 | U2 | Hetzner forbids "the transfer of the AI Services to third parties". Does that cover users outside the operator's organisation? | Hetzner support | Users from outside the organisation |
-| U3 | Commits and issues contain names and e-mail addresses. Which basis under the GDPR covers sending them to a provider, and to the USA? | Lawyer or data protection officer | The first repository with data of people other than the owner |
-| U4 | Can we get zero retention from Anthropic? | Anthropic sales | Not blocking. It would allow a stricter level than `standard` |
+| U3 | Commits and items contain names and e-mail addresses. Which basis under the GDPR covers sending them to a provider, and to the USA? | Lawyer or data protection officer | The first repository with data of people other than the owner |
+| U4 | Can we get zero retention from Anthropic? | Anthropic sales | A stricter level than `standard` |
 | U5 | Who owns outputs from Hetzner? No clause was found | Hetzner support, lawyer | Selling software made with it |
 | U6 | Claude Code in a product: end users must bring their own credentials, and no login method may be removed. Does that apply to own use? | Anthropic sales | A `claude-code` executor |
-| U7 | OpenAI's approval for "intermediary platforms", its EU region, and Google's clauses on competition | OpenAI and Google sales | Phase 3 |
-
-*Note 2026-12-25, TASK-39: tada has a licence that lets others run it ([ADR-0047](0047-publish-tada-under-the-functional-source-license.md)). U1 was to be answered before tada is offered to anyone else, and is still open. The owner chose the licence knowing this.*
+| U7 | OpenAI's approval for "intermediary platforms", its EU region, and Google's clauses on competition | OpenAI and Google sales | Approving them |
+| U8 | How long and where does Mistral store requests by default, and are models that are not previews used for training? | Mistral support | A level without training |
 
 ## Consequences
 
-- **Phase 1 can start on a repository of the owner,** with Hetzner and Anthropic. Before that, the owner accepts both data processing agreements and sets the level.
-- The pilot repository needs a level before it is chosen (TASK-1.27). With `eu`, only the models on Hetzner are available, and the independent reviewer of phase 2 must be a different model family there, for example GLM and Qwen.
-- `model-gateway` needs a table of routes with provider, region and storage, and a check of the level. This belongs to phase 1.
-- Hetzner offers no guaranteed availability. A repository at level `eu` has no other provider to fall back to, so its runs wait.
+- **Training cannot be undone.** Code that Mistral has used stays in its models, also if a repository becomes private later. tada's tasks can end up there too, and then no longer serve to evaluate those models.
+- A repository that must be kept out of training, but needs a model, needs a new level and a change of this ADR.
+- At `eu`, Hetzner and Mistral are two families of models, so an independent reviewer is possible there.
+- A preview model can change or disappear without much notice. Recorded results name the date.
 - Developers cannot use their own Claude subscription through tada, although that would be cheaper.
-- Storage at tada itself is a separate subject, in TASK-3.
 
 ## Alternatives considered
 
-- **Allow or forbid, without levels:** simpler, but it would treat Hetzner, which stores nothing and stays in the EU, like a provider in the USA that stores for 30 days.
-- **A list of providers per repository:** more flexible. But every new provider would need a decision for each repository, and it hides the reason. Levels name the property that matters.
-- **`standard` as default:** less work at onboarding. A forgotten setting would then send private code out, which cannot be undone.
+- **Allow or forbid, without levels:** simpler, but it treats a provider in the EU that stores nothing like one in the USA that stores for 30 days.
+- **A list of providers per repository:** more flexible. But every new provider needs a decision for each repository, and the list hides the reason.
+- **`standard` as default:** a forgotten setting would send private code out, which cannot be undone.
+- **A level `public`, or Mistral only for `standard`:** would keep private code, or `eu`, out of training. The owner decided against both on 2026-12-19.
 - **Subscription logins:** Anthropic and Google restrict or forbid this in third-party software.
-- **Only Hetzner:** the simplest answer for data protection. But how well its models do the work is not known yet, and the plan needs two model families.
-- **Claude through Bedrock from the start:** would make `eu` stronger, at the price of another provider, contract and interface in phase 1.
-- **The level in `platform-config`, signed by the owner:** harder to forge, but slow when a repository has to be closed.
+- **Claude through Amazon Bedrock or Google Cloud:** would bring Claude to `eu`, at the price of another provider, contract and interface. Worth it when an `eu` repository needs Claude.
+- **The level in the signed definitions:** harder to forge, but slow when a repository has to be closed.
 
 ## Revisit trigger
 
-- A provider changes its terms, storage or regions. The gateway's list of routes carries the date of the last check, and it is checked every six months and before each phase.
+- A provider changes its terms, storage or regions. The gateway's list of routes carries the date of the last check, which is repeated every six months.
+- Mistral 5 Flash stops being a preview, or the EU endpoint does not have the model that is used.
 - An open point is answered in a way that changes the decision.
-- tada gets users outside the owner's organisation, or is sold.
-- A repository at level `eu` needs better models than Hetzner offers.
+- tada gets users or repositories of people other than the owner, or is sold.
