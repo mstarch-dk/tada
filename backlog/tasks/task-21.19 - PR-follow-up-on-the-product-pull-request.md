@@ -5,11 +5,11 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-22T07:39:39Z'
-updated_date: '2026-12-28T15:26:44Z'
+updated_date: '2026-12-28T15:40:46Z'
 field_updated_at:
   status: '2026-12-28T15:26:39.266Z'
   assignee: '2026-12-28T15:26:39.266Z'
-  content: '2026-12-28T15:26:44.509Z'
+  content: '2026-12-28T15:40:46.650Z'
 labels:
   - phase-2
   - tools
@@ -52,24 +52,27 @@ When CI of the product fails or a reviewer comments on a pull request, a person 
 - [ ] #5 After the last try the pull request becomes a draft that says what failed, or the item goes to a person (30.3)
 - [ ] #6 A repeated round does nothing twice, shown in make promotion-test
 - [ ] #7 The threat model covers the comments, and after the owner's yes it runs on the pilot
+- [ ] #8 When an open pull request conflicts with main, tada tries once to repair it: the result passes the gates and the reviewer again and arrives as a merge commit without force and with every commit of a person; if the try fails, the pull request stays as it was and the item goes to a person
 <!-- AC:END -->
 
 ## Implementation Plan
 
 <!-- SECTION:PLAN:BEGIN -->
-One pull request, a draft from the first commit. Nothing is built before the owner's yes.
+One pull request, a draft from the first commit. Nothing is built before the owner's yes to the whole plan.
 
 A. How it works
-- integrations only notices and stores. It polls each open pull request of tada: comments (conversation, lines, reviews with a text) and the checks of the newest commit. It cannot start a run.
+- integrations only notices and stores. It polls each open pull request of tada: comments (conversation, lines, reviews with a text), the checks of the newest commit, and whether it still fits on main. It cannot start a run.
 - The worker decides and starts a follow-up: a new run on the same item, from the head of the pull request, with its own tree, gates, review, cost limit and place among the runs. So stops, pauses, budgets and crashes work as for every run, and the first run stays as it ended.
 - The definitions keep the control: bugfix and work get the step pr_followup after promote, with an agent, the gates and, in work, the reviewer. The follow-up run does the steps inside it. No workflow waits for GitHub (ADR-0032 point 6 stays).
 - bugfix has no reviewer (ADR-0039), so there only the gates look again. work still refuses a real model until 21.24.
 
-B. What starts a follow-up (criteria 1 and 2)
+B. What starts a follow-up (criteria 1, 2 and 8)
 - A comment of a person whose write access GitHub confirms at that moment. Bots, tada itself and others are ignored, and their text is not stored.
 - A check that failed on the newest commit, once all checks have ended, and only if it does not fail on main too.
-- tada waits until five minutes pass without a new comment and answers all of them in one round. The first text that it reads counts; a later edit has no effect.
+- A conflict with main itself. A conflict only with a change before it in the row starts nothing: that one may never be merged. Once it is merged, the conflict is one with main.
+- tada waits until five minutes pass without a new comment and answers everything that is there in one round, also a conflict and a comment together. The first text that it reads counts; a later edit has no effect.
 - The text is the input pr-feedback: marked as data, hidden characters removed, limited in size. The same holds for the output of checks.
+- On a draft only a comment starts work, no failed check and no conflict, because a person finishes it. The text of a draft says today that tada changes nothing in it, and has to say this instead.
 - A pause and the limits of runs hold. The ten open changes do not count a follow-up twice.
 
 C. The new change (criterion 3)
@@ -77,30 +80,49 @@ C. The new change (criterion 3)
 - The gates judge everything since main, also the commits of a person. A protected file that a person changed therefore sends the item to a person.
 - manual: the new tree waits for an approval in tada. auto and plan: the pull request is updated if the permission still counts; otherwise it waits for an approval.
 - The new promotion takes over the number of the pull request, and the old one gets the status replaced. Reverts, scoreboard and night overview then count one pull request once.
-- While a follow-up works or waits, tada does not bring this pull request up to date with main.
+- While a follow-up works or waits, the row does not bring this pull request up to date with main, so that both do not push to it. The one exception is the follow-up itself when it repairs a conflict.
 - tada writes one comment for each round: fixed words, and cleaned lines of the agent by the way of promotion.Notes.
 
-D. The end (criteria 4 and 5)
+D. The repair of a conflict (criterion 8)
+- tada merges the main of now into the head of the pull request, on the branch of the run on Forgejo only. The agent finds the files with git's marks and gets their list, and the texts of both sides as data.
+- The gates compare the result with that newer main, so work of others that the agent undid is in the difference and their tests run. A mark that is still there is a failed try. In work the reviewer looks again too.
+- GitHub gets one merge commit: first parent the head that tada saw, second parent main. So it needs no force, every commit of a person stays in the history, and the conflict is gone. The half-finished state with marks never gets there.
+- The comment of the round names the files that were in conflict, so that a person looks there first. An approval on GitHub ends with the push, as with every update.
+- If main moves during the repair, the result still goes there. The next look brings it up to date, or finds a new conflict.
+- Not tried, but given to a person at once: a protected file in conflict, a file that is not text, and a file that one side deleted. git leaves no mark in the last two and keeps one side without a word (tried with git 2.47).
+- It counts as one of the five rounds. The same conflict is tried in one round (ADR-0040: once), with three tries of the agent. If it fails, nothing is pushed, the pull request stays open and as it was, a comment names the files, and the item goes to a person. tada tries again only after a commit or a comment of a person, not because main moved.
+
+E. The end (criteria 4 and 5)
 - Merged or closed: the follow-up stops and its work is dropped. tada opens nothing again.
-- At most five follow-ups for a pull request, each with three tries of the agent (starting values).
+- At most five follow-ups for a pull request, for comments, checks and conflicts together, each with three tries of the agent (starting values).
 - After the last one, or if one fails: see question 2.
 
-E. Tests (criterion 6) and documents
-- make promotion-test: the same round twice, a stop after each step, a push of a person in between, a comment of a stranger, an edited comment, a closed pull request, the last round. A run with the fake model in make bugfix-test, also with a hostile comment. Answers of GitHub about checks are made up in unit tests, because the stand-in has only commit statuses.
-- Threat model T01, T20, T22 and O23, guides for users and administrators, runbook of the GitHub App, diagrams, READMEs. Migration 00058.
+F. Tests (criterion 6) and documents
+- make promotion-test: the same round twice, a stop after each step, a push of a person in between, a comment of a stranger, an edited comment, a closed pull request, the last round.
+- make promotion-test for conflicts: the merge commit has both parents and the commit of a person, a push of a person during the repair, main that moves during it, a conflict only with a change before it in the row, a failed repair that is not tried again, and the files that go to a person. TestRowLeavesOut keeps its meaning for the row.
+- make bugfix-test with the fake model: an answer to a comment, a hostile comment, a conflict that is solved, and one with a mark left. Answers of GitHub about checks are made up in unit tests, because the stand-in has only commit statuses.
+- Threat model T01, T20, T22 and O23, guides for users and administrators, runbooks of the GitHub App and of changes side by side, promotion.md and pipeline.md, READMEs. Migration 00058.
 - make check once, then ready for review.
 
-F. Changes of ADRs, shown as text in the pull request before they count
-- 0025: the read permissions of question 1. 0030 and 0032: how pr_followup runs. 0040: comments are built, and the rule after the last round.
+G. Changes of ADRs, shown as text in the pull request before they count
+- 0025: the read permissions of question 1. 0030 and 0032: how pr_followup runs.
+- 0040: comments and the repair of a conflict are built, "Today a conflict waits for a person" goes, and the rule after the last round.
+- 0010: a change in conflict with main is left out of the row and then repaired once.
 
-Left out: the repair of a conflict with main (question 4), and running a failed check again, which would need a right to write.
-The guard TestNothingMerges forbids every address with /reviews. It has to allow exactly one that only reads, or a review with "request changes" is not seen.
+H. An exception in a safety test
+- TestNothingMerges forbids every address with /reviews. It has to allow exactly one that only reads, or a review with "request changes" is not seen. Approving and merging stay forbidden.
+
+Left out
+- A change that conflicts with main before it has a pull request goes to a person, as today. It is no follow-up of a pull request.
+- Running a failed check again, which would need a right to write.
 <!-- SECTION:PLAN:END -->
 
 ## Implementation Notes
 
 <!-- SECTION:NOTES:BEGIN -->
 2026-12-23: changed for several open pull requests, closing as rejection, and drafts (ADR-0040).
+
+2026-12-28: the owner wants conflicts with main repaired here (question 4), so criterion 8 and part D of the plan are new. Still open: questions 1 to 3, and the owner's yes to the whole plan with the exception in TestNothingMerges.
 <!-- SECTION:NOTES:END -->
 
 ## Questions & answers
@@ -129,4 +151,8 @@ Asked 2026-12-28T15:26:43Z by @claude
 Asked 2026-12-28T15:26:44Z by @claude
 
 > 4. Does the repair of a conflict with main belong here? Several documents promise it for 21.19, but no criterion asks for it. Recommended: a task of its own afterwards.
+
+Answered 2026-12-28T15:40:45Z by @claude
+
+> Yes, in this task. The owner's words on 2026-12-28, in the coordinating session: "conflicts with main should be attempted".
 <!-- SECTION:QUESTIONS:END -->
