@@ -15,6 +15,8 @@ import (
 type Work struct {
 	Runs  []WorkRun
 	Pulls []WorkPull
+	// Of models that worked on the item itself, outside of runs (internal/planning).
+	PlanningMicroeuro int64
 }
 
 // WorkRun is a run of tada for an item, the newest first.
@@ -49,6 +51,9 @@ func workOf(ctx context.Context, q *db.Queries, item pgtype.UUID) (w Work, err e
 			CostMicroeuro: r.CostMicroeuro, Change: r.Change, MadeUp: r.MadeUp,
 		})
 	}
+	if w.PlanningMicroeuro, err = q.GetPlanningCostOfItem(ctx, item); err != nil {
+		return w, err
+	}
 	pulls, err := q.ListPullsOfItem(ctx, item)
 	for _, p := range pulls {
 		w.Pulls = append(w.Pulls, WorkPull{Number: p.Number, Status: p.Status, Author: p.Author, Run: p.RunID.Bytes, Completes: p.Completes, MergedAt: p.MergedAt.Time})
@@ -58,6 +63,7 @@ func workOf(ctx context.Context, q *db.Queries, item pgtype.UUID) (w Work, err e
 
 func workMessage(w Work) *tadav1.ItemWork {
 	message := &tadav1.ItemWork{
+		PlanningCostMicroeuro: w.PlanningMicroeuro,
 		Runs: each(w.Runs, func(r WorkRun) *tadav1.ItemRun {
 			return &tadav1.ItemRun{
 				Id: r.ID.String(), Status: r.Status, EndReason: r.EndReason, StartedBy: r.StartedBy, CreatedAt: at(r.CreatedAt), EndedAt: at(r.EndedAt),

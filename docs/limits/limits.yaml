@@ -2510,6 +2510,68 @@ limits:
     effect: cuts
     silent: true
     why: The newest results come first and say most. Not measured
+  - id: planning-cost
+    area: backlog
+    what: Cost of all planning in 24 hours
+    value: €1
+    by: model-gateway
+    set: database row
+    show: '`orchestrator-worker limits`'
+    at: ['db/migrations/00055_planning_calls.sql: planning_cost_microeuro bigint NOT NULL DEFAULT 1000000']
+    per: installation
+    protects: money
+    effect: refuses
+    message: 'the budget for planning is used up'
+    message_in: internal/planning/planning.go
+    seen: The page of the item, and `tada status`
+    note: Questions to a model about the backlog itself. A part of the cost of 24 hours, not on top of it.
+    why: Five questions at their highest cost. Not measured
+  - id: criteria-question
+    area: backlog
+    what: Question to a model for acceptance criteria
+    value: €0.20, 6,000 tokens, 2 min
+    by: orchestrator-worker
+    set: constant
+    at:
+      - 'internal/planning/keeper.go: costLimit = 200_000'
+      - 'internal/planning/criteria.go: maxTokens = 6000'
+      - 'internal/planning/keeper.go: answerTime = 2 * time.Minute'
+    per: question
+    protects: money
+    effect: stops
+    seen: The page of the item
+    note: One open question for each person. Only if a model is set for the role `criteria`.
+    why: A short answer about a few texts. Not measured
+  - id: criteria-texts
+    area: backlog
+    what: Texts of an item that a model reads for criteria
+    value: 16,000 characters of the description, 4,000 of the epic, 4,000 of the criteria
+    by: orchestrator-worker
+    set: constant
+    at:
+      - 'internal/planning/criteria.go: maxDescription = 16000'
+      - 'internal/planning/criteria.go: maxParent = 4000'
+      - 'internal/planning/criteria.go: maxCriteria = 4000'
+    per: question
+    protects: money
+    effect: cuts
+    seen: The page of the item says that a text was too long
+    why: More than a good item needs. Not measured
+  - id: criteria-answer
+    area: backlog
+    what: Proposals of a model for one item
+    value: 8 criteria, 3 questions, 600 characters each
+    by: orchestrator-worker
+    set: constant
+    at:
+      - 'internal/planning/criteria.go: mostProposals = 8'
+      - 'internal/planning/criteria.go: mostQuestions = 3'
+      - 'internal/planning/criteria.go: maxLine = 600'
+    per: question
+    protects: quality
+    effect: cuts
+    silent: true
+    why: A person reads each one. Not measured
   - id: failure-sample
     area: runs
     what: Classes of failed runs that a person confirms

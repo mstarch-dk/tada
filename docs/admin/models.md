@@ -69,3 +69,18 @@ tada models set classifier mistral-5-flash
 - **`tada models unset classifier`** stops it. Then a person classifies these runs.
 
 Why it works this way is in [ADR-0043](../adr/0043-the-owner-sets-a-model-for-each-role-and-the-start-fixes-them-for-the-run.md).
+
+## Let a model propose acceptance criteria
+
+People can ask a model for the [acceptance criteria](../guide/backlog.md#create-and-change-items) of an item. This is off until you set one:
+
+```bash
+tada models set criteria claude-sonnet-5-5
+```
+
+- **It costs money, but only after a click:** at most €0.20 for each question.
+- **Planning has a budget of its own:** €1 in 24 hours for all repositories together, as a part of the limit for everything. `tada status` shows what is used, and a server administrator [changes it](../runbooks/stop-runs.md#change-a-limit) with `planning-cost`. When it is used up, nobody can ask, and the runs go on.
+- **The model reads** the title, the description and the criteria of the item, and its epic. The data level of the repository decides which model may, and a pause holds it back.
+- **`tada models unset criteria`** stops it.
+
+Why planning has its own budget, and how it works, is in [internal/planning](../../internal/planning/README.md#why-it-is-built-this-way).

@@ -7,6 +7,7 @@ import { BacklogService } from "./gen/tada/v1/backlog_pb";
 import { ChangeService } from "./gen/tada/v1/change_pb";
 import { OverviewService } from "./gen/tada/v1/overview_pb";
 import { PlanService } from "./gen/tada/v1/plan_pb";
+import { PlanningService } from "./gen/tada/v1/planning_pb";
 import { ReleaseService } from "./gen/tada/v1/release_pb";
 import { RunService } from "./gen/tada/v1/run_pb";
 import { ScoreboardService } from "./gen/tada/v1/scoreboard_pb";
@@ -21,6 +22,7 @@ export interface Api {
   backlog: Client<typeof BacklogService>;
   release: Client<typeof ReleaseService>;
   plans: Client<typeof PlanService>;
+  planning: Client<typeof PlanningService>;
   scoreboard: Client<typeof ScoreboardService>;
 }
 
@@ -35,6 +37,7 @@ export function connect(transport: Transport = createConnectTransport({ baseUrl:
     backlog: createClient(BacklogService, transport),
     release: createClient(ReleaseService, transport),
     plans: createClient(PlanService, transport),
+    planning: createClient(PlanningService, transport),
     scoreboard: createClient(ScoreboardService, transport),
   };
 }

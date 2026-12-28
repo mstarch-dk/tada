@@ -43,7 +43,10 @@ const (
 type Claims struct {
 	RunID  uuid.UUID `json:"run_id"`
 	StepID uuid.UUID `json:"step_id"`
-	Models []string  `json:"models,omitempty"`
+	// PlanningID is there instead of the two above in a token for work on the
+	// backlog itself, outside of runs (internal/planning). Only ModelGateway accepts it.
+	PlanningID uuid.UUID `json:"planning_id,omitzero"`
+	Models     []string  `json:"models,omitempty"`
 	// Mode is empty for Live. The gateway must allow it too, so a wrong setting
 	// on one side is not enough to run without a model.
 	Mode        string    `json:"mode,omitempty"`
@@ -133,7 +136,8 @@ func KeySet(publicKeys string) ([]byte, error) {
 // be changed while runs are active (docs/runbooks/change-run-token-key.md). It is
 // read each time for the same reason.
 //
-// The caller must also ask the database whether run and step are active, as
+// The caller must also ask the database whether run and step, or the planning
+// work, are active, as
 // model-gateway does, and must not keep the answer for more than 10 seconds.
 func Verify(publicKeys, audience, token string) (Claims, error) {
 	keys, err := readKeys(publicKeys)
@@ -147,6 +151,12 @@ func Verify(publicKeys, audience, token string) (Claims, error) {
 		jwt.WithIssuer(Issuer), jwt.WithAudience(audience), jwt.WithExpirationRequired())
 	if err != nil {
 		return Claims{}, err
+	}
+	if c.PlanningID != uuid.Nil {
+		if audience != ModelGateway || c.RunID != uuid.Nil || c.StepID != uuid.Nil {
+			return Claims{}, errors.New("a token for planning is only for model-gateway, and names no run")
+		}
+		return c, nil
 	}
 	if c.RunID == uuid.Nil || c.StepID == uuid.Nil {
 		return Claims{}, errors.New("the token names no run or no step")

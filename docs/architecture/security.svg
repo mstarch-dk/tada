@@ -86,7 +86,7 @@
     <text class="name" x="36" y="25">model-gateway</text>
   </g>
   <use href="#check" x="985" y="216" width="15" height="15"/>
-  <text class="small" x="1007" y="228">signed run token, run still active</text>
+  <text class="small" x="1007" y="228">signed token, its run or planning still open</text>
   <use href="#check" x="985" y="237" width="15" height="15"/>
   <text class="small" x="1007" y="249">allowed models and data level of the repository</text>
   <use href="#check" x="985" y="258" width="15" height="15"/>

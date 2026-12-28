@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-12-19
-- **Changed:** 2026-12-28, TASK-34.2
+- **Changed:** 2026-12-28, TASK-31.7
 - **Deciders:** Martin Starch
 
 ## Context
@@ -74,7 +74,7 @@ With `auth: dev`, a person picks one of four fixed users, one per role, without 
 
 | | |
 | --- | --- |
-| **Issuer** | `orchestrator-worker`, the only service that starts runs. The key signs run tokens and nothing else |
+| **Issuer** | `orchestrator-worker`, the only service that starts runs. The key signs the tokens of runs and of planning work ([ADR-0052](0052-planning-asks-models-without-a-run-and-has-an-account-of-its-own.md)), and nothing else |
 | **Form** | JWT, signed with RS256. Services get the public keys as a file, with two valid keys during a change |
 | **One per service** | Own audience for `model-gateway`, tools and artifacts. None is accepted by another service or by `api` |
 | **Content** | Run, step, repository and expiry; for models the allowed models, for tools the allowed tools ([ADR-0015](0015-use-agentgateway-with-a-tada-policy-service-for-mcp-tools.md)). Budget and data level are *not* in it: the gateway looks them up, because they can change |
@@ -103,7 +103,7 @@ A run that waits for a person has no sandbox and no credentials. It gets new one
 - **GitHub becomes the key to everything.** Whoever takes over the owner's account can approve in tada and merge on GitHub. A second person is the real remedy.
 - **The key for run tokens is worth a lot:** with it, anybody can be any active run. It stays on the platform server, encrypted with SOPS.
 - **`orchestrator-worker` holds an administrator token for Forgejo.** Its scopes let it change every user and rule there. A flaw there opens staging, but not GitHub.
-- **Every request needs the state of its run,** so the gateways stop working when the database does.
+- **Every request needs the state of its run, or of its planning work,** so the gateways stop working when the database does.
 - **Somebody can start a device login and send another person the link.** If that person confirms it, the sender has their session. So the command line shows the code, the page asks for confirmation, and `api` is reachable only through the VPN. Only confirm a login that you started.
 
 ## Alternatives considered

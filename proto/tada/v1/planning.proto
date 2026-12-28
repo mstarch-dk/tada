@@ -1,0 +1,84 @@
+syntax = "proto3";
+
+package tada.v1;
+
+// PlanningService lets a person ask a model for help with the backlog itself.
+// The model only proposes: nothing here changes an item. The rules are in
+// internal/planning. An assistant cannot use it, because it costs money.
+service PlanningService {
+  // GetCriteriaOffer says what proposals would cost, or why there are none now.
+  // It asks no model.
+  rpc GetCriteriaOffer(GetCriteriaOfferRequest) returns (GetCriteriaOfferResponse) {}
+  // ProposeCriteria asks a model for acceptance criteria of one item. It returns
+  // at once; GetCriteriaProposals has the answer.
+  rpc ProposeCriteria(ProposeCriteriaRequest) returns (ProposeCriteriaResponse) {}
+  // GetCriteriaProposals is only for the person who asked, for one day.
+  rpc GetCriteriaProposals(GetCriteriaProposalsRequest) returns (GetCriteriaProposalsResponse) {}
+  // TiePlanningToItem says for which item earlier questions were. They were asked
+  // before it was stored. Their cost then counts for it.
+  rpc TiePlanningToItem(TiePlanningToItemRequest) returns (TiePlanningToItemResponse) {}
+}
+
+message GetCriteriaOfferRequest {
+  // The repository as owner/name, on staging or on GitHub.
+  string repository = 1;
+}
+
+message GetCriteriaOfferResponse {
+  // Why nobody can ask now. Empty: ask.
+  string obstacle = 1;
+  string model = 2;
+  // What one question costs at most, in millionths of a euro.
+  int64 highest_cost_microeuro = 3;
+  // For all planning in 24 hours.
+  int64 spent_microeuro = 4;
+  int64 limit_microeuro = 5;
+}
+
+message ProposeCriteriaRequest {
+  string repository = 1;
+  // An item that exists: tada reads its texts itself, and ignores the rest.
+  string number = 2;
+  // Of an item that is not stored yet.
+  string title = 3;
+  string description = 4;
+  // The number of its parent, or empty.
+  string parent = 5;
+  // Those that the person has already, so that none is proposed twice.
+  repeated string criteria = 6;
+}
+
+message ProposeCriteriaResponse {
+  string id = 1;
+}
+
+message GetCriteriaProposalsRequest {
+  string id = 1;
+}
+
+message GetCriteriaProposalsResponse {
+  bool done = 1;
+  repeated CriterionProposal proposals = 2;
+  // What the model has to know first, for the person to answer in the item.
+  repeated string questions = 3;
+  // Why there is no answer.
+  string problem = 4;
+  int64 cost_microeuro = 5;
+  // A text was too long, so the model read only its beginning.
+  bool shortened = 6;
+}
+
+// CriterionProposal is the text of a model. Show it only as text.
+message CriterionProposal {
+  string criterion = 1;
+  // How somebody sees that it is met.
+  string check = 2;
+}
+
+message TiePlanningToItemRequest {
+  string repository = 1;
+  string number = 2;
+  repeated string ids = 3;
+}
+
+message TiePlanningToItemResponse {}

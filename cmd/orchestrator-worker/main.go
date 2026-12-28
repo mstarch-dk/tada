@@ -4,9 +4,11 @@ package main
 import (
 	"cmp"
 	"context"
+	"crypto/rsa"
 	"fmt"
 	"io/fs"
 	"log"
+	"net/http"
 	"os"
 	"runtime/debug"
 	"time"
@@ -28,6 +30,7 @@ import (
 	"tada/internal/gates/packages"
 	"tada/internal/gen/db"
 	"tada/internal/hello"
+	"tada/internal/planning"
 	"tada/internal/recordeddata"
 	"tada/internal/runcreds"
 	"tada/internal/runtoken"
@@ -120,6 +123,14 @@ func run() error {
 	}
 	go watch(ctx, pool, interval, log.Printf)
 	go classes(pool, flow, keeper, interval).Run(ctx)
+	if gateway := os.Getenv("MODEL_GATEWAY_URL"); gateway != "" {
+		go (&planning.Keeper{Models: planning.Models{
+			Pool: pool, Gateway: gateway, Client: &http.Client{},
+			Key: func() (*rsa.PrivateKey, error) { return runtoken.ReadSigningKey(keeper.SigningKey) },
+		}}).Run(ctx)
+	} else {
+		log.Print("MODEL_GATEWAY_URL is not set, so nobody can ask a model for help with the backlog")
+	}
 	return w.Run(worker.InterruptCh())
 }
 

@@ -44,6 +44,10 @@ message GetStatusResponse {
   // The open changes of each repository, in the order in which tada expects them
   // to be merged.
   repeated RowPlace row = 11;
+  // What planning has spent of spent_microeuro, and may spend: models that work
+  // on the backlog itself, outside of runs.
+  int64 planning_spent_microeuro = 12;
+  int64 planning_limit_microeuro = 13;
 }
 
 // RowPlace is a change on the main that is foreseen after the merges before it.

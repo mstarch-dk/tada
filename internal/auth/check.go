@@ -101,6 +101,11 @@ var rules = map[string]Action{
 	tadav1connect.PlanServiceGetPlanProcedure:     See,
 	tadav1connect.PlanServiceApprovePlanProcedure: ApprovePlan,
 
+	tadav1connect.PlanningServiceGetCriteriaOfferProcedure:     AskForPlanning,
+	tadav1connect.PlanningServiceProposeCriteriaProcedure:      AskForPlanning,
+	tadav1connect.PlanningServiceGetCriteriaProposalsProcedure: AskForPlanning,
+	tadav1connect.PlanningServiceTiePlanningToItemProcedure:    AskForPlanning,
+
 	tadav1connect.BacklogFilesServiceExportBacklogProcedure: ExportBacklog,
 	tadav1connect.BacklogFilesServiceImportBacklogProcedure: ImportBacklog,
 

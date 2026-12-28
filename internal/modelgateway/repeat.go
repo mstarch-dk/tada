@@ -35,9 +35,10 @@ type sentCalls struct {
 	calls []*sentCall
 }
 
-// repeatKey is equal for equal requests of one step to the same address.
+// repeatKey is equal for equal requests of one step, or of one planning work, to
+// the same address.
 func repeatKey(claims runtoken.Claims, p prepared) string {
-	return strings.Join([]string{claims.RunID.String(), claims.StepID.String(), p.mode, p.route.Endpoint, hash(p.body)}, " ")
+	return strings.Join([]string{claims.RunID.String(), claims.StepID.String(), claims.PlanningID.String(), p.mode, p.route.Endpoint, hash(p.body)}, " ")
 }
 
 func (s *sentCalls) add(id uuid.UUID, key string, waiting context.Context) *sentCall {
