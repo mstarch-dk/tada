@@ -1,15 +1,15 @@
 ---
 id: TASK-31.7
 title: 'Backlog pages: an agent proposes acceptance criteria'
-status: In Progress
+status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-23T11:40:35Z'
-updated_date: '2026-12-28T09:02:27Z'
+updated_date: '2026-12-28T11:07:28Z'
 field_updated_at:
-  status: '2026-12-28T08:50:56.162Z'
+  status: '2026-12-28T11:07:28.903Z'
   assignee: '2026-12-28T08:50:56.162Z'
-  content: '2026-12-28T09:02:27.500Z'
+  content: '2026-12-28T11:07:28.903Z'
 labels:
   - backlog
   - ui
@@ -28,6 +28,10 @@ workflow_history:
   - at: '2026-12-28T08:50:56Z'
     from: To Do
     status: In Progress
+  - at: '2026-12-28T11:07:28Z'
+    from: In Progress
+    status: Done
+    checked: {ac: [1, 2, 3, 4, 5, 6]}
 ---
 
 ## Description
@@ -42,12 +46,12 @@ To decide before the work begins: whether the agent also reads the code of the r
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 While creating or editing an item, a person asks for proposals, and gets them from the title, the description and the parent
-- [ ] #2 Nothing is saved by the agent: the person takes over, changes or drops each proposal, and existing criteria are never replaced
-- [ ] #3 Each proposal says how somebody sees that it is met, and the agent asks a question if the description is too vague for that
-- [ ] #4 The cost is within a budget and is shown, and nothing is asked of a model without a click
-- [ ] #5 Hostile text in an item can at most lead to a bad proposal, which is shown only as text
-- [ ] #6 It runs with the fake model on compose
+- [x] #1 While creating or editing an item, a person asks for proposals, and gets them from the title, the description and the parent
+- [x] #2 Nothing is saved by the agent: the person takes over, changes or drops each proposal, and existing criteria are never replaced
+- [x] #3 Each proposal says how somebody sees that it is met, and the agent asks a question if the description is too vague for that
+- [x] #4 The cost is within a budget and is shown, and nothing is asked of a model without a click
+- [x] #5 Hostile text in an item can at most lead to a bad proposal, which is shown only as text
+- [x] #6 It runs with the fake model on compose
 <!-- AC:END -->
 
 ## Implementation Plan
@@ -78,7 +82,27 @@ Tests by criterion: 1 and 2 on the server with a database and on the page; 3 pro
 
 <!-- SECTION:NOTES:BEGIN -->
 2026-12-23: 21.14 has no analyst agent any more, so proposing criteria for one item is only here.
+
+2026-12-28, what shows each criterion:
+- 1: web/src/proposals.test.tsx (form of a new item, page of an item), TestPropose with a database, TestQuestion (title, description, parent).
+- 2: proposals.test.tsx (only what the person takes over is added; a refused save keeps the proposal), TestPropose.
+- 3: TestQuestion and TestRead (each proposal has its check, or there is a question).
+- 4: TestCost and TestPostgresPlanning (limit of the question, of planning and of the day), proposals.test.tsx (nothing asked before the click).
+- 5: TestHostile, and the hostile answer in proposals.test.tsx.
+- 6: TestProposedCriteria on compose and on kind.
+
+Difference from the first idea: no run and no sandbox for a question, after the answers of the owner.
+
+ADRs: the owner said on 2026-12-28 to describe the separate account and leave out amounts, because budgets belong to an installation. ADR-0050 is written that way and has the status Proposed until the owner accepts its text; ADR-0019 and ADR-0026 are adjusted.
+
+Checks: make check on ec1868c5 passed except for backlog-test (an expected list without the new role, fixed in 542eaa03, suite passed) and TestSandboxNetwork in dev-e2e (Docker had no free address range; it passed when run again, as did the protected paths check). Skipped: kill-test. Not tried: a real model, so the quality of proposals is unknown, and the servers of the pilot.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+While creating or editing an item, a person asks a model for acceptance criteria with a click, and takes over, changes or drops each proposal; nothing else is saved. api stores the question, and orchestrator-worker asks model-gateway directly with a token that names planning work, without a run or a sandbox. Planning has an account and a limit of its own (planning-cost) within the limit of the day, and the page of an item shows what planning it cost. It is off until an administrator sets a model for the role criteria.
+<!-- SECTION:FINAL_SUMMARY:END -->
 
 ## Questions & answers
 
