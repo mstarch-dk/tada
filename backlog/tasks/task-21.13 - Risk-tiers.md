@@ -5,11 +5,11 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-22T07:39:36Z'
-updated_date: '2026-12-28T13:32:16Z'
+updated_date: '2026-12-28T14:13:52Z'
 field_updated_at:
   status: '2026-12-28T13:13:33.122Z'
   assignee: '2026-12-28T13:13:33.122Z'
-  content: '2026-12-28T13:32:16.228Z'
+  content: '2026-12-28T14:13:52.672Z'
 labels:
   - phase-2
   - gates
@@ -22,6 +22,14 @@ references:
     docs/adr/0039-one-general-pipeline-the-agent-chooses-how-to-work-tada-chooses-the-checks.md
   - >-
     docs/adr/0040-tada-works-unattended-a-person-releases-the-work-and-merges-on-github.md
+modified_files:
+  - definitions/pipelines/work.yaml
+  - definitions/pipelines/bugfix.yaml
+  - internal/gates/tier.go
+  - internal/gates/rule/tier.go
+  - internal/promotion/tier.go
+  - internal/bugfix/review.go
+  - db/migrations/00057_risk_tier.sql
 parent_task_id: TASK-21
 priority: low
 type: feature
@@ -32,6 +40,8 @@ workflow_history:
   - at: '2026-12-28T13:13:33Z'
     from: To Do
     status: In Progress
+  - at: '2026-12-28T14:13:52Z'
+    checked: {ac: [1, 2, 3]}
 ---
 
 ## Description
@@ -42,9 +52,9 @@ Not every change needs the same attention. Plan v3 section 6.2 gives each change
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Each change gets a tier, docs/test-only, low, medium or high, from rules in a definition
-- [ ] #2 The tier and the rule that set it are shown to the approver and on the pull request
-- [ ] #3 A tier can require another reviewer and never takes a check away
+- [x] #1 Each change gets a tier, docs/test-only, low, medium or high, from rules in a definition
+- [x] #2 The tier and the rule that set it are shown to the approver and on the pull request
+- [x] #3 A tier can require another reviewer and never takes a check away
 <!-- AC:END -->
 
 ## Implementation Plan
@@ -78,4 +88,11 @@ Tests: unit tests of the rules, of the validator, of the workflow with one and t
 - **Older runs and definitions:** a run from before has no tier and shows none. A definition without rules makes each change high and asks for no second review. The recorded histories still replay.
 - **The pilot:** its runs use the definitions in the binary, so the rules come with the next update of tada. Afterwards the owner copies `pipelines` into `platform-config` and signs, as docs/runbooks/platform-config.md says. In that order: an older tada refuses the new field. Nothing was changed there.
 - **Starting values:** 50 and 400 lines, 5 files and the list of names. 400 is from ADR-0006.
+
+Shown by:
+- Criterion 1: TestTierOf, TestShippedTiers and TestTierOfAgent in internal/gates; TestWork and TestHighTier lead whole runs with a fake agent and the real gates to low, docs_test_only and high.
+- Criterion 2: TestWork and TestHighTier (what the page gets, and the text of the pull request), TestPrintTier (tada review), App.test.tsx (the page, in a test and not in a real browser).
+- Criterion 3: TestAnotherReview and TestHighTier for the second review; TestGates with rules that call everything harmless, TestBroken with fields that would take something away, TestJudgeSecondReview and TestWhatApplied for the promotion.
+make check: on 5a27acfa all suites but migrations-test passed. That test did not know the new column; repaired, and it passed on 28291b4d. Also make kill-test RUN=TestKillReview. Not run: the rest of kill-test, and kind-e2e.
+Open: the owner's yes to the new text of ADR-0039, which stands in the pull request. The ADR is not changed yet.
 <!-- SECTION:NOTES:END -->
