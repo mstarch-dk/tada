@@ -2,22 +2,21 @@
 
 - **Status:** Proposed
 - **Date:** 2026-12-22
+- **Changed:** 2026-12-28, TASK-34.2
 - **Deciders:** Martin Starch
 
 ## Context
 
-TASK-21.20 [UI v1] gives people pages with runs, evidence and approval. [ADR-0019](0019-dex-for-people-and-own-credentials-for-each-run.md) says that the browser gets a session cookie and not a token, and [ADR-0007](0007-go-control-plane-with-a-react-and-typescript-ui.md) chose React and TypeScript. Open were who serves the pages, how the login of a browser works in detail, and what a page may read.
+People see runs and evidence on pages, and decide there. [ADR-0019](0019-dex-for-people-and-own-credentials-for-each-run.md) says that the browser gets a session cookie and not a token, and [ADR-0007](0007-go-control-plane-with-a-react-and-typescript-ui.md) chose React and TypeScript. This record says who serves the pages, how the login of a browser works in detail, and what a page may read.
 
 - The pages show text of agents, which can attack the reader (threat T12), to a person who can approve (threat T26).
-- The pilot is reached at an address without TLS, inside a VPN. Forgejo, Grafana and the Temporal UI are on the same host, at other ports.
+- The pilot is reached without TLS, inside a VPN. Forgejo, Grafana and the Temporal UI are on the same host, at other ports.
 
 ## Decision
 
 **`api` serves the built pages from its own address, and only where the deployment sets that address. A browser has its session in a cookie that no script can read.**
 
-1. **One address for pages and API.** The image of tada has the pages. `api` serves them if `WEB_DIR` and `WEB_URL` are set, in the chart with `web.url`. Without them it is the API of before, and accepts no cookies.
-
-   *Note 2026-12-25, TASK-37.2 [Prepare a decision]: `GetCaller` says this address, or that there is none, so that `tada mcp` gives a person links that work. `TADA_API` can be another address, and the pilot has no pages.*
+1. **One address for pages and API.** The image of tada has the pages. `api` serves them if `WEB_DIR` and `WEB_URL` are set, in the chart with `web.url`. Without them it is only the API, and accepts no cookies.
 2. **The login** uses the authorization code flow with PKCE, state and nonce. These wait for at most 10 minutes in a cookie of their own. `api` exchanges the code, so the browser never has a token of Dex. A new login ends the old session.
 3. **The session cookie** is `HttpOnly` and `SameSite=Strict`. With https it is also `Secure` and has the prefix `__Host-`. The limits of ADR-0019 stay: 12 hours, 1 hour without use, and a login of the last hour for an approval.
 4. **`api` refuses requests from pages of other addresses,** by `Sec-Fetch-Site` and `Origin`. That includes other ports of the same host.
@@ -29,9 +28,7 @@ TASK-21.20 [UI v1] gives people pages with runs, evidence and approval. [ADR-001
 
 - No new service, port, image or credential.
 - The pages and the API always have the same version.
-- **Cookies ignore ports.** A browser also sends the cookie to Forgejo, Grafana and the Temporal UI when they share the host name with `api`. Whoever controls one of them could take a session. So the pages go nowhere where they share an address, before that is solved.
-
-  *Decided 2026-12-26 by the owner, TASK-21.31 [Pages on the pilot]:* **on the pilot, `api` has an address of its own in the VPN, `http://10.78.0.254`, and nothing else answers there for a browser.** This text said before that a host name of its own is enough. It is not: every service on the same address answers under that name too, and a hostile page can send the browser there. Tried with Chromium:
+- **Cookies ignore ports.** A browser also sends the cookie to Forgejo, Grafana and the Temporal UI when they share the host name with `api`. Whoever controls one of them could take a session. So **`api` needs an address of its own, where nothing else answers a browser.** The pilot has one in the VPN. A host name of its own is not enough: every service on the same address answers under that name too, and a hostile page can send the browser there. Tried with Chromium:
 
   | `api` has | Does another port get the cookie? |
   | --- | --- |
@@ -43,7 +40,6 @@ TASK-21.20 [UI v1] gives people pages with runs, evidence and approval. [ADR-001
   An address needs no certificate, makes no name public, and is the same in every installation. **Left over without https:** while the VPN is off, a hostile network can answer at this address. It could take the cookie, which is of no use without the VPN, or put a false page into the browser that acts when the VPN is on again. An installation with a domain can put a proxy with https in front; `WEB_URL` then makes the cookie stricter by itself, and Dex needs the new callback. **The issuer of Dex must not change,** because tada knows people by it.
 - Without https, somebody inside the VPN who can read the traffic can take a session. The same holds for the command line today.
 - Dex must know `<address>/auth/callback` in every environment with pages.
-- The diagrams in [services.md](../architecture/services.md), `platform.svg` and `package.svg` show `web` as built.
 
 ## Alternatives considered
 

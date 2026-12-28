@@ -3,7 +3,7 @@
 - **Status:** Accepted
 - **Date:** 2026-12-19
 - **Changed:** 2026-12-28, TASK-34.2
-- **Not built:** on the pilot, until 21.33 [Tools and signed definitions on the pilot]
+- **Not built:** on the pilot, until 21.33 [Signed definitions and tools on the pilot]
 - **Deciders:** Martin Starch
 
 ## Context
