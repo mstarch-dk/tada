@@ -5,9 +5,9 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-28T09:07:39Z'
-updated_date: '2026-12-28T10:52:49Z'
+updated_date: '2026-12-28T10:54:28Z'
 field_updated_at:
-  content: '2026-12-28T10:52:49.611Z'
+  content: '2026-12-28T10:54:28.697Z'
 labels:
   - architecture
   - adr
@@ -54,4 +54,6 @@ Accepted by the owner on 2026-12-28.
 2026-12-28, pull request 193: 42 ADRs remain. Two independent readings compared them with the code and with the old text; what they found is corrected. Open for the owner: whether internal/promotion and internal/review go on the list of protected paths of tada itself (ADR-0016), and whether the idea of pull_package in ADR-0021 is dropped. Left: pull request 3 with the statuses.
 
 2026-12-28: the owner accepted the 14 ADRs before pull request 193 was merged, so their statuses are in it and there is no third pull request.
+
+2026-12-28: the owner dropped the idea of the tool pull_package. ADR-0021 has it as a rejected alternative.
 <!-- SECTION:NOTES:END -->

@@ -45,8 +45,6 @@ Everything else is refused: other ecosystems, private registries, dependencies f
 - **A Go module on an unlisted host fails** with a message that names the list.
 - **No code of our own,** but nginx patterns that must stay correct. `make mirror-test` covers them, also the preview feature that `uv` needs.
 
-**Open: a tool `pull_package`,** the owner's idea of 2026-12-20. The agent would ask for a package, and the tool would check its age and vulnerabilities before it fetches it. The gate of ADR-0044 checks this today, after the work and not before it. The owner has not decided whether the tool is still wanted.
-
 ## Alternatives considered
 
 - **Only what lock files on `main` name.** The mirror would need no internet at all. Rejected by the owner: a new package would need a pull request by a person first.
@@ -54,6 +52,7 @@ Everything else is refused: other ecosystems, private registries, dependencies f
 - **[git-pkgs/proxy](https://github.com/git-pkgs/proxy):** one program for all ecosystems. We found no list of allowed Go hosts in it, and its author calls it a side project.
 - **Nexus Repository Community Edition:** covers all three, but is a large Java service, and its free edition limits components and requests.
 - **A mirror of our own in Go:** more code to maintain for the same result.
+- **A tool `pull_package`,** which checks the age and vulnerabilities of a package before it fetches it. Rejected by the owner: the gate of [ADR-0044](0044-a-gate-for-new-packages-asks-deps-dev-through-the-mirror.md) checks the same before a person sees the change. The price is that a bad package can run in the sandbox first, which is the accepted risk above.
 - **A run token for the mirror:** every package manager would need it in its own configuration, where code in the sandbox can read it.
 
 ## Revisit trigger
