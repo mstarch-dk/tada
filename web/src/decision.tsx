@@ -40,7 +40,7 @@ export function Decision({ api, run, change, roles, onDecided }: { api: Api; run
   const unseen = change.files.filter((file) => file.unseen);
   const notShown = change.criteria?.toConfirm ?? 0;
   const mayDecide = roles.includes("approver") || roles.includes("admin");
-  const over = promotion?.status === "merged" || promotion?.status === "closed";
+  const over = ["merged", "closed", "replaced"].includes(promotion?.status ?? "");
   const needsPerson = change.withoutApproval?.needsPerson ?? [];
   // The mode asks for no approval, and nothing speaks against that.
   const alone = !!change.withoutApproval && needsPerson.length === 0 && !decision;

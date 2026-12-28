@@ -204,7 +204,7 @@ var checks = []check{
 	{
 		name: "promotion-test", run: []string{"promotion-test"}, image: "forgejo/forgejo:",
 		paths: append([]string{
-			"internal/promotion/", "internal/backlog/pull.go", "internal/backlog/note.go", "internal/gitclone/", "internal/auth/approval.go", "db/queries/promotion.sql", "db/queries/outcome.sql", "db/queries/item_pulls.sql", "db/queries/run_controls.sql", "db/queries/unattended.sql", "db/queries/row.sql", "db/migrations/*_prepared_row.sql",
+			"internal/promotion/", "internal/backlog/pull.go", "internal/backlog/note.go", "internal/gitclone/", "internal/auth/approval.go", "db/queries/promotion.sql", "db/queries/outcome.sql", "db/queries/item_pulls.sql", "db/queries/pull_followup.sql", "db/queries/run_controls.sql", "db/queries/unattended.sql", "db/queries/row.sql", "db/migrations/*_prepared_row.sql", "db/migrations/*_pull_follow_up.sql",
 			"db/migrations/*_without_approval.sql", "db/migrations/*_modes.sql", "db/migrations/*_promotion.sql", "db/migrations/*_outcomes.sql", "db/migrations/*_item_pulls.sql", "db/migrations/*_closing_notes.sql", "db/migrations/*_changes_side_by_side.sql", "db/migrations/*_what_a_change_had_to_show.sql", "docs/runbooks/changes-side-by-side.md", "dev/staging/", "deploy/helm/tada-deps/charts/minio/files/buckets.sh",
 		}, protectedPaths...),
 	},
@@ -312,7 +312,7 @@ var checks = []check{
 var bugfixFlow = []string{
 	"internal/bugfix/", "internal/interpreter/", "definitions/pipelines/", "internal/gitclone/", "cmd/orchestrator-worker/", "dev/bugfix/", "dev/fakes/agent/",
 	"cmd/tada/takeover.go", // TestTakeover calls the client
-	"internal/runcontrol/", "db/queries/runs.sql", "db/queries/run_waits.sql", "db/queries/run_controls.sql", "db/queries/row.sql", "db/migrations/*_prepared_row.sql",
+	"internal/runcontrol/", "db/queries/runs.sql", "db/queries/run_waits.sql", "db/queries/run_controls.sql", "db/queries/row.sql", "db/migrations/*_prepared_row.sql", "db/queries/pull_followup.sql", "db/migrations/*_pull_follow_up.sql",
 }
 
 // services are the programs in the image of the services, which the local

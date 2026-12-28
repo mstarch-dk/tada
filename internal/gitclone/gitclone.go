@@ -44,10 +44,17 @@ type Remote struct {
 	Branch string // without refs/heads/
 	User   string // empty: no login
 	Token  string
+	// Hidden: it is a ref of Upload, and no branch.
+	Hidden bool
 }
 
 // Ref is the full name of the branch. It never looks like an option.
-func (r Remote) Ref() string { return "refs/heads/" + r.Branch }
+func (r Remote) Ref() string {
+	if r.Hidden {
+		return "refs/tada/" + r.Branch
+	}
+	return "refs/heads/" + r.Branch
+}
 
 var (
 	branchName = regexp.MustCompile(`^[A-Za-z0-9_][A-Za-z0-9_.-]*(/[A-Za-z0-9_][A-Za-z0-9_.-]*)*$`)

@@ -63,3 +63,32 @@ steps:
     shows: [work-item, plan, diff, gate-results, review-findings]
   - id: promote
     kind: promote
+  # What people with write access and the checks of GitHub say about the open pull
+  # request. Another run does these steps, from the end of the pull request, at most
+  # max_rounds times. Whoever merges or closes the pull request ends it (TASK-21.19).
+  - id: follow-up
+    kind: pr_followup
+    max_rounds: 5
+    steps:
+      - id: fix-again
+        kind: loop_until
+        max_rounds: 3 # ADR-0023
+        steps:
+          - id: answer
+            kind: agent
+            agent: worker
+          - id: gates-again
+            kind: gate
+            stages:
+              - [changed_files]
+              - [secrets, dependencies, test_integrity, changed_lines, only_tests, unchanged_tests]
+              - [build, lint, tests]
+              - [criteria, reproduction, existing_tests]
+          - id: review-again
+            kind: agent
+            agent: reviewer
+      - id: approve-again
+        kind: human_approval
+        shows: [work-item, plan, diff, gate-results, review-findings]
+      - id: promote-again
+        kind: promote

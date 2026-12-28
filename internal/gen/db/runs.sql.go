@@ -608,6 +608,8 @@ FROM runs r
 WHERE r.id = $1 AND w.id = r.work_item_id AND w.state = 'in_progress' AND (r.status IN ('failed', 'stopped') OR r.status = 'succeeded' AND r.settings->>'pipeline' IN ('planner', 'rework'))
   AND NOT EXISTS (SELECT FROM runs newer WHERE newer.work_item_id = w.id AND newer.created_at > r.created_at)
   AND NOT EXISTS (SELECT FROM actors a WHERE a.id = w.taken_by AND a.kind <> 'tada')
+  -- A follow-up that only answers leaves its pull request as it is, and that still waits.
+  AND NOT EXISTS (SELECT FROM pull_followups f WHERE f.run_id = r.id AND r.end_kind IS NOT NULL)
 `
 
 // After a run without a change, or that made a plan, a person decides about the item. Not

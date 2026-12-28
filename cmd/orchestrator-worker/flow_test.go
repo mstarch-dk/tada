@@ -514,7 +514,7 @@ func TestStart(t *testing.T) {
 	assert.NotContains(t, task, "left out]", "the transcript has the whole task")
 	assert.Len(t, w.own(t, run), 1)
 	assert.Equal(t, []string{
-		"implement 1 reads answers of nothing", "implement 1 reads gate-results of nothing", "implement 1 reads plan of nothing", "implement 1 reads work-item of nothing", "implement 1 writes diff untrusted", "implement 1 writes plan untrusted",
+		"implement 1 reads answers of nothing", "implement 1 reads gate-results of nothing", "implement 1 reads plan of nothing", "implement 1 reads pr-feedback of nothing", "implement 1 reads work-item of nothing", "implement 1 writes diff untrusted", "implement 1 writes plan untrusted",
 		"gates 1 reads diff of implement 1", "gates 1 reads plan of implement 1", "gates 1 writes gate-results untrusted",
 		"deliver 1 reads review-findings of nothing",
 	}, w.handed(t, run))
@@ -561,8 +561,8 @@ func (w *world) judgedWith(t *testing.T, run uuid.UUID) string {
 // onlyReferences: the workflows of a run have none of these texts.
 func (w *world) onlyReferences(t *testing.T, run uuid.UUID, texts ...string) {
 	t.Helper()
-	events := 0
-	for _, id := range []string{bugfix.WorkflowID(run), bugfix.WorkflowID(run) + "-implement-1"} {
+	events, agent := 0, w.text(t, `SELECT name FROM steps WHERE run_id = $1 AND name IN ('implement', 'answer') LIMIT 1`, run)
+	for _, id := range []string{bugfix.WorkflowID(run), bugfix.WorkflowID(run) + "-" + agent + "-1"} {
 		history := w.temporal.GetWorkflowHistory(t.Context(), id, "", false, enums.HISTORY_EVENT_FILTER_TYPE_ALL_EVENT)
 		for history.HasNext() {
 			event, err := history.Next()
@@ -655,7 +655,7 @@ func TestOtherPipeline(t *testing.T) {
 		"polish 1 succeeded", "commit 2 succeeded", "late 1 succeeded", "deliver 1 succeeded",
 	}, names(state))
 	assert.Equal(t, []string{
-		"write 1 reads answers of nothing", "write 1 reads gate-results of nothing", "write 1 reads plan of nothing", "write 1 reads work-item of nothing", "write 1 writes diff untrusted", "write 1 writes plan untrusted",
+		"write 1 reads answers of nothing", "write 1 reads gate-results of nothing", "write 1 reads plan of nothing", "write 1 reads pr-feedback of nothing", "write 1 reads work-item of nothing", "write 1 writes diff untrusted", "write 1 writes plan untrusted",
 		"early 1 reads diff of write 1", "early 1 writes gate-results untrusted",
 		"polish 1 reads diff of write 1", "polish 1 reads gate-results of early 1", "polish 1 writes diff untrusted",
 		"late 1 reads diff of polish 1", "late 1 reads plan of write 1", "late 1 writes gate-results untrusted",
@@ -841,7 +841,7 @@ func TestFeedback(t *testing.T) {
 		"baseline 1 succeeded", "implement 1 succeeded", "commit 1 succeeded", "gates 1 failed",
 		"implement 2 succeeded", "commit 2 succeeded", "gates 2 succeeded", "deliver 1 succeeded",
 	}, names(second))
-	assert.Equal(t, []string{"implement 2 reads answers of nothing", "implement 2 reads gate-results of gates 1", "implement 2 reads plan of implement 1", "implement 2 reads work-item of nothing", "implement 2 writes diff untrusted", "implement 2 writes plan untrusted"},
+	assert.Equal(t, []string{"implement 2 reads answers of nothing", "implement 2 reads gate-results of gates 1", "implement 2 reads plan of implement 1", "implement 2 reads pr-feedback of nothing", "implement 2 reads work-item of nothing", "implement 2 writes diff untrusted", "implement 2 writes plan untrusted"},
 		slices.DeleteFunc(w.handed(t, again), func(line string) bool { return !strings.HasPrefix(line, "implement 2") }))
 	assert.Equal(t, 1, w.count(t, `SELECT count(*) FROM agent_events e JOIN steps s ON s.id = e.step_id
 		WHERE s.run_id = $1 AND s.name = 'implement' AND s.attempt = 2 AND e.number = 1 AND e.data->>'text' LIKE '%the last page is still missing (step %'`, again))

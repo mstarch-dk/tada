@@ -558,7 +558,8 @@ limits:
     by: orchestrator-worker
     set: definition
     at:
-      - 'definitions/pipelines/bugfix.yaml: max_rounds: 3'
+      - 'definitions/pipelines/bugfix.yaml: id: fix kind: loop_until max_rounds: 3'
+      - 'definitions/pipelines/bugfix.yaml: id: fix-again kind: loop_until max_rounds: 3'
       - 'internal/gates/gates.go: const MaxTries = 3'
     per: run
     protects: money
@@ -1879,6 +1880,48 @@ limits:
     silent: true
     note: An older one counts as missing.
     why: One page
+  - id: followups
+    area: product
+    what: Times that tada works on one pull request again
+    value: 5
+    brief: 'Runs after comments on one pull request: 5'
+    by: orchestrator-worker
+    set: constant
+    at: ['definitions/pipelines/work.yaml: max_rounds: 5']
+    per: pull request
+    protects: money
+    effect: stops
+    note: The item goes to a person, and the pull request stays open.
+    seen: A comment on the pull request, and the item
+    why: A starting value. Comments could otherwise start work without an end
+  - id: comment-quiet
+    area: product
+    what: Quiet time before tada answers comments
+    value: 5 min
+    brief: 'Quiet time before tada answers comments: 5 min'
+    by: orchestrator-worker
+    set: constant
+    at: ['internal/bugfix/followup.go: const quietSeconds = 300']
+    per: pull request
+    protects: money
+    effect: waits
+    note: Each new comment begins it again.
+    silent: true
+    why: One run answers all comments of a review. A starting value
+  - id: remark-text
+    area: product
+    what: Text of a comment on a pull request for the agent
+    value: 10,000 characters
+    brief: 'Text of a comment for the agent: 10,000 characters'
+    by: integrations
+    set: constant
+    at: ['internal/promotion/feedback.go: mostRemark = 10000']
+    per: comment
+    protects: stability
+    effect: cuts
+    note: Of the log of a check, the last 8000 characters count. All comments of a run together have 50,000, and the agent is told how many did not fit.
+    silent: true
+    why: Far more than a person writes
   - id: signal-text
     area: product
     what: Text that is searched for reverts and names of items
@@ -3329,7 +3372,7 @@ paths:
       - {at: git checks it, limits: [git-fetch, git-output, gate-files, gate-file-size, path-length]}
       - {at: The gates, limits: [gate-files, gate-file-size, tries]}
       - {at: A person decides, limits: [approval-diff, explanation, evidence-object, approval-login, decision-reason]}
-      - {at: The promotion, limits: [open-changes, promotion-look, row-checks, row-tries, row-time, keeper-time, own-pull, github-call, github-rate, github-token]}
+      - {at: The promotion, limits: [open-changes, promotion-look, row-checks, row-tries, row-time, keeper-time, own-pull, comment-quiet, remark-text, followups, github-call, github-rate, github-token]}
       - {at: After the merge, limits: [pulls-in-a-look, main-commits, merge-commits, signal-text, revert-window]}
     effective:
       - {limit: approval-diff, why: 'It refuses nothing: the approver confirms the files that are not shown. What passes the gates can be approved (ADR-0046)'}

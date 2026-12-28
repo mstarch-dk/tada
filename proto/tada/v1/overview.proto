@@ -89,8 +89,8 @@ message RunSummary {
   google.protobuf.Timestamp ended_at = 8;
   int64 cost_microeuro = 9;
   // What became of the change: undecided, approved, rejected, withdrawn, or the
-  // status of its pull request (opening, open, merged or closed). Empty: the run
-  // brought no change to staging.
+  // status of its pull request (opening, open, merged or closed). replaced: a later
+  // run has its pull request. Empty: the run brought no change to staging.
   string change = 10;
   // A script or a recording took the place of the model. Such a run is a test
   // and cannot be approved.

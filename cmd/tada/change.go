@@ -209,7 +209,7 @@ func printChange(to io.Writer, run string, c *tadav1.GetChangeResponse) { //noli
 		} else if d.Decision == "approved" {
 			line("no pull request yet; it waits for the changes before it, if there are any")
 		}
-		if d.Decision == "approved" && c.Promotion.GetStatus() != "merged" && c.Promotion.GetStatus() != "closed" {
+		if d.Decision == "approved" && !over(c.Promotion) {
 			line("\nTo take the approval back:\n  tada reject %s %s \"why\"", run, c.Tree)
 		}
 		return
@@ -223,7 +223,7 @@ func printChange(to io.Writer, run string, c *tadav1.GetChangeResponse) { //noli
 	if alone {
 		if p := c.Promotion; p != nil {
 			line("\npull request %s: %s, without an approval in tada", number(p.PullRequestNumber), p.Status)
-			if p.Status == "merged" || p.Status == "closed" {
+			if over(p) {
 				return
 			}
 		} else if len(c.Problems) == 0 {
@@ -551,4 +551,10 @@ func rejectChange(ctx context.Context, args []string) error {
 	}
 	printLine("rejected; the change leaves staging, and a person must look at the work item")
 	return nil
+}
+
+// over: nothing can be taken back any more. The pull request can still be open,
+// with the change of a later run.
+func over(p *tadav1.Promotion) bool {
+	return slices.Contains([]string{"merged", "closed", "replaced"}, p.GetStatus())
 }

@@ -75,6 +75,10 @@ const (
 	pushed   point = "pushed"   // the branch is on the product
 	opened   point = "opened"   // the pull request is open, and the database does not know it
 	updating point = "updating" // the row is made, and a pull request gets the main of now
+
+	answering point = "answering" // the commit of a follow-up is made, and goes to its pull request now
+	answered  point = "answered"  // it is there, and the database does not know it
+	told      point = "told"      // the comment about it is there, and the database does not know it
 )
 
 func (k *Keeper) reach(p point) error {
@@ -227,13 +231,16 @@ func (k *Keeper) round(ctx context.Context, repository db.ListRepositoriesRow, d
 	if err != nil {
 		return errors.Join(copied, err)
 	}
-	r := round{k, repository, clone, main, &pulls{open: map[pgtype.UUID]Pull{}}}
-	problems := []error{copied}
+	r := round{k, repository, clone, main, &pulls{open: map[pgtype.UUID]Pull{}}, map[int32]bool{}}
+	problems := []error{copied, r.markBusy(ctx)}
 	for _, promotion := range active {
 		if promotion.Status == "opening" && !promotion.Withdrawn && copied != nil {
 			continue
 		}
 		problems = append(problems, about(promotion.RunID, r.follow(ctx, promotion)))
+	}
+	if err := r.tidy(ctx); err != nil {
+		problems = append(problems, fmt.Errorf("what was said about ended pull requests: %w", err))
 	}
 	if copied != nil {
 		return errors.Join(problems...)
@@ -247,6 +254,10 @@ func (k *Keeper) round(ctx context.Context, repository db.ListRepositoriesRow, d
 	for _, run := range waiting {
 		problems = append(problems, about(run, r.next(ctx, run.Bytes)))
 	}
+	if err := r.tell(ctx); err != nil {
+		problems = append(problems, err)
+	}
+	problems = append(problems, r.markBusy(ctx))
 	// The row has the order of the pull requests, also of those from just now.
 	begun, failed := q.ListActivePromotions(ctx, repository.ID)
 	if err = errors.Join(err, failed); failed != nil {
@@ -272,6 +283,20 @@ type round struct {
 	clone      *gitclone.Clone
 	main       string // of the product
 	pulls      *pulls
+	// busy are the numbers of the pull requests that a run of a follow-up answers now.
+	busy map[int32]bool
+}
+
+func (r round) markBusy(ctx context.Context) error {
+	numbers, err := db.New(r.Pool).ListBusyPulls(ctx, r.repository.ID)
+	if err != nil {
+		return err
+	}
+	clear(r.busy)
+	for _, number := range numbers {
+		r.busy[number] = true
+	}
+	return nil
 }
 
 // pulls is what this look has seen on GitHub, for the row.
@@ -370,7 +395,7 @@ func (r round) follow(ctx context.Context, promotion db.ListActivePromotionsRow)
 		return r.withdraw(ctx, change, "somebody changed the pull request to the branch "+pull.Base.Ref)
 	default: // a person merges or closes it, and the row brings it up to date
 		r.pulls.open[promotion.RunID] = pull
-		return nil
+		return r.listen(ctx, promotion.RunID, pull, promotion.Branch)
 	}
 	if err := r.remove(ctx, promotion.Branch); err != nil {
 		return err
@@ -447,7 +472,9 @@ func event(ctx context.Context, q *db.Queries, change db.GetChangeRow, kind stri
 
 // fits says why a change cannot go to the main of now, or nothing if it can. Its
 // results and its approval belong to its own tree, so they stay when main moves.
-func (r round) fits(ctx context.Context, change db.GetChangeRow) (string, error) {
+// A follow-up is not merged with main: its pull request is open already, and says
+// itself whether it fits.
+func (r round) fits(ctx context.Context, change db.GetChangeRow, merge bool) (string, error) {
 	id := uuid.UUID(change.ID.Bytes)
 	head, err := r.clone.Fetch(ctx, r.staging(r.repository, runcreds.Branch(id)), "refs/sync/run")
 	if errors.Is(err, gitclone.ErrNoBranch) {
@@ -471,6 +498,9 @@ func (r round) fits(ctx context.Context, change db.GetChangeRow) (string, error)
 		} else if !holds {
 			return "the change was not made on the main of the product; start a new run", nil
 		}
+	}
+	if !merge {
+		return "", nil
 	}
 	tree, files, err := r.clone.Merge(ctx, base, r.main, head)
 	if err != nil {
@@ -499,6 +529,24 @@ func (r round) giveUp(ctx context.Context, promotion db.ListActivePromotionsRow)
 	change, err := db.New(r.Pool).GetChange(ctx, promotion.RunID)
 	if err != nil {
 		return err
+	}
+	f, err := followupOf(ctx, db.New(r.Pool), promotion.RunID)
+	if err != nil {
+		return err
+	}
+	if f != nil && promotion.Status == "opening" {
+		// The pull request has another change and stays, unless this one is there.
+		there, _, err := r.present(ctx, change, *f, promotion.TreeHash, promotion.Branch)
+		if errors.Is(err, gitclone.ErrNoBranch) { // it was closed or merged
+			there, err = false, nil
+		}
+		if err != nil {
+			return err
+		}
+		if there {
+			return r.takeOver(ctx, change, *f, promotion.ID, promotion.TreeHash, promotion.PermissionID.Valid)
+		}
+		return r.closed(ctx, change, promotion.ID, promotion.WithdrawnReason.String)
 	}
 	pull, err := r.pull(ctx, promotion.Branch, promotion.PullRequestNumber)
 	if err != nil {
@@ -546,7 +594,11 @@ func (r round) next(ctx context.Context, run uuid.UUID) error {
 	if err != nil {
 		return err
 	}
-	if why, err := r.fits(ctx, change.GetChangeRow); err != nil {
+	f, err := followupOf(ctx, q, change.ID)
+	if err != nil {
+		return err
+	}
+	if why, err := r.fits(ctx, change.GetChangeRow, f == nil); err != nil {
 		return err
 	} else if why != "" {
 		return r.withdraw(ctx, change.GetChangeRow, why)
@@ -572,11 +624,18 @@ func (r round) next(ctx context.Context, run uuid.UUID) error {
 	if err != nil {
 		return err
 	}
-	if places.Promotions >= runcontrol.MaxOpenChanges {
+	if places.Promotions >= runcontrol.MaxOpenChanges && f == nil {
 		log.Printf("promotion: the change %s waits: %s has %d open pull requests", run, r.repository.StagingName, places.Promotions)
 		return nil
 	}
 	branch := Branch(run, change.ItemNumber)
+	if f != nil { // the one of its pull request
+		if branch, err = q.GetBranchOfPull(ctx, db.GetBranchOfPullParams{RepositoryID: r.repository.ID, PullRequestNumber: pgtype.Int4{Int32: f.PullRequestNumber, Valid: true}}); isNoRows(err) {
+			return nil // it is not open any more: tidy
+		} else if err != nil {
+			return err
+		}
+	}
 	if permission.Valid {
 		err = q.CreatePromotionWithoutApproval(ctx, db.CreatePromotionWithoutApprovalParams{RunID: change.ID, PermissionID: permission, Branch: branch})
 	} else {
@@ -608,6 +667,11 @@ func (r round) promote(ctx context.Context, run uuid.UUID, promotion, permission
 	if err := r.reach(recorded); err != nil {
 		return err
 	}
+	if f, err := followupOf(ctx, q, change.ID); err != nil {
+		return err
+	} else if f != nil {
+		return r.renew(ctx, change, *f, promotion, permission, tree, branch)
+	}
 	pull, err := r.GitHub.FindPull(ctx, r.repository.ProductName, branch)
 	if err != nil {
 		return err
@@ -620,7 +684,7 @@ func (r round) promote(ctx context.Context, run uuid.UUID, promotion, permission
 			return err
 		}
 		// Again, because this can be a later round than the one that began.
-		if why, err := r.fits(ctx, change.GetChangeRow); err != nil {
+		if why, err := r.fits(ctx, change.GetChangeRow, true); err != nil {
 			return err
 		} else if why != "" {
 			return r.withdraw(ctx, change.GetChangeRow, why) // the next round cleans up
@@ -691,6 +755,10 @@ func (r round) takeBack(ctx context.Context, change db.GetChangeRow, promotion p
 	if err := r.remove(ctx, branch); err != nil {
 		return err
 	}
+	return r.needsApproval(ctx, change, promotion, why)
+}
+
+func (r round) needsApproval(ctx context.Context, change db.GetChangeRow, promotion pgtype.UUID, why []string) error {
 	return pgx.BeginFunc(ctx, r.Pool, func(tx pgx.Tx) error {
 		q := db.New(tx)
 		count, err := q.TakePromotionBack(ctx, promotion)

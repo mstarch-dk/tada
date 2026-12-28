@@ -77,6 +77,8 @@ func ended(r db.ListLastRunsRow) Ended {
 	case !r.HasChange:
 	case r.Promotion == "merged":
 		e.Result, e.Reason = Merged, ""
+	case r.Promotion == "replaced":
+		e.Reason = "a later run answered what was said about its pull request"
 	case r.WithdrawnReason != "":
 		e.Reason = r.WithdrawnReason
 	case r.Decision == "rejected":

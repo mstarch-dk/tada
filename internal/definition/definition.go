@@ -286,12 +286,12 @@ type Set struct {
 	Prompts   map[string]Prompt
 }
 
-// AgentsOf returns the agent of each step of a pipeline, in their order.
+// AgentsOf returns the agents of the steps of a pipeline in their order, each once.
 func (s *Set) AgentsOf(p Pipeline) (agents []Agent) {
 	var walk func([]Step)
 	walk = func(steps []Step) {
 		for _, step := range steps {
-			if step.Kind == AgentStep {
+			if step.Kind == AgentStep && !slices.ContainsFunc(agents, func(a Agent) bool { return a.Name == step.Agent }) {
 				agents = append(agents, s.Agents[step.Agent])
 			}
 			walk(step.Steps)

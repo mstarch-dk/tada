@@ -448,8 +448,8 @@ type RunSummary struct {
 	EndedAt       *timestamppb.Timestamp `protobuf:"bytes,8,opt,name=ended_at,json=endedAt,proto3" json:"ended_at,omitempty"`
 	CostMicroeuro int64                  `protobuf:"varint,9,opt,name=cost_microeuro,json=costMicroeuro,proto3" json:"cost_microeuro,omitempty"`
 	// What became of the change: undecided, approved, rejected, withdrawn, or the
-	// status of its pull request (opening, open, merged or closed). Empty: the run
-	// brought no change to staging.
+	// status of its pull request (opening, open, merged or closed). replaced: a later
+	// run has its pull request. Empty: the run brought no change to staging.
 	Change string `protobuf:"bytes,10,opt,name=change,proto3" json:"change,omitempty"`
 	// A script or a recording took the place of the model. Such a run is a test
 	// and cannot be approved.

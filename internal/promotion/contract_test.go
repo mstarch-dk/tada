@@ -209,7 +209,7 @@ func TestGitHubContract(t *testing.T) {
 	require.NoError(t, err)
 	require.Empty(t, next.files)
 	r := round{Keeper: &Keeper{GitHub: g}, repository: db.ListRepositoriesRow{ProductName: repository}, clone: clone}
-	require.NoError(t, r.updateSigned(ctx, remote(branch), next))
+	require.NoError(t, r.advance(ctx, remote(branch), next.run, next.commit))
 	tip, err := clone.Fetch(ctx, remote(branch), "refs/test/updated")
 	require.NoError(t, err)
 	updated, err := clone.Read(ctx, tip)

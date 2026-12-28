@@ -31,6 +31,7 @@ import (
 // The names of the results for a commit that was refused before the gates.
 const (
 	protectedFiles = "protected_files" // by staging: no agent may change the file
+	conflictMarks  = "conflict_marks"  // of git, in a file that the agent had to repair
 	changeSize     = "change_size"     // over changelimits
 	unusablePatch  = "unusable_patch"  // of an agent that a pause stopped
 )
@@ -100,6 +101,17 @@ func (a *Activities) inputs(ctx context.Context, in StepInput, step uuid.UUID, r
 			texts[definition.Answers] = answers
 		}
 	}
+	var f *db.PullFollowup
+	if in.Plan.Head != nil {
+		if f, err = followupOf(ctx, db.New(a.Pool), in.Run); err != nil {
+			return nil, false, err
+		}
+	}
+	if _, ok := agent.Inputs[definition.PRFeedback]; ok && f != nil {
+		if texts[definition.PRFeedback], err = a.feedbackText(ctx, in); err != nil {
+			return nil, false, err
+		}
+	}
 	refs, ended, err := a.begin(ctx, step, agent.Inputs, agent.Trifecta.UntrustedContent)
 	if err != nil || ended {
 		return nil, ended, err
@@ -116,6 +128,15 @@ func (a *Activities) inputs(ctx context.Context, in StepInput, step uuid.UUID, r
 		}
 		if err != nil {
 			return nil, false, fmt.Errorf("artifact %s: %w", ref.ID, err)
+		}
+	}
+	if _, ok := agent.Inputs[definition.Plan]; ok && f != nil && texts[definition.Plan] == "" { // the first try: the plan is of the run before
+		plan, err := a.lastPlanOf(ctx, *f)
+		if err != nil {
+			return nil, false, err
+		}
+		if plan != "" {
+			texts[definition.Plan] = plan
 		}
 	}
 	return texts, false, nil

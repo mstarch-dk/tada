@@ -1102,7 +1102,7 @@ export const DecisionSchema: GenMessage<Decision> = /*@__PURE__*/
  */
 export type Promotion = Message<"tada.v1.Promotion"> & {
   /**
-   * opening, open, merged or closed.
+   * opening, open, merged, closed, or replaced: a later run has the pull request.
    *
    * @generated from field: string status = 1;
    */

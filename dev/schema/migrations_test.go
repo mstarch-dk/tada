@@ -103,7 +103,11 @@ INSERT INTO failure_checks (run_id, rules_sha256) VALUES (id(1), repeat('a', 64)
 INSERT INTO product_looks (repository_id, looked_at, private, obstacles) VALUES (id(1), now(), false, '{}');
 INSERT INTO unattended_permissions (repository_id, allowed_by, reason, private) VALUES (id(1), id(1), 'r', false);
 INSERT INTO row_places (run_id, repository_id, position, state, base_commit, base_tree, commit_hash, tree_hash) VALUES (id(1), id(1), 1, 'testing', 'a', 'b', 'c', 'd');
-INSERT INTO row_checks (id, run_id, number, base_commit, base_tree, commit_hash, tree_hash, image, environment) VALUES (id(1), id(1), 1, 'a', 'b', 'c', 'd', 'i', 'e');`
+INSERT INTO row_checks (id, run_id, number, base_commit, base_tree, commit_hash, tree_hash, image, environment) VALUES (id(1), id(1), 1, 'a', 'b', 'c', 'd', 'i', 'e');
+INSERT INTO pull_watch (repository_id, pull_request_number) VALUES (id(1), 1);
+INSERT INTO runs (id, work_item_id, title, body, cost_limit_microeuro, started_by, status, ended_at) VALUES (id(2), id(1), 't', 'b', 1000000, id(1), 'failed', now());
+INSERT INTO pull_followups (run_id, of_run_id, repository_id, pull_request_number, number, rounds, head_commit) VALUES (id(2), id(1), id(1), 1, 1, 5, repeat('e', 40));
+INSERT INTO pull_feedback (repository_id, pull_request_number, kind, source_id, counts, author, text, followup_run_id) VALUES (id(1), 1, 'comment', '1', true, 'octo-dev', 'Why?', id(2));`
 
 func TestEmptyDatabase(t *testing.T) {
 	conn := reset(t)

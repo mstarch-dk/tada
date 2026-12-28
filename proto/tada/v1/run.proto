@@ -141,7 +141,8 @@ message GetRunResponse {
   RunWait wait = 13;
   // What became of the change, as in ListRuns: undecided, approved, rejected,
   // withdrawn, or the status of its pull request (opening, open, merged or
-  // closed). Empty: the run brought no change to staging.
+  // closed). replaced: a later run has its pull request. Empty: the run brought no
+  // change to staging.
   string change = 14;
   // On the product. 0: there is none yet.
   int32 pull_request_number = 15;

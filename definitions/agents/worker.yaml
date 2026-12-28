@@ -15,6 +15,7 @@ inputs:
   review-findings: optional # of the try before, if a reviewer looked at it
   plan: optional # of the try before
   answers: optional # of a person, if the run waited
+  pr-feedback: optional # on the open pull request, in a follow-up
 outputs: [diff, plan]
 repository: write
 tools: [backlog/search, backlog/read, backlog/ask, backlog/note, backlog/propose]

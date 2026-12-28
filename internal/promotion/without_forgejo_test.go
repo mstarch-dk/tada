@@ -29,7 +29,7 @@ type recorder struct {
 // writes are the calls that change something at GitHub. No merge, no review and no
 // auto-merge is among them, and also not another branch than those of tada. A
 // token of the app is what every call needs.
-var writes = regexp.MustCompile(`^(POST /pulls|PATCH /pulls/[0-9]+|POST /git/commits|PATCH /git/refs/heads/tada/\S+|POST /app/installations/[0-9]+/access_tokens)$`)
+var writes = regexp.MustCompile(`^(POST /pulls|POST /issues/[0-9]+/comments|PATCH /pulls/[0-9]+|POST /git/commits|PATCH /git/refs/heads/tada/\S+|POST /app/installations/[0-9]+/access_tokens)$`)
 
 func (r *recorder) RoundTrip(req *http.Request) (*http.Response, error) {
 	if req.Method != http.MethodGet {
@@ -43,6 +43,11 @@ func (r *recorder) RoundTrip(req *http.Request) (*http.Response, error) {
 			r.wrong = append(r.wrong, call)
 		}
 		r.Unlock()
+	} else if strings.Contains(req.URL.Path, "/collaborators/") {
+		// GitHub lets the app read what another person may do. The stand-in lets only
+		// its admin.
+		req = req.Clone(req.Context())
+		req.Header.Set("Authorization", "token "+os.Getenv("GITHUB_STANDIN_ADMIN_TOKEN"))
 	}
 	return http.DefaultTransport.RoundTrip(req)
 }

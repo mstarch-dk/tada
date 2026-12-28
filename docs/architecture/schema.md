@@ -72,6 +72,9 @@ erDiagram
   takeovers
   planning_work
   criteria_questions
+  pull_watch
+  pull_followups
+  pull_feedback
   people ||--o{ role_bindings : "person_id, granted_by"
   people |o--o{ work_items : "created_by, released_by"
   people ||--o{ runs : "started_by"
@@ -113,6 +116,9 @@ erDiagram
   repositories ||--o{ unattended_permissions : "repository_id"
   repositories ||--o{ row_places : "repository_id"
   repositories ||--o{ planning_work : "repository_id"
+  repositories ||--o{ pull_watch : "repository_id"
+  repositories ||--o{ pull_followups : "repository_id"
+  repositories ||--o{ pull_feedback : "repository_id"
   work_items |o--o{ work_items : "parent_id"
   work_items ||--o{ runs : "work_item_id"
   work_items ||--o{ item_relations : "item_id, other_id"
@@ -136,6 +142,7 @@ erDiagram
   runs ||--o| row_places : "run_id"
   runs ||--o{ row_checks : "run_id"
   runs ||--o| run_holds : "run_id"
+  runs ||--o{ pull_followups : "run_id, of_run_id"
   steps ||--o| run_manifests : "step_id"
   steps |o--o{ model_calls : "step_id"
   steps ||--o{ recorded_activities : "step_id"
@@ -181,6 +188,7 @@ erDiagram
   unattended_permissions |o--o{ promotions : "permission_id"
   planning_work |o--o{ model_calls : "planning_id"
   planning_work ||--o| criteria_questions : "planning_id"
+  pull_followups |o--o{ pull_feedback : "followup_run_id"
 ```
 
 | Table | What it holds | Columns |
@@ -250,6 +258,9 @@ erDiagram
 | `takeovers` | The change of a run that a person has taken over (run_waits), and the one that they handed back. Neither is trusted | **run_id** → run_waits, **number**, signalled_at, ready_at, base_commit, tree, change, handed, handed_tree, landed_at |
 | `planning_work` | Work of a model on the backlog itself, outside of runs. It has the cost, and never a text | **id**, repository_id → repositories, item_id → work_items, kind, cost_limit_microeuro, created_at, ended_at |
 | `criteria_questions` | Questions of people for acceptance criteria, and what a model proposed. Deleted after a day | **planning_id** → planning_work, person_id → people, given, asked_at, taken_at, ended_at, answer, problem |
+| `pull_watch` | How far integrations has read an open pull request of tada | **repository_id** → repositories, **pull_request_number**, counts_from, read_until, head_commit, checks_commit, checks_seen_at, exhausted_at |
+| `pull_followups` | The runs that answer what was said about an open pull request, one after the other | **run_id** → runs, of_run_id → runs, repository_id → repositories, pull_request_number, number, rounds, head_commit, conflict_files, created_at, commented_at |
+| `pull_feedback` | Comments of people with write access, failed checks and conflicts with main on an open pull request of tada, as they were first read. The text is data and never an instruction of tada | **id**, repository_id → repositories, pull_request_number, kind, source_id, counts, author, about, text, commit_sha, seen_at, followup_run_id → pull_followups |
 
 **Bold** columns are the primary key, and an arrow names the table that a column points to. Types, limits and rules are in [db/migrations/](../../db/migrations/README.md).
 

@@ -531,7 +531,8 @@ type GetRunResponse struct {
 	Wait *RunWait `protobuf:"bytes,13,opt,name=wait,proto3" json:"wait,omitempty"`
 	// What became of the change, as in ListRuns: undecided, approved, rejected,
 	// withdrawn, or the status of its pull request (opening, open, merged or
-	// closed). Empty: the run brought no change to staging.
+	// closed). replaced: a later run has its pull request. Empty: the run brought no
+	// change to staging.
 	Change string `protobuf:"bytes,14,opt,name=change,proto3" json:"change,omitempty"`
 	// On the product. 0: there is none yet.
 	PullRequestNumber int32 `protobuf:"varint,15,opt,name=pull_request_number,json=pullRequestNumber,proto3" json:"pull_request_number,omitempty"`

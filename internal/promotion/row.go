@@ -108,7 +108,19 @@ func (r round) members(ctx context.Context, active []db.ListActivePromotionsRow,
 		if err != nil {
 			return err
 		}
+		// While a run answers what was said about a pull request, its end must not
+		// move. And a follow-up that waits is no other change.
+		f, err := followupOf(ctx, db.New(r.Pool), run)
+		if err != nil {
+			return err
+		}
+		if pull != nil && r.busy[pull.Number] || pull == nil && f != nil {
+			return nil
+		}
 		m := member{run: run.Bytes, item: change.ItemNumber, head: change.StagingCommit.String, delivered: change.StagingTree.String}
+		if f != nil && pull.Draft {
+			return nil // it was a draft before the follow-up, and still is one
+		}
 		if change.AsDraft || change.Draft && change.Went {
 			// Until a person says that it is ready. The gates did not pass for the
 			// tree of its delivery, so the row must ask them.
@@ -378,11 +390,7 @@ func (r round) update(ctx context.Context, s step) error {
 	if err != nil {
 		return err
 	}
-	if r.GitHub.Tokens.Signs() {
-		err = r.updateSigned(ctx, remote, s)
-	} else {
-		err = r.clone.Push(ctx, remote, s.commit.Hash)
-	}
+	err = r.advance(ctx, remote, s.run, s.commit)
 	if errors.Is(err, gitclone.ErrMoved) {
 		log.Printf("promotion: %s was not brought up to date, because somebody pushed to it; the row is made again", s.branch)
 		return nil
@@ -393,12 +401,17 @@ func (r round) update(ctx context.Context, s step) error {
 	return event(ctx, db.New(r.Pool), change, "promotion.updated", map[string]any{"main": s.base.Hash, "tree": s.commit.Tree})
 }
 
-// updateSigned lets GitHub make the commit, so that it is signed. GitHub needs its
-// files first. They come with a ref that is no branch: on the branch itself, the
-// signed commit could only replace the unsigned one by force.
-func (r round) updateSigned(ctx context.Context, remote gitclone.Remote, s step) (err error) {
-	ref := "update/" + s.run.String()
-	if err := r.clone.Upload(ctx, remote, ref, s.commit.Hash); err != nil {
+// advance puts a commit on top of a branch of the product, and never forces. If
+// somebody pushed meanwhile, the error is gitclone.ErrMoved.
+func (r round) advance(ctx context.Context, remote gitclone.Remote, run uuid.UUID, commit gitclone.Commit) error {
+	if !r.GitHub.Tokens.Signs() {
+		return r.clone.Push(ctx, remote, commit.Hash)
+	}
+	// GitHub makes the commit, so that it is signed. It needs the files first. They
+	// come with a ref that is no branch: on the branch itself, the signed commit could
+	// only replace the unsigned one by force.
+	ref := "update/" + run.String()
+	if err := r.clone.Upload(ctx, remote, ref, commit.Hash); err != nil {
 		return err
 	}
 	defer func() {
@@ -406,9 +419,9 @@ func (r round) updateSigned(ctx context.Context, remote gitclone.Remote, s step)
 			log.Printf("promotion: refs/tada/%s stays on the product: %v", ref, failed)
 		}
 	}()
-	signed, err := r.GitHub.Sign(ctx, r.repository.ProductName, s.commit)
+	signed, err := r.GitHub.Sign(ctx, r.repository.ProductName, commit)
 	if err != nil {
 		return err
 	}
-	return r.GitHub.MoveBranch(ctx, r.repository.ProductName, s.branch, signed)
+	return r.GitHub.MoveBranch(ctx, r.repository.ProductName, remote.Branch, signed)
 }
