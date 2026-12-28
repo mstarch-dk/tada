@@ -1,6 +1,20 @@
 # Architecture decision records
 
-An ADR records one decision that later work depends on: why it was needed, what was chosen, what was rejected, and what would make us reopen it.
+An ADR records one decision about the design or direction of tada (Think, Architect, Develop, Assure) that later work depends on: why it was needed, what holds, what was rejected, and what would make us reopen it. **It describes tada as it is now.**
+
+## Read these first
+
+| ADR | What it settles |
+| --- | --- |
+| [0010](0010-forgejo-as-staging-layer-with-github-as-product.md) | Agents work in Forgejo, and products live on GitHub |
+| [0040](0040-tada-works-unattended-a-person-releases-the-work-and-merges-on-github.md) | Where a person decides, and where tada goes on alone |
+| [0039](0039-one-general-pipeline-the-agent-chooses-how-to-work-tada-chooses-the-checks.md) | The agent chooses how to work, tada chooses the checks |
+| [0034](0034-a-gate-is-a-check-in-code-and-a-pass-rule-in-cel.md) | How a gate decides |
+| [0005](0005-run-pilot-sandboxes-with-gvisor-on-a-separate-server.md) | How sandboxes are isolated |
+| [0016](0016-protected-paths-and-dogfooding-rules.md) | What no agent may change |
+| [0019](0019-dex-for-people-and-own-credentials-for-each-run.md) | Who a person or a run is, and what each may do |
+| [0038](0038-a-shared-backlog-in-postgres-for-people-their-assistants-and-tada-s-agents.md) | The backlog that people, assistants and agents share |
+| [0004](0004-model-providers-api-keys-only-and-a-data-level-per-repository.md) | Which code may go to which model provider |
 
 ## Index
 
@@ -27,6 +41,7 @@ An ADR records one decision that later work depends on: why it was needed, what 
 | [0019](0019-dex-for-people-and-own-credentials-for-each-run.md) | Dex for people, and own credentials for each run | Accepted |
 | [0020](0020-pin-images-by-digest-and-sign-them-when-a-cluster-can-check-it.md) | Pin images by digest, and sign them when a cluster can check it | Accepted |
 | [0021](0021-one-package-mirror-that-fetches-on-demand-from-fixed-registries.md) | One package mirror that fetches on demand from fixed registries | Accepted |
+| [0022](0022-environment-snapshots-are-images-with-one-unopened-archive.md) | Environment snapshots are images with one unopened archive | Proposed |
 | [0023](0023-seven-gates-in-phase-1-and-three-tries-for-the-agent.md) | Seven gates in phase 1 and three tries for the agent | Proposed |
 | [0024](0024-run-the-platform-server-with-docker-compose.md) | Run the platform server with Docker Compose | Accepted |
 | [0025](0025-a-small-private-github-app-is-tadas-only-credential-for-github.md) | A small private GitHub App is tada's only credential for GitHub | Accepted |
@@ -57,14 +72,27 @@ An ADR records one decision that later work depends on: why it was needed, what 
 | [0050](0050-planning-asks-models-without-a-run-with-a-budget-of-its-own.md) | Planning asks models without a run, with a budget of its own | Proposed |
 <!-- adr-index-end: make adr inserts new rows above this line -->
 
+## Rules
+
+- **An ADR is concise and reflects the state of the system.** Aim for less than 1,000 words. How something works in detail belongs in the README of its package, a runbook or the guide, and the ADR links to it.
+- **An ADR can change, because things change.** Rewrite its text where it stands, so that it reads as if written today. Add no dated notes: the old wording is in git. The line `Changed` in the header has the last date and task.
+- **Every change to an ADR needs the owner's acceptance before it is made.** Whoever proposes one, person or agent, shows the owner what will change and waits for the yes. That includes a new ADR, a status and a merge of two. Only links and spelling are free.
+- **No ADR contradicts another one or the system.** A change to tada that makes an ADR untrue needs the change of the ADR in the same pull request, or it is not ready.
+- **What is decided and not built yet** is named in the header line `Not built`, with its task.
+- **Merge ADRs that cover the same decision,** and retire one that no longer says anything about the design. Numbers are never reused.
+- **Keep the diagrams in step.** An ADR that changes the architecture also updates [docs/architecture/](../architecture/README.md#keeping-them-current), in the same pull request.
+- **Keep the plan in step.** An accepted ADR that changes the plan is reflected in a new plan version, or in a dated note in the current plan, in the same pull request.
+- ADRs live here, and not in Backlog.md's own `backlog decision` records, so there is one place to look.
+
 ## Status values
 
 | Status | Meaning |
 | --- | --- |
-| Proposed | Under discussion; do not build on it yet |
-| Accepted | Agreed by the deciders and in force |
-| Superseded | Replaced by a later ADR, which is linked from the status line |
-| Rejected | Considered and turned down; kept so the reasoning is not lost |
+| Proposed | The owner has not decided. Merged code does not accept an ADR |
+| Accepted | The owner decided it, and it is in force |
+| Rejected | Considered and turned down; kept so that the reasoning is not lost |
+
+There is no status for a decision that was replaced: the ADR is rewritten or retired.
 
 ## Adding an ADR
 
@@ -72,32 +100,4 @@ An ADR records one decision that later work depends on: why it was needed, what 
 make adr NEW="Use Temporal for workflows"
 ```
 
-This creates the next numbered file from [0000-template.md](0000-template.md) with status Proposed and today's date, and adds it to the index. Fill in every section before asking for acceptance.
-
-## Rules
-
-- **Keep the plan in step.** An accepted ADR that changes the plan must be reflected in a new plan version or in a dated note in the current plan, in the same commit that accepts the ADR.
-- **Keep the diagrams in step.** An accepted ADR that changes the architecture also updates the diagrams in [docs/architecture/](../architecture/README.md#keeping-them-current), in the same commit. A diagram inside an ADR shows the decision on its date and stays as it is.
-- When the status changes, update the ADR's status and date and its index row together.
-- Do not rewrite an accepted decision. Write a new ADR, then mark the old one `Superseded by ADR-NNNN`.
-- Numbers are never reused, including those of rejected ADRs.
-- ADRs live here, not in Backlog.md's own `backlog decision` records, so there is one place to look.
-
-## Phase 0 decisions
-
-Phase 0 tasks that produce ADRs. Numbers are assigned when each ADR is created.
-
-| Decision | Task |
-| --- | --- |
-| Migration tool (goose or atlas) | TASK-1.3 |
-| Inner-loop tooling (Tilt, Skaffold or Make) | TASK-1.11 |
-| Adopt, wrap or build the agent runtime layer | TASK-1.18 |
-| MCP gateway choice | TASK-1.20 |
-| Provider terms, credentials and data handling | TASK-1.21 |
-| Release, deploy and incident scope | TASK-1.22 |
-| Supported and refused task types for the MVP | TASK-1.23 |
-| Authentication and identity | TASK-1.24 |
-| Protected paths and dogfooding rules | TASK-1.25 |
-| Sandbox isolation and egress control on the pilot server | TASK-1.29 |
-| Decisions already made during planning (several ADRs) | TASK-1.26 |
-| Pilot repository | TASK-1.27 |
+This creates the next numbered file from [0000-template.md](0000-template.md) with status Proposed and today's date, and adds it to the index. When a title or status changes, change the file and its row together. `make test` compares them.

@@ -94,7 +94,8 @@ type BacklogServiceClient interface {
 	GetFlow(context.Context, *connect.Request[v1.GetFlowRequest]) (*connect.Response[v1.GetFlowResponse], error)
 	CreateItem(context.Context, *connect.Request[v1.CreateItemRequest]) (*connect.Response[v1.CreateItemResponse], error)
 	// EditItems makes the same change in one or several items, or in none if one
-	// of them refuses it.
+	// of them refuses it. A label is removed from those of several items that have
+	// it.
 	EditItems(context.Context, *connect.Request[v1.EditItemsRequest]) (*connect.Response[v1.EditItemsResponse], error)
 	// TakeItem gives an item to the caller, so that nobody else works on it. It
 	// ends a release to tada. EditItems with another state gives it back.
@@ -349,7 +350,8 @@ type BacklogServiceHandler interface {
 	GetFlow(context.Context, *connect.Request[v1.GetFlowRequest]) (*connect.Response[v1.GetFlowResponse], error)
 	CreateItem(context.Context, *connect.Request[v1.CreateItemRequest]) (*connect.Response[v1.CreateItemResponse], error)
 	// EditItems makes the same change in one or several items, or in none if one
-	// of them refuses it.
+	// of them refuses it. A label is removed from those of several items that have
+	// it.
 	EditItems(context.Context, *connect.Request[v1.EditItemsRequest]) (*connect.Response[v1.EditItemsResponse], error)
 	// TakeItem gives an item to the caller, so that nobody else works on it. It
 	// ends a release to tada. EditItems with another state gives it back.

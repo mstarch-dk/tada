@@ -18,8 +18,9 @@ if ! grep -qF -- "$marker" README.md; then
 fi
 
 last=0
-for f in [0-9][0-9][0-9][0-9]-*.md; do
-  n=$((10#${f%%-*}))
+# The numbers in README.md include those of retired ADRs, which are not reused.
+for n in $(printf '%s\n' [0-9][0-9][0-9][0-9]-*.md | cut -c1-4) $(sed -nE 's/^\| \[?([0-9]{4})\]?.*/\1/p' README.md); do
+  n=$((10#$n))
   if ((n > last)); then last=$n; fi
 done
 num=$(printf '%04d' $((last + 1)))

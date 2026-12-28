@@ -4,6 +4,9 @@ title: 'Architecture review: decide on the ADRs that are still proposed'
 status: To Do
 assignee: []
 created_date: '2026-12-23T19:49:50Z'
+updated_date: '2026-12-28T09:07:40Z'
+field_updated_at:
+  content: '2026-12-28T09:07:40.719Z'
 labels:
   - architecture
   - adr
@@ -59,3 +62,9 @@ Decide on 0026 after TASK-33.1 [No model call paid twice], which may change its 
 - [ ] #4 It is checked that the GitHub App of tada has no access to tada-evals
 - [ ] #5 Changes that follow from a decision are tasks of their own
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+2026-12-28: the list above is out of date. Also Proposed: 0042, 0043, 0044, 0045, 0046 and 0048. After the merges of the clean-up (its own sub-task), 14 remain besides 0048: 0022, 0026, 0029, 0030, 0031, 0032, 0033, 0034, 0035, 0037, 0043, 0044, 0045 and 0046. The owner wants to decide on them one by one, with a summary in the pull request.
+<!-- SECTION:NOTES:END -->

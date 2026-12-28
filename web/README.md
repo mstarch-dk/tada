@@ -32,6 +32,7 @@ Nobody has to install Node: [node.sh](node.sh) runs npm in the pinned image. `ap
 | [waiting.tsx](src/waiting.tsx), [answer.tsx](src/answer.tsx) | What waits for a person in all repositories; the plan and the questions of a run with the form to answer, which the page of a run has too |
 | [backlog.tsx](src/backlog.tsx), [map.tsx](src/map.tsx) | The backlog of a repository: what waits for a person, what frees the most, the map, and the list in which items are filtered and ordered, also as "My work" |
 | [item.tsx](src/item.tsx), [edit.tsx](src/edit.tsx), [history.tsx](src/history.tsx) | One item with everything about it, and its changes |
+| [bulk.tsx](src/bulk.tsx) | In the list: the milestone, priority and labels of several items at once |
 | [newitem.tsx](src/newitem.tsx) | A new item, also as a sub-task, a blocker or a follow-up of another one; what became of the link between them, and trying it again |
 | [proposals.tsx](src/proposals.tsx) | Acceptance criteria that a model proposes after a click: take over, change or drop each one |
 | [quickadd.tsx](src/quickadd.tsx) | On the page of an item: several sub-tasks, title by title |
