@@ -81,6 +81,13 @@ func usable(ctx context.Context, github promotion.GitHub, repositories []string)
 	for _, repository := range repositories {
 		if err := github.Check(ctx, repository); err != nil {
 			failed = errors.Join(failed, fmt.Errorf("%s: %w", repository, err))
+			continue
+		}
+		// Not a failure: everything else works, and tada still answers comments.
+		if _, err := github.Tokens.Reader(ctx, repository); errors.Is(err, promotion.ErrNoChecks) {
+			log.Printf("%s: tada cannot answer failed checks: %v", repository, err)
+		} else if err != nil {
+			failed = errors.Join(failed, fmt.Errorf("%s: %w", repository, err))
 		}
 	}
 	return failed

@@ -1,0 +1,83 @@
+package bugfix
+
+import (
+	"context"
+	"strings"
+	"testing"
+
+	"github.com/google/uuid"
+	"github.com/stretchr/testify/mock"
+	"github.com/stretchr/testify/require"
+	"go.temporal.io/sdk/activity"
+
+	"tada/internal/agentrun"
+	"tada/internal/definition"
+	"tada/internal/gen/db"
+)
+
+func TestRemarksText(t *testing.T) {
+	text := remarksText([]db.ListFeedbackOfRunRow{
+		{Kind: "comment", Author: "dev", Text: "Why\u202e?\n"},
+		{Kind: "line", Author: "dev", About: "a.go:9, at the line: x := 1", Text: "Name it"},
+		{Kind: "review", Author: "dev", Text: "Not yet"},
+		{Kind: "check", About: "unit\u200b tests", Text: "exit code 1"},
+	})
+	require.Equal(t, "1. dev wrote:\nWhy?\n\n2. dev wrote about a.go:9, at the line: x := 1:\nName it\n\n3. dev wrote in a review:\nNot yet\n\n4. The check \"unit tests\" failed on GitHub:\nexit code 1", text)
+
+	long := db.ListFeedbackOfRunRow{Kind: "comment", Author: "dev", Text: strings.Repeat("x", 20000)}
+	text = remarksText([]db.ListFeedbackOfRunRow{long, long, long, {Kind: "comment", Author: "dev", Text: "short"}})
+	require.Less(t, len(text), mostFeedback+200)
+	require.Contains(t, text, "4. dev wrote:\nshort")
+	require.Contains(t, text, "1 more did not fit here.")
+}
+
+// TestPart: a run does either the pipeline or its follow-up, and never both.
+func TestPart(t *testing.T) {
+	for name, pipeline := range shipped(t).Pipelines {
+		step, ok := followupStep(pipeline)
+		if !ok {
+			require.Equal(t, pipeline, part(pipeline, false), name)
+			continue
+		}
+		require.Equal(t, 5, step.MaxRounds, name)
+		require.Equal(t, step.Steps, part(pipeline, true).Steps, name)
+		rest := part(pipeline, false).Steps
+		require.Len(t, rest, len(pipeline.Steps)-1, name)
+		require.Equal(t, definition.Promote, rest[len(rest)-1].Kind, name)
+		last := step.Steps[len(step.Steps)-1]
+		require.Equal(t, definition.Promote, last.Kind, name)
+	}
+}
+
+// TestFollowUpBeginsAtTheHead: the agent begins at the end of the pull request, and
+// the gates compare with its base.
+func TestFollowUpBeginsAtTheHead(t *testing.T) {
+	env := newEnvironment(t)
+	env.RegisterActivityWithOptions(func(context.Context, uuid.UUID) (Flow, error) {
+		flow, err := (&Activities{Definitions: shipped(t)}).flow(pipelineName)
+		flow.Pipeline = part(shipped(t).Pipelines[pipelineName], true)
+		return flow, err
+	}, activity.RegisterOptions{Name: "Definition", DisableAlreadyRegisteredCheck: true})
+	var a *Activities
+	base, head := Point{"base", "t0"}, Point{"head", "t1"}
+	env.OnActivity(a.Start, mock.Anything, mock.Anything).Return(Plan{Base: base, Head: &head, Product: "product", Image: "sha256:i"}, nil)
+	env.OnActivity(a.Baseline, mock.Anything, mock.Anything).Return(func(_ context.Context, in StepInput) error {
+		require.Equal(t, base, in.Plan.Base)
+		return nil
+	}).Once()
+	env.OnActivity(a.Implement, mock.Anything, mock.Anything).Return(func(_ context.Context, in StepInput) (agentrun.Outcome, error) {
+		require.Equal(t, []any{"answer", base, head}, []any{in.Name, in.Plan.Base, in.Head})
+		return agentrun.Outcome{Reason: agentrun.Finished}, nil
+	}).Once()
+	env.OnActivity(a.Commit, mock.Anything, mock.Anything).Return(second, nil).Once()
+	env.OnActivity(a.Judge, mock.Anything, mock.Anything).Return(func(_ context.Context, in StepInput) (Verdict, error) {
+		require.Equal(t, []any{"gates-again", base, second.Head}, []any{in.Name, in.Plan.Base, in.Head})
+		return good, nil
+	}).Once()
+	env.OnActivity(a.Deliver, mock.Anything, mock.Anything).Return(delivered, nil).Once()
+	var ending Ending
+	env.OnActivity(a.End, mock.Anything, mock.Anything).Return(func(_ context.Context, e Ending) error { ending = e; return nil }).Once()
+	workflows["Pipeline"](env)
+	require.NoError(t, env.GetWorkflowError())
+	require.Equal(t, "succeeded", ending.Status, ending.Reason)
+}
