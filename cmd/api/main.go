@@ -119,8 +119,8 @@ func newHandler(login auth.Method, pool *pgxpool.Pool, objects *s3.Client, webDi
 	mux.Handle(tadav1connect.NewTranscriptServiceHandler(recordeddata.API{Pool: pool}, options...))
 	mux.Handle(tadav1connect.NewOverviewServiceHandler(overview.API{Pool: pool, Objects: objects, Bucket: agentrun.Bucket}, options...))
 	mux.Handle(tadav1connect.NewToolServiceHandler(mcpgateway.API{Pool: pool}, options...))
-	items := backlog.API{Backlog: backlog.Backlog{Pool: pool, Service: "api", Obstacle: func(ctx context.Context, q *db.Queries, repository pgtype.UUID, settings []byte, level string) string {
-		return bugfix.Obstacle(ctx, q, set, repository, settings, level)
+	items := backlog.API{Backlog: backlog.Backlog{Pool: pool, Service: "api", Obstacle: func(ctx context.Context, q *db.Queries, repository pgtype.UUID, settings db.GetStartSettingsRow) string {
+		return bugfix.Obstacle(ctx, q, set, repository, settings)
 	}, Model: func(ctx context.Context, q *db.Queries, repository pgtype.UUID) string {
 		return bugfix.Model(ctx, q, set, repository)
 	}}}

@@ -86,7 +86,7 @@ func SetAutoStart(ctx context.Context, pool *pgxpool.Pool, set *definition.Set, 
 			if settings.RecordedRun != nil {
 				return nil, errors.New("tada cannot start items with a recorded run")
 			}
-			if err := settings.check(row.DataLevel); err != nil {
+			if err := settings.check(row.DataLevel, row.RealModelInWork); err != nil {
 				return nil, err
 			}
 			if plans(settings.Pipeline) {

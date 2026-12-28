@@ -621,6 +621,11 @@ type Repository struct {
 	StartSettings []byte
 	// Since when each change is made on the main of the product alone. NULL: changes still wait in staging/main, so no run begins and nothing is promoted
 	SideBySideAt pgtype.Timestamptz
+	// The owner lets a real model work here in the pipeline work. The data level counts as well
+	RealModelInWork bool
+	RealModelSetBy  pgtype.Text
+	RealModelSetAt  pgtype.Timestamptz
+	RealModelReason pgtype.Text
 }
 
 // A question to a person that a yes or a no answers, for one item or the repository, with the answer

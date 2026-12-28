@@ -42,6 +42,9 @@ const (
 	// RepositoryServiceSetDataLevelProcedure is the fully-qualified name of the RepositoryService's
 	// SetDataLevel RPC.
 	RepositoryServiceSetDataLevelProcedure = "/tada.v1.RepositoryService/SetDataLevel"
+	// RepositoryServiceSetRealModelProcedure is the fully-qualified name of the RepositoryService's
+	// SetRealModel RPC.
+	RepositoryServiceSetRealModelProcedure = "/tada.v1.RepositoryService/SetRealModel"
 )
 
 // RepositoryServiceClient is a client for the tada.v1.RepositoryService service.
@@ -52,6 +55,10 @@ type RepositoryServiceClient interface {
 	AddRepository(context.Context, *connect.Request[v1.AddRepositoryRequest]) (*connect.Response[v1.AddRepositoryResponse], error)
 	// SetDataLevel counts from the next call of a model, also in active runs.
 	SetDataLevel(context.Context, *connect.Request[v1.SetDataLevelRequest]) (*connect.Response[v1.SetDataLevelResponse], error)
+	// SetRealModel says whether a real model may work in the general pipeline
+	// (work). It counts for runs that begin from then on, and the data level counts
+	// as well.
+	SetRealModel(context.Context, *connect.Request[v1.SetRealModelRequest]) (*connect.Response[v1.SetRealModelResponse], error)
 }
 
 // NewRepositoryServiceClient constructs a client for the tada.v1.RepositoryService service. By
@@ -83,6 +90,12 @@ func NewRepositoryServiceClient(httpClient connect.HTTPClient, baseURL string, o
 			connect.WithSchema(repositoryServiceMethods.ByName("SetDataLevel")),
 			connect.WithClientOptions(opts...),
 		),
+		setRealModel: connect.NewClient[v1.SetRealModelRequest, v1.SetRealModelResponse](
+			httpClient,
+			baseURL+RepositoryServiceSetRealModelProcedure,
+			connect.WithSchema(repositoryServiceMethods.ByName("SetRealModel")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -91,6 +104,7 @@ type repositoryServiceClient struct {
 	listRepositories *connect.Client[v1.ListRepositoriesRequest, v1.ListRepositoriesResponse]
 	addRepository    *connect.Client[v1.AddRepositoryRequest, v1.AddRepositoryResponse]
 	setDataLevel     *connect.Client[v1.SetDataLevelRequest, v1.SetDataLevelResponse]
+	setRealModel     *connect.Client[v1.SetRealModelRequest, v1.SetRealModelResponse]
 }
 
 // ListRepositories calls tada.v1.RepositoryService.ListRepositories.
@@ -108,6 +122,11 @@ func (c *repositoryServiceClient) SetDataLevel(ctx context.Context, req *connect
 	return c.setDataLevel.CallUnary(ctx, req)
 }
 
+// SetRealModel calls tada.v1.RepositoryService.SetRealModel.
+func (c *repositoryServiceClient) SetRealModel(ctx context.Context, req *connect.Request[v1.SetRealModelRequest]) (*connect.Response[v1.SetRealModelResponse], error) {
+	return c.setRealModel.CallUnary(ctx, req)
+}
+
 // RepositoryServiceHandler is an implementation of the tada.v1.RepositoryService service.
 type RepositoryServiceHandler interface {
 	ListRepositories(context.Context, *connect.Request[v1.ListRepositoriesRequest]) (*connect.Response[v1.ListRepositoriesResponse], error)
@@ -116,6 +135,10 @@ type RepositoryServiceHandler interface {
 	AddRepository(context.Context, *connect.Request[v1.AddRepositoryRequest]) (*connect.Response[v1.AddRepositoryResponse], error)
 	// SetDataLevel counts from the next call of a model, also in active runs.
 	SetDataLevel(context.Context, *connect.Request[v1.SetDataLevelRequest]) (*connect.Response[v1.SetDataLevelResponse], error)
+	// SetRealModel says whether a real model may work in the general pipeline
+	// (work). It counts for runs that begin from then on, and the data level counts
+	// as well.
+	SetRealModel(context.Context, *connect.Request[v1.SetRealModelRequest]) (*connect.Response[v1.SetRealModelResponse], error)
 }
 
 // NewRepositoryServiceHandler builds an HTTP handler from the service implementation. It returns
@@ -143,6 +166,12 @@ func NewRepositoryServiceHandler(svc RepositoryServiceHandler, opts ...connect.H
 		connect.WithSchema(repositoryServiceMethods.ByName("SetDataLevel")),
 		connect.WithHandlerOptions(opts...),
 	)
+	repositoryServiceSetRealModelHandler := connect.NewUnaryHandler(
+		RepositoryServiceSetRealModelProcedure,
+		svc.SetRealModel,
+		connect.WithSchema(repositoryServiceMethods.ByName("SetRealModel")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/tada.v1.RepositoryService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case RepositoryServiceListRepositoriesProcedure:
@@ -151,6 +180,8 @@ func NewRepositoryServiceHandler(svc RepositoryServiceHandler, opts ...connect.H
 			repositoryServiceAddRepositoryHandler.ServeHTTP(w, r)
 		case RepositoryServiceSetDataLevelProcedure:
 			repositoryServiceSetDataLevelHandler.ServeHTTP(w, r)
+		case RepositoryServiceSetRealModelProcedure:
+			repositoryServiceSetRealModelHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -170,4 +201,8 @@ func (UnimplementedRepositoryServiceHandler) AddRepository(context.Context, *con
 
 func (UnimplementedRepositoryServiceHandler) SetDataLevel(context.Context, *connect.Request[v1.SetDataLevelRequest]) (*connect.Response[v1.SetDataLevelResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("tada.v1.RepositoryService.SetDataLevel is not implemented"))
+}
+
+func (UnimplementedRepositoryServiceHandler) SetRealModel(context.Context, *connect.Request[v1.SetRealModelRequest]) (*connect.Response[v1.SetRealModelResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("tada.v1.RepositoryService.SetRealModel is not implemented"))
 }

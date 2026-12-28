@@ -68,13 +68,14 @@ func (q *Queries) GetReleaser(ctx context.Context, id pgtype.UUID) (GetReleaserR
 }
 
 const getStartSettings = `-- name: GetStartSettings :one
-SELECT p.start_settings, p.data_level, p.paused_at, p.paused_reason, c.paused_at AS all_paused_at, c.paused_reason AS all_paused_reason, p.product_name
+SELECT p.start_settings, p.data_level, p.real_model_in_work, p.paused_at, p.paused_reason, c.paused_at AS all_paused_at, c.paused_reason AS all_paused_reason, p.product_name
 FROM repositories p, run_controls c WHERE p.id = $1
 `
 
 type GetStartSettingsRow struct {
 	StartSettings   []byte
 	DataLevel       string
+	RealModelInWork bool
 	PausedAt        pgtype.Timestamptz
 	PausedReason    pgtype.Text
 	AllPausedAt     pgtype.Timestamptz
@@ -88,6 +89,7 @@ func (q *Queries) GetStartSettings(ctx context.Context, id pgtype.UUID) (GetStar
 	err := row.Scan(
 		&i.StartSettings,
 		&i.DataLevel,
+		&i.RealModelInWork,
 		&i.PausedAt,
 		&i.PausedReason,
 		&i.AllPausedAt,

@@ -127,7 +127,7 @@ UPDATE pull_feedback SET followup_run_id = NULL WHERE followup_run_id = @run_id:
 -- and a conflict count only for the newest commit.
 SELECT p.run_id, p.repository_id, p.pull_request_number::integer AS pull_request_number, w.head_commit::text AS head_commit, r.work_item_id, r.settings, r.started_by,
        coalesce((SELECT max(f.number) FROM pull_followups f WHERE f.repository_id = p.repository_id AND f.pull_request_number = p.pull_request_number), 0)::integer AS followups,
-       ARRAY(SELECT b.role FROM role_bindings b WHERE b.person_id = r.started_by)::text[] AS roles, s.data_level
+       ARRAY(SELECT b.role FROM role_bindings b WHERE b.person_id = r.started_by)::text[] AS roles, s.data_level, s.real_model_in_work
 FROM promotions p JOIN pull_watch w ON w.repository_id = p.repository_id AND w.pull_request_number = p.pull_request_number
 JOIN runs r ON r.id = p.run_id JOIN work_items i ON i.id = r.work_item_id JOIN repositories s ON s.id = p.repository_id CROSS JOIN run_controls c
 WHERE p.status = 'open' AND r.withdrawn_at IS NULL AND w.head_commit IS NOT NULL AND s.paused_at IS NULL AND c.paused_at IS NULL

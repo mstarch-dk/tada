@@ -90,3 +90,15 @@ func TestRemarksTextConflict(t *testing.T) {
 	assert.Equal(t, "Conflict with main in these files:\n- \"a\\nb.go\"\n\n1. dev wrote:\nKeep both.", remarksText([]string{"a\nb.go"}, []db.ListFeedbackOfRunRow{conflict, said}), "what is so now counts")
 	assert.Contains(t, remarksText(nil, []db.ListFeedbackOfRunRow{conflict}), "is not any more")
 }
+
+// TestRealModelInFollowUp: criterion 1 of TASK-21.35. tada starts a follow-up by
+// itself, so a decision that was taken back since the first run counts.
+func TestRealModelInFollowUp(t *testing.T) {
+	p := db.ListPullsToAnswerRow{Settings: []byte(`{"executor": "openhands", "gateway_mode": "live", "pipeline": "work"}`), DataLevel: "standard", Roles: []string{"operator"}}
+	_, err := mayFollow(shipped(t), p)
+	require.ErrorContains(t, err, "tada repositories real-model")
+	p.RealModelInWork = true
+	rounds, err := mayFollow(shipped(t), p)
+	require.NoError(t, err)
+	require.Positive(t, rounds)
+}

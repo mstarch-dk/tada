@@ -273,6 +273,8 @@ func TestRefused(t *testing.T) {
 			"UPDATE promotions SET status = 'merged', merged_at = now(), pull_request_number = 1"},
 		{"a data level without name, date and reason", "data_level_is_explained",
 			"UPDATE repositories SET data_level = 'standard'"},
+		{"a real model in the general pipeline without name, date and reason", "real_model_is_explained",
+			"UPDATE repositories SET real_model_in_work = true"},
 		{"a live run at data level none", "level_none_stays_here",
 			"UPDATE run_manifests SET gateway_mode = 'live'"},
 		{"a recorded request that cannot be found again", "requests_can_be_found",

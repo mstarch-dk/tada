@@ -28,7 +28,7 @@ The order comes from the definition [bugfix.yaml](../../definitions/pipelines/bu
 
 - **The person who starts it confirms the type of work.** It is stored in `runs.work_type`, and the [gates](../gates/README.md#which-gates-apply) of the run go by it. Without `--type`, the type from the release of the item counts. If there is none, the run does not start.
 - **The implementer and the reviewer need models of two families,** or the run does not start. Each role can also have its own executor and its own script: `--executor reviewer=fake:review-passes`, `--script reviewer=review-agent-pass`.
-- **It refuses a real model** until the owner has said yes, after the [security review](../../docs/admin/security-review.md#the-general-pipeline) of 21.24: the modes `live` and `record` do not start (`Settings.check`), by hand or by itself.
+- **It refuses a real model** in a repository until an administrator [allows it](../../docs/admin/repositories.md#a-real-model-in-the-general-pipeline), which is in `repositories.real_model_in_work`. Without it, the modes `live` and `record` do not start (`Settings.realModel`), by hand or by itself. Only the start asks: a run that exists goes on.
 - **`deliver` stores what the change had to show** in `runs.requirements`: the gates that applied, the others with the reason, and that a reviewer had to look. [internal/promotion](../promotion/README.md#what-a-change-had-to-show) goes by it.
 
 ## The reviewer
@@ -90,7 +90,7 @@ The last step of both pipelines, `pr_followup`, belongs to other runs ([followup
 - **`Plan.Head` is the end of the pull request,** where the agent begins. `Plan.Base` is the newest commit of `main` in there, so the gates judge the whole pull request.
 - **The input `pr-feedback`** has the texts between marks. The agent also gets the plan of the change before, because its own must be about the whole pull request.
 - **Its run ends without a change** by `nothing_to_do` or `question`. The item then stays as it is, and `runs.notes` has the answer for the comment. It cannot split the item, ask by a tool, or become a draft.
-- **It takes a place, costs money and counts like every run.** It gets the settings of the run before, and starts only if the person who started that one still may.
+- **It takes a place, costs money and counts like every run.** It gets the settings of the run before, and starts only if the person who started that one still may, and if a real model still may work there.
 - **Nobody can start another run on an item** while its pull request is open.
 
 ## A run that waits for a person

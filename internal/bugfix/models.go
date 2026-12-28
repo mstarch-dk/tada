@@ -133,11 +133,16 @@ func (s Settings) fits(agents []definition.Agent) error {
 }
 
 // Obstacle says why no run could begin by itself in a repository with the models
-// that are set, or nothing. The settings are those of the repository.
-func Obstacle(ctx context.Context, q *db.Queries, set *definition.Set, repository pgtype.UUID, settings []byte, dataLevel string) string {
-	s, err := startSettings(settings)
+// that are set and the decision about real ones, or nothing.
+func Obstacle(ctx context.Context, q *db.Queries, set *definition.Set, repository pgtype.UUID, row db.GetStartSettingsRow) string {
+	s, err := startSettings(row.StartSettings)
+	if err == nil && (s.GatewayMode == runtoken.Live || s.GatewayMode == runtoken.Record) {
+		if missing := s.realModel(row.DataLevel, row.RealModelInWork); missing != nil {
+			err = unusable{missing}
+		}
+	}
 	if err == nil {
-		_, err = s.choose(ctx, q, set, repository, dataLevel)
+		_, err = s.choose(ctx, q, set, repository, row.DataLevel)
 	}
 	switch {
 	case err == nil:

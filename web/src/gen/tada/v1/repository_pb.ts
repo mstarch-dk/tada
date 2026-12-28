@@ -12,7 +12,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file tada/v1/repository.proto.
  */
 export const file_tada_v1_repository: GenFile = /*@__PURE__*/
-  fileDesc("Chh0YWRhL3YxL3JlcG9zaXRvcnkucHJvdG8SB3RhZGEudjEingEKClJlcG9zaXRvcnkSDAoEbmFtZRgBIAEoCRIPCgdwcm9kdWN0GAIgASgJEhIKCmRhdGFfbGV2ZWwYAyABKAkSEQoJcHJvdmlkZXJzGAQgAygJEg4KBnNldF9ieRgFIAEoCRIqCgZzZXRfYXQYBiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEg4KBnJlYXNvbhgHIAEoCSIZChdMaXN0UmVwb3NpdG9yaWVzUmVxdWVzdCJFChhMaXN0UmVwb3NpdG9yaWVzUmVzcG9uc2USKQoMcmVwb3NpdG9yaWVzGAEgAygLMhMudGFkYS52MS5SZXBvc2l0b3J5IjUKFEFkZFJlcG9zaXRvcnlSZXF1ZXN0EgwKBG5hbWUYASABKAkSDwoHcHJvZHVjdBgCIAEoCSJAChVBZGRSZXBvc2l0b3J5UmVzcG9uc2USJwoKcmVwb3NpdG9yeRgBIAEoCzITLnRhZGEudjEuUmVwb3NpdG9yeSJNChNTZXREYXRhTGV2ZWxSZXF1ZXN0EhIKCnJlcG9zaXRvcnkYASABKAkSEgoKZGF0YV9sZXZlbBgCIAEoCRIOCgZyZWFzb24YAyABKAkiTwoUU2V0RGF0YUxldmVsUmVzcG9uc2USJwoKcmVwb3NpdG9yeRgBIAEoCzITLnRhZGEudjEuUmVwb3NpdG9yeRIOCgZiZWZvcmUYAiABKAkyjwIKEVJlcG9zaXRvcnlTZXJ2aWNlElkKEExpc3RSZXBvc2l0b3JpZXMSIC50YWRhLnYxLkxpc3RSZXBvc2l0b3JpZXNSZXF1ZXN0GiEudGFkYS52MS5MaXN0UmVwb3NpdG9yaWVzUmVzcG9uc2UiABJQCg1BZGRSZXBvc2l0b3J5Eh0udGFkYS52MS5BZGRSZXBvc2l0b3J5UmVxdWVzdBoeLnRhZGEudjEuQWRkUmVwb3NpdG9yeVJlc3BvbnNlIgASTQoMU2V0RGF0YUxldmVsEhwudGFkYS52MS5TZXREYXRhTGV2ZWxSZXF1ZXN0Gh0udGFkYS52MS5TZXREYXRhTGV2ZWxSZXNwb25zZSIAQoMBCgtjb20udGFkYS52MUIPUmVwb3NpdG9yeVByb3RvUAFaJnRhZGEvaW50ZXJuYWwvZ2VuL3Byb3RvL3RhZGEvdjE7dGFkYXYxogIDVFhYqgIHVGFkYS5WMcoCB1RhZGFcVjHiAhNUYWRhXFYxXEdQQk1ldGFkYXRh6gIIVGFkYTo6VjFiBnByb3RvMw", [file_google_protobuf_timestamp]);
+  fileDesc("Chh0YWRhL3YxL3JlcG9zaXRvcnkucHJvdG8SB3RhZGEudjEinwIKClJlcG9zaXRvcnkSDAoEbmFtZRgBIAEoCRIPCgdwcm9kdWN0GAIgASgJEhIKCmRhdGFfbGV2ZWwYAyABKAkSEQoJcHJvdmlkZXJzGAQgAygJEg4KBnNldF9ieRgFIAEoCRIqCgZzZXRfYXQYBiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEg4KBnJlYXNvbhgHIAEoCRISCgpyZWFsX21vZGVsGAggASgIEhkKEXJlYWxfbW9kZWxfc2V0X2J5GAkgASgJEjUKEXJlYWxfbW9kZWxfc2V0X2F0GAogASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIZChFyZWFsX21vZGVsX3JlYXNvbhgLIAEoCSIZChdMaXN0UmVwb3NpdG9yaWVzUmVxdWVzdCJFChhMaXN0UmVwb3NpdG9yaWVzUmVzcG9uc2USKQoMcmVwb3NpdG9yaWVzGAEgAygLMhMudGFkYS52MS5SZXBvc2l0b3J5IjUKFEFkZFJlcG9zaXRvcnlSZXF1ZXN0EgwKBG5hbWUYASABKAkSDwoHcHJvZHVjdBgCIAEoCSJAChVBZGRSZXBvc2l0b3J5UmVzcG9uc2USJwoKcmVwb3NpdG9yeRgBIAEoCzITLnRhZGEudjEuUmVwb3NpdG9yeSJNChNTZXREYXRhTGV2ZWxSZXF1ZXN0EhIKCnJlcG9zaXRvcnkYASABKAkSEgoKZGF0YV9sZXZlbBgCIAEoCRIOCgZyZWFzb24YAyABKAkiTwoUU2V0RGF0YUxldmVsUmVzcG9uc2USJwoKcmVwb3NpdG9yeRgBIAEoCzITLnRhZGEudjEuUmVwb3NpdG9yeRIOCgZiZWZvcmUYAiABKAkiSgoTU2V0UmVhbE1vZGVsUmVxdWVzdBISCgpyZXBvc2l0b3J5GAEgASgJEg8KB2FsbG93ZWQYAiABKAgSDgoGcmVhc29uGAMgASgJIksKFFNldFJlYWxNb2RlbFJlc3BvbnNlEg4KBmJlZm9yZRgBIAEoCBIPCgdhbGxvd2VkGAIgASgIEhIKCmRhdGFfbGV2ZWwYAyABKAky3gIKEVJlcG9zaXRvcnlTZXJ2aWNlElkKEExpc3RSZXBvc2l0b3JpZXMSIC50YWRhLnYxLkxpc3RSZXBvc2l0b3JpZXNSZXF1ZXN0GiEudGFkYS52MS5MaXN0UmVwb3NpdG9yaWVzUmVzcG9uc2UiABJQCg1BZGRSZXBvc2l0b3J5Eh0udGFkYS52MS5BZGRSZXBvc2l0b3J5UmVxdWVzdBoeLnRhZGEudjEuQWRkUmVwb3NpdG9yeVJlc3BvbnNlIgASTQoMU2V0RGF0YUxldmVsEhwudGFkYS52MS5TZXREYXRhTGV2ZWxSZXF1ZXN0Gh0udGFkYS52MS5TZXREYXRhTGV2ZWxSZXNwb25zZSIAEk0KDFNldFJlYWxNb2RlbBIcLnRhZGEudjEuU2V0UmVhbE1vZGVsUmVxdWVzdBodLnRhZGEudjEuU2V0UmVhbE1vZGVsUmVzcG9uc2UiAEKDAQoLY29tLnRhZGEudjFCD1JlcG9zaXRvcnlQcm90b1ABWiZ0YWRhL2ludGVybmFsL2dlbi9wcm90by90YWRhL3YxO3RhZGF2MaICA1RYWKoCB1RhZGEuVjHKAgdUYWRhXFYx4gITVGFkYVxWMVxHUEJNZXRhZGF0YeoCCFRhZGE6OlYxYgZwcm90bzM", [file_google_protobuf_timestamp]);
 
 /**
  * @generated from message tada.v1.Repository
@@ -60,6 +60,29 @@ export type Repository = Message<"tada.v1.Repository"> & {
    * @generated from field: string reason = 7;
    */
   reason: string;
+
+  /**
+   * Whether a real model may work in the general pipeline, and who said so. The
+   * name is empty if nobody has decided, so it may not.
+   *
+   * @generated from field: bool real_model = 8;
+   */
+  realModel: boolean;
+
+  /**
+   * @generated from field: string real_model_set_by = 9;
+   */
+  realModelSetBy: string;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp real_model_set_at = 10;
+   */
+  realModelSetAt?: Timestamp | undefined;
+
+  /**
+   * @generated from field: string real_model_reason = 11;
+   */
+  realModelReason: string;
 };
 
 /**
@@ -196,6 +219,64 @@ export const SetDataLevelResponseSchema: GenMessage<SetDataLevelResponse> = /*@_
   messageDesc(file_tada_v1_repository, 6);
 
 /**
+ * @generated from message tada.v1.SetRealModelRequest
+ */
+export type SetRealModelRequest = Message<"tada.v1.SetRealModelRequest"> & {
+  /**
+   * The repository in staging.
+   *
+   * @generated from field: string repository = 1;
+   */
+  repository: string;
+
+  /**
+   * @generated from field: bool allowed = 2;
+   */
+  allowed: boolean;
+
+  /**
+   * @generated from field: string reason = 3;
+   */
+  reason: string;
+};
+
+/**
+ * Describes the message tada.v1.SetRealModelRequest.
+ * Use `create(SetRealModelRequestSchema)` to create a new message.
+ */
+export const SetRealModelRequestSchema: GenMessage<SetRealModelRequest> = /*@__PURE__*/
+  messageDesc(file_tada_v1_repository, 7);
+
+/**
+ * @generated from message tada.v1.SetRealModelResponse
+ */
+export type SetRealModelResponse = Message<"tada.v1.SetRealModelResponse"> & {
+  /**
+   * Whether it was allowed before.
+   *
+   * @generated from field: bool before = 1;
+   */
+  before: boolean;
+
+  /**
+   * @generated from field: bool allowed = 2;
+   */
+  allowed: boolean;
+
+  /**
+   * @generated from field: string data_level = 3;
+   */
+  dataLevel: string;
+};
+
+/**
+ * Describes the message tada.v1.SetRealModelResponse.
+ * Use `create(SetRealModelResponseSchema)` to create a new message.
+ */
+export const SetRealModelResponseSchema: GenMessage<SetRealModelResponse> = /*@__PURE__*/
+  messageDesc(file_tada_v1_repository, 8);
+
+/**
  * RepositoryService says which repositories tada knows, and which model providers
  * may see the code of each (ADR-0004). Each change has an entry in the audit log.
  *
@@ -230,6 +311,18 @@ export const RepositoryService: GenService<{
     methodKind: "unary";
     input: typeof SetDataLevelRequestSchema;
     output: typeof SetDataLevelResponseSchema;
+  },
+  /**
+   * SetRealModel says whether a real model may work in the general pipeline
+   * (work). It counts for runs that begin from then on, and the data level counts
+   * as well.
+   *
+   * @generated from rpc tada.v1.RepositoryService.SetRealModel
+   */
+  setRealModel: {
+    methodKind: "unary";
+    input: typeof SetRealModelRequestSchema;
+    output: typeof SetRealModelResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_tada_v1_repository, 0);
