@@ -4,23 +4,20 @@ title: 'Architecture review: decide on the ADRs that are still proposed'
 status: To Do
 assignee: []
 created_date: '2026-12-23T19:49:50Z'
-updated_date: '2026-12-28T09:07:40Z'
+updated_date: '2026-12-28T09:31:10Z'
 field_updated_at:
-  content: '2026-12-28T09:07:40.719Z'
+  content: '2026-12-28T09:31:10.334Z'
 labels:
   - architecture
   - adr
 dependencies: []
 references:
+  - docs/adr/0022-environment-snapshots-are-images-with-one-unopened-archive.md
+  - docs/adr/0026-limits-of-runs-from-the-baseline-and-three-stops.md
   - docs/adr/0029-delete-the-branches-of-deleted-runs-while-no-run-can-write.md
+  - docs/adr/0030-a-small-definition-language.md
   - >-
     docs/adr/0031-eval-cases-live-in-a-private-repository-that-tada-cannot-read.md
-  - docs/adr/0022-environment-snapshots-are-images-with-one-unopened-archive.md
-  - docs/adr/0023-seven-gates-in-phase-1-and-three-tries-for-the-agent.md
-  - docs/adr/0026-limits-of-runs-from-the-baseline-and-three-stops.md
-  - >-
-    docs/adr/0028-a-job-in-the-cluster-publishes-snapshots-and-alone-may-write-them.md
-  - docs/adr/0030-a-small-definition-language-of-four-kinds-and-seven-steps.md
   - >-
     docs/adr/0032-a-new-workflow-runs-pipelines-and-its-history-keeps-the-definition.md
   - docs/adr/0033-a-step-gets-its-inputs-when-it-begins.md
@@ -29,7 +26,11 @@ references:
   - >-
     docs/adr/0037-the-independent-reviewer-is-an-agent-on-the-code-before-the-change.md
   - >-
-    docs/adr/0041-steps-hand-over-typed-artifacts-and-budgets-only-lower-limits.md
+    docs/adr/0043-the-owner-sets-a-model-for-each-role-and-the-start-fixes-them-for-the-run.md
+  - docs/adr/0044-a-gate-for-new-packages-asks-deps-dev-through-the-mirror.md
+  - >-
+    docs/adr/0045-a-gate-on-the-tests-themselves-with-one-exception-from-the-plan.md
+  - docs/adr/0046-what-a-person-can-approve.md
 parent_task_id: TASK-34
 priority: medium
 type: task
@@ -67,4 +68,6 @@ Decide on 0026 after TASK-33.1 [No model call paid twice], which may change its 
 
 <!-- SECTION:NOTES:BEGIN -->
 2026-12-28: the list above is out of date. Also Proposed: 0042, 0043, 0044, 0045, 0046 and 0048. After the merges of the clean-up (its own sub-task), 14 remain besides 0048: 0022, 0026, 0029, 0030, 0031, 0032, 0033, 0034, 0035, 0037, 0043, 0044, 0045 and 0046. The owner wants to decide on them one by one, with a summary in the pull request.
+
+2026-12-28: the summaries of these 14 are in pull request 193, with a recommendation for each. The references of this task name them.
 <!-- SECTION:NOTES:END -->
