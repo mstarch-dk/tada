@@ -12,11 +12,13 @@ import (
 )
 
 const getRunForCredentials = `-- name: GetRunForCredentials :one
-SELECT (r.status = 'running' AND s.status = 'running')::boolean AS active, r.base_commit, p.staging_name
+SELECT (r.status = 'running' AND s.status = 'running')::boolean AS active, r.base_commit, p.staging_name,
+       coalesce(f.head_commit, r.base_commit, '')::text AS branch_commit -- the branch of a follow-up begins at the end of its pull request
 FROM steps s
 JOIN runs r ON r.id = s.run_id
 JOIN work_items w ON w.id = r.work_item_id
 JOIN repositories p ON p.id = w.repository_id
+LEFT JOIN pull_followups f ON f.run_id = r.id
 WHERE s.id = $1 AND r.id = $2
 `
 
@@ -26,16 +28,22 @@ type GetRunForCredentialsParams struct {
 }
 
 type GetRunForCredentialsRow struct {
-	Active      bool
-	BaseCommit  pgtype.Text
-	StagingName string
+	Active       bool
+	BaseCommit   pgtype.Text
+	StagingName  string
+	BranchCommit string
 }
 
 // What decides whether a step may get credentials, and for what.
 func (q *Queries) GetRunForCredentials(ctx context.Context, arg GetRunForCredentialsParams) (GetRunForCredentialsRow, error) {
 	row := q.db.QueryRow(ctx, getRunForCredentials, arg.StepID, arg.RunID)
 	var i GetRunForCredentialsRow
-	err := row.Scan(&i.Active, &i.BaseCommit, &i.StagingName)
+	err := row.Scan(
+		&i.Active,
+		&i.BaseCommit,
+		&i.StagingName,
+		&i.BranchCommit,
+	)
 	return i, err
 }
 

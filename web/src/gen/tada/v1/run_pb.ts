@@ -352,7 +352,8 @@ export type GetRunResponse = Message<"tada.v1.GetRunResponse"> & {
   /**
    * What became of the change, as in ListRuns: undecided, approved, rejected,
    * withdrawn, or the status of its pull request (opening, open, merged or
-   * closed). Empty: the run brought no change to staging.
+   * closed). replaced: a later run has its pull request. Empty: the run brought no
+   * change to staging.
    *
    * @generated from field: string change = 14;
    */

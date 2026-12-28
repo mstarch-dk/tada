@@ -51,6 +51,10 @@ func (e end) accepted() bool { return e == unchanged || e == edited || e == edit
 func endOf(r db.ListWorkOfModelsRow) end {
 	free := r.Settled && r.Cause != "model" // somebody or a rule has said that it was not the model
 	switch {
+	case r.Promotion == "replaced": // the run that has its pull request now says more
+		return open
+	case r.FollowsUp && r.Promotion == "": // the pull request stayed as it was
+		return apart
 	case r.Promotion == "merged" && r.Reverted:
 		return reverted
 	case r.Promotion == "merged" && !r.EditKnown, r.PlanApproved && r.Result == "plan":

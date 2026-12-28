@@ -127,7 +127,7 @@ func interpret(ctx workflow.Context, in PipelineInput) (*Progress, bool, error) 
 			definition.HumanApproval: r.approval,
 			definition.Promote:       promote,
 			definition.AwaitInput:    r.await,
-			// PRFollowup (TASK-21.19) goes here, and in supported.
+			// PRFollowup is the part of another run: Definition.
 		},
 		Rounds:    roundsAtOnce,
 		Exhausted: r.exhausted,
@@ -150,7 +150,7 @@ func interpret(ctx workflow.Context, in PipelineInput) (*Progress, bool, error) 
 // safe to show and nobody has to approve it (ADR-0040). Without that, the run ends
 // as it would have.
 func (r *pipelineRun) draft(why string) bool {
-	if r.Shown == "" {
+	if r.Shown == "" || r.Next.Plan.Head != nil { // an open pull request stays as it was
 		return false
 	}
 	var a *Activities
@@ -185,7 +185,9 @@ func (r *pipelineRun) begin() error {
 	if plans(r.Pipeline.Name) { // no change, so nothing to compare
 		return nil
 	}
-	return r.do(r.judging, stepBaseline, a.Baseline, nil)
+	err := r.do(r.judging, stepBaseline, a.Baseline, nil)
+	r.Next.Head = r.Next.Plan.begins()
+	return err
 }
 
 func (r *pipelineRun) do(ctx workflow.Context, name string, activity, result any) error {
@@ -489,7 +491,8 @@ func (a *Activities) Drafted(ctx context.Context, run uuid.UUID) (string, error)
 }
 
 // Definition returns the pipeline for a new run. Its steps are data of tada, and
-// small, so they can be in the history (ADR-0032).
+// small, so they can be in the history (ADR-0032). A follow-up has only the steps
+// for that, and every other run all but those.
 func (a *Activities) Definition(ctx context.Context, run uuid.UUID) (Flow, error) {
 	if run == uuid.Nil { // from a workflow of an older worker, which had only this one
 		return a.flow(pipelineName)
@@ -502,16 +505,25 @@ func (a *Activities) Definition(ctx context.Context, run uuid.UUID) (Flow, error
 	if err != nil {
 		return Flow{}, err
 	}
-	return a.flow(settings.pipeline())
+	f, err := followupOf(ctx, db.New(a.Pool), run)
+	if err != nil {
+		return Flow{}, err
+	}
+	return a.flowOf(settings.pipeline(), f != nil)
 }
 
-func (a *Activities) flow(name string) (Flow, error) {
+func (a *Activities) flow(name string) (Flow, error) { return a.flowOf(name, false) }
+
+func (a *Activities) flowOf(name string, followup bool) (Flow, error) {
 	pipeline, err := a.definition(name)
 	if err != nil {
 		return Flow{}, err
 	}
-	flow := Flow{Pipeline: pipeline}
-	for _, step := range flat(pipeline.Steps) {
+	if _, ok := followupStep(pipeline); followup && !ok {
+		return Flow{}, person("the pipeline %s has no step for what is said about a pull request", name)
+	}
+	flow := Flow{Pipeline: part(pipeline, followup)}
+	for _, step := range flat(flow.Steps) {
 		if step.Kind == definition.AgentStep && reviews(a.Definitions.Agents[step.Agent]) {
 			flow.Reviewers = append(flow.Reviewers, step.ID)
 		}
@@ -546,13 +558,31 @@ func supported(set *definition.Set, pipeline definition.Pipeline) error {
 		}
 		return supportedPlanner(agent)
 	}
-	if n := len(pipeline.Steps); n == 0 || pipeline.Steps[n-1].Kind != definition.Promote {
-		return errors.New("its last step must be promote, or its change stays where nobody sees it")
-	}
-	if err := supportedSteps(set, pipeline.Steps); err != nil {
+	if err := supportedPart(set, part(pipeline, false).Steps); err != nil {
 		return err
 	}
-	return supportedReview(set, pipeline.Steps)
+	step, ok := followupStep(pipeline)
+	if !ok {
+		return nil
+	}
+	if slices.ContainsFunc(flat(step.Steps), func(s definition.Step) bool { return s.Kind == definition.AwaitInput }) {
+		return fmt.Errorf("the step %s cannot wait for a person: they answer on the pull request", step.ID)
+	}
+	if err := supportedPart(set, step.Steps); err != nil {
+		return fmt.Errorf("in the step %s: %w", step.ID, err)
+	}
+	return nil
+}
+
+// supportedPart is for the steps of one run.
+func supportedPart(set *definition.Set, steps []definition.Step) error {
+	if n := len(steps); n == 0 || steps[n-1].Kind != definition.Promote {
+		return errors.New("its last step must be promote, or its change stays where nobody sees it")
+	}
+	if err := supportedSteps(set, steps); err != nil {
+		return err
+	}
+	return supportedReview(set, steps)
 }
 
 func supportedSteps(set *definition.Set, steps []definition.Step) error {
@@ -595,7 +625,7 @@ func supportedSteps(set *definition.Set, steps []definition.Step) error {
 }
 
 // readable are the inputs that text has words for.
-var readable = []definition.Artifact{definition.WorkItem, definition.GateResults, definition.Diff, definition.Plan, definition.Answers, definition.ReviewFindings}
+var readable = []definition.Artifact{definition.WorkItem, definition.GateResults, definition.Diff, definition.Plan, definition.Answers, definition.ReviewFindings, definition.PRFeedback}
 
 // supportedAgent: a run takes a patch from an agent, and what the agent says
 // about it in a plan.

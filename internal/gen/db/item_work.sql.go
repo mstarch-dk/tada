@@ -14,7 +14,7 @@ import (
 const listPullsOfItem = `-- name: ListPullsOfItem :many
 SELECT m.pull_request_number::integer AS number, m.status, ''::text AS author, m.run_id, false AS completes, m.merged_at, m.created_at AS at
 FROM promotions m JOIN runs r ON r.id = m.run_id
-WHERE r.work_item_id = $1 AND m.pull_request_number IS NOT NULL
+WHERE r.work_item_id = $1 AND m.pull_request_number IS NOT NULL AND m.status <> 'replaced' -- a later run has it
 UNION ALL
 SELECT i.pull_request_number, 'merged', coalesce(i.author, ''), NULL, i.completes, i.merged_at, i.merged_at
 FROM item_pulls i JOIN work_items w ON w.repository_id = i.repository_id AND w.number = i.item_number

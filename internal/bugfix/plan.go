@@ -156,7 +156,12 @@ func (a *Activities) takePlan(ctx context.Context, in StepInput, step uuid.UUID,
 	if only && plan.End == artifact.EndChange && plan.Problem == "" {
 		return endPlan, "", nil // whatever it has changed is not kept
 	}
-	if in.Unfinished && len(patch) == 0 && in.Head.Tree != in.Plan.Base.Tree && !slices.Contains([]string{artifact.EndQuestion, artifact.EndSplit, artifact.EndNothingToDo}, plan.End) {
+	if len(in.Plan.Conflict) > 0 && len(patch) == 0 && plan.End != artifact.EndQuestion {
+		if failure, err := a.stillInConflict(ctx, in); err != nil || failure != "" {
+			return "", failure, err
+		}
+	}
+	if in.Unfinished && len(patch) == 0 && in.Head.Tree != in.Plan.begins().Tree && !slices.Contains([]string{artifact.EndQuestion, artifact.EndSplit, artifact.EndNothingToDo}, plan.End) {
 		// The agent before the pause had done the work, and this one agrees. Also
 		// after a finding of the reviewer: the next steps need the new difference.
 		repository, err := db.New(a.Pool).GetRun(ctx, pg.UUID(in.Run))
@@ -169,8 +174,14 @@ func (a *Activities) takePlan(ctx context.Context, in StepInput, step uuid.UUID,
 	if in.Review.blocks() && len(patch) == 0 && plan.End == artifact.EndChange && plan.Problem == "" {
 		return endUnchanged, "", nil // the agent says why in its plan, and the reviewer looks again
 	}
-	ended, failure = howEnded(plan, len(patch) > 0, in.Head != in.Plan.Base, problem)
-	return ended, failure, nil
+	ended, failure = howEnded(plan, len(patch) > 0, in.Head != in.Plan.begins(), problem)
+	if in.Plan.Head == nil || ended == "" {
+		return ended, failure, nil
+	}
+	if ended == artifact.EndSplit {
+		return "", "the agent proposes to split the item, but its change is a pull request already", nil
+	}
+	return ended, failure, a.keepAnswer(ctx, in, step, plan)
 }
 
 // howEnded says how the plan of an agent ends the run, or why it cannot. now is
@@ -217,6 +228,9 @@ func (a *Activities) endWith(ctx context.Context, e Ending) (paused string, err 
 		return runcontrol.Finish(ctx, a.Pool, e.Run, "failed", "tada does not find the plan with which the agent ended the run: "+e.With)
 	}
 	return runcontrol.FinishWith(ctx, a.Pool, e.Run, endOfRun[plan.End], func(q *db.Queries) (string, error) {
+		if f, err := followupOf(ctx, q, e.Run); err != nil || f != nil {
+			return endFollowup(plan), err
+		}
 		return backlog.Settle(ctx, q, e.Run, plan)
 	})
 }

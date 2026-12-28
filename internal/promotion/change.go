@@ -324,9 +324,9 @@ func pullRequest(c Change) (title, body string) {
 		b.WriteString("| Not everything was shown | The page of tada did not show the content of some files. The approver confirmed that |\n")
 	}
 	if c.AsDraft {
-		b.WriteString("\nTo finish it, push to this branch and mark it as ready for review. From then on, tada tests it together with the other open pull requests. While it is a draft, tada changes nothing in it. If you do not want it, close it.\n")
+		b.WriteString("\nTo finish it, push to this branch and mark it as ready for review. From then on, tada tests it together with the other open pull requests. Or write in a comment what is missing: then an agent tries it. Only comments by people who may write to this repository count. While it is a draft, tada changes nothing in it without such a comment. If you do not want it, close it.\n")
 	} else {
-		b.WriteString("\nPlease do not push to this branch: nobody has tested or approved what comes after. tada tests the open pull requests together, in the order in which they were opened. After each merge it brings the next one up to date with `main`, so please merge them in this order. For another order, use the button of GitHub: then only GitHub's checks see both together.\n")
+		b.WriteString("\nTo have something changed, write it in a comment, or on a line. An agent answers within minutes, and its change passes the same gates. It also tries to repair a check that fails here. Only comments by people who may write to this repository count.\n\nPlease do not push to this branch: nobody has tested or approved what comes after. tada tests the open pull requests together, in the order in which they were opened. After each merge it brings the next one up to date with `main`, so please merge them in this order. For another order, use the button of GitHub: then only GitHub's checks see both together.\n")
 	}
 	return "tada: " + title + " (" + c.ItemNumber + ")", b.String()
 }

@@ -32,6 +32,9 @@ type Tokens interface {
 	// Signs says that GitHub signs commits that are made with this credential
 	// through its API. The rules of ADR-0025 demand signed commits on main.
 	Signs() bool
+	// Reader gives a credential that can read what CI says about a commit, and do
+	// nothing else. ErrNoChecks: it was never given that right.
+	Reader(ctx context.Context, repository string) (string, error)
 }
 
 // Fixed is a token that somebody made by hand. Only for the stand-in.
@@ -42,6 +45,9 @@ func (f Fixed) Token(context.Context, string) (string, error) { return string(f)
 
 // Signs implements Tokens.
 func (Fixed) Signs() bool { return false }
+
+// Reader implements Tokens.
+func (f Fixed) Reader(context.Context, string) (string, error) { return string(f), nil }
 
 // App is a GitHub App (ADR-0025). Its key makes tokens that end after an hour,
 // each for one repository and with only the rights that a promotion needs.
@@ -55,6 +61,8 @@ type App struct {
 
 	mu     sync.Mutex
 	tokens map[string]appToken
+	// refused says when GitHub last refused a token for CI, by repository.
+	refused map[string]time.Time
 }
 
 type appToken struct {
@@ -66,6 +74,14 @@ type appToken struct {
 // has more by mistake.
 var permissions = map[string]string{"contents": "write", "pull_requests": "write"}
 
+// readChecks are the permissions of the token that reads CI. It is another one, so
+// that promotions go on where nobody has given the app these rights yet: GitHub
+// refuses a token as a whole if one of its permissions is missing.
+var readChecks = map[string]string{"checks": "read", "actions": "read", "statuses": "read"}
+
+// ErrNoChecks: the app may not read what CI says, so tada answers only comments.
+var ErrNoChecks = errors.New("the GitHub App may not read checks: it needs Checks, Actions and Commit statuses, each to read")
+
 // Signs implements Tokens.
 func (a *App) Signs() bool { return true }
 
@@ -73,7 +89,31 @@ func (a *App) Signs() bool { return true }
 func (a *App) Token(ctx context.Context, repository string) (string, error) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	if known := a.tokens[repository]; time.Until(known.Expires) > 10*time.Minute {
+	return a.token(ctx, repository, repository, permissions)
+}
+
+// Reader implements Tokens. After a refusal, it asks again in ten minutes.
+func (a *App) Reader(ctx context.Context, repository string) (string, error) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if time.Since(a.refused[repository]) < 10*time.Minute {
+		return "", ErrNoChecks
+	}
+	token, err := a.token(ctx, repository, "checks of "+repository, readChecks)
+	var status *StatusError
+	if errors.As(err, &status) && (status.Status == http.StatusUnprocessableEntity || status.Status == http.StatusForbidden) {
+		if a.refused == nil {
+			a.refused = map[string]time.Time{}
+		}
+		a.refused[repository] = time.Now()
+		return "", ErrNoChecks
+	}
+	return token, err
+}
+
+// token returns the one that is known by this key, or a new one.
+func (a *App) token(ctx context.Context, repository, key string, permissions map[string]string) (string, error) {
+	if known := a.tokens[key]; time.Until(known.Expires) > 10*time.Minute {
 		return known.Token, nil
 	}
 	signed, err := a.sign()
@@ -92,7 +132,7 @@ func (a *App) Token(ctx context.Context, repository string) (string, error) {
 	if a.tokens == nil {
 		a.tokens = map[string]appToken{}
 	}
-	a.tokens[repository] = answer
+	a.tokens[key] = answer
 	return answer.Token, nil
 }
 
@@ -177,6 +217,12 @@ func (g GitHub) About(ctx context.Context, repository string) (About, error) {
 	return about, err
 }
 
+// User is who wrote something.
+type User struct {
+	Login string `json:"login"`
+	Type  string `json:"type"` // User or Bot, and empty at the stand-in
+}
+
 // Pull is a pull request.
 type Pull struct {
 	Number      int32      `json:"number"`
@@ -187,10 +233,8 @@ type Pull struct {
 	MergeCommit string     `json:"merge_commit_sha"`
 	Body        string     `json:"body"`
 	UpdatedAt   time.Time  `json:"updated_at"`
-	User        struct {
-		Login string `json:"login"`
-	} `json:"user"`
-	Head struct {
+	User        User       `json:"user"`
+	Head        struct {
 		Ref  string `json:"ref"`
 		SHA  string `json:"sha"`
 		Repo struct {

@@ -261,6 +261,11 @@ func (a API) decide(ctx context.Context, id, tree, reason string, approved bool,
 		if err := d.possible(c); err != nil {
 			return err
 		}
+		if promotion, err := q.GetPromotion(ctx, c.ID); err == nil && promotion.Status == "replaced" {
+			return refuse(connect.CodeFailedPrecondition, "a later run has the pull request of this change now; decide about that one")
+		} else if err != nil && !isNoRows(err) {
+			return err
+		}
 		event := "change.rejected"
 		switch {
 		case approved:

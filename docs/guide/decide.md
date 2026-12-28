@@ -110,8 +110,8 @@ The pull request shows first what needs your attention: what is missing, changed
 In a repository that may [work without an approval](../admin/unattended.md), a run in the mode `auto` or `plan` can end with a draft. tada could not finish the change, but it found no new secret, no protected file and no package that is not allowed.
 
 1. **Read what is missing.** It is the first thing in the draft.
-2. **Finish it, or close it.** Push to its branch, then press *Ready for review* on GitHub.
-3. **From then on it stands in the row,** and the gates must pass for it as for every other change. While it is a draft, tada changes nothing in it.
+2. **Finish it, or close it.** Push to its branch, then press *Ready for review* on GitHub. Or [say in a comment](#ask-for-a-change) what is missing, and an agent tries it.
+3. **From then on it stands in the row,** and the gates must pass for it as for every other change. While it is a draft, tada changes nothing in it unless somebody asks in a comment.
 
 A draft counts as one of the ten open changes. If the change is not safe to show, nothing of it gets to GitHub, and `tada status` says why.
 
@@ -128,7 +128,7 @@ A draft counts as one of the ten open changes. If the change is not safe to show
 ## After the approval
 
 1. **tada opens the pull request,** within a minute or two, whatever became of other changes. A pause holds it back.
-2. **The CI of the product runs** on GitHub. tada does not react to a failed check or to a review comment.
+2. **The CI of the product runs** on GitHub. If a check fails, or you [write a comment](#ask-for-a-change), tada works on it.
 3. **A person merges it on GitHub.** tada never can. `tada status` lists the open changes in the order in which they are prepared: merge the one that is `ready`. A few seconds later, tada brings the next one up to date, and you wait only for its CI. Approve each one on GitHub when it is its turn, because the update removes an earlier approval there.
 
    **GitHub says that the merge is blocked,** also when everything is in order, because a rule of tada lets nobody but the owner change `main`. First look that the checks are green and that your approval of the last push is there. Then tick *Merge without waiting for requirements to be met (bypass rules)*, and merge. **The tick skips every rule,** so GitHub no longer stops you when a check failed.
@@ -141,7 +141,24 @@ A draft counts as one of the ten open changes. If the change is not safe to show
 
 **At most ten changes of a repository are open,** with those that still wait for you. Then nothing new begins until you merge, close or reject some.
 
-*No change of tada has reached a real product so far. On the pilot, one was merged in a test repository, on 2026-12-26.*
+### Ask for a change
+
+Write a comment on the pull request, on a line of it, or in a review. You need the right to push to the repository; tada does not react to anybody else.
+
+1. **tada waits until nobody has written for five minutes,** and takes everything together. So write several comments in peace. Editing one after tada has read it changes nothing: write a new one.
+2. **An agent works on it,** from the newest commit, also if that is yours. The same checks and the same reviewer look at the result.
+3. **You decide about the result as about the first change.** Where changes need an approval in tada, this one does too. Otherwise it goes to the pull request by itself.
+4. **tada writes a comment** with what it did. The agent can also only answer you, or ask you something: answer in a comment.
+
+- **A failed check starts the same,** unless it also fails on `main`.
+- **At most five times on one pull request.** Then the item goes to a person. The pull request stays open.
+- **If you push while tada works,** your commit stays, and that of tada is dropped. tada then begins again from your commit.
+- **To end it,** close or merge the pull request. A run that works on it stops.
+- **A conflict with `main` starts the same.** The agent gets both sides, and tada adds one merge commit. Look first at the files that its comment names: there, an agent decided what stays of both changes.
+- **tada tries a conflict once.** If that fails, the pull request stays as it was, and a comment says so. Solve it on the branch, or write a comment that helps, and tada tries again.
+- **Some conflicts are for you at once:** in a [protected file](../adr/0016-protected-paths-and-dogfooding-rules.md), in a file that is not text, or when one side deleted or moved the file.
+
+*No change of tada has reached a real product so far. On the pilot, one was merged in a test repository, on 2026-12-26. Answers to comments, failed checks and conflicts are tested only with a stand-in for GitHub.*
 
 ## Was it a good change?
 

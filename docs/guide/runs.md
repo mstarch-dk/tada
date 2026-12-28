@@ -221,6 +221,7 @@ The line `together` counts them and adds up the cost. A plan is not in the list,
 | State of the item | Why | What you can do |
 | --- | --- | --- |
 | `in_progress`, with a change | It went well | [Decide](decide.md) |
+| `in_progress`, and the run changed nothing | It answered [a comment on the pull request](decide.md#ask-for-a-change) with words | Read them there |
 | `ready`, with an open request | The agent needs a decision | Answer it. After a yes, tada begins again |
 | `needs_info`, with a question | The agent cannot do the work without an answer that is more than a yes or a no | Answer it on the item (`tada item edit --help`), make the item ready, and release it or start a run. The next agent reads the question and the answer |
 | `declined`, with a reason | The agent found that nothing has to be done | Read the reason, also on the page [Waiting for me](#waiting-for-me). If it is wrong, make the item ready again and say what is missing |

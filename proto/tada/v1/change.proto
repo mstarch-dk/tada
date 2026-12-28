@@ -318,7 +318,7 @@ message Decision {
 }
 
 message Promotion {
-  // opening, open, merged or closed.
+  // opening, open, merged, closed, or replaced: a later run has the pull request.
   string status = 1;
   int32 pull_request_number = 2;
 }

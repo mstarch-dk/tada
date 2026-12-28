@@ -490,7 +490,7 @@ func (q *Queries) ListResultsForTree(ctx context.Context, arg ListResultsForTree
 const listWaitingChanges = `-- name: ListWaitingChanges :many
 SELECT r.id FROM runs r JOIN work_items w ON w.id = r.work_item_id
 WHERE w.repository_id = $1 AND r.status = 'succeeded' AND r.staging_tree IS NOT NULL AND r.withdrawn_at IS NULL
-  AND NOT EXISTS (SELECT FROM promotions p WHERE p.run_id = r.id AND p.status IN ('opening', 'open', 'merged'))
+  AND NOT EXISTS (SELECT FROM promotions p WHERE p.run_id = r.id AND p.status IN ('opening', 'open', 'merged', 'replaced'))
 ORDER BY r.created_at, r.id
 `
 

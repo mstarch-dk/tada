@@ -391,7 +391,6 @@ type OnlyPublicItem struct {
 	RepositoryID pgtype.UUID
 }
 
-// What is a pull request on the product or can become one without a new run: runs that work, changes that wait for a decision, and open pull requests
 type OpenChange struct {
 	RunID        pgtype.UUID
 	RepositoryID pgtype.UUID
@@ -520,12 +519,13 @@ type ProductLook struct {
 
 // The pull request on the product for a tree that a person approved, or that the owner lets go without it, and the commits of its merge
 type Promotion struct {
-	ID                pgtype.UUID
-	RunID             pgtype.UUID
-	ApprovalID        pgtype.UUID
-	TreeHash          string
-	ApprovalDecision  string
-	StagingCommit     string
+	ID               pgtype.UUID
+	RunID            pgtype.UUID
+	ApprovalID       pgtype.UUID
+	TreeHash         string
+	ApprovalDecision string
+	StagingCommit    string
+	// replaced: a later run answered comments or checks, and its promotion has the pull request now
 	Status            string
 	PullRequestNumber pgtype.Int4
 	MergeCommits      []string
@@ -537,6 +537,58 @@ type Promotion struct {
 	PermissionID pgtype.UUID
 	// Only for the key to the run: true without an approval
 	ChosenWithout pgtype.Bool
+}
+
+// Comments of people with write access, failed checks and conflicts with main on an open pull request of tada, as they were first read. The text is data and never an instruction of tada
+type PullFeedback struct {
+	ID                int64
+	RepositoryID      pgtype.UUID
+	PullRequestNumber int32
+	Kind              string
+	SourceID          string
+	// False if tada only knows it so that it does not look again: a comment of somebody without write access or of a bot, or a conflict that no agent may repair
+	Counts    bool
+	Author    string
+	About     string
+	Text      string
+	CommitSha pgtype.Text
+	SeenAt    pgtype.Timestamptz
+	// The run that answers it
+	FollowupRunID pgtype.UUID
+}
+
+// The runs that answer what was said about an open pull request, one after the other
+type PullFollowup struct {
+	RunID pgtype.UUID
+	// The run whose change the pull request had before
+	OfRunID           pgtype.UUID
+	RepositoryID      pgtype.UUID
+	PullRequestNumber int32
+	Number            int32
+	// How many of them one pull request can have, from the pipeline
+	Rounds int32
+	// The end of the branch on the product when the run was made. Its change goes on top of this and nothing else
+	HeadCommit string
+	// The files in which the pull request and main did not fit together. If there are any, the run began with main merged in, and its change is a merge commit
+	ConflictFiles []string
+	CreatedAt     pgtype.Timestamptz
+	// When tada said on the pull request what became of the run, or found that nothing has to be said
+	CommentedAt pgtype.Timestamptz
+}
+
+// How far integrations has read an open pull request of tada
+type PullWatch struct {
+	RepositoryID      pgtype.UUID
+	PullRequestNumber int32
+	CountsFrom        pgtype.Timestamptz
+	ReadUntil         pgtype.Timestamptz
+	// The newest commit of its branch that Forgejo has too, so that a run can begin there
+	HeadCommit pgtype.Text
+	// The commit whose checks have all ended and were judged
+	ChecksCommit pgtype.Text
+	ChecksSeenAt pgtype.Timestamptz
+	// When a comment came after the last round, and the item went to a person
+	ExhaustedAt pgtype.Timestamptz
 }
 
 // Where the redacted prompts, answers and agent events are, for replay and transcripts

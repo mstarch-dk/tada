@@ -212,6 +212,11 @@ func start(ctx context.Context, q *db.Queries, set *definition.Set, b beginning)
 	case "done", "declined":
 		return nil, nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("the work item is "+row.State))
 	}
+	if open, err := q.HasOpenPull(ctx, pg.UUID(item)); err != nil {
+		return nil, nil, err
+	} else if open {
+		return nil, nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("the work item has an open pull request. Say there what should change, and tada goes on with it, or close it first"))
+	}
 	if err := backlog.NotWaiting(ctx, q, pg.UUID(item)); err != nil {
 		return nil, nil, precondition(err)
 	}
@@ -360,8 +365,10 @@ func Begin(ctx context.Context, temporal client.Client, run uuid.UUID) error {
 func StartQueued(ctx context.Context, pool *pgxpool.Pool, temporal client.Client, set *definition.Set) {
 	said := ""
 	for round := 0; ; round++ {
+		followups := startFollowups(ctx, pool, set) // before the others: somebody waits for an answer
 		runs, err := runcontrol.Admit(ctx, pool)
 		released, failed := startReleased(ctx, pool, set)
+		failed = errors.Join(followups, failed)
 		runs = append(runs, released...)
 		// A problem with an item stays until a person does something, so once is
 		// enough.
@@ -370,7 +377,7 @@ func StartQueued(ctx context.Context, pool *pgxpool.Pool, temporal client.Client
 			problem = failed.Error()
 		}
 		if problem != said && problem != "" && ctx.Err() == nil {
-			log.Printf("start released items: %s", problem)
+			log.Printf("start released items and answers: %s", problem)
 		}
 		said = problem
 		if round%5 == 0 { // those that were admitted, but whose workflow did not start

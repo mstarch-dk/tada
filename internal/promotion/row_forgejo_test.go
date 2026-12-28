@@ -176,6 +176,7 @@ func TestRowLeavesOut(t *testing.T) {
 	row := name(first) + " ready, " + name(conflicts) + " conflict, " + name(together) + " refused, " + name(last) + " passed, " + name(secret) + " passed"
 	require.Equal(t, row, w.inRow(t))
 	require.Contains(t, w.reason(t, conflicts), "the changes before it in the row, "+name(first)+`; both changed ["prices.txt"]`)
+	require.Equal(t, "0", w.text(t, `SELECT count(*)::text FROM pull_feedback WHERE repository_id = $1`, w.id), "nobody repairs a conflict with a change that may never be merged")
 	require.Contains(t, w.reason(t, together), "the gates refuse it together with "+name(first)+": tests: Failed")
 	require.Empty(t, w.shows(t, "together.txt"))
 	require.NotEmpty(t, w.shows(t, "last.txt"))
@@ -191,6 +192,7 @@ func TestRowLeavesOut(t *testing.T) {
 		require.Equal(t, tip, w.tip(t, c), "its branch stays as it was")
 	}
 	require.Contains(t, w.reason(t, conflicts), "together with main;")
+	require.Equal(t, "conflict", w.text(t, `SELECT string_agg(kind, ',') FROM pull_feedback WHERE repository_id = $1`, w.id), "now it is one with main")
 	for _, c := range []change{conflicts, together, last} {
 		w.tip(t, c)
 		_, err := tryGit(w.dir, "cat-file", "-e", "FETCH_HEAD:unapproved.txt")

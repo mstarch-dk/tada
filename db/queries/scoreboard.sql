@@ -44,7 +44,7 @@ SELECT c.id AS run_id, c.work_item_id, o.role::text AS role, o.model::text AS mo
        coalesce(p.status, '')::text AS promotion, -- A person can also change the code before the pull request, after a takeover.
        (coalesce(m.code_edited, false) OR taken.landed)::boolean AS code_edited, (m.code_edited IS NOT NULL OR taken.landed)::boolean AS edit_known,
        (m.reverted_at IS NOT NULL OR m.blamed_at IS NOT NULL)::boolean AS reverted,
-       coalesce(c.withdrawn_reason, '')::text AS withdrawn_reason,
+       coalesce(c.withdrawn_reason, '')::text AS withdrawn_reason, EXISTS (SELECT FROM pull_followups f WHERE f.run_id = c.id)::boolean AS follows_up,
        (c.plans AND EXISTS (SELECT FROM plans l WHERE l.specification_id = c.work_item_id AND l.approved_at IS NOT NULL))::boolean AS plan_approved,
        (c.plans AND (SELECT coalesce(bool_and(e.state = 'declined'), false) FROM plans l JOIN work_items e ON e.id = l.epic_id WHERE l.specification_id = c.work_item_id))::boolean AS plan_declined
 FROM counted c

@@ -88,7 +88,7 @@ tada repositories real-model <owner/name> allow "<why>"
 
 - **It needs the role `admin` and a reason.** No agent and no assistant can do it. `tada repositories` shows who decided, when and why, and the audit log has each decision as `repository.real_model_changed`.
 - **The data level, the limits and the two model families count as before.** This decision does not replace them.
-- **Take it back** with `refuse` instead of `allow`. Then no new run begins with a real model in `work`, also not one of a released item. Runs that were started before go on, also those that still wait in the queue: `tada stop repository` ends them, and the data level `none` cuts off every model at once.
+- **Take it back** with `refuse` instead of `allow`. Then no new run begins with a real model in `work`, also not one of a released item, and none that answers a comment on a pull request. Runs that were started before go on, also those that still wait in the queue: `tada stop repository` ends them, and the data level `none` cuts off every model at once.
 
 The provider needs [a key](../runbooks/change-pilot-secrets.md#what-each-one-needs) too, with a spending limit at the provider.
 

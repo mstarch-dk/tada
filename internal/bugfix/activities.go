@@ -263,6 +263,15 @@ func (a *Activities) Start(ctx context.Context, run uuid.UUID) (plan Plan, err e
 		if plan.Base, err = a.main(ctx, row.StagingName); err != nil {
 			return err
 		}
+		f, err := followupOf(ctx, q, run)
+		if err != nil {
+			return err
+		}
+		if f != nil {
+			if err := a.startAt(ctx, run, row, &plan); err != nil {
+				return err
+			}
+		}
 		plan.Product = plan.Base.Commit
 		base, err := q.BeginRun(ctx, db.BeginRunParams{ID: pg.UUID(run), BaseCommit: plan.Base.Commit})
 		if err != nil {
@@ -487,13 +496,12 @@ func (a *Activities) Implement(ctx context.Context, in StepInput) (outcome agent
 			}
 			// The workflow BugFix, which names no agent, only knows a change.
 			if in.Definition != "" && slices.Contains(agent.Outputs, definition.Plan) {
-				only, err := db.New(a.Pool).FixOnlyPlan(ctx, db.FixOnlyPlanParams{ID: pg.UUID(step), May: in.Awaits && in.Head == in.Plan.Base && in.From == ""})
+				only, err := db.New(a.Pool).FixOnlyPlan(ctx, db.FixOnlyPlanParams{ID: pg.UUID(step), May: in.Awaits && in.Head == in.Plan.begins() && in.From == ""})
 				if err != nil {
 					return err
 				}
 				plan = a.planOf(in, step, only)
-				if only || in.Awaits && run.Mode == backlog.ModeManual {
-					// It ends the run, and what the agent asks in its plan does not.
+				if only || asksInPlan(in, run.Mode) {
 					tools = without(tools, askTool)
 				}
 			}
@@ -529,6 +537,12 @@ func (a *Activities) Implement(ctx context.Context, in StepInput) (outcome agent
 		return nil
 	})
 	return outcome, err
+}
+
+// asksInPlan says that an agent has no tool to ask: that ends the run, and a question
+// in its plan does not, or is for the people on the pull request.
+func asksInPlan(in StepInput, mode string) bool {
+	return in.Awaits && mode == backlog.ModeManual || in.Plan.Head != nil
 }
 
 func wholeTask(prompt definition.Prompt, texts map[definition.Artifact]string, guides []definition.Guide, unfinished bool) (string, error) {
@@ -676,6 +690,9 @@ func (a *Activities) Commit(ctx context.Context, in StepInput) (committed Commit
 		if err != nil {
 			return err
 		}
+		if committed.Refused, err = a.refuseMarks(ctx, c, in, step, run, commit); err != nil || committed.Refused != "" {
+			return err
+		}
 		tip, err := c.Resolve(ctx, "refs/tada/0")
 		if err != nil {
 			return err
@@ -816,6 +833,13 @@ func (a *Activities) Judge(ctx context.Context, in StepInput) (verdict Verdict, 
 // draft.
 func (a *Activities) Deliver(ctx context.Context, in StepInput) (delivery Delivery, err error) {
 	err = a.step(ctx, stepDeliver, in, func(ctx context.Context, step uuid.UUID, run db.GetRunRow) error {
+		if len(in.Plan.Conflict) > 0 { // Commit has refused it before, except what a pause or a person left
+			if left, err := a.stillInConflict(ctx, in); err != nil {
+				return err
+			} else if left != "" {
+				return person("%s", left)
+			}
+		}
 		explanation, note, err := a.words(ctx, in.Run, cmp.Or(in.Agent, stepImplement))
 		if err != nil {
 			return err
@@ -845,9 +869,11 @@ func (a *Activities) Deliver(ctx context.Context, in StepInput) (delivery Delive
 		if err != nil {
 			return err
 		}
-		missing, not, err := promotion.Draft(ctx, db.New(a.Pool), in.Run, required, in.Tree, verdict, evidence)
-		if err != nil {
-			return err
+		var missing, not []string
+		if in.Plan.Head == nil { // the pull request of a follow-up is there already, so what did not pass needs a person
+			if missing, not, err = promotion.Draft(ctx, db.New(a.Pool), in.Run, required, in.Tree, verdict, evidence); err != nil {
+				return err
+			}
 		}
 		if len(missing) > 0 && len(not) == 0 {
 			if delivery.Draft = "tada could not finish the change, so it becomes a draft: " + strings.Join(missing, " "); in.Unready != "" {

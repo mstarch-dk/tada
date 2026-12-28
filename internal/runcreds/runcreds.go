@@ -108,7 +108,7 @@ func (k *Keeper) Issue(ctx context.Context, claims runtoken.Claims, lifetime tim
 		}
 	}
 	c.ForgejoUser, c.Branch = u.name(), Branch(claims.RunID)
-	if err := k.Bot.branch(ctx, run.StagingName, c.Branch, run.BaseCommit.String); err != nil {
+	if err := k.Bot.branch(ctx, run.StagingName, c.Branch, run.BranchCommit); err != nil {
 		return Credentials{}, fmt.Errorf("make the branch of run %s: %w", claims.RunID, err)
 	}
 	// Access only under the lock, and only with the rule for all branches:

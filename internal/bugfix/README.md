@@ -83,6 +83,16 @@ The field `end` says how the work ended. Without a change, nothing is committed 
 
 If the condition does not hold, the run fails and a person gets the item. Such an end is no failure of the repository, so it does not count for the pause. A change that an agent leaves next to its question is kept like that of a run that failed.
 
+## A follow-up on a pull request
+
+The last step of both pipelines, `pr_followup`, belongs to other runs ([followup.go](followup.go), [picture](../../docs/architecture/pipeline.md#when-somebody-comments-on-the-pull-request)). `startFollowups` makes one when `pull_feedback` has something that nobody has answered and five minutes were quiet. `part` gives each run its half of the pipeline.
+
+- **`Plan.Head` is the end of the pull request,** where the agent begins. `Plan.Base` is the newest commit of `main` in there, so the gates judge the whole pull request.
+- **The input `pr-feedback`** has the texts between marks. The agent also gets the plan of the change before, because its own must be about the whole pull request.
+- **Its run ends without a change** by `nothing_to_do` or `question`. The item then stays as it is, and `runs.notes` has the answer for the comment. It cannot split the item, ask by a tool, or become a draft.
+- **It takes a place, costs money and counts like every run.** It gets the settings of the run before, and starts only if the person who started that one still may, and if a real model still may work there.
+- **Nobody can start another run on an item** while its pull request is open.
+
 ## A run that waits for a person
 
 `runs.mode` says where a run waits ([wait.go](wait.go)): `auto`, `plan` or `manual`, as in [ADR-0040](../../docs/adr/0040-tada-works-unattended-a-person-releases-the-work-and-merges-on-github.md). It is only a column that the activity `Wait` reads at each point, so whoever changes it changes what the run does from then on. The step `ask` of the definition, an `await_input`, is the place. `StartRun`, the release and `backlog.ChangeMode` set it; a run that changes no code has none. The gates never read it, and `TestSameGatesInEachMode` compares them.

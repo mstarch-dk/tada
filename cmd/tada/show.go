@@ -197,6 +197,8 @@ func fate(run *tadav1.GetRunResponse) string {
 		return "It was merged with " + pull
 	case "closed":
 		return who + ", but " + pull + " was closed without a merge"
+	case "replaced":
+		return who + ". A later run answered what was said about " + pull + ", and that one has its change now"
 	case "rejected":
 		return "A person rejected it" + why
 	case "withdrawn":

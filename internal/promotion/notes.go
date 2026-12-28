@@ -53,6 +53,8 @@ const (
 	NoteFinding     NoteKind = "finding"      // of the reviewer
 	NoteWarning     NoteKind = "warning"      // of a gate, that the reviewer does not accept
 	NoteNotChecked  NoteKind = "not_checked"  // by the reviewer
+	NoteAnswer      NoteKind = "answer"       // to comments, of an agent that changed nothing
+	NoteQuestion    NoteKind = "question"     // of such an agent
 )
 
 type heading struct {
@@ -63,6 +65,8 @@ type heading struct {
 // headings are the words of tada above the notes of a kind, in the order of the
 // pull request.
 var headings = []heading{
+	{NoteAnswer, "What the agent answers"},
+	{NoteQuestion, "What the agent asks"},
 	{NoteFailed, "What the gates that failed say"},
 	{NoteAssumption, "What the agent assumed"},
 	{NoteChangedTest, "Why the agent changed tests of the product"},
