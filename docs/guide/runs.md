@@ -193,12 +193,26 @@ After a pause, only an administrator can let it go on, with `tada resume`. [What
 | --- | --- |
 | All places are taken. Two runs work at the same time | Wait |
 | The money for the day is spent | Wait, or ask an administrator to [change the limit](../runbooks/stop-runs.md#change-a-limit) |
-| The repository or everything is paused | Read the reason. tada pauses a repository by itself after several failures in a row, or a run of unusual cost. On the pilot, the server administrator gets a mail about it |
+| The repository or everything is paused | Read the reason. tada pauses a repository by itself after several failures in a row. An item that was only too hard is no failure in this sense. On the pilot, the server administrator gets a mail about it |
 | Ten changes of the repository are open, with runs that work and changes that wait for a decision | Merge, close or reject some |
 | The item waits for another one, or for an answer | The page of the item names it |
 | It asks something | `tada show` has the question, and [the command that answers it](#answer-a-run) |
 | It works, but nothing new appears | `tada follow` shows the last step. A run without a sign of life ends [by itself](../limits/README.md#from-a-symptom-to-the-limit). Do not wait for it if it costs too much: stop it |
 | The item is released, and nothing happens | The page of the release says what holds everything up. Perhaps nothing starts by itself in this repository |
+
+## After a night
+
+`tada status` also lists what the runs of the last 24 hours left, with what each one cost:
+
+| Line | Meaning |
+| --- | --- |
+| `ready` | A pull request is open: decide about it on GitHub |
+| `draft` | tada could not finish the change. The line says what is missing |
+| `undecided` | The change has no pull request yet. It waits for [your decision](decide.md), or tada opens the pull request in a minute |
+| `left` | Nothing of it is open on GitHub, and the line says why |
+| `merged` | Somebody merged it already |
+
+The line `together` counts them and adds up the cost. A plan is not in the list, but its cost is in the last line of `tada status`.
 
 ## When a run has ended
 
@@ -211,6 +225,7 @@ After a pause, only an administrator can let it go on, with `tada resume`. [What
 | `needs_info`, with a question | The agent cannot do the work without an answer that is more than a yes or a no | Answer it on the item (`tada item edit --help`), make the item ready, and release it or start a run. The next agent reads the question and the answer |
 | `declined`, with a reason | The agent found that nothing has to be done | Read the reason, also on the page [Waiting for me](#waiting-for-me). If it is wrong, make the item ready again and say what is missing |
 | `needs_person`, and the reason names drafts | The agent proposes to split the item into them | Make the good drafts ready, and decline the others. Decline the item too if the drafts have all of its work |
+| `in_progress`, with a draft | tada could not finish the change, but it is safe to show. The [draft](decide.md#a-draft-on-github) says what is missing | Finish it on GitHub, or close it |
 | `needs_person`, otherwise | Three tries failed, a limit was reached, a person stopped it, or the change was rejected | See below |
 
 For an item that needs a person:

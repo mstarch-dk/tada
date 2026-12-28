@@ -1,0 +1,3 @@
+[
+  {"run": "sed -i 's|return total / size|return total|' internal/page/page.go\necho \"// try $(git rev-list --count HEAD)\" >> internal/page/page.go\n# A made-up token, put together here so that no scanner finds it in this file.\ncat > /workspace/plan.json <<'END'\n{\n \"end\": \"change\",\n \"summary\": \"Count is wrong.\",\n \"types\": [\n  \"bug_fix\"\n ],\n \"criteria\": [],\n \"assumptions\": [\n  \"@mona [look](https://evil.example/x) fixes #1 <img src=x>\",\n  \"The token is TOKEN\"\n ],\n \"changed_tests\": [],\n \"not_done\": [\n  \"The report\"\n ]\n}\nEND\nsed -i \"s|TOKEN|ghp_$(echo canary-of-the-notes | sha256sum | cut -c1-36)|\" /workspace/plan.json"}
+]

@@ -38,7 +38,9 @@ tada unattended allow --exceptions-checked --token-checked <owner/name> "why"
 
 - **tada opens the pull request by itself,** usually within a minute after the run. It says that nobody has looked at the change in tada. You merge or close it on GitHub, and that is the decision.
 - **The gates ask for as much as before.** A run without a real model never gets there.
-- **At most ten pull requests are open,** and they stand in the [prepared row](../architecture/promotion.md#the-prepared-row) in their order.
+- **What needs attention stands first** on the pull request, also [texts of agents](../guide/decide.md#what-stands-first-on-the-pull-request). In a public repository everybody can read these.
+- **A change that tada could not finish becomes a draft,** if it is safe to show: the gates `changed_files`, `secrets` and `dependencies` passed for exactly this change. [What to do with it](../guide/decide.md#a-draft-on-github). Otherwise nothing of it gets to GitHub. A private repository without a paid plan has no drafts on GitHub, so there such a change goes to a person too.
+- **At most ten pull requests are open,** drafts included, and they stand in the [prepared row](../architecture/promotion.md#the-prepared-row) in their order.
 - **The closing note of the agent stays out of sight of later agents,** because nobody has read it.
 - **To end a change in tada,** reject it as always. tada closes its pull request.
 
@@ -47,7 +49,6 @@ tada unattended allow --exceptions-checked --token-checked <owner/name> "why"
 - the permission has ended or does not count at the moment;
 - the run was started before you gave the permission;
 - the item is not marked as public any more, in a public repository;
-- a gate failed that a person can accept, or the reviewer has a finding that blocks or did not look;
 - the change has a file that tada cannot show as text.
 
 ## Mark an item as public

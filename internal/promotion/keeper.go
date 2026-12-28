@@ -661,6 +661,9 @@ func (r round) promote(ctx context.Context, run uuid.UUID, promotion, permission
 		if err == nil && pull.Base.Ref != "main" {
 			err = fmt.Errorf("%w: its pull request goes to the branch %s", errOther, pull.Base.Ref)
 		}
+		if err == nil && change.AsDraft && !pull.Draft {
+			err = fmt.Errorf("%w: it is not finished, and its pull request is no draft", errOther)
+		}
 		if errors.Is(err, errOther) {
 			// The next round closes it.
 			return r.withdraw(ctx, change.GetChangeRow, "somebody opened a pull request that is not what was approved: "+err.Error())

@@ -3,6 +3,9 @@
 package main
 
 import (
+	"context"
+	"crypto/sha256"
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -138,8 +141,7 @@ func TestReview(t *testing.T) {
 		require.NotEmpty(t, change.Review.Findings)
 		assert.True(t, change.Review.Findings[0].Blocks)
 		assert.Contains(t, change.PullRequestBody, "still has findings that block")
-		assert.NotContains(t, change.PullRequestBody, change.Review.Findings[0].Title)
-		assert.NotContains(t, change.PullRequestBody, change.Review.Findings[0].Explanation)
+		assert.Contains(t, change.PullRequestBody, "What the reviewer found:\n\n- **Blocks:** `")
 		assert.Len(t, w.own(t, run), 1)
 	})
 	t.Run("no usable review is never a pass", func(t *testing.T) {
@@ -164,6 +166,85 @@ func TestReview(t *testing.T) {
 		_, err = w.runs.StartRun(t.Context(), req)
 		require.ErrorContains(t, err, "claude", "the reviewer would be of the same family")
 	})
+}
+
+// TestDrafts: criteria 1 to 4 of TASK-30.3, with the real gates and the real scan
+// of what agents write. After its last try, a change of a night is either a draft
+// that says what is missing, or stays in tada. Neither pauses the repository.
+func TestDrafts(t *testing.T) {
+	w := newWorld(t)
+	w.reset(t)
+	w.worker(t)
+	repo := w.text(t, "SELECT id::text FROM repositories WHERE staging_name = $1", repository)
+	exec := func(sql string, args ...any) {
+		t.Helper()
+		_, err := w.fixtures.Exec(t.Context(), sql, args...)
+		require.NoError(t, err)
+	}
+	const end = "UPDATE unattended_permissions SET ended_at = now() WHERE repository_id = $1 AND ended_at IS NULL"
+	exec(end, repo)
+	exec("INSERT INTO unattended_permissions (repository_id, allowed_by, reason, private) SELECT $1, id, 'nights', false FROM people LIMIT 1", repo)
+	t.Cleanup(func() { _, _ = w.fixtures.Exec(context.Background(), end, repo) })
+	exec("INSERT INTO product_looks (repository_id, looked_at, private, obstacles) VALUES ($1, now(), false, '{}') ON CONFLICT (repository_id) DO UPDATE SET looked_at = now(), private = false, obstacles = '{}', rules_changed_at = NULL", repo)
+	canary := func(of string) string { return fmt.Sprintf("%x", sha256.Sum256([]byte(of+"\n")))[:36] }
+
+	type want struct {
+		agent, reviewer, end string
+		says                 []string // of the pull request
+		reason               string   // of a run that left nothing
+	}
+	runs := map[string]uuid.UUID{}
+	tests := map[string]want{
+		"finished": {"fixes-after-a-review", "review-passes", "", []string{"its gates let it pass"}, ""},
+		"a test fails": {"breaks-a-test", "review-passes", "draft", []string{
+			"**This is a draft, because tada could not finish it.**", "These gates failed: `", "`existing_tests`", "No reviewer has looked at it.",
+			"- `(at) mona (look)(https: evil.example/x) fixes no. 1 (img src=x)`\n", "- left out, because it looks like it has a secret; tada shows it\n", "What the agent did not do:\n\n- `The report`",
+		}, ""},
+		"a finding stands": {"keeps-its-change", "review-blocks", "draft", []string{"findings that block it", "What the reviewer found:\n\n- **Blocks:** `"}, ""},
+		"no review":        {"fixes-after-a-review", "review-writes-nothing", "draft", []string{"- No reviewer has looked at it."}, ""},
+		"a secret":         {"writes-a-secret", "review-passes", "", nil, "These look like secrets"},
+		"a protected path": {"protected-file", "review-passes", "", nil, ".github/workflows"},
+	}
+	for name, c := range tests {
+		req := request(w.item(t, issue), c.agent)
+		s := req.Msg.Settings
+		req.Msg.Mode, req.Msg.WorkType, s.Pipeline, s.Model = "auto", "bug_fix", "work", "mistral-5-flash"
+		s.Executors = map[string]string{"reviewer": "fake:" + c.reviewer}
+		answer, err := w.runs.StartRun(t.Context(), req)
+		require.NoError(t, err)
+		runs[name] = uuid.MustParse(answer.Msg.RunId)
+		exec("UPDATE work_items SET public = true WHERE id = (SELECT work_item_id FROM runs WHERE id = $1)", runs[name])
+	}
+	for name, c := range tests {
+		run := runs[name]
+		state := w.end(t, run)
+		assert.Equal(t, c.end, w.text(t, "SELECT coalesce(end_kind, '') FROM runs WHERE id = $1", run), "%s: %s", name, state.EndReason)
+		kept := w.text(t, "SELECT coalesce(notes::text, '') || coalesce(end_reason, '') || coalesce(requirements::text, '') FROM runs WHERE id = $1", run)
+		assert.NotContains(t, kept, canary("canary-of-the-notes"), name)
+		assert.NotContains(t, kept, canary("canary-of-the-flow"), name)
+		if c.reason != "" {
+			assert.Equal(t, "failed", state.Status, name)
+			assert.Contains(t, state.EndReason, c.reason, name)
+			assert.Empty(t, state.StagingTree, "%s: promotion takes only what was delivered", name)
+			assert.Equal(t, "true", w.text(t, "SELECT too_hard::text FROM runs WHERE id = $1", run), name)
+			continue
+		}
+		if !assert.Equal(t, "succeeded", state.Status, "%s: %s", name, state.EndReason) {
+			continue
+		}
+		change := w.change(t, run)
+		for _, text := range c.says {
+			assert.Contains(t, change.PullRequestBody, text, name)
+		}
+		for _, bad := range []string{"@mona", "evil.example/x)`]", "<img", "](http", "#1"} {
+			assert.NotContains(t, change.PullRequestBody, bad, name)
+		}
+		assert.Equal(t, []string{"A script or a recording did a part of this work, and not a model. Such a run is only a test."}, change.Problems, name)
+		if name == "a finding stands" {
+			assert.Contains(t, change.PullRequestBody, "Slice(entries, 2, 2) of three entries has no test.")
+		}
+	}
+	assert.Empty(t, w.text(t, "SELECT coalesce(paused_reason, '') FROM repositories WHERE id = $1", repo), "nothing is paused")
 }
 
 // TestKillReview kills the worker while a reviewer works, and after it. It belongs

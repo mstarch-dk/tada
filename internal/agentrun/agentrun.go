@@ -633,7 +633,7 @@ func (a Attempt) over(created, progress time.Time) string {
 	case now.After(created.Add(a.MaxTime)):
 		return fmt.Sprintf("the time limit of %s for one try", a.MaxTime)
 	case a.MaxQuiet > 0 && now.After(progress.Add(a.MaxQuiet)):
-		return fmt.Sprintf(NoProgress+" for %s", a.MaxQuiet)
+		return fmt.Sprintf("no progress for %s", a.MaxQuiet) // begins with NoProgress
 	}
 	return ""
 }

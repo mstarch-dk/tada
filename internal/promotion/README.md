@@ -72,7 +72,23 @@ go run ./cmd/tada outcomes [owner/name]          # the revert rate within 30 day
 - **The minimum goes by the check and not by the name of the gate,** and by `runs.work_type`, which a person confirmed. An unknown type counts as a bug fix.
 - **A record that this code cannot read is an error,** and never a reason to ask for less.
 - **`reviewer:blocked` and `reviewer:missing`** stand in `Open` with the gates that failed, so the same exact list covers them. They differ, so a yes to one is no yes to the other.
-- **This package never reads a finding** (threat T20). [review.ChangeAPI](../review/show.go) adds the words for the person, in the service `api` only. `TestNoWayToGitHub` guards it.
+- **This package never reads a finding or a plan** (threat T20). [review.ChangeAPI](../review/show.go) adds the words for the person, in the service `api` only. `TestNoWayToGitHub` guards it.
+
+## Texts of agents on the pull request
+
+[notes.go](notes.go) is the only way for them, and `orchestrator-worker` writes what it has into `runs.notes`.
+
+- **Each text is one line of code in a list,** at most 400 characters, and at most ten of a kind. It has no link, mention, number of an issue, HTML or hidden character, also not in the message of a squash.
+- **A text with a secret is left out,** and the pull request says so. The scan reads it as the agent wrote it and as it will be shown.
+- **`pullRequest` cleans again** what is stored, and shows only notes about exactly the tree of the change.
+
+## Drafts
+
+[draft.go](draft.go) decides which change that is not finished may become one. `orchestrator-worker` asks when the run ends, and `Load` asks everything again before something goes to GitHub.
+
+- **Safe to show** means that `changed_files`, `secrets` and `dependencies` ran and passed, for this tree. A warning is not enough.
+- **Never as a normal pull request:** if GitHub has no drafts in the repository, the change goes to a person.
+- **A draft stays out of the row** until a person marks it as ready. Then its gates must pass.
 
 ## Criteria without a test
 
@@ -89,7 +105,7 @@ The evidence has each acceptance criterion of the item with its tests and their 
 
 ## Limits
 
-- **A change that is left out of the row waits for a person.** Only `tada status` says why; the pull request does not. The repair by an agent comes with TASK-30.3 [Changes requested on GitHub].
+- **A change that is left out of the row waits for a person.** Only `tada status` says why; the pull request does not. The repair by an agent comes with TASK-21.19 [PR follow-up].
 - **A person's push to the pull request is tested, and the approval in tada does not notice it.** The rules on GitHub have to dismiss the approval there.
 - **GitHub's CI does not run in advance.** It is what a person still waits for after each merge.
 - A partial revert by hand has no fixed text; a person marks it with `Caused-by`. A bad change that is quietly repaired stays invisible.
@@ -106,6 +122,7 @@ make promotion-test RUN=TestStops       # one test
 make promotion-test RUN=TestSideBySide  # several pull requests, merged one after the other
 make promotion-test RUN=TestRow         # the prepared row; the answers of the gates are made up
 make promotion-test RUN='TestWithoutApproval|TestNeedsPerson|TestPermissionEnds|TestGroundOfAPromotion'  # without an approval
+make promotion-test RUN='TestDraftOnGitHub|TestNeverADraft|TestNoDraftsThere'  # drafts
 make promotion-test RUN=TestItems       # pull requests of people that complete items
 make promotion-test RUN=TestOutcomes    # merges in three ways, reverts and blames
 make github-contract-test               # by hand: a test repository at GitHub, with the app

@@ -17,10 +17,10 @@ The order comes from the definition [bugfix.yaml](../../definitions/pipelines/bu
 | `implement` | An agent works in a sandbox ([agentrun](../agentrun/README.md)), with the prompt, inputs and budget of its definition. Its result is a patch, and the artifacts `diff` and [`plan`](#the-plan-of-the-agent). It can also end the run without a change |
 | `ask` | Only in a run that [may wait](#a-run-that-waits-for-a-person). `Wait` puts it aside, and `Resume` (the step `resume`) brings it back |
 | `commit` | tada applies the patch in its own clone and pushes it to the branch of the run |
-| `gates` | Judges the commit with the gates and stages of the definition, and writes the artifact `gate-results`. Failed: the agent tries again with the results, as often as `max_rounds` says: 3 tries in all. After the last one, a change also goes on if a person can approve in spite of all gates that failed |
+| `gates` | Judges the commit with the gates and stages of the definition, and writes the artifact `gate-results`. Failed: the agent tries again with the results, as often as `max_rounds` says: 3 tries in all. After the last one, a change also goes on if a person can approve in spite of all gates that failed, or if it can become a [draft](#drafts-and-notes) |
 | `review` | Only in the pipeline `work`. [A reviewer](#the-reviewer) looks at the change that passed the gates |
 | `deliver` | The step `human_approval`. The change is the end of the run's branch, with the tree that passed. It stands alone: other changes and a newer `main` do not matter here. Stores what the [person who decides](../promotion/README.md) will see: the difference, the last words of the agent, and each acceptance criterion with its tests and the opinion of a reviewer, if there is one |
-| `End` | After `promote`, or when a person has to take over. Ends the run and its credentials, and pauses the repository after several failures or an unusual cost. The work item stays `in_progress` until the merge, or goes to `needs_person`. If the agent ended the run without a change, its plan decides about the state |
+| `End` | After `promote`, or when a person has to take over. Ends the run and its credentials, and pauses the repository after several failures. An item that was too hard is none: its tries were used up, the gates refused the change, or it reached a limit. The work item stays `in_progress` until the merge, or goes to `needs_person`. If the agent ended the run without a change, its plan decides about the state |
 
 ## The pipeline work
 
@@ -48,6 +48,14 @@ The step `review` is an agent that judges the change and makes none ([review.go]
 - **The run keeps which tree the reviewer saw.** When `main` moves, neither the gates nor the reviewer look again, because the change stays as it is. If a run waited meanwhile and goes on from a newer `main`, its earlier review no longer counts.
 - **The workflow knows only how many findings block.** The findings are in the artifact.
 - **The definition** may have one reviewer, directly after a step with gates, and no agent that changes code after it.
+
+## Drafts and notes
+
+- **After the last try, `deliver` also gets a change that is not good enough,** if the checks in `gates.Shown` passed for its tree. It asks [promotion.Draft](../promotion/draft.go) whether the change can be a draft. If not, nothing is delivered, and the run fails as before.
+- **`Progress.Shown` in [pipeline.go](pipeline.go) is the tree that may be shown.** A new commit or a refused one takes it away. If the limit cuts off a later try, the change of the try before can still become a draft.
+- **What a person would have to accept is unfinished without one.** In `auto` and `plan`, a warning of a gate that the reviewer did not accept, a finding that blocks, or no usable review makes a draft. In `manual`, a person decides about all of them.
+- **[notes.go](notes.go) collects the texts of agents for the pull request** from the plan, the findings and the gates. `promotion.NewNotes` cleans and limits them, and gitleaks scans each one in a sandbox. They go into `runs.notes`.
+- **No other try begins once the run has an unusual cost.** The first one always does.
 
 ## The guides of an agent
 
