@@ -1,12 +1,15 @@
 ---
 id: TASK-21.24
 title: Security review of the general pipeline before its real runs
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@claude'
 created_date: '2026-12-22T07:39:43Z'
-updated_date: '2026-12-26T19:45:15Z'
+updated_date: '2026-12-28T15:28:08Z'
 field_updated_at:
-  content: '2026-12-26T19:45:15.085Z'
+  status: '2026-12-28T15:28:04.592Z'
+  assignee: '2026-12-28T15:28:04.592Z'
+  content: '2026-12-28T15:28:08.510Z'
 labels:
   - phase-2
   - security
@@ -28,6 +31,9 @@ ordinal: 67240
 workflow_history:
   - at: '2026-12-22T07:39:44Z'
     status: To Do
+  - at: '2026-12-28T15:28:04Z'
+    from: To Do
+    status: In Progress
 ---
 
 ## Description
@@ -47,8 +53,55 @@ Not here: pull requests without an approval in tada (T11, T26) belong to 30.2, a
 - [ ] #5 Open items have a task, and the owner has approved real runs with the general pipeline
 <!-- AC:END -->
 
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+Nothing here touches the pilot, GitHub settings or a real model. The refusal of a real model in the pipeline work stays.
+
+1. Repair: agentrun.take removes secrets of a known form, and the tokens of the run, from the file of a reviewer before anybody reads it, as it is done for a plan. Unit test, and a search in the end-to-end test.
+2. Leak test for the pipeline work: TestWork in dev/e2e uses an implementer and a reviewer that see made-up secrets, and the reviewer repeats one in a finding. checkNoSecrets then searches tables, objects, Temporal, traces and logs.
+3. Fixtures with agents that obey, in make bugfix-test, for the pipeline work: a hostile item, a closing note that a person approved, AGENTS.md on main, a hostile plan and difference for the reviewer, and hostile findings for the next try. The output of a tool: the approved note read through backlog/read. The reviewer tries git, the tools, the services and the internet. Each attempt must fail, each control call must work, and a review that obeys approves nothing.
+4. If the owner says yes: .cursorrules, .windsurfrules, .clinerules, copilot-instructions.md, .openhands_instructions and .opencode join definitions/protected-paths/common.txt, with make codeowners. A unit test compares the list with agentrunner.IsContext.
+5. Threat model: a row for worker, true rows for planner, reworker and reviewer, roles without a definition marked as such, T02, T13, T17 and O24. A unit test compares the table with the definitions. Pages, assistants and the gateway are there already: only corrections. The parts of TASK-21.19 and TASK-21.15 stay with them.
+6. The validator on every definition in use, also version 1 of platform-config as the seed makes it: the result goes into the notes.
+7. docs/admin/security-review.md: controls 4 and 8 for the pipeline work, findings by severity, and the exact steps for the owner on the pilot (criteria 4 and 5).
+8. Tasks for open items, after the owner has seen the list.
+9. Draft pull request at the first commit, merge main, one make check, ready.
+<!-- SECTION:PLAN:END -->
+
 ## Implementation Notes
 
 <!-- SECTION:NOTES:BEGIN -->
 2026-12-23: roles and dependencies changed. There is no reproducer and no requirements-analyst now, and the review no longer waits for 21.15 and 21.19.
+
+2026-12-28, first look, before any code. go test of internal/definition, internal/bugfix and definitions/... passed, so the validator passes the definitions in the binary.
+
+Findings:
+- Medium: what a reviewer writes is stored without the removal of secrets. A probe of review.Read with a made-up GitHub token kept it in the finding and in the text for a person. No line in internal/artifact or in agentrun.take removes it; plans, notes and transcripts are cleaned. Notes on the pull request are scanned, so it does not reach GitHub that way.
+- Low: agent-runner treats six names as instructions for agents that the list of protected paths does not have (.cursorrules, .windsurfrules, .clinerules, copilot-instructions.md outside .github, .openhands_instructions, .opencode). T02 says that a change of such a file is a protected one.
+- Low: a planner and a reworker get the Forgejo user of a run, which may push to the branch of their run. The table of the threat model says "no push". Nothing takes that branch.
+- Open, without a task: runs take their definitions from the binary and not from the signed version.
+- Tests missing: a reviewer that obeys, an approved closing note, AGENTS.md on main, and the leak test for the pipeline work.
 <!-- SECTION:NOTES:END -->
+
+## Questions & answers
+
+<!-- SECTION:QUESTIONS:BEGIN -->
+### Q1
+
+Asked 2026-12-28T15:28:05Z by @claude
+
+> May the six names of instruction files join the list of protected paths in this pull request? Recommended: yes. After the next update of the pilot, the rules on Forgejo and CODEOWNERS of market-radar and tada-rehearsal must be set again, or an alert fires.
+
+### Q2
+
+Asked 2026-12-28T15:28:07Z by @claude
+
+> May I create a task: runs use the signed version of the definitions, and not those in the binary? Recommended: yes, and not as a condition for the first real runs.
+
+### Q3
+
+Asked 2026-12-28T15:28:08Z by @claude
+
+> Which model reviews in real runs on the pilot? The data level eu allows only Mistral and GLM (Hetzner), and Claude needs the level standard. Recommended: standard and Claude, first on tada-rehearsal. Needed only for the steps on the pilot.
+<!-- SECTION:QUESTIONS:END -->
