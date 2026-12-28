@@ -5,11 +5,11 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-28T16:58:02Z'
-updated_date: '2026-12-28T17:21:34Z'
+updated_date: '2026-12-28T17:52:44Z'
 field_updated_at:
   status: '2026-12-28T17:21:34.713Z'
   assignee: '2026-12-28T17:21:34.713Z'
-  content: '2026-12-28T17:21:34.713Z'
+  content: '2026-12-28T17:52:44.731Z'
 labels: []
 dependencies:
   - TASK-21.24
@@ -26,6 +26,8 @@ workflow_history:
   - at: '2026-12-28T17:21:34Z'
     from: To Do
     status: In Progress
+  - at: '2026-12-28T17:52:44Z'
+    checked: {ac: [1, 2, 3, 4, 5]}
 ---
 
 ## Description
@@ -36,11 +38,11 @@ The pipeline work refuses a real model everywhere (Settings.check). The canary t
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Without a decision, every repository refuses a real model in the pipeline work, by hand and when tada begins by itself
-- [ ] #2 Only an administrator can allow it for a repository, with a reason, and take it back; no agent and no assistant can
-- [ ] #3 The refusal says what is missing, and the audit log has each decision
-- [ ] #4 The data level, the budgets and the rule of two model families count as before
-- [ ] #5 The steps in docs/admin/security-review.md name the command
+- [x] #1 Without a decision, every repository refuses a real model in the pipeline work, by hand and when tada begins by itself
+- [x] #2 Only an administrator can allow it for a repository, with a reason, and take it back; no agent and no assistant can
+- [x] #3 The refusal says what is missing, and the audit log has each decision
+- [x] #4 The data level, the budgets and the rule of two model families count as before
+- [x] #5 The steps in docs/admin/security-review.md name the command
 <!-- AC:END -->
 
 ## Implementation Plan
@@ -51,3 +53,9 @@ The pipeline work refuses a real model everywhere (Settings.check). The canary t
 3. Settings.check and Obstacle ask for the decision, by hand, at auto-start, and again when tada begins an item. Data level, budgets and families stay as they are.
 4. Tests, docs, the steps in security-review.md. Propose the change of ADR-0039 to the owner.
 <!-- SECTION:PLAN:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Built: tada repositories real-model, migration 00059 (00058 belongs to TASK-21.19, which should merge first). make check passed at bf0153d6. Taking the decision back stops new runs only; queued and active ones go on. Open: the line 'Not built' of ADR-0039 becomes untrue, and its change waits for the yes of the owner. Nothing is allowed for any repository.
+<!-- SECTION:NOTES:END -->
