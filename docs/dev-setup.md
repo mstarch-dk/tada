@@ -180,7 +180,7 @@ make build
 bin/tada login --dev admin  # then: bin/tada whoami, people, role, logout
 ```
 
-The session is in `~/.config/tada/sessions.json`. It ends after 12 hours, or after 1 hour without use. `TADA_API` is the address of another server. An assistant gets [a token of its own](assistants.md) instead.
+The session is in `~/.config/tada/sessions.json`. It ends 30 days after the login, or after 7 days without use. `TADA_API` is the address of another server. An assistant gets [a token of its own](assistants.md) instead.
 
 **In a browser,** the pages with the backlog, runs, evidence and approval are at <http://localhost:8080>, with the same users. `make web-dev` shows them at <http://localhost:5173> with every edit in `web/`; see [its README](../web/README.md).
 

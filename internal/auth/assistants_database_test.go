@@ -115,7 +115,7 @@ func TestAssistantTokenEnds(t *testing.T) {
 	t.Run("the session that made it ends before it, and makes no other", func(t *testing.T) {
 		session := w.login(Viewer)
 		token := w.assistant(session, "late").Token
-		w.exec("UPDATE sessions SET logged_in_at = now() - interval '12 hours'")
+		w.exec("UPDATE sessions SET logged_in_at = now() - interval '30 days'")
 		require.Equal(t, []bool{false, true}, []bool{alive(session), alive(token)})
 		_, err := w.assistants().CreateAssistantToken(t.Context(), as(session, &tadav1.CreateAssistantTokenRequest{Name: "later"}))
 		requireCode(t, connect.CodeUnauthenticated, err)

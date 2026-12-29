@@ -28,7 +28,7 @@ func TestAssistantMay(t *testing.T) {
 		tadav1connect.ReleaseServicePreviewReleaseProcedure: true, tadav1connect.PlanServiceGetPlanProcedure: true,
 		tadav1connect.RepositoryServiceListRepositoriesProcedure: true, tadav1connect.ModelServiceListModelsProcedure: true, tadav1connect.FailureServiceGetFailuresProcedure: true, tadav1connect.FailureServiceListFailuresToCheckProcedure: true,
 	}
-	person := Caller{Roles: []Role{Admin}, Fresh: true}
+	person := Caller{Roles: []Role{Admin}}
 	assistant := person
 	assistant.Assistant = "claude"
 	for procedure, action := range rules {

@@ -35,17 +35,16 @@ INSERT INTO sessions (token_sha256, person_id) VALUES ($1, $2);
 UPDATE sessions s SET last_used_at = now()
 FROM people p
 WHERE s.token_sha256 = @token_sha256 AND p.id = s.person_id AND p.issuer = @issuer
-  AND s.logged_in_at > now() - interval '12 hours' AND s.last_used_at > now() - interval '1 hour'
+  AND s.logged_in_at > now() - @life::interval AND s.last_used_at > now() - @unused::interval
 RETURNING p.id AS person_id, p.login,
-          ARRAY(SELECT b.role FROM role_bindings b WHERE b.person_id = p.id)::text[] AS roles,
-          (s.logged_in_at > now() - interval '1 hour')::boolean AS fresh;
+          ARRAY(SELECT b.role FROM role_bindings b WHERE b.person_id = p.id)::text[] AS roles;
 
 -- name: DeleteSession :exec
 DELETE FROM sessions WHERE token_sha256 = $1;
 
 -- name: DeleteEndedSessions :exec
 DELETE FROM sessions
-WHERE logged_in_at <= now() - interval '12 hours' OR last_used_at <= now() - interval '1 hour';
+WHERE logged_in_at <= now() - @life::interval OR last_used_at <= now() - @unused::interval;
 
 -- name: WriteEvent :exec
 INSERT INTO events (type, service, person_id, repository_id, work_item_id, run_id, data)

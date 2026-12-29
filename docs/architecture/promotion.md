@@ -236,7 +236,7 @@ A comment by somebody who may push there, a failed check, or a conflict with `ma
 
 ## Who decides, and on what
 
-- **Only a person with the role approver,** with a login of the last hour. The decision belongs to one tree, which the person names.
+- **Only a person with the role approver.** The decision belongs to one tree, which the person names.
 - `tada review` and the [page of the run](../../web/README.md) show the effect in the words of the agent with an example of before and after, the difference, the gates and what they did not check, the cost, and the text of the pull request.
 - **An approval can accept a gate that failed** ([ADR-0046](../adr/0046-what-a-person-can-approve.md)): `lint`, `test_integrity`, `existing_tests`, `reproduction` or, for a refactoring, `unchanged_tests`, after the last try of the agent. It names exactly the gates that failed and has a reason. Both are stored, and the pull request shows them. The promotion compares the gates again.
 - **A change of the pipeline `work` is judged by what it had to show** ([ADR-0039](../adr/0039-one-general-pipeline-the-agent-chooses-how-to-work-tada-chooses-the-checks.md)). When the run delivers the change, tada stores which gates applied, which did not and why, and that a reviewer had to look. The promotion asks for exactly these. A run of `bugfix` has no such record, and needs all nine gates.

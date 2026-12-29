@@ -25,9 +25,9 @@ import (
 // a person and a scan for secrets can tell it from the session of a person.
 const AssistantPrefix = "tada_assistant_"
 
-// How long the token of an assistant lives. A session of its person is shorter,
-// but a person renews this token by hand. The owner chose both (ADR-0038).
-// Nothing else in the code has them, but docs/assistants.md and threat T32 do.
+// How long the token of an assistant lives. A person renews it by hand.
+// The owner chose both (ADR-0038). Nothing else in the code has them, but
+// docs/assistants.md and threat T32 do.
 const (
 	assistantLife   = 30 * 24 * time.Hour // after it was made
 	assistantUnused = 7 * 24 * time.Hour  // after the last use
@@ -63,7 +63,6 @@ func (s *Sessions) assistant(ctx context.Context, token string) (Caller, error) 
 	if err != nil {
 		return Caller{}, internal("look up the token of the assistant", err)
 	}
-	// Never fresh: nothing that needs it is for an assistant.
 	c := Caller{ID: row.PersonID.Bytes, Login: row.Login, Assistant: row.Name}
 	for _, r := range row.Roles {
 		c.Roles = append(c.Roles, Role(r))

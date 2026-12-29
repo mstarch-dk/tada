@@ -213,7 +213,7 @@ func (b *bench) token(t *testing.T, c runtoken.Claims) string {
 func (b *bench) approve(t *testing.T, person uuid.UUID, tools ...string) {
 	t.Helper()
 	require.NoError(t, b.look(t.Context(), b.Servers[0]))
-	ctx := auth.WithCaller(t.Context(), auth.Caller{ID: person, Roles: []auth.Role{auth.Admin}, Fresh: true})
+	ctx := auth.WithCaller(t.Context(), auth.Caller{ID: person, Roles: []auth.Role{auth.Admin}})
 	for _, name := range tools {
 		_, err := API{b.api}.ApproveTool(ctx, connectrpc.NewRequest(&tadav1.ApproveToolRequest{Server: b.server, Name: name, Sha256: b.shown(t, name).Offered.Sha256}))
 		require.NoError(t, err)

@@ -881,7 +881,7 @@ type RunWait struct {
 	Reason pgtype.Text
 }
 
-// Who is logged in. Ends 12 hours after the login or 1 hour after the last use
+// Who is logged in. internal/auth/sessions.go says how long a session lasts
 type Session struct {
 	TokenSha256 []byte
 	PersonID    pgtype.UUID

@@ -203,7 +203,7 @@ flowchart TB
   s0 --> s1
   s2["<b>The gates</b><br/>Files in a change: 2000<br/>Changed files: 10 MiB each, 32 MiB together<br/>Tries of the agent until the gates pass: 3"]
   s1 --> s2
-  s3["<b>A person decides</b><br/>Explanation of the agent for the approval: 8000 characters<br/>Stored evidence of a change: 16 MiB<br/>Age of the login for an approval: 1 h<br/>Reason of a decision: 1900 characters"]
+  s3["<b>A person decides</b><br/>Explanation of the agent for the approval: 8000 characters<br/>Stored evidence of a change: 16 MiB<br/>Reason of a decision: 1900 characters"]
   s2 --> s3
   s4["<b>The promotion</b><br/>Between two looks at open pull requests: 10 s or more<br/>States of the prepared row that are tested at the same time: 1<br/>Tries of the gates for a state of the prepared row: 2<br/>Time for one state of the prepared row: 12 h<br/>Time for one repository in a round: 10 min<br/>Pull requests searched for its own: the newest 50<br/>Quiet time before tada answers comments: 5 min<br/>Text of a comment for the agent: 10,000 characters<br/>Runs after comments on one pull request: 5<br/>Call of GitHub: 30 s, answer 16 MiB<br/>Calls of GitHub: 5000 per hour, 80 new contents per minute<br/>Token of the GitHub App: 1 h, renewed when 10 min are left"]
   s3 --> s4
@@ -220,7 +220,7 @@ flowchart TB
 | It leaves the sandbox | [Change that leaves the sandbox: 20 MiB](#patch) |
 | git checks it | [Data that git fetches: 2 GiB](#git-fetch)<br/>[Output of one command of git, also a patch: 64 MiB](#git-output)<br/>[Files in a change: 2000](#gate-files)<br/>[Changed files: 10 MiB each, 32 MiB together](#gate-file-size)<br/>[Path of a file: 1000 bytes, one part 200](#path-length) |
 | The gates | [Files in a change: 2000](#gate-files)<br/>[Changed files: 10 MiB each, 32 MiB together](#gate-file-size)<br/>[Tries of the agent until the gates pass: 3](#tries) |
-| A person decides | **[Difference on the page of a change: 1 MiB](#approval-diff)**<br/>[Explanation of the agent for the approval: 8000 characters](#explanation)<br/>[Stored evidence of a change: 16 MiB](#evidence-object)<br/>[Age of the login for an approval: 1 h](#approval-login)<br/>[Reason of a decision: 1900 characters](#decision-reason) |
+| A person decides | **[Difference on the page of a change: 1 MiB](#approval-diff)**<br/>[Explanation of the agent for the approval: 8000 characters](#explanation)<br/>[Stored evidence of a change: 16 MiB](#evidence-object)<br/>[Reason of a decision: 1900 characters](#decision-reason) |
 | The promotion | [Changes of a repository that are open at once: 10](#open-changes)<br/>[Between two looks at open pull requests: 10 s or more](#promotion-look)<br/>[States of the prepared row that are tested at the same time: 1](#row-checks)<br/>[Tries of the gates for a state of the prepared row: 2](#row-tries)<br/>[Time for one state of the prepared row: 12 h](#row-time)<br/>[Time for one repository in a round: 10 min](#keeper-time)<br/>[Pull requests searched for its own: the newest 50](#own-pull)<br/>[Quiet time before tada answers comments: 5 min](#comment-quiet)<br/>[Text of a comment for the agent: 10,000 characters](#remark-text)<br/>[Runs after comments on one pull request: 5](#followups)<br/>[Call of GitHub: 30 s, answer 16 MiB](#github-call)<br/>[Calls of GitHub: 5000 per hour, 80 new contents per minute](#github-rate)<br/>[Token of the GitHub App: 1 h, renewed when 10 min are left](#github-token) |
 | After the merge | [Pull requests that changed since the last look: 1000](#pulls-in-a-look)<br/>[New commits on main in one look: 10,000](#main-commits)<br/>[Commits of a merge that are read: 250](#merge-commits)<br/>[Text searched for reverts and items: 64 KiB, 20 targets](#signal-text)<br/>[Time in which a revert counts: 30 days](#revert-window) |
 
@@ -315,7 +315,6 @@ flowchart TB
 | An item does not start | [Types of work: bug_fix, or four with the pipeline work](#release-types)<br/>[Runs in a row that fail: 3](#failures)<br/>[Released items that are looked at together: 100](#startable-items) | The page of the item, and `tada status` |
 | A run ended without a clear reason | [Lifetime of the sandbox of an agent: try + 30 min](#sandbox-lifetime)<br/>[Times that the agent repeats itself: 4, with an error 3](#stuck)<br/>[Attempts at a step of the workflow: 15, gates 3](#activity-attempts) | The Temporal UI, within 72 hours. `docker-proxy` and the alerts for the server |
 | A test fails only in the sandbox | [CPU, memory, processes: 4, 2.5 GiB, 2048 for market-radar](#sandbox-resources)<br/>[Shared memory of a container: 64 MiB](#shm)<br/>[Files in /tmp and in the home directory: 1 GiB each](#sandbox-tmp)<br/>[Connections of a sandbox to one service: 100 at the same time](#forwarder-connections)<br/>[Time of one command of a gate: 30 min for market-radar](#command-time) | Result of the gate |
-| A change is good, and nobody can approve it | [Age of the login for an approval: 1 h](#approval-login) | The page of the change |
 | An approved change does not move on | [Calls of GitHub: 5000 per hour, 80 new contents per minute](#github-rate)<br/>[Time for one repository in a round: 10 min](#keeper-time)<br/>[States of the prepared row that are tested at the same time: 1](#row-checks)<br/>[Tries of the gates for a state of the prepared row: 2](#row-tries)<br/>[Time for one state of the prepared row: 12 h](#row-time) | `tada status`, and the log of `integrations` |
 | A revert or a merge was not noticed | [Text searched for reverts and items: 64 KiB, 20 targets](#signal-text)<br/>[Commits of a merge that are read: 250](#merge-commits)<br/>[New commits on main in one look: 10,000](#main-commits)<br/>[Pull requests searched for its own: the newest 50](#own-pull) | Nothing shows it. Compare with GitHub |
 | An item shows old faults of its plan | [Text of an item with its faults: 65,536 characters](#plan-faults) | The page of the plan has the right ones |
@@ -340,7 +339,6 @@ In the order of the alphabet. … stands for what differs.
 | `` about … changed lines are expected, and at most … can be reviewed well `` | [Size of an item in a plan: 400 changed lines, 10 criteria](#item-remark) |
 | `` all answers together are too long: at most … characters with the questions `` | [All answers to a run at once, with their questions: 200,000 characters](#answer-text) |
 | `` all predefined address pools have been fully subnetted `` | [Networks on the server for sandboxes: 31](#docker-networks) |
-| `` an approval needs a login that is less than 1 hour old: log in again `` | [Age of the login for an approval: 1 h](#approval-login) |
 | `` an assistant needs a name of at most 60 characters `` | [Name of an assistant: 60 characters](#assistant-name) |
 | `` and … more, which only tada shows `` | [Texts of agents of one kind on a pull request: 10](#pull-notes) |
 | `` at most … items at once `` | [Items that are changed or released together: 100](#items-at-once) |
@@ -427,7 +425,7 @@ In the order of the alphabet. … stands for what differs.
 | `` violates check constraint `` | [Texts of tada in the database, such as an end reason: 2000 characters for a reason, 32 KiB for an event of an agent, 16 KiB for other data](#database-texts) |
 | `` was ended, because it took too long or too much memory `` | [Time of one command of a gate: 30 min for market-radar](#command-time) |
 | `` Workflow history size exceeds limit. `` | [History of a workflow: 51,200 events or 50 MiB](#temporal-history) |
-| `` your session has ended: log in again `` | [Session of a person: 12 h, or 1 h without use](#session) |
+| `` your session has ended: log in again `` | [Session of a person: 30 days, or 7 days without use](#session) |
 
 ## Reached without a message or a log
 
@@ -743,8 +741,7 @@ Nothing here is decided: each change is a decision of its own.
 
 | Limit | Value, for each | Applied by, set | When it is reached | Where to look | Protects, and why this value | Paths |
 | --- | --- | --- | --- | --- | --- | --- |
-| <a id="session"></a>Session of a person | **12 h, or 1 h without use**, login | `api`, constant: [auth.sql](../../db/queries/auth.sql) | expires: `` your session has ended: log in again `` | The page or the command | access. ADR-0019 |  |
-| <a id="approval-login"></a>Age of the login for an approval | **1 h**, approval | `api`, constant: [auth.sql](../../db/queries/auth.sql) | refuses: `` an approval needs a login that is less than 1 hour old: log in again `` | The page or the command | access. ADR-0019 | [A change on its way to the product](#path-change) |
+| <a id="session"></a>Session of a person | **30 days, or 7 days without use**, login | `api`, constant: [sessions.go](../../internal/auth/sessions.go) | expires: `` your session has ended: log in again `` | The page or the command | access. ADR-0019 |  |
 | <a id="device-login"></a>Time to finish a login of the command line | **5 min**, login | Dex, default | expires | The command: "this login has ended: start again" | access. Default |  |
 | <a id="assistant-token"></a>Token of an assistant | **30 days, or 7 days without use**, token | `api`, constant: [assistants.go](../../internal/auth/assistants.go) | expires: `` the token of this assistant has ended `` | Answer to the assistant | access. ADR-0038, chosen by the owner |  |
 | <a id="run-token"></a>Lifetime of a run token | **2 h**, step | `orchestrator-worker`, constant: [runtoken.go](../../internal/runtoken/runtoken.go) | refuses: `` a run token lasts at most …, not … ``<br/>A try longer than 110 min could not begin. | End reason of the run | access. ADR-0019, the second barrier | [A run from start to end](#path-run) |

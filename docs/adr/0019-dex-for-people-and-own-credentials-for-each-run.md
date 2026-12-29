@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-12-19
-- **Changed:** 2026-12-28, TASK-31.7
+- **Changed:** 2026-12-28, TASK-57
 - **Deciders:** Martin Starch
 
 ## Context
@@ -50,7 +50,7 @@ flowchart LR
    | `admin` | Also change people, roles, limits, models and repositories |
 
 3. **Nobody approves a run that they steered or took over,** as soon as somebody else could. While there is one person, they may, and the approval is marked as an exception. So is that of a person who only started the run.
-4. **A session ends after 12 hours or 1 hour without use.** An approval needs a login in tada that is less than 1 hour old. Removing a role takes effect at the next request. A browser gets a cookie and not a token ([ADR-0035](0035-api-serves-the-pages-and-keeps-the-session-in-a-cookie.md)). The command line `tada` gets a session token after a device login that `api` does with Dex, so Dex's secret and tokens stay on the server.
+4. **A session ends 30 days after the login, or after 7 days without use.** It is enough for an approval too: people reach tada only through a VPN, and a login every hour cost more than it protected. So a stolen session can approve until it ends. Removing a role takes effect at the next request. A browser gets a cookie and not a token ([ADR-0035](0035-api-serves-the-pages-and-keeps-the-session-in-a-cookie.md)). The command line `tada` gets a session token after a device login that `api` does with Dex, so Dex's secret and tokens stay on the server.
 5. **The assistant of a person has a token of its own,** with fewer rights ([ADR-0050](0050-a-person-talks-to-tada-through-their-own-assistant.md)).
 6. **The owner's GitHub account must have a second factor.** Dex cannot tell tada whether one was used, so this is a rule and not a check.
 7. **When GitHub or Dex is down,** runs go on and nobody can log in. An administrator on the platform server can stop all runs with a command that needs no login. There is no second way to approve.

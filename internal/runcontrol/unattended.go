@@ -105,7 +105,7 @@ func (u Unattended) message(now time.Time) *tadav1.Unattended {
 }
 
 // AllowUnattended implements tadav1connect.ControlServiceHandler. internal/auth
-// lets only the owner call it, after a login within the last hour.
+// lets only the owner call it.
 func (a API) AllowUnattended(ctx context.Context, req *connect.Request[tadav1.AllowUnattendedRequest]) (*connect.Response[tadav1.AllowUnattendedResponse], error) {
 	by, reason, err := command(ctx, "tada unattended allow", req.Msg.Reason)
 	if err != nil {
