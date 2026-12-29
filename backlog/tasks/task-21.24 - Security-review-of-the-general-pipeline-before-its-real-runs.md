@@ -5,11 +5,11 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-22T07:39:43Z'
-updated_date: '2026-12-28T16:58:17Z'
+updated_date: '2026-12-29T09:54:46Z'
 field_updated_at:
   status: '2026-12-28T15:28:04.592Z'
   assignee: '2026-12-28T15:28:04.592Z'
-  content: '2026-12-28T16:58:17.825Z'
+  content: '2026-12-29T09:54:46.731Z'
 labels:
   - phase-2
   - security
@@ -94,6 +94,8 @@ Findings:
 **Open for the owner:** criterion 4 with the steps in docs/admin/security-review.md, and criterion 5. Created: TASK-21.34. Proposed, not created: let the pipeline work use a real model for named repositories, which criterion 4 needs; no login for git for planner and reworker; keep the review of an operator's own assistant in tada as advice, or let it count, which needs a change of ADR-0037 and perhaps ADR-0038.
 
 2026-12-28: the owner said yes to the three proposals, which are now TASK-21.35 (a real model per repository, needed for criterion 4), TASK-21.36 (no login for git for planner and reworker) and TASK-21.37 (the review of an operator's own assistant).
+
+2026-12-29, step 1 of the pilot, with the owner's yes: both servers updated from 302448a4 to dd28ce2a (after pull request 208). Before, on that commit: dev-e2e and pilot-test (172 checks) passed. bugfix-test failed only in TestStop: TestWaits, changed in TASK-21.34, leaves a run that waits, and stopping the repository rightly stops it too. With the end of that run added to the test, both passed; the change is on the branch claude/test-waits-ends-its-run. Backup, deploy in 54 s, proof passed 09:54:24Z (48 checks). The new tada can follow version 1 of the definitions. Prepared for the owner: version 2, on a local branch in the clone of platform-config. Open: signing it, CODEOWNERS of both products (step 2), and steps 3 to 10.
 <!-- SECTION:NOTES:END -->
 
 ## Questions & answers
