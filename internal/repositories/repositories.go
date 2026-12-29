@@ -142,7 +142,7 @@ func (a API) SetDataLevel(ctx context.Context, req *connect.Request[tadav1.SetDa
 }
 
 // SetRealModel implements tadav1connect.RepositoryServiceHandler. Whoever starts a
-// run asks for this decision: bugfix.Settings.
+// run asks for this decision: pipeline.Settings.
 func (a API) SetRealModel(ctx context.Context, req *connect.Request[tadav1.SetRealModelRequest]) (*connect.Response[tadav1.SetRealModelResponse], error) {
 	caller, err := callerOf(ctx)
 	if err != nil {

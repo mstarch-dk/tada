@@ -1,4 +1,4 @@
--- A run that waits for a person: internal/bugfix/wait.go.
+-- A run that waits for a person: internal/pipeline/wait.go.
 
 -- name: FixOnlyPlan :one
 -- Whether the agent of a step only plans. It stays the same when the step is

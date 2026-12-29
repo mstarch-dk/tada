@@ -340,7 +340,7 @@ scoreboard-test: $(GOOSE) ## Test which work counts for which model, and the com
 	dev/schema/with-postgres.sh sh -c '$(MAKE) --no-print-directory migrate-up && $(GO) test -tags postgres -count=1 -race $(if $(RUN),-run "$(RUN)") ./internal/scoreboard && $(GO) test -tags postgres -count=1 -race -run "$(or $(RUN),^TestScoreboard)" ./cmd/tada'
 
 backlog-test: $(GOOSE) ## Test the rules, the API and the commands of the shared backlog, with callers at the same time, the import from Backlog.md, and the start of released items, on a throwaway Postgres
-	dev/schema/with-postgres.sh sh -c '$(MAKE) --no-print-directory migrate-up && $(GO) test -tags postgres -count=1 -race $(if $(RUN),-run "$(RUN)") ./internal/backlog ./internal/backlogimport ./cmd/tada && $(GO) test -tags postgres -count=1 -race -run "$(or $(RUN),^TestModels|^TestReleased|^TestWaiting|^TestPlannerRun|^TestReworkRun|^TestStartMode|^TestSteer)" ./internal/bugfix'
+	dev/schema/with-postgres.sh sh -c '$(MAKE) --no-print-directory migrate-up && $(GO) test -tags postgres -count=1 -race $(if $(RUN),-run "$(RUN)") ./internal/backlog ./internal/backlogimport ./cmd/tada && $(GO) test -tags postgres -count=1 -race -run "$(or $(RUN),^TestModels|^TestReleased|^TestWaiting|^TestPlannerRun|^TestReworkRun|^TestStartMode|^TestSteer)" ./internal/pipeline'
 
 audit-test: $(GOOSE) ## Test the copy of the audit log and that nobody can change it, on a throwaway Postgres and MinIO
 	dev/environment/with-minio.sh dev/schema/with-postgres.sh sh -c '$(MAKE) --no-print-directory migrate-up && $(GO) test -tags auditlog -count=1 -race ./internal/auditlog'

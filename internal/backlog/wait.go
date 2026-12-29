@@ -18,7 +18,7 @@ import (
 	"tada/internal/pg"
 )
 
-// The item of a run that waits for a person (internal/bugfix/wait.go). It is in
+// The item of a run that waits for a person (internal/pipeline/wait.go). It is in
 // needs_info, and tada still works on it: nobody else can take or finish it.
 
 // mostAnswer is the limit of run_waits.answer.

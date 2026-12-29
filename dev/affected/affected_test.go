@@ -142,7 +142,7 @@ func TestSelection(t *testing.T) {
 		{files("deploy/release-check.sh"), []string{"dev-e2e", "kind-e2e", "pilot-test"}},
 		{files("db/migrations/00004_database_roles.sql"), []string{"migrations-test", "audit-test", "dev-e2e", "kind-e2e"}},
 		// The kill test is run by hand: no change requires it, also not of its target.
-		{files("internal/bugfix/activities.go"), []string{"dev-e2e", "bugfix-test", "kill-test?"}},
+		{files("internal/pipeline/activities.go"), []string{"dev-e2e", "bugfix-test", "kill-test?"}},
 		{files("cmd/orchestrator-worker/flow_test.go"), []string{"bugfix-test", "kill-test?"}},
 		{changes{files: []string{makefile}, targets: []string{"kill-test"}}, []string{"kill-test?"}},
 		// The Makefile counts by target.

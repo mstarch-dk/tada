@@ -766,7 +766,7 @@ type StartPullWatchParams struct {
 
 // What is said about an open pull request of tada, and the runs that answer it
 // (TASK-21.19). internal/promotion reads GitHub and stores it, and cannot start a
-// run. internal/bugfix starts and stops the runs, and never talks to GitHub.
+// run. internal/pipeline starts and stops the runs, and never talks to GitHub.
 func (q *Queries) StartPullWatch(ctx context.Context, arg StartPullWatchParams) error {
 	_, err := q.db.Exec(ctx, startPullWatch, arg.RepositoryID, arg.PullRequestNumber)
 	return err

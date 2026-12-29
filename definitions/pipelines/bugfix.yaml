@@ -1,6 +1,6 @@
 # yaml-language-server: $schema=../schemas/pipeline.schema.json
 #
-# The flow of phase 1. internal/bugfix runs it, and internal/promotion does what
+# The flow of phase 1. internal/pipeline runs it, and internal/promotion does what
 # comes after the approval. The budget can lower the limits in run_controls, and
 # never raise them (ADR-0041).
 language: 1

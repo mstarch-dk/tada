@@ -2,7 +2,7 @@
 
 The independent reviewer of tada (Think, Architect, Develop, Assure): an agent of another model family that looks for faults in a change after the gates. The reasons are in [ADR-0037](../../docs/adr/0037-the-independent-reviewer-is-an-agent-on-the-code-before-the-change.md). The agent and its task are in [definitions/agents/reviewer.yaml](../../definitions/agents/reviewer.yaml) and [definitions/prompts/reviewer.yaml](../../definitions/prompts/reviewer.yaml).
 
-The pipeline [work](../../definitions/pipelines/work.yaml) has it as a step after the gates, and [internal/bugfix](../bugfix/README.md#the-reviewer) says what a run does with the result. `tada eval` runs the reviewer on its own: [evals/](../../evals/README.md#the-independent-reviewer).
+The pipeline [work](../../definitions/pipelines/work.yaml) has it as a step after the gates, and [internal/pipeline](../pipeline/README.md#the-reviewer) says what a run does with the result. `tada eval` runs the reviewer on its own: [evals/](../../evals/README.md#the-independent-reviewer).
 
 | File | What it does |
 | --- | --- |
@@ -34,7 +34,7 @@ If `gate-results` has criteria that tests show, the task names these tests, and 
 
 The task names each gate that ended as `warned`, and the agent says whether what it warns about is right for this change.
 
-- **It stops nothing by itself.** The approver sees the answer. In the modes `auto` and `plan`, a change with a warning that the reviewer did not accept becomes a [draft](../bugfix/README.md#drafts-and-notes).
+- **It stops nothing by itself.** The approver sees the answer. In the modes `auto` and `plan`, a change with a warning that the reviewer did not accept becomes a [draft](../pipeline/README.md#drafts-and-notes).
 - **Two answers about one gate:** the one that doubts counts. No answer goes to `not_checked`.
 
 ## In the sandbox

@@ -22,7 +22,7 @@ type CountOpenPullsRow struct {
 }
 
 // The prepared row (TASK-30.2): internal/promotion/row.go makes it, and
-// internal/bugfix/row.go tests it.
+// internal/pipeline/row.go tests it.
 func (q *Queries) CountOpenPulls(ctx context.Context) ([]CountOpenPullsRow, error) {
 	rows, err := q.db.Query(ctx, countOpenPulls)
 	if err != nil {

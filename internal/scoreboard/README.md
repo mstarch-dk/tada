@@ -16,7 +16,7 @@ Says which models did which work in tada (Think, Architect, Develop, Assure), ho
 
 | Result | When |
 | --- | --- |
-| Merged unchanged, after an edit, or not known | `outcome_metrics.code_edited`, from [internal/promotion](../promotion/README.md). A change that a person made [after a takeover](../bugfix/README.md#a-takeover) counts as an edit too (`takeovers.landed_at`) |
+| Merged unchanged, after an edit, or not known | `outcome_metrics.code_edited`, from [internal/promotion](../promotion/README.md). A change that a person made [after a takeover](../pipeline/README.md#a-takeover) counts as an edit too (`takeovers.landed_at`) |
 | Reverted | A certain revert or `Caused-by`, at any time after the merge |
 | Closed | A person closed the pull request, rejected the change, or declined the plan |
 | Not finished | The run failed, and the class of the failure has the cause `model`, for this role |

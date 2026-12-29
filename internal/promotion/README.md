@@ -38,7 +38,7 @@ go run ./cmd/tada outcomes [owner/name]          # the revert rate within 30 day
 - **An approval can accept a gate that failed** ([ADR-0046](../../docs/adr/0046-what-a-person-can-approve.md)), if its row says `for_person`. `Load` puts it in `Open` and not in `Problems`. The approval has to name exactly these gates, with a reason, and `obstacles` compares them again at the promotion. The pull request has the names and the reason, which `harmless` makes plain text, and never the text of a gate.
 - **The tree is compared at the last moment:** that of the run's branch on Forgejo before the push, and that of the branch on GitHub before the pull request opens. The commit is always the same: the approved tree on `runs.base_commit`, where the run began.
 - **Each change stands alone** ([picture](../../docs/architecture/promotion.md#each-change-stands-alone)). A problem with one does not stop the others. `fits` tries the change on the `main` of now, and withdraws it if both changed the same place. An open pull request is left open when `main` moves.
-- **The row is made anew in each round** from `main` and the branches as they are, and nothing in it is remembered but the answers of the gates. The same input gives the same commits, so nothing is pushed or tested twice. [internal/bugfix](../bugfix/row.go) runs the gates; the two meet in the tables `row_places` and `row_checks`.
+- **The row is made anew in each round** from `main` and the branches as they are, and nothing in it is remembered but the answers of the gates. The same input gives the same commits, so nothing is pushed or tested twice. [internal/pipeline](../pipeline/row.go) runs the gates; the two meet in the tables `row_places` and `row_checks`.
 - **An update never forces and never loses a commit.** The merge commit has the old head of the branch as its first parent. With the app, GitHub makes it, so that it is signed: tada sends the files with `refs/tada/update/<run>`, which is no branch and goes away again, and then moves the branch forward. If somebody pushed meanwhile, both ways fail, and the next round tests their commit.
 - **The commit says `Update of tada run <id> for <item>: merge main`.** Its tree is git's own merge of its two parents, so it has nothing of its own.
 - **At most ten pull requests of a repository are open.** [internal/runcontrol](../runcontrol/runcontrol.go) counts them, together with the runs and changes that can still become one, before it lets a run begin. The keeper looks again before it opens one.
@@ -64,7 +64,7 @@ go run ./cmd/tada outcomes [owner/name]          # the revert rate within 30 day
 
 ## Follow-up
 
-What people and CI say about an open pull request becomes work ([picture](../../docs/architecture/pipeline.md#when-somebody-comments-on-the-pull-request)). [internal/bugfix](../bugfix/README.md#a-follow-up-on-a-pull-request) starts the run, and the two meet in the tables `pull_watch`, `pull_followups` and `pull_feedback`.
+What people and CI say about an open pull request becomes work ([picture](../../docs/architecture/pipeline.md#when-somebody-comments-on-the-pull-request)). [internal/pipeline](../pipeline/README.md#a-follow-up-on-a-pull-request) starts the run, and the two meet in the tables `pull_watch`, `pull_followups` and `pull_feedback`.
 
 - **`listen` runs for each open pull request in each round.** It reads the comments only when the pull request has changed, and the checks of a new commit once a minute until they have all ended.
 - **Nothing of a stranger is stored but the number of the comment.** Postgres refuses a text in a row that does not count.
@@ -76,7 +76,7 @@ What people and CI say about an open pull request becomes work ([picture](../../
 
 ## What a change had to show
 
-`judge` in [required.go](required.go) decides which gates count. `deliver` in [internal/bugfix](../bugfix/README.md) writes the record into `runs.requirements`, only for the pipeline `work`.
+`judge` in [required.go](required.go) decides which gates count. `deliver` in [internal/pipeline](../pipeline/README.md) writes the record into `runs.requirements`, only for the pipeline `work`.
 
 | Run | What it needs |
 | --- | --- |

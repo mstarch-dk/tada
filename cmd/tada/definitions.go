@@ -13,7 +13,7 @@ import (
 	"strconv"
 	"strings"
 
-	"tada/internal/bugfix"
+	"tada/internal/pipeline"
 	"tada/internal/platformconfig"
 )
 
@@ -62,7 +62,7 @@ func signDefinitions(ctx context.Context, args []string) error {
 	if err != nil {
 		return fmt.Errorf("the definitions on main are not valid:\n%w", err)
 	}
-	if err := bugfix.Supported(set); err != nil {
+	if err := pipeline.Supported(set); err != nil {
 		return fmt.Errorf("tada cannot run the definitions on main: %w", err)
 	}
 	if out, err = git(false, "for-each-ref", "--format=%(refname:strip=2)", "refs/tags"); err != nil {

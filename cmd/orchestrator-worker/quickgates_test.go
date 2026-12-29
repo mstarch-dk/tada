@@ -20,10 +20,10 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"tada/internal/artifact"
-	"tada/internal/bugfix"
 	"tada/internal/gates"
 	"tada/internal/gates/rule"
 	"tada/internal/gen/db"
+	"tada/internal/pipeline"
 )
 
 func jsonInto(data []byte, to any) error { return json.Unmarshal(data, to) }
@@ -36,7 +36,7 @@ type quickGates struct {
 }
 
 // judged writes gate-results as the real ones do, and ends the step.
-func (g quickGates) judged(ctx context.Context, change bugfix.Change, tree string, passed bool) error {
+func (g quickGates) judged(ctx context.Context, change pipeline.Change, tree string, passed bool) error {
 	quickCriteria.Store(tree, change.Work)
 	// As the real ones: what a step has said counts, also if the worker died then.
 	if step, err := db.New(g.pool).GetStep(ctx, pgtype.UUID{Bytes: change.Step, Valid: true}); err != nil || step.Status != "running" {
@@ -69,12 +69,12 @@ func (g quickGates) end(ctx context.Context, step uuid.UUID, status, reason stri
 	})
 }
 
-func (g quickGates) git(ctx context.Context, change bugfix.Change, args ...string) (string, error) {
+func (g quickGates) git(ctx context.Context, change pipeline.Change, args ...string) (string, error) {
 	out, err := exec.CommandContext(ctx, "git", append([]string{"--git-dir", change.Clone}, args...)...).Output()
 	return strings.TrimSpace(string(out)), err
 }
 
-func (g quickGates) Baseline(ctx context.Context, change bugfix.Change) (string, error) {
+func (g quickGates) Baseline(ctx context.Context, change pipeline.Change) (string, error) {
 	if _, err := g.git(ctx, change, "cat-file", "-e", change.Base); err != nil {
 		return "", err
 	}
@@ -83,21 +83,21 @@ func (g quickGates) Baseline(ctx context.Context, change bugfix.Change) (string,
 
 const missing = "the last page is still missing"
 
-func (g quickGates) Judge(ctx context.Context, change bugfix.Change) (bugfix.Verdict, error) {
+func (g quickGates) Judge(ctx context.Context, change pipeline.Change) (pipeline.Verdict, error) {
 	tree, err := g.git(ctx, change, "rev-parse", change.Commit+"^{tree}")
 	if err != nil {
-		return bugfix.Verdict{}, err
+		return pipeline.Verdict{}, err
 	}
 	select { // long enough to be killed
 	case <-ctx.Done():
-		return bugfix.Verdict{}, ctx.Err()
+		return pipeline.Verdict{}, ctx.Err()
 	case <-time.After(time.Second):
 	}
 	// Until two runs are this far, for a test in which both work at once.
 	for since := os.Getenv("QUICK_GATES_BOTH_SINCE"); since != ""; time.Sleep(200 * time.Millisecond) {
 		var runs int
 		if err := g.pool.QueryRow(ctx, "SELECT count(DISTINCT run_id) FROM steps WHERE name = 'gates' AND started_at > $1::text::timestamptz", since).Scan(&runs); err != nil {
-			return bugfix.Verdict{}, err
+			return pipeline.Verdict{}, err
 		}
 		if runs >= 2 {
 			break
@@ -105,17 +105,17 @@ func (g quickGates) Judge(ctx context.Context, change bugfix.Change) (bugfix.Ver
 	}
 	page, err := g.git(ctx, change, "show", change.Commit+":internal/page/page.go")
 	if err != nil {
-		return bugfix.Verdict{}, err
+		return pipeline.Verdict{}, err
 	}
 	files, err := g.git(ctx, change, "ls-tree", "-r", "--name-only", change.Commit)
 	if err != nil {
-		return bugfix.Verdict{}, err
+		return pipeline.Verdict{}, err
 	}
 	sensitive := strings.Contains(files, "internal/session/") // as the rules of the real tier say
 	if !strings.Contains(page, "(total + size - 1) / size") && !strings.Contains(files, "NOTES.md") && !sensitive {
-		return bugfix.Verdict{Tree: tree, Summary: missing}, g.judged(ctx, change, tree, false)
+		return pipeline.Verdict{Tree: tree, Summary: missing}, g.judged(ctx, change, tree, false)
 	}
-	return bugfix.Verdict{Passed: true, Tree: tree, AnotherReview: sensitive}, g.judged(ctx, change, tree, true)
+	return pipeline.Verdict{Passed: true, Tree: tree, AnotherReview: sensitive}, g.judged(ctx, change, tree, true)
 }
 
 // quickCriteria has the criteria of the item that each tree was judged with.
@@ -134,7 +134,7 @@ func (g quickGates) Findings(_ context.Context, _ uuid.UUID, tree string) (gates
 }
 
 // SecretsIn finds one word, as a secret in the text of an agent.
-func (g quickGates) SecretsIn(_ context.Context, _ bugfix.Change, texts []string) ([]bool, error) {
+func (g quickGates) SecretsIn(_ context.Context, _ pipeline.Change, texts []string) ([]bool, error) {
 	hits := make([]bool, len(texts))
 	for i, text := range texts {
 		hits[i] = strings.Contains(text, "QUICK-SECRET")

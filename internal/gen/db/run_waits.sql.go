@@ -123,7 +123,7 @@ type FixOnlyPlanParams struct {
 	ID  pgtype.UUID
 }
 
-// A run that waits for a person: internal/bugfix/wait.go.
+// A run that waits for a person: internal/pipeline/wait.go.
 // Whether the agent of a step only plans. It stays the same when the step is
 // tried again, also if somebody changes runs.mode meanwhile. may: nothing of the
 // change exists yet. Once a person has said yes to a plan, the agent works.

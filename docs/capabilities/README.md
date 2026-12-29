@@ -125,7 +125,7 @@ Left out on purpose: the quality of tada's own code, which is not a capability; 
 
 *Can flows and roles be defined without code?* **Score 3.**
 
-**Today:** the only flow is [fixed code](../../internal/bugfix/README.md) with one agent role. The [definition language](../../internal/definition/README.md) and its validator exist, and describe that flow, but nothing runs a definition yet.
+**Today:** the only flow is [fixed code](../../internal/pipeline/README.md) with one agent role. The [definition language](../../internal/definition/README.md) and its validator exist, and describe that flow, but nothing runs a definition yet.
 
 | Level | Means |
 | --- | --- |

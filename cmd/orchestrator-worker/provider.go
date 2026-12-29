@@ -7,8 +7,8 @@ import (
 	"log"
 	"time"
 
-	"tada/internal/bugfix"
 	"tada/internal/environment"
+	"tada/internal/pipeline"
 	"tada/internal/sandbox"
 	"tada/internal/sandbox/docker"
 	"tada/internal/sandbox/kubernetes"
@@ -20,7 +20,7 @@ type place struct {
 	// ports are those of the services in a sandbox.
 	ports map[string]int
 	// snapshots are where the provider can start them.
-	snapshots bugfix.Snapshots
+	snapshots pipeline.Snapshots
 }
 
 // newPlace makes the provider that SANDBOX_PROVIDER names: docker, which is the

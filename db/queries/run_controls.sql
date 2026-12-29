@@ -94,7 +94,7 @@ ORDER BY p.staging_name;
 
 -- name: GetPause :one
 -- Whether something of a repository may begin. For whoever acts on a run, such
--- as a promotion: internal/bugfix/README.md.
+-- as a promotion: internal/pipeline/README.md.
 SELECT (c.paused_at IS NOT NULL OR p.paused_at IS NOT NULL)::boolean AS paused, coalesce(c.paused_reason, p.paused_reason, '')::text AS reason
 FROM repositories p, run_controls c
 WHERE p.id = $1;

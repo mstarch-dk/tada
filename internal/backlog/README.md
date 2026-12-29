@@ -35,7 +35,7 @@ err = b.Edit(ctx, who, id, item.Version, backlog.Change{Labels: backlog.List{Add
 
 ## What agents may read
 
-[agent.go](agent.go) has it all, and `Find`, `Get` and `List` refuse a run. `SearchAsAgent` and `ReadAsAgent` are for [the tools](../backlogtools/README.md), and only for an active run in its own repository. `ForStart` makes the text that a run gets [at its start](../bugfix/README.md).
+[agent.go](agent.go) has it all, and `Find`, `Get` and `List` refuse a run. `SearchAsAgent` and `ReadAsAgent` are for [the tools](../backlogtools/README.md), and only for an active run in its own repository. `ForStart` makes the text that a run gets [at its start](../pipeline/README.md).
 
 The view `agent_items`, last changed in [00032](../../db/migrations/00032_closing_notes.sql), decides which items exist for an agent, so that no query can forget it:
 

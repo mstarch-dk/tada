@@ -133,7 +133,7 @@ type Credentials struct {
 	GitUser, GitToken string // for Repository; used once, before the agent starts
 }
 
-// Issuer gives a step its credentials. internal/runcreds has them; internal/bugfix
+// Issuer gives a step its credentials. internal/runcreds has them; internal/pipeline
 // connects it. After a crash it is asked again, and an agent that runs keeps
 // what it had: its run token stays valid until it expires.
 type Issuer interface {
@@ -149,7 +149,7 @@ type Outcome struct {
 	// Ended says how the plan of an agent that has finished ends the run without
 	// going on with a change. Empty for a change.
 	Ended string `json:",omitempty"`
-	// Paused: the interrupt belongs to a pause of the run. internal/bugfix sets it.
+	// Paused: the interrupt belongs to a pause of the run. internal/pipeline sets it.
 	Paused bool `json:",omitempty"`
 }
 

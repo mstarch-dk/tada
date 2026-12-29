@@ -95,7 +95,7 @@ type GetPauseRow struct {
 }
 
 // Whether something of a repository may begin. For whoever acts on a run, such
-// as a promotion: internal/bugfix/README.md.
+// as a promotion: internal/pipeline/README.md.
 func (q *Queries) GetPause(ctx context.Context, id pgtype.UUID) (GetPauseRow, error) {
 	row := q.db.QueryRow(ctx, getPause, id)
 	var i GetPauseRow

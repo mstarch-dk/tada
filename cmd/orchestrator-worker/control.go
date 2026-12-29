@@ -19,9 +19,9 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"tada/internal/agentrun"
-	"tada/internal/bugfix"
 	"tada/internal/gen/db"
 	"tada/internal/pg"
+	"tada/internal/pipeline"
 	"tada/internal/runcontrol"
 	"tada/internal/runcreds"
 )
@@ -132,7 +132,7 @@ func (c console) run(args []string) error {
 		c.say("%s", strings.Join(lines, "\n"))
 		return err
 	case "auto-start":
-		settings, err := bugfix.ParseAutoStart(args[2:rest])
+		settings, err := pipeline.ParseAutoStart(args[2:rest])
 		if err != nil {
 			return err
 		}
@@ -140,7 +140,7 @@ func (c console) run(args []string) error {
 		if err != nil {
 			return fmt.Errorf("definitions: %w", err)
 		}
-		ended, err := bugfix.SetAutoStart(ctx, c.pool, config, target.Repository, settings, by, "on the server: "+reason)
+		ended, err := pipeline.SetAutoStart(ctx, c.pool, config, target.Repository, settings, by, "on the server: "+reason)
 		if err != nil {
 			return err
 		}

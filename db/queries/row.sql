@@ -1,5 +1,5 @@
 -- The prepared row (TASK-30.2): internal/promotion/row.go makes it, and
--- internal/bugfix/row.go tests it.
+-- internal/pipeline/row.go tests it.
 
 -- name: CountOpenPulls :many
 SELECT repository_id, count(*) AS open_pulls FROM promotions WHERE status = 'open' GROUP BY repository_id;

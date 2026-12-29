@@ -22,7 +22,7 @@ import (
 // The prepared row (TASK-30.2, ADR-0010). The open changes of a repository stand
 // in the order in which tada expects them to be merged, each on the main that is
 // foreseen after the merges before it. The worker runs the gates for each of these
-// states (internal/bugfix/row.go). So after a merge, the next pull request only
+// states (internal/pipeline/row.go). So after a merge, the next pull request only
 // has to be brought up to date: its tree has been tested already.
 
 // candidate is the branch on Forgejo with the last state of the row, so the main
