@@ -79,7 +79,7 @@ tada models set criteria claude-sonnet-5-5
 ```
 
 - **It costs money, but only after a click:** at most €0.20 for each question.
-- **Planning has a budget of its own:** €1 in 24 hours for all repositories together, as a part of the limit for everything. `tada status` shows what is used, and a server administrator [changes it](../runbooks/stop-runs.md#change-a-limit) with `planning-cost`. When it is used up, nobody can ask, and the runs go on.
+- **Planning has a budget of its own:** €1 in 24 hours for all repositories together, as a part of the limit for everything. `tada status` shows what is used, and an administrator [changes it](../runbooks/stop-runs.md#change-a-limit) as `planning-cost` on the page **Limits**. When it is used up, nobody can ask, and the runs go on.
 - **The model reads** the title, the description and the criteria of the item, and its epic. The data level of the repository decides which model may, and a pause holds it back.
 - **`tada models unset criteria`** stops it.
 

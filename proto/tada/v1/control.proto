@@ -18,6 +18,11 @@ service ControlService {
   rpc AllowUnattended(AllowUnattendedRequest) returns (AllowUnattendedResponse) {}
   // EndUnattended takes that back. Every change then needs an approval again.
   rpc EndUnattended(EndUnattendedRequest) returns (EndUnattendedResponse) {}
+  // GetLimits shows the limits of runs that are in the database (ADR-0026).
+  rpc GetLimits(GetLimitsRequest) returns (GetLimitsResponse) {}
+  // SetLimits changes limits that have a ceiling, all or none. Only the command
+  // on the server raises a ceiling, and changes the others.
+  rpc SetLimits(SetLimitsRequest) returns (SetLimitsResponse) {}
 }
 
 message Everything {}
@@ -198,3 +203,33 @@ message ResumeRequest {
 }
 
 message ResumeResponse {}
+
+message GetLimitsRequest {}
+
+message GetLimitsResponse {
+  repeated Limit limits = 1;
+}
+
+message Limit {
+  // As the command on the server calls it, such as day-cost.
+  string name = 1;
+  // What it limits, with its unit.
+  string about = 2;
+  double value = 3;
+  // The highest value that SetLimits accepts. Not set: SetLimits cannot change it.
+  optional double ceiling = 4;
+}
+
+message SetLimitsRequest {
+  repeated LimitChange changes = 1;
+  string reason = 2;
+}
+
+message LimitChange {
+  string name = 1;
+  double value = 2;
+  // The value that the person saw. Another one now refuses the change.
+  double before = 3;
+}
+
+message SetLimitsResponse {}

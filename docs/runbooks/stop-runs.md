@@ -109,12 +109,17 @@ While a repository or everything is paused, tada opens no pull request on GitHub
 
 ## Change a limit
 
-On the server. It takes effect at once; what one run may cost and how long it may take counts for runs that are started later.
+**On the page Limits,** an administrator changes `day-cost`, `planning-cost`, `runs-at-once` and `open-changes`, each up to its ceiling. The audit log keeps who did it, and why.
+
+**On the server,** all of them, and the ceilings. A change takes effect at once; what one run may cost and how long it may take counts for runs that are started later.
 
 ```bash
 orchestrator-worker limits                                   # shows them
 orchestrator-worker limits day-cost=20 "your name, and why"  # changes one or more
+orchestrator-worker limits day-cost-ceiling=30 "your name, and why"  # lets the page go up to it
 ```
+
+A value above its ceiling raises the ceiling too. Lowering a value leaves the ceiling, so lower both if the page must not raise it again. The ceiling is what somebody could spend who takes over `api` or the login of an administrator ([threat T24](../threat-model.md#t24-misuse-of-internal-services)).
 
 `planning-cost` is for questions to a model about the backlog itself, such as [acceptance criteria](../admin/models.md#let-a-model-propose-acceptance-criteria). It is a part of `day-cost`: when it is used up, only these questions stop.
 

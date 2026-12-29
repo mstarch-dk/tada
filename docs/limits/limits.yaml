@@ -385,7 +385,7 @@ limits:
     value: €10
     by: orchestrator-worker
     set: database row
-    show: '`orchestrator-worker limits`'
+    show: 'the page Limits, or `orchestrator-worker limits`'
     at: ['db/migrations/00010_run_controls.sql: day_cost_microeuro bigint NOT NULL DEFAULT 10000000']
     per: installation
     protects: money
@@ -401,7 +401,7 @@ limits:
     value: '2'
     by: orchestrator-worker
     set: database row
-    show: '`orchestrator-worker limits`'
+    show: 'the page Limits, or `orchestrator-worker limits`'
     at: ['db/migrations/00010_run_controls.sql: runs_at_once integer NOT NULL DEFAULT 2']
     per: installation
     protects: stability
@@ -1727,12 +1727,14 @@ limits:
     what: Changes of a repository that are open at once
     value: '10'
     by: orchestrator-worker
-    set: constant
-    at: ['internal/runcontrol/runcontrol.go: const MaxOpenChanges = 10']
+    set: database row
+    show: 'the page Limits, or `orchestrator-worker limits`'
+    at: ['db/migrations/00061_limits_page.sql: open_changes integer NOT NULL DEFAULT 10']
     per: repository
     protects: quality
     effect: waits
     message: 'changes are open: runs that work, changes that wait for a decision, and pull requests'
+    message_in: internal/runcontrol/runcontrol.go
     seen: '`tada status` shows the repository as `HELD`'
     note: Runs that work and changes that wait for a decision count too. Those of a script or a recording, and runs that only plan, do not.
     why: ADR-0040, more would only bury the reader. A starting value
@@ -2592,7 +2594,7 @@ limits:
     value: €1
     by: model-gateway
     set: database row
-    show: '`orchestrator-worker limits`'
+    show: 'the page Limits, or `orchestrator-worker limits`'
     at: ['db/migrations/00055_planning_calls.sql: planning_cost_microeuro bigint NOT NULL DEFAULT 1000000']
     per: installation
     protects: money
@@ -3516,7 +3518,7 @@ left_out:
   - {in: internal/gitclone/gitclone.go, text: 'len(name) > 200', reason: 'The name of a branch, which tada makes'}
   - {in: internal/gitclone/gitclone.go, text: 'waitDelay', reason: 'Time for git to end'}
   - {in: internal/platformconfig/sync.go, text: 'const Interval', reason: 'How often tada looks for new definitions'}
-  - {in: internal/runcontrol/status.go, text: 'euro, minutes', reason: 'Units'}
+  - {in: internal/runcontrol/limits.go, text: 'euro, minutes', reason: 'Units'}
   - {in: internal/protection/protection.go, reason: 'A check by a timer; an alert says that it failed'}
   - {in: cmd/protection/main.go, reason: 'A check by a timer; an alert says that it failed'}
   - {in: cmd/integrations/main.go, text: '2*time.Minute', reason: 'A check by a timer; an alert says that it failed'}

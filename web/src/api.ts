@@ -5,6 +5,7 @@ import { SessionService } from "./gen/tada/v1/auth_pb";
 import { AssistantService } from "./gen/tada/v1/assistant_pb";
 import { BacklogService } from "./gen/tada/v1/backlog_pb";
 import { ChangeService } from "./gen/tada/v1/change_pb";
+import { ControlService } from "./gen/tada/v1/control_pb";
 import { OverviewService } from "./gen/tada/v1/overview_pb";
 import { PlanService } from "./gen/tada/v1/plan_pb";
 import { PlanningService } from "./gen/tada/v1/planning_pb";
@@ -25,6 +26,7 @@ export interface Api {
   plans: Client<typeof PlanService>;
   planning: Client<typeof PlanningService>;
   scoreboard: Client<typeof ScoreboardService>;
+  control: Client<typeof ControlService>;
 }
 
 /** The API is on the same site, so the browser sends the cookie of the session. */
@@ -41,6 +43,7 @@ export function connect(to: Transport = createConnectTransport({ baseUrl: window
     plans: createClient(PlanService, transport),
     planning: createClient(PlanningService, transport),
     scoreboard: createClient(ScoreboardService, transport),
+    control: createClient(ControlService, transport),
   };
 }
 

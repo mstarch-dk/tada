@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-12-21
-- **Changed:** 2026-12-28, TASK-30.3, TASK-31.7
+- **Changed:** 2026-12-28, TASK-30.3, TASK-31.7, TASK-58
 - **Deciders:** Martin Starch
 
 ## Context
@@ -29,6 +29,7 @@ The limits are for Mistral, with which the pilot begins.
 | Unusual cost, after which the run begins no other try | €1.50 | A run with two reviews can cost €1 without any fault ([estimate](../research/general-pipeline.md#what-a-run-costs)) |
 | Cost of all runs and of planning in 24 hours | €10 | Five runs at their limit. What active runs may still spend counts as spent. Planning has a limit of its own within it ([ADR-0052](0052-planning-asks-models-without-a-run-and-has-an-account-of-its-own.md)) |
 | Runs at the same time | 2 | A sandbox of market-radar may use 7.1 GB, and the server has 16 |
+| Open changes of a repository at the same time | 10 | More would only bury the reader ([ADR-0040](0040-tada-works-unattended-a-person-releases-the-work-and-merges-on-github.md)) |
 | Calls of the model in a try | 150 | 1.5 times the highest |
 | Time of a try | 45 min | Twice the longest of Mistral |
 | Time without an event of the agent | 20 min | 2.5 times the longest silence, which was a test run |
@@ -38,7 +39,7 @@ The limits are for Mistral, with which the pilot begins.
 
 ### How limits work
 
-1. **They are one row in the database,** and an administrator changes them on the server. A run keeps those that it was started with.
+1. **They are one row in the database.** An administrator changes the cost of a day, the cost of planning, the runs at once and the open changes on the page, up to a ceiling. Only the server can raise a ceiling or change the other limits. A run keeps those that it was started with.
 2. **The lowest counts:** that of the row, of the pipeline and of the agent. So a mistake in a definition cannot spend more than whoever runs tada allows.
 3. **At a limit the work stays available.** The patch is stored before the sandbox goes, and a person gets the item with the reason.
 4. **A model call has 10 minutes for all attempts together, and the agent waits 12.** If the agent gave up first, it would send the same request again and pay twice.

@@ -242,7 +242,8 @@ func TestEachServiceIsRefused(t *testing.T) {
 		openData    = "UPDATE repositories SET data_level = 'public'"
 		realModel   = "UPDATE repositories SET real_model_in_work = true"
 		approveTool = "UPDATE tools SET approved_id = offered_id"
-		moreMoney   = "UPDATE run_controls SET day_cost_microeuro = 1"
+		moreMoney   = "UPDATE run_controls SET day_cost_ceiling_microeuro = 1"
+		longerRuns  = "UPDATE run_controls SET run_cost_microeuro = 1"
 		forgetCost  = "UPDATE model_calls SET cost_microeuro = 0"
 		forgeRecord = "INSERT INTO recorded_activities (step_id, kind, object_key, sha256, size_bytes) VALUES (id(1), 'x', 'r/9', repeat('a', 64), 1)"
 		transcripts = "SELECT * FROM agent_events"
@@ -252,7 +253,7 @@ func TestEachServiceIsRefused(t *testing.T) {
 		signVersion = "INSERT INTO definition_versions DEFAULT VALUES"
 	)
 	for address, attempts := range map[string][]string{
-		"API_DATABASE_URL":                 {passGate, promote, moreMoney, forgetCost, forgeRecord, deleteRun, signVersion},
+		"API_DATABASE_URL":                 {passGate, promote, moreMoney, longerRuns, forgetCost, forgeRecord, deleteRun, signVersion},
 		"ORCHESTRATOR_WORKER_DATABASE_URL": {approve, promote, logIn, seeSessions, seeTokens, becomeAdmin, noApproval, permit, openData, realModel, approveTool, forgetCost, deleteItem},
 		"INTEGRATIONS_DATABASE_URL":        {approve, passGate, logIn, seeSessions, seeTokens, becomeAdmin, noApproval, permit, openData, realModel, approveTool, moreMoney, forgetCost, transcripts, deleteItem, deleteRun, signVersion},
 		"BACKLOG_TOOLS_DATABASE_URL":       {approve, passGate, promote, logIn, seeSessions, seeTokens, becomeAdmin, noApproval, permit, openData, realModel, approveTool, moreMoney, forgetCost, transcripts, readEvents, deleteItem, deleteRun, signVersion},
@@ -277,6 +278,25 @@ func TestEachServiceIsRefused(t *testing.T) {
 			"SELECT * FROM goose_db_version", "SELECT pg_read_file('/etc/passwd')", "SET session_replication_role = replica",
 		} {
 			refused(t, service, sql)
+		}
+	}
+}
+
+// TestApiStaysBelowCeilings: api changes four limits for an administrator, and
+// Postgres stops it at what the server administrator allowed (threat T24).
+func TestApiStaysBelowCeilings(t *testing.T) {
+	reset(t)
+	goose(t, "up")
+	api := connect(t, "API_DATABASE_URL")
+	exec1(t, api, "UPDATE run_controls SET day_cost_microeuro = 5000000, planning_cost_microeuro = 1, runs_at_once = 1, open_changes = 1")
+	exec1(t, api, "UPDATE run_controls SET day_cost_microeuro = 10000000")
+	for _, column := range []string{"day_cost_ceiling_microeuro", "planning_cost_ceiling_microeuro", "runs_at_once_ceiling", "open_changes_ceiling"} {
+		refused(t, api, "UPDATE run_controls SET "+column+" = 1000000000")
+		limit := strings.Replace(column, "_ceiling", "", 1)
+		_, err := api.Exec(t.Context(), "UPDATE run_controls SET "+limit+" = "+column+" + 1")
+		var pgErr *pgconn.PgError
+		if !errors.As(err, &pgErr) || pgErr.Code != "23514" || !strings.HasSuffix(pgErr.ConstraintName, "_below_ceiling") {
+			t.Errorf("%s above its ceiling: %v", limit, err)
 		}
 	}
 }

@@ -283,6 +283,8 @@ func TestRefused(t *testing.T) {
 			"INSERT INTO runs (work_item_id, title, body, base_commit, cost_limit_microeuro, started_by) VALUES (id(1), 't', 'b', '" + treeA + "', 1, id(1))"},
 		{"a limit for a day below that of a run", "a_run_fits_in_a_day",
 			"UPDATE run_controls SET day_cost_microeuro = 1"},
+		{"a limit above its ceiling", "runs_at_once_below_ceiling",
+			"UPDATE run_controls SET runs_at_once = 3"},
 		{"a pause without a reason", "pause_has_reason",
 			"UPDATE repositories SET paused_at = now()"},
 		{"a pause of everything without a reason", "everything_pause_has_reason",
