@@ -26,7 +26,7 @@ import (
 
 const (
 	// branches is what the name of each branch that tada pushes begins with.
-	branches = "tada/"
+	branches = environment.Branches
 	// workflowSize is more than any workflow needs.
 	workflowSize = 1 << 20
 	// mostObstacles and the length of one: more only hides what matters.

@@ -53,6 +53,7 @@
 # How tada is checked: commands, pinned tools, fixtures with their answers,
 # the seed that sets up branch protection, and the end-to-end tests
 /Makefile
+/GNUmakefile
 /tools.mk
 /dev
 /docs/architecture/architecture_test.go

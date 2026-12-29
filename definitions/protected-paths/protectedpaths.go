@@ -18,17 +18,21 @@ var (
 // For returns the patterns for a repository, by the name of its environment.
 func For(repository string) []string {
 	all := lines(common)
-	if repository == "tada" {
+	if own(repository) {
 		all = append(all, lines(tada)...)
 	}
 	return all
 }
 
+// own says whether the longer list counts. GitHub takes upper and lower case for
+// the same name.
+func own(repository string) bool { return strings.EqualFold(repository, "tada") }
+
 // Codeowners returns .github/CODEOWNERS for a repository, which GitHub reads on
 // main: a change to a file on the lists needs the approval of the owner.
 func Codeowners(repository, owner string) string {
 	made := "definitions/protected-paths/ by `make codeowners`"
-	if repository != "tada" {
+	if !own(repository) {
 		made = "definitions/protected-paths/ of tada by `go run ./cmd/protection codeowners " + repository + "`"
 	}
 	var text strings.Builder
@@ -41,7 +45,7 @@ func Codeowners(repository, owner string) string {
 		}
 	}
 	add("common.txt", common)
-	if repository == "tada" {
+	if own(repository) {
 		add("tada.txt", tada)
 	}
 	return text.String()
@@ -69,13 +73,13 @@ func lines(list string) []string {
 	return patterns
 }
 
-// Forgejo returns common.txt as Forgejo wants it in a branch rule: separated by
+// Forgejo returns the patterns for a repository as Forgejo wants it in a branch rule: separated by
 // semicolons, where * stops at a dot or a slash and ** does not, and **/name
 // does not match a name in the root. protected_patterns in dev/seed/lib.sh does
 // the same for the local stack.
-func Forgejo() string {
+func Forgejo(repository string) string {
 	var patterns []string
-	for _, line := range lines(common) {
+	for _, line := range For(repository) {
 		line = strings.ReplaceAll(line, "*", "**")
 		if name, inRoot := strings.CutPrefix(line, "/"); inRoot {
 			patterns = append(patterns, name, name+"/**")

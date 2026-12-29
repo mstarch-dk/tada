@@ -257,6 +257,9 @@ func (r Report) Markdown() string {
 	r.list(line, "Secrets of CI", r.CI.Secrets, false)
 	r.list(line, "Secrets in the git history", r.Committed, false)
 	r.list(line, "Rights of the CI token to write", r.CI.Rights, false)
+	if len(r.CI.Elsewhere) > 0 {
+		r.list(line, "Only in workflows that no branch or pull request of tada can start", r.CI.Elsewhere, false)
+	}
 	for _, command := range r.Commands {
 		if command.Failures > 0 {
 			line("")

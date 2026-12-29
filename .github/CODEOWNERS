@@ -93,6 +93,7 @@ ruff.toml @mstarch-dk
 /docs/adr @mstarch-dk
 /docs/threat-model.md @mstarch-dk
 /Makefile @mstarch-dk
+/GNUmakefile @mstarch-dk
 /tools.mk @mstarch-dk
 /dev @mstarch-dk
 /docs/architecture/architecture_test.go @mstarch-dk

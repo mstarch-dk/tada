@@ -30,6 +30,9 @@ type CI struct {
 	// Rights of the token that each workflow gets, above reading. It is no
 	// secret, because it ends with the job, but a person should know.
 	Rights []string
+	// Elsewhere are secrets and rights of workflows that no branch and no pull
+	// request of tada can start. They do not block, but a person should know.
+	Elsewhere []string
 	// HostAsked says whether the git host listed its secrets. Without that, only
 	// those that a workflow names are known.
 	HostAsked bool
@@ -41,7 +44,11 @@ var (
 	githubPrefix = "https://github.com/"
 )
 
-// scanCI reads the workflows of a commit.
+// Branches is what the names of tada's branches on the product begin with.
+const Branches = "tada/"
+
+// scanCI reads the workflows of a commit. What a workflow has counts only if a
+// branch or a pull request of tada can start it, as in WorkflowReach.
 func scanCI(ctx context.Context, source *Source, commit string) (CI, error) {
 	files, err := source.files(ctx, commit, ".github/workflows", ".forgejo/workflows", ".gitea/workflows", ".github/actions")
 	if err != nil {
@@ -56,9 +63,19 @@ func scanCI(ctx context.Context, source *Source, commit string) (CI, error) {
 		if err != nil {
 			return CI{}, err
 		}
+		starts, err := reachable(content, Branches)
+		if err != nil {
+			return CI{}, fmt.Errorf("%s: %w", file, err)
+		}
 		secrets, rights, err := scanWorkflow(content)
 		if err != nil {
 			return CI{}, fmt.Errorf("%s: %w", file, err)
+		}
+		if !starts {
+			for _, entry := range slices.Concat(secrets, rights) {
+				ci.Elsewhere = append(ci.Elsewhere, entry+" in "+file)
+			}
+			continue
 		}
 		for _, secret := range secrets {
 			ci.Secrets = append(ci.Secrets, secret+" in "+file)

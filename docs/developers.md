@@ -1,6 +1,6 @@
 # Contents for developers
 
-For everybody who changes tada (Think, Architect, Develop, Assure) itself. Rules for coding agents are in [CLAUDE.md](../CLAUDE.md).
+For everybody who changes tada (Think, Architect, Develop, Assure) itself. Rules for coding agents are in [CLAUDE.md](../CLAUDE.md), and for tada's own agents in a sandbox in [AGENTS.md](../AGENTS.md).
 
 ## Begin
 

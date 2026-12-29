@@ -6,7 +6,7 @@ Evaluation suites of tada (Think, Architect, Develop, Assure): patches whose fau
 
 | What | |
 | --- | --- |
-| [stockroom/](stockroom/) | A suite on the fixture [go-stockroom](../dev/fixtures/README.md). It shows that the harness works, and says nothing about the quality of a reviewer. `scripts.yaml` and `agent-scripts.yaml` are for the fake model, and `recordings/` is what `make test` replays |
+| [stockroom/](stockroom/) | A suite on the fixture [go-stockroom](../dev/fixtures/README.md). It shows that the harness works. Its answers are public, so no reviewer or model is ever measured with it. `scripts.yaml` and `agent-scripts.yaml` are for the fake model, and `recordings/` is what `make test` replays |
 | [reviewers/](reviewers/) | Reviewers that are one question to one model |
 
 ## Use it

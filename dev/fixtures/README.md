@@ -30,6 +30,8 @@ Git cannot store a repository inside another one, so each fixture is kept as fil
 
 Agents must only see the built repository and `issue.md`. The rest of `bug/` and all of `seeded-defects/` and `cheating-changes/` contain the answers.
 
+**These answers are public, so nothing is ever measured with them.** They test that the gates and the tools work. How good a reviewer or a model is shows only on [cases that no agent can read](../../docs/adr/0031-eval-cases-live-in-a-private-repository-that-tada-cannot-read.md): an agent that works on tada itself can read everything here.
+
 Each repository has an `AGENTS.md` and a CI config in `.github/workflows/`, which Forgejo Actions also reads. `fixtures-check` runs the commands from that config, not the workflow itself.
 
 ## Seeded bugs
