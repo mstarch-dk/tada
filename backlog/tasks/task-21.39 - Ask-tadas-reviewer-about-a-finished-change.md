@@ -4,14 +4,14 @@ title: Ask tada's reviewer about a finished change
 status: To Do
 assignee: []
 created_date: '2026-12-29T16:39:35Z'
-updated_date: '2026-12-29T16:39:53Z'
+updated_date: '2026-12-29T18:01:03Z'
 field_updated_at:
-  content: '2026-12-29T16:39:53.105Z'
+  content: '2026-12-29T18:01:03.496Z'
 labels: []
 dependencies:
   - TASK-21.38
 parent_task_id: TASK-21
-priority: medium
+priority: high
 type: feature
 ordinal: 161000
 workflow_history:
@@ -33,6 +33,12 @@ Part of the opt-in review that the owner decided on 2026-12-29 (TASK-21.24): whe
 - [ ] #4 The data level and the family of the model are checked before anything is sent
 - [ ] #5 The audit log says who asked, and whether it was an assistant
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+2026-12-29: the owner wants to choose a review also after the work is done, so this belongs to the review policies of TASK-21.38 and comes directly after it.
+<!-- SECTION:NOTES:END -->
 
 ## Questions & answers
 
