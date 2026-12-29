@@ -7,9 +7,10 @@ import { Diff } from "./diff";
 import { Evidence } from "./evidence";
 import type { ChangedFile, ChangedTests, Criteria, Dependencies, GetChangeResponse, Review, RiskTier } from "./gen/tada/v1/change_pb";
 import type { GetRunResponse, Step } from "./gen/tada/v1/run_pb";
+import { Formatted, Note } from "./markdown";
 import { ModeControl } from "./mode";
 import { Interventions, ResumeRun, Steer } from "./steer";
-import { Block, Note, Source, Text } from "./text";
+import { Block, Source, Text } from "./text";
 import { Badge, duration, euro, ItemLink, Problem, Section, Time } from "./ui";
 
 export function RunPage({ api, id, roles }: { api: Api; id: string; roles: string[] }) {
@@ -99,7 +100,7 @@ export function RunPage({ api, id, roles }: { api: Api; id: string; roles: strin
                 <Text>{change.pullRequestTitle}</Text>
               </strong>
             </p>
-            <Block>{change.pullRequestBody}</Block>
+            <Formatted>{change.pullRequestBody}</Formatted>
           </Section>
           <Decision key={change.tree} api={api} run={id} change={change} roles={roles} onDecided={reload} />
         </>
@@ -295,7 +296,7 @@ function ReviewFindings({ review, blocking }: { review: Review; blocking?: boole
             <Text>{f.severity}</Text>
             {f.blocks && ", blocks"}
             <span className="under">{f.file ? <Text>{f.line > 0 ? `${f.file}:${f.line}` : f.file}</Text> : "The whole change"}</span>
-            <Block>{f.explanation}</Block>
+            <Formatted>{f.explanation}</Formatted>
           </li>
         ))}
     </ul>
@@ -316,7 +317,7 @@ function Reviewed({ review }: { review: Review }) {
           It looked at the tree <code className="tree">{review.tree}</code>
         </p>
       )}
-      {review.summary && <Block>{review.summary}</Block>}
+      {review.summary && <Formatted>{review.summary}</Formatted>}
       <ReviewFindings review={review} />
       {review.warnings.length > 0 && (
         <>
@@ -332,7 +333,7 @@ function Reviewed({ review }: { review: Review }) {
                   <strong>not checked, the reviewer gave no answer</strong>
                 ) : (
                   <>
-                    {w.acceptable ? "right for this change" : <strong>not right for this change</strong>}. <Text>{w.explanation}</Text>
+                    {w.acceptable ? "right for this change" : <strong>not right for this change</strong>}. <Formatted>{w.explanation}</Formatted>
                   </>
                 )}
               </li>
@@ -477,7 +478,7 @@ function Change({ run, change }: { run: string; change: GetChangeResponse }) {
         <AskedFor criteria={change.criteria} />
       </Section>
       <Section title="Effect, in the words of the agent" note="Nobody has checked them. Compare them with the difference.">
-        {change.explanation ? <Block>{change.explanation}</Block> : <p>The agent gave no explanation and no example. Read the difference with more care.</p>}
+        {change.explanation ? <Formatted>{change.explanation}</Formatted> : <p>The agent gave no explanation and no example. Read the difference with more care.</p>}
       </Section>
       <Section title="Closing note of the agent" note="Nobody has checked it. After an approval, agents that work on this repository later can read exactly this text.">
         {change.closingNote ? (
