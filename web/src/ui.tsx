@@ -112,12 +112,38 @@ export function Problem({ error }: { error: ConnectError }) {
   );
 }
 
-export function Section({ title, note, children }: { title: string; note?: string; children: ReactNode }) {
+export function Section({ title, note, id, children }: { title: string; note?: string; id?: string; children: ReactNode }) {
   return (
-    <section>
+    <section id={id}>
       <h2>{title}</h2>
       {note && <p className="note">{note}</p>}
       {children}
     </section>
+  );
+}
+
+/** A part that can be closed. result says what is in it while it is closed, so a closed part never hides that something is missing. */
+export function Fold({ title, result, open = false, id, children }: { title: string; result: ReactNode; open?: boolean; id?: string; children: ReactNode }) {
+  return (
+    <details className="fold" id={id} open={open}>
+      <summary>
+        <h3>{title}</h3> <span className="result">{result}</span>
+      </summary>
+      {children}
+    </details>
+  );
+}
+
+/** Goes to a part of the page, and opens it. */
+export function Jump({ to, children }: { to: string; children: ReactNode }) {
+  const jump = () => {
+    const part = document.getElementById(to);
+    if (part instanceof HTMLDetailsElement) part.open = true;
+    part?.scrollIntoView();
+  };
+  return (
+    <button type="button" className="jump" onClick={jump}>
+      {children}
+    </button>
   );
 }

@@ -3,7 +3,7 @@ import { useState } from "react";
 import type { Api } from "./api";
 import type { GetChangeResponse } from "./gen/tada/v1/change_pb";
 import { Text } from "./text";
-import { Badge, Problem, Section, Time } from "./ui";
+import { Badge, Jump, Problem, Time } from "./ui";
 
 /** What an approval in spite of a gate or the reviewer means. tada review has the same words. */
 export const accepting = (gate: string) =>
@@ -23,11 +23,12 @@ const named = (name: string) =>
   ({ "reviewer:blocked": "the reviewer has findings that block", "reviewer:missing": "no reviewer has looked", "reviewer:second": "the second review is missing" })[name] ?? `the gate ${name.replaceAll("_", " ")} failed`;
 
 /**
+ * unopened are files of the difference that the person has not opened.
  * Approves or rejects the tree that this page shows, and no other: the tree
  * comes from the same answer as the diff above it. If the change has another
  * tree by now, the server refuses, and the person has to look again.
  */
-export function Decision({ api, run, change, roles, onDecided }: { api: Api; run: string; change: GetChangeResponse; roles: string[]; onDecided: () => void }) {
+export function Decision({ api, run, change, roles, unopened, onDecided }: { api: Api; run: string; change: GetChangeResponse; roles: string[]; unopened: string[]; onDecided: () => void }) {
   const [asking, setAsking] = useState<"approve" | "reject">();
   const [reason, setReason] = useState("");
   const [error, setError] = useState<ConnectError>();
@@ -69,10 +70,7 @@ export function Decision({ api, run, change, roles, onDecided }: { api: Api; run
   };
 
   return (
-    <Section title="Decision">
-      <p>
-        Tree <code className="tree">{tree}</code>
-      </p>
+    <>
       {decision && (
         <p>
           <Badge>{decision.decision}</Badge> by <Text>{decision.login}</Text>, <Time at={decision.decidedAt} />
@@ -138,12 +136,17 @@ export function Decision({ api, run, change, roles, onDecided }: { api: Api; run
             <p>
               tada then opens a pull request on <strong><Text>{change.product}</Text></strong> for exactly the tree <code className="tree">{tree}</code>. Whoever can
               read that repository sees it. It merges nothing: a person does that on GitHub.{" "}
-              {change.closingNote ? "Later agents of this repository can read the closing note above." : "There is no closing note for later agents."}
+              {change.closingNote ? "Later agents of this repository can read the closing note." : "There is no closing note for later agents."}
             </p>
           ) : (
             <p>
               The change with the tree <code className="tree">{tree}</code> leaves staging, and a person must look at the work item.
               {promotion && " tada closes its pull request."}
+            </p>
+          )}
+          {asking === "approve" && unopened.length > 0 && (
+            <p className="warning">
+              You have not opened the difference of {unopened.length === 1 ? "one file" : `${unopened.length} files`}. <Jump to="difference">Look at it</Jump>
             </p>
           )}
           {asking === "approve" && accepted.length > 0 && (
@@ -214,6 +217,6 @@ export function Decision({ api, run, change, roles, onDecided }: { api: Api; run
         </form>
       )}
       {error && <Problem error={error} />}
-    </Section>
+    </>
   );
 }

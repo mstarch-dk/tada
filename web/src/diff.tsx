@@ -1,4 +1,3 @@
-import { useMemo } from "react";
 import { Text } from "./text";
 
 export interface DiffLine {
@@ -50,14 +49,41 @@ export function parseDiff(diff: string): DiffFile[] {
   return files;
 }
 
-export function Diff({ diff }: { diff: string }) {
-  const files = useMemo(() => parseDiff(diff), [diff]);
+const manyLines = 400;
+
+/** The files that are open at first: all of a small difference, and none of a large one. */
+export function openAtFirst(files: DiffFile[]): ReadonlySet<number> {
+  const lines = files.reduce((sum, f) => sum + f.lines.filter((l) => l.kind === "added" || l.kind === "removed").length, 0);
+  return new Set(lines > manyLines ? [] : files.keys());
+}
+
+/** "a/x b/x" is only x. Any other name, such as of a moved file, stays as git writes it. */
+export function fileName(name: string): string {
+  const half = (name.length - 1) / 2;
+  const [before, after] = [name.slice(0, half), name.slice(half + 1)];
+  return before.startsWith("a/") && after.startsWith("b/") && before.slice(2) === after.slice(2) ? after.slice(2) : name;
+}
+
+export function Diff({ files, opened, onOpened }: { files: DiffFile[]; opened: ReadonlySet<number>; onOpened: (opened: ReadonlySet<number>) => void }) {
+  const toggle = (i: number, open: boolean) => {
+    if (open === opened.has(i)) return;
+    const now = new Set(opened);
+    if (open) now.add(i);
+    else now.delete(i);
+    onOpened(now);
+  };
   return (
     <>
+      {files.length > 1 && (
+        <div className="actions">
+          {opened.size < files.length && <button onClick={() => onOpened(new Set(files.keys()))}>Open all files</button>}
+          {opened.size > 0 && <button onClick={() => onOpened(new Set())}>Close all files</button>}
+        </div>
+      )}
       {files.map((file, i) => (
-        <details key={i} className="diff" open>
+        <details key={i} className="diff" open={opened.has(i)} onToggle={(e) => toggle(i, e.currentTarget.open)}>
           <summary>
-            <Text>{file.name}</Text>
+            <Text>{fileName(file.name)}</Text>
           </summary>
           <pre>
             {file.lines.map((line, n) => (
