@@ -487,3 +487,4 @@ deploy/pilot/pilot ssh sandbox "cat /etc/tada/proof; journalctl CONTAINER_TAG=do
 | 2026-12-26 | tada with ten migrations, without Debian and without opening the sandbox server | 7 minutes, of which 5 for the proof |
 | 2026-12-26 | The pages for the first time, with `setup` and the sandbox server open | `setup` 39 s, `deploy` 65 s, the proof 6 minutes |
 | 2026-12-28 | tada with five migrations, the tunnel, the roles and the tools for the first time, with `setup` and the sandbox server open for 2 minutes | `setup` 32 s, `secrets` and `deploy` less than 2 minutes; 15 minutes from the backup to the end of the proof |
+| 2026-12-29 | tada with seven migrations, without Debian, `setup` and opening the sandbox server | `deploy` 54 s; 14 minutes from the backup to the end of the proof |

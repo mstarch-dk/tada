@@ -3,7 +3,7 @@ import { useState } from "react";
 import type { Api } from "./api";
 import type { GetRunResponse, RunWait } from "./gen/tada/v1/run_pb";
 import { Block, Text } from "./text";
-import { mayChange, Problem, Section, Time } from "./ui";
+import { Fold, mayChange, Problem, Time } from "./ui";
 
 const steering = "This counts as steering: somebody else approves the change then, if there is somebody with that role.";
 
@@ -41,7 +41,7 @@ export function Steer({ api, id, run, roles, busy, onDone }: { api: Api; id: str
   const change = run.pause?.takeover ? "Do not take it over" : "Do not pause it";
   const off = busy || sending;
   return (
-    <Section title="Steer the run">
+    <Fold title="Steer the run" result={run.pause ? "asked to stop" : "send a message, pause it, take it over or interrupt it"} open={!!run.pause}>
       {run.pause && (
         <p className="warning">
           <Text>{run.pause.askedBy}</Text> {run.pause.takeover ? "takes the run over" : "wants the run to pause"}. It stops as soon as its work is safe: an agent at once, gates and a reviewer after their step. Refresh the page to see when it has.
@@ -130,7 +130,7 @@ export function Steer({ api, id, run, roles, busy, onDone }: { api: Api; id: str
       )}
       {told && !run.pause && <p className="note">The agent has been told to stop.</p>}
       {error && <Problem error={error} />}
-    </Section>
+    </Fold>
   );
 }
 
@@ -192,7 +192,8 @@ const words: Record<string, string> = {
 export function Interventions({ run }: { run: GetRunResponse }) {
   if (run.interventions.length === 0) return null;
   return (
-    <Section title="What people did" note="From the audit log. It does not keep the text of a message or an answer.">
+    <Fold title="What people did" result={`${run.interventions.length}`}>
+      <p className="note">From the audit log. It does not keep the text of a message or an answer.</p>
       <ul>
         {run.interventions.map((i, n) => (
           <li key={n}>
@@ -204,6 +205,6 @@ export function Interventions({ run }: { run: GetRunResponse }) {
           </li>
         ))}
       </ul>
-    </Section>
+    </Fold>
   );
 }

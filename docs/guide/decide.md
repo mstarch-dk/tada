@@ -14,27 +14,55 @@ tada review <run id>
 
 ## Look at it
 
-The page of the run has everything in this order. `tada review` shows the same facts.
+The page of the run begins with one sentence that says what the run needs, and with the decision. Below it stands the change in four parts. `tada review` shows the same facts in another order.
+
+- **Closed parts say what is in them,** such as *Gates: 9 passed, 2 warned*. What needs your attention is never in a closed part only.
+- **The texts of agents are formatted.** *Show as written* shows exactly what the agent wrote. An address in such a text is no link.
+
+**At the top**
 
 | Part | Ask yourself |
 | --- | --- |
 | **Cannot be approved** | If this is there, stop. It says why |
-| **Risk tier** | How much attention the change needs: *only documentation or tests*, *low*, *medium* or *high*, with the rule that set it. tada measured this in the change, and no agent has a say in it. Take more time for a high one. A low one is no proof: a small change can be wrong too. Older runs have no tier |
-| **Look here first: these gates failed** | Only there if the agent had three tries and one of four checks still fails. Each says what it found and what a yes accepts. Is the check wrong about this change? [How to accept it](#accept-a-check-that-failed) |
-| **Look here first: the reviewer has findings that block**, **no reviewer has looked**, or **the second review is missing** | Only there if a finding still stands after three tries, or if a review could not be used. [What a yes means](#accept-what-the-reviewer-says) |
-| **Look here first: tests of the product that this change alters** | Only there if the agent changed a test that existed, and said which acceptance criterion asks for it. tada checked that the criterion exists, not that it fits. Read the criterion: does it really ask for this? If not, reject. A test marked *deleted* is gone: what did it show, and does that still matter? |
-| **New names in the tests of the product** | Only there if the change renamed something in the product, and its tests use the new name. tada compared the tests: nothing else in them differs. Is each new name a good one, and did the item need it? |
-| **Warnings of the gates** | Only there if a gate found something that it leaves to you, such as a change that is larger than usual. It is no error. Is there a good reason for it in this task? |
-| **The reviewer** | Only in the pipeline `work`. It says first whether anybody looked. *By its review policy none had to* means that only the gates have judged the change before you: [who decides that](runs.md#choose-who-reviews-the-change). If the tier is high, the page then advises you to go through it with your own assistant. Otherwise a second agent of another model family looked for faults. Read its findings, also those that do not block, and its answer to each warning. *Not checked* means that it gave no answer. It can be wrong in both directions. A change with the tier *high* gets a second review of the same kind: the page then shows what both found, and where they differ, the one that doubts counts |
-| **What was asked for, and the tests that show it** | Each acceptance criterion of the item, with the tests that the agent named for it. tada checked that they exist and passed, not that they prove the criterion. Read the test: would it fail if the criterion were not met? For a criterion that is **not shown**, follow it by hand through the difference, or reject |
+| **Risk tier** | How much attention the change needs: *only documentation or tests*, *low*, *medium* or *high*, with the rule that set it. tada measured this in the change, and no agent has a say in it. Take more time for a high one. A low one is no proof: a small change can be wrong too. Older runs have no tier. *How the risk tier was set*, at the end of the page, has the details |
+
+**Look here first** has only what applies to this change, the most important first:
+
+| Entry | Ask yourself |
+| --- | --- |
+| **The gate … failed** | The agent had three tries and one of four checks still fails. It says what it found and what a yes accepts. Is the check wrong about this change? [How to accept it](#accept-a-check-that-failed) |
+| **The reviewer has findings that block**, **no reviewer has looked**, or **the second review is missing** | A finding still stands after three tries, or a review could not be used. [What a yes means](#accept-what-the-reviewer-says) |
+| **A risky change that no reviewer has looked at** | Its review policy asked for none, and its risk tier is high. Go through it with [your own assistant](../assistants.md#ask-it-about-runs-plans-and-changes) first |
+| **This change alters tests of the product** | The agent changed a test that existed, and said which acceptance criterion asks for it. tada checked that the criterion exists, not that it fits. Read the criterion: does it really ask for this? If not, reject. A test marked *deleted* is gone: what did it show, and does that still matter? |
+| **No test shows … acceptance criteria** | Follow each one by hand through the difference, or reject |
+| **This page does not show the content of … files** | [Look at them with another program](#when-you-cannot-approve) |
+| **Versions of packages that are newer than this repository wants** | tada takes only versions that are some days old. This is the exception: the version repairs a known vulnerability of the one that you have, and no older version does. Is the repair urgent enough not to wait? |
+| **Warning of the gate …** | A gate found something that it leaves to you, such as a change that is larger than usual. It is no error. Is there a good reason for it in this task? The answer of the reviewer stands with it. *Not checked* means that it gave none. Without a review, nobody has judged it |
+
+**What changed**
+
+| Part | Ask yourself |
+| --- | --- |
 | **Effect, in the words of the agent** | Is this what the item asked for? Nobody has checked these words, so compare them with the difference |
-| **Closing note of the agent** | What did it decide by itself, and what did it not check? After your approval, later agents read exactly this text. If it is wrong, reject |
-| **Difference** | Is there anything that the item does not need? |
-| **New or changed packages** | Each has its version, licence and date, and a known vulnerability is named. Does the item need the package? Is a name one letter away from a known one? No gate finds a malicious package that nobody has reported. tada takes only versions that are some days old. **Newer than this repository wants** marks the exception: the version repairs a known vulnerability of the one that you have, and no older version does. Is the repair urgent enough not to wait? |
-| **Gates** | Each has a result and its evidence. An earlier try that failed is still there: was it repaired, or worked around? |
-| **Gates that did not apply to this change** | Only in the pipeline `work`. A refactoring needs no failing test, for example. Each has the reason. Is the type of work right? |
+| **What was asked for, and the tests that show it** | Each acceptance criterion of the item, with the tests that the agent named for it. tada checked that they exist and passed, not that they prove the criterion. Read the test: would it fail if the criterion were not met? |
+| **Difference** | Is there anything that the item does not need? With more than 400 changed lines, the files are closed at first. The form of the approval says how many you have not opened |
+| **New or changed packages** | Each has its version, licence and date, and a known vulnerability is named. Does the item need the package? Is a name one letter away from a known one? No gate finds a malicious package that nobody has reported |
+| **New names in the tests of the product** | Only there if the change renamed something in the product, and its tests use the new name. tada compared the tests: nothing else in them differs. Is each new name a good one, and did the item need it? |
+
+**Checks**
+
+| Part | Ask yourself |
+| --- | --- |
+| **The reviewer** | Only in the pipeline `work`. *By its review policy none had to* means that only the gates have judged the change before you: [who decides that](runs.md#choose-who-reviews-the-change). Otherwise a second agent of another model family looked for faults. Read its findings, also those that do not block. It can be wrong in both directions. A change with the tier *high* gets a second review of the same kind: the page then shows what both found, and where they differ, the one that doubts counts |
+| **Gates** | Each has a result and its evidence. An earlier try that failed is still there: was it repaired, or worked around? Gates that did not apply are there too, only in the pipeline `work`: a refactoring needs no failing test, for example. Each has the reason. Is the type of work right? |
 | **Not checked** | What tada says that it cannot know. This is your part |
-| **The pull request** | This is what others will see on GitHub |
+
+**Record**
+
+| Part | Ask yourself |
+| --- | --- |
+| **The pull request, as others will see it** | This is what others will see on GitHub |
+| **Closing note of the agent** | What did it decide by itself, and what did it not check? After your approval, later agents read exactly this text. If it is wrong, reject |
 
 A **tree** is the exact state of all files, with a long number of its own. You approve that state and nothing else.
 

@@ -4,6 +4,7 @@ Changes of tada (Think, Architect, Develop, Assure) that its users notice, newes
 
 ## Unreleased
 
+- The page of a run begins with what the run needs and with the decision. What to look at first is one list, and the rest is folded, with its result in one line. Texts of agents and the pull request are formatted.
 - The page **Limits** shows the limits of runs. An administrator changes four of them there: the cost of a day and of planning, the runs at once, and the open changes of a repository.
 - tada asks before it stores a text in which you typed a secret of a known form, on the pages and on the command line. An assistant cannot confirm it. Scripts repeat the command with `TADA_CONFIRM_SECRET`.
 - tada has a licence: the [Functional Source License 1.1 with Apache 2.0 as future licence](LICENSE.md) (FSL-1.1-ALv2). Before, all rights were reserved.

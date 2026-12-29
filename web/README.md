@@ -14,7 +14,7 @@ Nobody has to install Node: [node.sh](node.sh) runs npm in the pinned image. `ap
 
 ## Rules
 
-- **Text of an agent, a repository or a person is only text** (threat T12). Show it with `Text`, `Block` or `Source` from [text.tsx](src/text.tsx). Never use `dangerouslySetInnerHTML`, `innerHTML` or an address from such a text in `href` or `src`. [source.test.ts](src/source.test.ts) looks for these, and [App.test.tsx](src/App.test.tsx) shows hostile text on a page.
+- **Text of an agent, a repository or a person is only text** (threat T12). Show it with `Text`, `Block` or `Source` from [text.tsx](src/text.tsx), or with `Formatted` from [markdown.tsx](src/markdown.tsx) if it is Markdown. Exact output, such as that of a gate or a command, stays in `Block`. Never use `dangerouslySetInnerHTML`, `innerHTML` or an address from such a text in `href` or `src`. [source.test.ts](src/source.test.ts) looks for these, and [App.test.tsx](src/App.test.tsx) shows hostile text on a page.
 - **No inline scripts or styles, and nothing from another host.** The content security policy blocks them.
 - **Gates, outcomes and evidence are shown as they come.** Do not make lists of known gates here.
 - **The decision is about the tree on the page.** Do not load a newer one without the person asking for it.
@@ -41,11 +41,12 @@ Nobody has to install Node: [node.sh](node.sh) runs npm in the pinned image. `ap
 | [release.tsx](src/release.tsx), [releasecheck.tsx](src/releasecheck.tsx), [requests.tsx](src/requests.tsx) | Releasing items to tada, with the texts that the agents get, what fixed rules found in them, and the probable cost; a request and its answer |
 | [planpage.tsx](src/planpage.tsx) | The plan of a specification: its faults, what each round of an agent changed, and the approval |
 | [plan.ts](src/plan.ts) | No page, only functions: in which group an item is and why, where the map draws it, and the numbers for an order by hand |
-| [run.tsx](src/run.tsx) | One run: change, gates, findings, what was not checked, steps |
+| [run.tsx](src/run.tsx), [change.tsx](src/change.tsx) | One run, folded: what it needs now with the decision, what to look at first, what changed, checks and record. `attention` in `change.tsx` is the list of what to look at: a new thing that a person must not miss belongs there, and nowhere in a fold only |
 | [evidence.tsx](src/evidence.tsx), [diff.tsx](src/diff.tsx) | What a gate stored; the difference |
 | [decision.tsx](src/decision.tsx) | Approval and rejection |
 | [scoreboard.tsx](src/scoreboard.tsx) | Which models did which work, how much of it was accepted, and what that cost |
 | [limits.tsx](src/limits.tsx) | The limits of runs. An administrator changes those with a ceiling |
 | [assistants.tsx](src/assistants.tsx) | The tokens of the assistants of the person |
+| [markdown.tsx](src/markdown.tsx) | No page: Markdown of agents and of the pull request as elements, and the closing note. `marked` only splits the text into tokens |
 | [secrets.tsx](src/secrets.tsx) | The question before a text with a secret is stored, for every form at once. A new form needs nothing for it |
 | [api.ts](src/api.ts) | The client, and loading |

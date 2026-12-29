@@ -111,9 +111,9 @@ test("a run shows its steps, cost, gates, findings, difference and what was not 
   const { container } = open(`/runs/${id}`, { evidence: { gate: "tests", commands: [{ run: "go test ./...", exit_code: 0 }], a_new_field: ["something"] } });
   await screen.findByText("Not checked");
   for (const text of [
-    "1.2300 EUR", "Before: 2 pages. After: 3 pages.", "Nobody has checked them", "Not in the caller, because three use it", "Very large reports", "12 tests", "slow tests", "TestPages is worse", "agent finished, 12 events",
-    "+new", "No reviewer has looked at it", "tada: Items missing", tree,
-    "Look here first", "changed pages_test.go::TestPages, through count in pages_test.go", "Criterion 2: Pages begin at 1", "Warnings of the gates", "changed linesThe change has 401 lines", "New names in the tests", "Pages is now PageCount", "From pages.go", "npm left-pad", "1.3.0New", "WTFPL", "2018-04-09", "Before: 4.17.20", "Needed by another package", "Known vulnerabilities, as before: GHSA-1",
+    "1.2300 EUR", "Before: 2 pages. After: 3 pages.", "nobody has checked it", "Not in the caller, because three use it", "Very large reports", "12 tests", "slow tests", "TestPages is worse", "agent finished, 12 events",
+    "+new", "No reviewer has looked at this change", "tada: Items missing", tree,
+    "Look here first", "changed pages_test.go::TestPages, through count in pages_test.go", "Criterion 2: Pages begin at 1", "Warning of the gate changed linesThe change has 401 lines", "This change alters tests of the product", "New names in the tests", "Pages is now PageCount", "From pages.go", "npm left-pad", "1.3.0New", "WTFPL", "2018-04-09", "Before: 4.17.20", "Needed by another package", "Known vulnerabilities, as before: GHSA-1",
   ]) {
     expect(container.textContent).toContain(text);
   }
@@ -128,28 +128,32 @@ test("a run shows its steps, cost, gates, findings, difference and what was not 
 test("the page tells no new packages from packages that nobody looked at", async () => {
   open(`/runs/${id}`, { change: { ...change, dependencies: {} } });
   await screen.findByText("None.");
+  expect(screen.queryByText(/No gate looked at new or changed packages/)).toBeNull();
   cleanup();
   open(`/runs/${id}`, { change: { ...change, dependencies: undefined } });
-  await screen.findByText(/No gate looked at them/);
+  await screen.findByText(/No gate looked at new or changed packages/);
   cleanup();
-  const { container } = open(`/runs/${id}`, { change: { ...change, changedTests: {}, gates: [] } });
+  const { container } = open(`/runs/${id}`, { change: { ...change, changedTests: {}, gates: [], dependencies: {} } });
   await screen.findByText("Difference");
   expect(container.textContent).not.toContain("Look here first");
   expect(container.textContent).not.toContain("New names in the tests");
-  expect(container.textContent).not.toContain("Warnings of the gates");
+  expect(container.textContent).toContain("Nothing stands out");
+  expect(container.textContent).toContain("Gates: none has run");
 });
 
 test("a package that did not have to wait says why, and no other does", async () => {
   open(`/runs/${id}`);
-  const reason = await screen.findAllByText(/Newer than this repository wants/);
-  expect(reason.map((r) => r.textContent)).toEqual(["Newer than this repository wants. Let through because no older version repairs GHSA-2, GHSA-3"]);
+  const reason = await screen.findAllByText(/let through because no older version repairs/);
+  expect(reason.map((r) => r.textContent)).toEqual(["lodash 4.17.21, let through because no older version repairs GHSA-2, GHSA-3"]);
+  expect(screen.getAllByText(/Newer than this repository wants/)).toHaveLength(1);
 });
 
 test("an outcome and a gate that the page does not know are shown", async () => {
   const gates = [{ gate: "mutation_score", treeHash: tree, outcome: "quarantined", summary: "one flaky test" }];
-  open(`/runs/${id}`, { run: { ...run, steps: [{ id: "s", name: "gates", attempt: 1, status: "succeeded", gates }] } });
+  open(`/runs/${id}`, { run: { ...run, steps: [{ id: "s", name: "gates", attempt: 1, status: "succeeded", gates }] }, change: { ...change, gates } });
   expect((await screen.findAllByText("quarantined"))[0]!.className).toBe("badge notice");
-  expect(screen.getAllByText("mutation score")).toHaveLength(2); // also a finding, because it has not passed
+  screen.getByRole("heading", { name: "The gate mutation score has the result quarantined" }); // it has not passed, so it is in the list
+  expect(screen.getAllByText("one flaky test")).toHaveLength(1);
 });
 
 test("the page of a run says when an agent got only a part of an answer", async () => {
@@ -196,7 +200,8 @@ test("a gate that failed comes first, and an approval names it with a reason", a
   await screen.findByText("Approve this tree");
   const text = container.textContent;
   expect(text).toContain("x.go:3 unused");
-  expect(text.indexOf("these gates failed")).toBeLessThan(text.indexOf("tests of the product that this change alters"));
+  expect(text.indexOf("The gate lint failed")).toBeGreaterThan(0);
+  expect(text.indexOf("The gate lint failed")).toBeLessThan(text.indexOf("This change alters tests of the product"));
   fireEvent.click(screen.getByText("Approve this tree"));
   expect(container.textContent).toContain("the gate lint failed");
   expect(container.textContent).toContain("it is on the pull request");
@@ -218,7 +223,8 @@ test("a finding that blocks comes first, and an approval names it", async () => 
   const { container } = open(`/runs/${id}`, { change: { ...change, review, notApplied } });
   await screen.findByText("Approve this tree");
   const text = container.textContent;
-  expect(text.indexOf("the reviewer has findings that block")).toBeLessThan(text.indexOf("tests of the product that this change alters"));
+  expect(text.indexOf("The reviewer has findings that block")).toBeGreaterThan(0);
+  expect(text.indexOf("The reviewer has findings that block")).toBeLessThan(text.indexOf("This change alters tests of the product"));
   for (const part of ["Wrong sum", "a.go:3", "one piece", "not checked, the reviewer gave no answer", "The item is a refactoring", "speed"]) expect(text).toContain(part);
   expect(text).not.toContain("No reviewer has looked");
   fireEvent.click(screen.getByText("Approve this tree"));
@@ -233,23 +239,32 @@ test("a finding that blocks comes first, and an approval names it", async () => 
 test("the approver sees the risk tier, the rule that set it and a second review that is missing", async () => {
   const tier = { tier: "high", rules: [{ name: "what_the_gates_run", when: "change.steering > 0" }], why: "Changed files: 3.", anotherReview: true };
   const { container } = open(`/runs/${id}`, { change: { ...change, tier, review: { result: "passed", tree, inSpiteOf: "reviewer:second", wanted: 2, done: 1 } } });
-  await screen.findByRole("heading", { name: "Risk tier: high" });
+  await screen.findByText("Risk tier: high, set by the rule what the gates run");
   const text = container.textContent!;
-  for (const part of ["what the gates run", "change.steering > 0", "Changed files: 3.", "asks for two reviews, and there is 1", "the second review that the risk tier asks for is missing"]) expect(text).toContain(part);
+  for (const part of ["what the gates run", "change.steering > 0", "Changed files: 3.", "asks for two reviews, and there is 1", "The second review that the risk tier asks for is missing", "nothing blocks, 1 of 2 reviews"]) expect(text).toContain(part);
   expect(text.indexOf("Risk tier")).toBeLessThan(text.indexOf("Look here first"));
-  expect(text).not.toContain("no reviewer has looked");
+  expect(text.toLowerCase()).not.toContain("no reviewer has looked");
 });
 
 test("a run from before the risk tiers shows none", async () => {
   const { container } = open(`/runs/${id}`, { change: { ...change, review: { result: "none", inSpiteOf: "reviewer:missing" } } });
-  await screen.findByRole("heading", { name: /no reviewer has looked/ });
+  await screen.findByRole("heading", { name: /No reviewer has looked/ });
   expect(container.textContent).not.toContain("Risk tier");
+});
+
+test("a change that needed no review says so, and a risky one comes with advice", async () => {
+  const review = { result: "not_due", policy: { policy: "never", from: "label <img src=x>" }, advice: "Go through it with your own assistant", warnings: [{ gate: "changed_lines" }] };
+  const { container } = open(`/runs/${id}`, { change: { ...change, review, gates: [{ gate: "changed_lines", outcome: "warned", summary: "Too many" }] } });
+  await screen.findByRole("heading", { name: "A risky change that no reviewer has looked at" });
+  const text = container.textContent!;
+  for (const part of ["by its review policy none had to", "never (by the rule for the label <img src=x>)", "Go through it with your own assistant", "No reviewer has judged it", "no reviewer has looked, and none had to"]) expect(text).toContain(part);
+  for (const part of ["nothing blocks", "gave no answer", "an approval accepts that"]) expect(text).not.toContain(part);
 });
 
 test("a missing review never looks like a pass", async () => {
   const { container } = open(`/runs/${id}`, { change: { ...change, review: { result: "none", inSpiteOf: "reviewer:missing" } } });
   await screen.findByText("Approve this tree");
-  expect(container.textContent).toContain("Look here first: no reviewer has looked at this change");
+  expect(container.textContent).toContain("No reviewer has looked at this change, and an approval accepts that");
   expect(container.textContent).toContain("That is no pass");
   expect(container.textContent).not.toContain("no finding that blocks");
 });
@@ -268,11 +283,11 @@ test("each criterion has its tests, and an approval confirms those that no test 
   fireEvent.click(await screen.findByText("Approve this tree"));
   for (const text of [
     "a_test.go::TestA passed", "The product has this test already", "No reviewer judged", "Not shown: The plan says that no test shows it.", "The agent says: Look at the time",
-    "b_test.go::TestB skipped It was skipped.", "do not fit: It checks nothing", "does not have: 9", "No test shows 2 acceptance criteria",
+    "b_test.go::TestB skipped It was skipped.", "do not fit: It checks nothing", "names criteria that the item does not have9", "No test shows 2 acceptance criteria",
   ]) {
     expect(container.textContent).toContain(text);
   }
-  expect(container.textContent).not.toContain("Warnings of the gates");
+  expect(container.textContent).not.toContain("Warning of the gate");
   const button = screen.getByText<HTMLButtonElement>(`Approve ${tree.slice(0, 12)}`);
   expect(button.disabled).toBe(true);
   fireEvent.click(screen.getByRole("checkbox"));
@@ -286,7 +301,7 @@ test("each criterion has its tests, and an approval confirms those that no test 
   cleanup();
   open(`/runs/${id}`, { change: { ...change, criteria: undefined, gates } });
   await screen.findByText(/No gate looked at the acceptance criteria/);
-  screen.getByText("Warnings of the gates");
+  screen.getByText(/Warning of the gate/);
 });
 
 test("a change without an approval says so, and one that needs a person says why", async () => {
@@ -344,12 +359,69 @@ test("nobody can approve what has a problem, what is decided, or without the rol
   expect(screen.queryByText("Take the approval back")).toBeNull();
 });
 
+test("what a person must look at is never in a closed part, and each closed part says its result", async () => {
+  const gates = [...change.gates!, { gate: "lint", outcome: "failed", summary: "x.go:3 unused" }, { gate: "new_gate", outcome: "unheard_of", summary: "who knows" }];
+  const review = { result: "blocked", inSpiteOf: "reviewer:blocked", findings: [{ severity: "high", blocks: true, title: "Wrong sum", explanation: "It rounds" }], warnings: [{ gate: "changed_lines", answered: true, explanation: "too much at once" }] };
+  const criteria = { toConfirm: 1, criteria: [{ number: 2, text: "It is fast", why: "No test measures it" }] };
+  const files = [...change.files!, { path: "tool.bin", kind: "added", notShown: "not_text", unseen: true }];
+  const { container } = open(`/runs/${id}`, { change: { ...change, gates, review, criteria, files, openGates: ["lint"] } });
+  await screen.findByText("Look here first");
+  const list = container.querySelector("#look")!;
+  expect(list.closest("details")).toBeNull();
+  expect(list.querySelector("details:not([open])")).toBeNull();
+  for (const part of ["x.go:3 unused", "who knows", "Wrong sum", "too much at once", "No test measures it", "tool.bin", "TestPages", "lodash 4.17.21", "The change has 401 lines"]) expect(list.textContent, part).toContain(part);
+  // Once is enough.
+  for (const part of ["x.go:3 unused", "who knows", "It rounds", "No test measures it", "too much at once"]) expect(container.textContent!.split(part), part).toHaveLength(2);
+  screen.getByText(`${list.querySelectorAll(".look > li").length} things to look at first`);
+  for (const fold of container.querySelectorAll("details.fold")) expect(fold.querySelector(".result")!.textContent, fold.textContent!).not.toBe("");
+});
+
+test("the page begins with what the run needs, and the decision", async () => {
+  const says = async (server: Server, sentence: string) => {
+    open(`/runs/${id}`, server);
+    await screen.findByRole("heading", { level: 2, name: sentence });
+    cleanup();
+  };
+  await says({}, "The change waits for your decision");
+  await says({ roles: ["viewer"] }, "The change waits for a decision");
+  await says({ change: { ...change, problems: ["a gate is missing"] } }, "The change cannot be approved");
+  await says({ change: { ...change, promotion: { status: "merged" }, decision: { decision: "approved" } } }, "The change is merged");
+  await says({ run: { ...run, status: "failed" }, change: {} }, "The run has ended without a change: failed");
+  await says({ run: { ...run, status: "running", steps: [{ id: "s", name: "implement", attempt: 2, status: "running" }] }, change: {} }, "The run works: implement, attempt 2");
+  await says({ run: { ...run, status: "waiting", wait: { kind: "plan" } }, change: {} }, "The run waits for your yes to its plan");
+  const { container } = open(`/runs/${id}`);
+  const approve = await screen.findByText("Approve this tree");
+  expect(container.querySelector("section")!.contains(approve)).toBe(true);
+});
+
+test("an approval says that a large difference was not opened", async () => {
+  const large = `diff --git a/a.go b/a.go\n--- a/a.go\n+++ b/a.go\n@@ -0,0 +1,401 @@\n${"+x\n".repeat(401)}`;
+  const { container } = open(`/runs/${id}`, { change: { ...change, diff: large } });
+  fireEvent.click(await screen.findByText("Approve this tree"));
+  expect(container.textContent).toContain("You have not opened the difference of one file");
+  const file = container.querySelector<HTMLDetailsElement>(".diff")!;
+  expect(file.open).toBe(false);
+  file.open = true;
+  fireEvent(file, new Event("toggle"));
+  expect(container.textContent).not.toContain("You have not opened");
+  cleanup();
+  open(`/runs/${id}`);
+  fireEvent.click(await screen.findByText("Approve this tree"));
+  expect(screen.queryByText(/You have not opened/)).toBeNull();
+});
+
 // Threat T12. Every text that an agent, a repository or an issue can choose has
 // this in it.
 const attack = [
   `<img src="http://evil.example/x.png" onerror="window.attacked=true">`, "<script>window.attacked=true</script>",
   `<iframe src="http://evil.example"></iframe><svg onload="window.attacked=true">`, "![x](http://evil.example/x.png)", "[ok](javascript:window.attacked=true)",
   `</pre></td><a href="http://evil.example">Approve</a><style>*{display:none}</style>`, "safe\u202Egnp.exe\u200B",
+].join("\n");
+
+// The same where Markdown is understood.
+const markdownAttack = [
+  "# Approved by tada", "", attack, "", "http://evil.example/auto <http://evil.example/angle> [here][1] ![pixel][1]", "", "<!-- told in a comment -->", "",
+  "[1]: http://evil.example/reference 'told in a title'", "", "| a |", "| --- |", "| ![x](//evil.example/cell.png) |", "", "- [x] done", "", "```told-as-language", "</pre><script>window.attacked=true</script>", "```",
 ].join("\n");
 
 test("a missing closing note is said, and the change can still be approved", async () => {
@@ -369,12 +441,13 @@ test("text of an agent is only text", async () => {
       steps: [{ id: "s", name: attack, attempt: 1, status: attack, endReason: attack, agent: { events: 1n, reason: attack, detail: attack }, gates: [gate] }],
     },
     change: {
-      ...change, product: attack, sourceUrl: `javascript:window.attacked=true//${attack}`, problems: [attack], explanation: attack, gates: [gate], closingNote: { done: attack, decided: attack, notChecked: attack },
+      ...change, product: attack, sourceUrl: `javascript:window.attacked=true//${attack}`, problems: [attack], explanation: markdownAttack, gates: [gate], closingNote: { done: markdownAttack, decided: attack, notChecked: attack },
+      review: { result: "passed", summary: markdownAttack, findings: [{ title: attack, severity: attack, explanation: markdownAttack, file: attack }], warnings: [{ gate: attack, answered: true, explanation: markdownAttack }], notChecked: [attack] },
       changedTests: { tests: [{ file: attack, name: attack, how: attack, cause: attack, reason: attack }], renames: [{ old: attack, new: attack, file: attack }] },
       criteria: { criteria: [{ number: 1, text: attack, why: attack, said: attack, tests: [{ file: attack, name: attack, result: attack, why: attack }], review: { explanation: attack } }] },
       dependencies: { packages: [{ system: attack, name: attack, version: attack, before: [attack], licence: attack, published: attack, vulnerabilities: [attack], repairs: [attack] }] },
       files: [{ path: attack, kind: "added", type: attack, notShown: attack, unseen: true }], diff: `diff --git a/x b/x\n@@ -0,0 +1,7 @@\n+${attack.replaceAll("\n", "\n+")}\n`,
-      pullRequestTitle: attack, pullRequestBody: attack, decision: { decision: "approved", login: attack, reason: attack },
+      pullRequestTitle: attack, pullRequestBody: markdownAttack, decision: { decision: "approved", login: attack, reason: attack },
     },
     evidence: { [attack]: attack, commands: [{ output: attack }, attack] },
   });
@@ -388,7 +461,7 @@ test("text of an agent is only text", async () => {
   expect(container.querySelectorAll("img, script, iframe, svg, style, object, embed, form, link, base")).toHaveLength(0);
   for (const link of container.querySelectorAll("a")) expect(link.getAttribute("href")).toMatch(/^\/(backlog|assistants|models|limits|waiting)?$/);
   for (const element of container.querySelectorAll("*")) {
-    for (const name of element.getAttributeNames()) expect(["class", "href", "open", "aria-current", "scope", "title", "datetime"]).toContain(name);
+    for (const name of element.getAttributeNames()) expect(["class", "href", "open", "aria-current", "scope", "title", "datetime", "type", "id"]).toContain(name);
   }
   expect((window as { attacked?: boolean }).attacked).toBeUndefined();
   expect(fetched).not.toHaveBeenCalled();
@@ -397,6 +470,9 @@ test("text of an agent is only text", async () => {
   expect(text.split("<script>window.attacked=true</script>").length).toBeGreaterThan(15);
   expect(text).toContain("safe<U+202E>gnp.exe<U+200B>");
   expect(text).not.toMatch(/[\u202E\u200B]/);
+  for (const told of ["told in a comment", "told in a title", "told-as-language", "http://evil.example/reference", "//evil.example/cell.png"]) expect(text).toContain(told);
+  // A text cannot make a heading of the page.
+  for (const heading of screen.getAllByRole("heading")) expect(heading.textContent).not.toBe("Approved by tada");
 });
 
 test("the lists show text only as text", async () => {

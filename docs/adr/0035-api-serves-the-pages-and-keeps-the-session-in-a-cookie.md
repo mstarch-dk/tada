@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-12-22
-- **Changed:** 2026-12-28, TASK-57
+- **Changed:** 2026-12-29, TASK-62.1
 - **Deciders:** Martin Starch
 
 ## Context
@@ -20,7 +20,7 @@ People see runs and evidence on pages, and decide there. [ADR-0019](0019-dex-for
 2. **The login** uses the authorization code flow with PKCE, state and nonce. These wait for at most 10 minutes in a cookie of their own. `api` exchanges the code, so the browser never has a token of Dex. A new login ends the old session.
 3. **The session cookie** is `HttpOnly` and `SameSite=Strict`. With https it is also `Secure` and has the prefix `__Host-`. The limits of ADR-0019 stay: 30 days, or 7 days without use.
 4. **`api` refuses requests from pages of other addresses,** by `Sec-Fetch-Site` and `Origin`. That includes other ports of the same host.
-5. **Nothing from outside runs.** The content security policy allows only files and requests of `api` itself, and Trusted Types forbid making HTML from text. The code has one place that shows text of an agent, and a test finds others.
+5. **Nothing from outside runs.** The content security policy allows only files and requests of `api` itself, and Trusted Types forbid making HTML from text. Text of an agent is shown in two ways, each in one place of the code: as it is, or as Markdown that a parser splits into parts and the page builds as elements. HTML in it stays text, images do not load, and links are not clickable. A test finds other ways.
 6. **An approval names the tree that the page shows,** through the same RPC as `tada approve`. The page does not refresh by itself: the tree could change under the eyes of the person, and an open page would keep an unused session alive.
 7. **A `viewer` may read the reports of gates.** `api` may therefore read `artifacts/<run>/gates/` in object storage, and still no patches or baselines. The pages show whatever fields a report has, so a new gate needs no change in them.
 
@@ -47,8 +47,8 @@ People see runs and evidence on pages, and decide there. [ADR-0019](0019-dex-for
 - **The pages inside the binary of `api`.** Every `go build` and `go test` would need Node first, or files that are generated and committed.
 - **A token in the storage of the browser.** Any script in the page could read it.
 - **The state of a login in the database.** It needs a migration and a clean-up, for something that one browser has for 10 minutes.
-- **Sanitised Markdown for text of agents,** which the threat model allows. It needs a library that must never have a bug. Plain text is enough for reviews now.
+- **A library that makes HTML from Markdown.** Its HTML would need a sanitiser that must never have a bug, and an exception from Trusted Types.
 
 ## Revisit trigger
 
-A second person approves changes, somebody often uses the pages in foreign networks (then https), the pages get a public address, or a page must show Markdown, images or downloads.
+A second person approves changes, somebody often uses the pages in foreign networks (then https), the pages get a public address, or a page must show images or downloads.
