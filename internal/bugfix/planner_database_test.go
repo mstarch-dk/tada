@@ -19,7 +19,7 @@ import (
 // it. It uses the whole database, as TestReleased does.
 func TestPlannerRun(t *testing.T) {
 	w := newReleased(t)
-	api := API{Pool: w.Pool, Definitions: shipped(t)}
+	api := API{Pool: w.Pool, Definitions: only(shipped(t))}
 	begin := func(who auth.Caller, item uuid.UUID, pipeline string) (uuid.UUID, error) {
 		t.Helper()
 		answer, err := api.StartRun(auth.WithCaller(t.Context(), who), connect.NewRequest(&tadav1.StartRunRequest{WorkItemId: item.String(), Settings: &tadav1.RunSettings{
@@ -42,7 +42,7 @@ func TestPlannerRun(t *testing.T) {
 	run, err := begin(w.operator, item, backlog.Planner)
 	require.NoError(t, err)
 	require.Equal(t, backlog.InProgress, w.get(item).State)
-	a := &Activities{Pool: w.Pool, Definitions: shipped(t)}
+	a := &Activities{Pool: w.Pool, Definitions: only(shipped(t))}
 	pipeline, err := a.Definition(t.Context(), run)
 	require.NoError(t, err)
 	require.Equal(t, backlog.Planner, pipeline.Name)
@@ -74,7 +74,7 @@ func TestPlannerRun(t *testing.T) {
 // TestReworkRun: how a person starts a round of a plan, and what is left of it.
 func TestReworkRun(t *testing.T) {
 	w := newReleased(t)
-	api := API{Pool: w.Pool, Definitions: shipped(t)}
+	api := API{Pool: w.Pool, Definitions: only(shipped(t))}
 	begin := func(who auth.Caller, item uuid.UUID, pipeline, request string) (uuid.UUID, error) {
 		t.Helper()
 		answer, err := api.StartRun(auth.WithCaller(t.Context(), who), connect.NewRequest(&tadav1.StartRunRequest{WorkItemId: item.String(), Request: request, Settings: &tadav1.RunSettings{
@@ -119,7 +119,7 @@ func TestReworkRun(t *testing.T) {
 	require.Equal(t, 1, w.count("runs WHERE id = $1 AND work_item_id = $2", first, item))
 	_, err = begin(w.operator, epic, backlog.Rework, "At the same time.")
 	require.ErrorContains(t, err, "has a run already")
-	a := &Activities{Pool: w.Pool, Definitions: shipped(t)}
+	a := &Activities{Pool: w.Pool, Definitions: only(shipped(t))}
 	_, err = a.Drafted(t.Context(), first)
 	require.ErrorContains(t, err, "without a change of the plan")
 	two := []int{2}

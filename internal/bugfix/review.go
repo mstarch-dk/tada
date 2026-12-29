@@ -203,7 +203,11 @@ func (a *Activities) lookAt(ctx context.Context, in StepInput, step uuid.UUID, r
 	if err != nil {
 		return outcome, err
 	}
-	agent, ok := a.Definitions.Agents[in.Definition]
+	followed, err := a.version(ctx, in.Plan.Definitions)
+	if err != nil {
+		return outcome, err
+	}
+	agent, ok := followed.Set.Agents[in.Definition]
 	if !ok {
 		return outcome, person("there is no agent %s any more", in.Definition)
 	}
@@ -226,7 +230,7 @@ func (a *Activities) lookAt(ctx context.Context, in StepInput, step uuid.UUID, r
 	if err != nil {
 		return outcome, err
 	}
-	used, err := a.usedBy(ctx, settings, in)
+	used, err := usedBy(followed, settings, in)
 	if err != nil {
 		return outcome, err
 	}
@@ -241,7 +245,7 @@ func (a *Activities) lookAt(ctx context.Context, in StepInput, step uuid.UUID, r
 	}
 	runner := *a.Runner
 	runner.Issuer = onlyModel{issuer{a.Keeper, settings, in.Run, limits.time + 10*time.Minute, nil}}
-	reviewer := review.Reviewer{Agent: agent, Prompt: a.Definitions.Prompts[agent.Prompt], Runs: &runner, Artifacts: a.artifacts()}
+	reviewer := review.Reviewer{Agent: agent, Prompt: followed.Set.Prompts[agent.Prompt], Runs: &runner, Artifacts: a.artifacts()}
 	result, err := reviewer.Review(ctx, review.Job{
 		Run: in.Run, Step: step, Title: run.Title, Body: body, Snapshot: snapshot, Files: before(c, in.Plan.Base.Commit), Context: instructions,
 		GatewayMode: settings.GatewayMode, DataLevel: run.DataLevel, Definitions: used,

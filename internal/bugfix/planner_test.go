@@ -35,7 +35,7 @@ func TestPlannerWorkflow(t *testing.T) {
 			var steps []StepInput
 			var ending Ending
 			env.OnActivity(a.Definition, mock.Anything, run).Return(Flow{Pipeline: shipped(t).Pipelines[c.pipeline]}, nil)
-			env.OnActivity(a.Start, mock.Anything, run).Return(Plan{Base: Point{"base", "tree"}, Typed: true}, nil)
+			env.OnActivity(a.Start, mock.Anything, run, mock.Anything).Return(Plan{Base: Point{"base", "tree"}, Typed: true}, nil)
 			env.OnActivity(a.Implement, mock.Anything, mock.Anything).Return(func(_ context.Context, in StepInput) (agentrun.Outcome, error) {
 				steps = append(steps, in)
 				if in.Attempt == 1 {
@@ -89,7 +89,7 @@ func TestUnsupportedPlanner(t *testing.T) {
 			pipeline := set.Pipelines[backlog.Planner]
 			change(set, &pipeline)
 			set.Pipelines[backlog.Planner] = pipeline
-			_, err := (&Activities{Definitions: set}).definition(backlog.Planner)
+			_, err := pipelineOf(set, backlog.Planner)
 			require.ErrorContains(t, err, want)
 			require.True(t, isPerson(err))
 		})
@@ -108,11 +108,11 @@ func TestUnsupportedPlanner(t *testing.T) {
 		reworker := set.Agents["reworker"]
 		change(&reworker)
 		set.Agents["reworker"] = reworker
-		_, err := (&Activities{Definitions: set}).definition(backlog.Rework)
+		_, err := pipelineOf(set, backlog.Rework)
 		require.ErrorContains(t, err, want)
 	}
 	for _, pipeline := range []string{backlog.Planner, backlog.Rework} {
-		_, err := (&Activities{Definitions: shipped(t)}).definition(pipeline)
+		_, err := pipelineOf(shipped(t), pipeline)
 		require.NoError(t, err)
 	}
 }

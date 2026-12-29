@@ -38,7 +38,7 @@ import (
 // right before it is called.
 type API struct {
 	Pool        *pgxpool.Pool
-	Definitions *definition.Set
+	Definitions Versions
 }
 
 func invalid(message string) error {
@@ -51,6 +51,15 @@ func parseID(id string) (uuid.UUID, error) {
 		return uuid.UUID{}, invalid("the id is not valid")
 	}
 	return parsed, nil
+}
+
+// unfit is the error of newestSet for the client: what a person has to repair, or
+// nothing about it.
+func unfit(err error) error {
+	if errors.As(err, new(unusable)) {
+		return connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("no run can begin: %w. An administrator finds help in docs/runbooks/platform-config.md", err))
+	}
+	return internal(err)
 }
 
 // internal hides what went wrong from the client. It can have an address or a
@@ -127,11 +136,15 @@ func (a API) StartRun(ctx context.Context, req *connect.Request[tadav1.StartRunR
 	if err != nil {
 		return nil, internal(err)
 	}
+	set, err := newestSet(ctx, a.Definitions)
+	if err != nil {
+		return nil, unfit(err)
+	}
 	var hidden *tadav1.HiddenText
 	var models map[string]string
 	ctx, end := tracing.Run(ctx, run, "api: start the run")
 	err = pgx.BeginFunc(ctx, a.Pool, func(tx pgx.Tx) error {
-		hidden, models, err = start(ctx, db.New(tx), a.Definitions, beginning{Service: "api", Person: caller.ID, Item: item, Run: run, Settings: settings, Mode: req.Msg.Mode, WorkType: req.Msg.WorkType, Caller: caller, Request: req.Msg.Request})
+		hidden, models, err = start(ctx, db.New(tx), set, beginning{Service: "api", Person: caller.ID, Item: item, Run: run, Settings: settings, Mode: req.Msg.Mode, WorkType: req.Msg.WorkType, Caller: caller, Request: req.Msg.Request})
 		return err
 	})
 	end(err)
@@ -362,14 +375,10 @@ func Begin(ctx context.Context, temporal client.Client, run uuid.UUID) error {
 
 // StartQueued begins the runs that wait, and then released items, as soon as the
 // limits and the pauses allow it, until the context ends.
-func StartQueued(ctx context.Context, pool *pgxpool.Pool, temporal client.Client, set *definition.Set) {
+func StartQueued(ctx context.Context, pool *pgxpool.Pool, temporal client.Client, versions Versions) {
 	said := ""
 	for round := 0; ; round++ {
-		followups := startFollowups(ctx, pool, set) // before the others: somebody waits for an answer
-		runs, err := runcontrol.Admit(ctx, pool)
-		released, failed := startReleased(ctx, pool, set)
-		failed = errors.Join(followups, failed)
-		runs = append(runs, released...)
+		runs, failed, err := startNew(ctx, pool, versions)
 		// A problem with an item stays until a person does something, so once is
 		// enough.
 		problem := ""
@@ -403,6 +412,23 @@ func StartQueued(ctx context.Context, pool *pgxpool.Pool, temporal client.Client
 		case <-time.After(2 * time.Second):
 		}
 	}
+}
+
+// startNew returns the runs that may begin or go on now. failed is about what
+// could not be made, and stays until a person does something. Without definitions
+// that a run could follow, everything waits in its place: it would only fail.
+func startNew(ctx context.Context, pool *pgxpool.Pool, versions Versions) (runs []uuid.UUID, failed, err error) {
+	set, err := newestSet(ctx, versions)
+	if errors.As(err, new(unusable)) {
+		return nil, fmt.Errorf("no run begins: %w", err), nil
+	}
+	if err != nil {
+		return nil, nil, err
+	}
+	followups := startFollowups(ctx, pool, set) // before the others: somebody waits for an answer
+	runs, err = runcontrol.Admit(ctx, pool)
+	released, failed := startReleased(ctx, pool, set)
+	return append(runs, released...), errors.Join(followups, failed), err
 }
 
 // GetRun implements tadav1connect.RunServiceHandler.

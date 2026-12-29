@@ -896,9 +896,10 @@ for k in definitions-key definitions-stranger; do ssh-keygen -q -t ed25519 -N ''
 echo "owner 1- $(<"$work/definitions-key.pub")" >"$PILOT_DIR/definition-signers"
 tada secrets >/dev/null
 sign() { echo y | go run ./cmd/tada definitions sign --key "$work/definitions-key" "$work/definitions" >/dev/null; }
+eventually 60 "without a version, no run begins" says unusable 1
 sign || fail "the owner cannot sign"
 eventually 90 "a signed version arrives" versions 1
-says refused 0 && says version 1 || fail "the metrics after version 1: $(definitions)"
+says refused 0 && says unusable 0 && says version 1 || fail "the metrics after version 1: $(definitions)"
 
 # Refused: a tag without a signature, and one with the key of somebody else.
 git_owner tag v2 && git_owner push --quiet origin refs/tags/v2

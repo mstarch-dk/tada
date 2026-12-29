@@ -48,6 +48,9 @@ type Plan struct {
 	// Pipeline is what the run began with, for its manifests. Nil in runs from
 	// before TASK-21.4.
 	Pipeline *agentrun.Definition `json:",omitempty"`
+	// Definitions is the version of the definitions that the run follows to its end.
+	// 0 in a run from before TASK-21.34, which follows the newest one.
+	Definitions int `json:",omitempty"`
 	// Typed says that the steps hand over typed artifacts, and that the budgets
 	// of the definitions count. Not so in runs from before TASK-21.26.
 	Typed bool `json:",omitempty"`
@@ -202,7 +205,7 @@ func flow(ctx workflow.Context, run uuid.UUID) error {
 	judging := activities(ctx, 6*time.Hour, gateAttempts)
 
 	var plan Plan
-	if err := workflow.ExecuteActivity(short, a.Start, run).Get(ctx, &plan); err != nil {
+	if err := workflow.ExecuteActivity(short, a.Start, run, 0).Get(ctx, &plan); err != nil {
 		return err
 	}
 	// How often each step ran. The attempt of a step is its number in the run.

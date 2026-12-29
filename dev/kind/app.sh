@@ -45,6 +45,10 @@ kubectl --namespace "$DEPS_NAMESPACE" create configmap run-token-keys --dry-run=
   --from-file=public.pem=dev/.run-token/public.pem |
   kubectl --namespace "$DEPS_NAMESPACE" apply -f - >/dev/null
 
+kubectl --namespace "$DEPS_NAMESPACE" create configmap definition-signers --dry-run=client --output yaml \
+  --from-file=dev/.definitions/signers |
+  kubectl --namespace "$DEPS_NAMESPACE" apply -f - >/dev/null
+definitions_version=$(kubectl --namespace "$DEPS_NAMESPACE" get configmap definition-signers --output jsonpath='{.metadata.resourceVersion}')
 kubectl --namespace "$DEPS_NAMESPACE" create configmap agentgateway --dry-run=client --output yaml \
   --from-file=deploy/agentgateway/config.yaml |
   kubectl --namespace "$DEPS_NAMESPACE" apply -f - >/dev/null
@@ -108,6 +112,7 @@ sed -e "s|image: mcp-fixture|image: $fixture_image|" -e "s|VERSION|$mcp_version|
   --set-string "temporal.certificatesVersion=$(certificates_version)" \
   --set-string "modelGateway.configVersion=$config_version" \
   --set-string "mcpGateway.configVersion=$mcp_version" \
+  --set-string "definitions.configVersion=$definitions_version" \
   --set-string "packageMirror.configVersion=$mirror_version" \
   --set "orchestratorWorker.sandboxes.namespace=$DEPS_NAMESPACE-sandboxes" \
   --set "envBuilder.namespace=$DEPS_NAMESPACE-builds" --set "envBuilder.agent=$agent_layer" \

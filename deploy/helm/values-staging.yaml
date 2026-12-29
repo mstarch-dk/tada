@@ -28,6 +28,7 @@
 #                         only pull snapshots (docs/environments.md)
 # and these ConfigMaps:
 #   run-token-keys        public.pem, the public keys for run tokens
+#   definition-signers    signers, who may sign the definitions (docs/runbooks/platform-config.md)
 #   package-mirror        nginx.conf and go-hosts.conf, as dev/kind/app.sh makes it
 #   agentgateway          config.yaml, from deploy/agentgateway, once
 #                         mcpGateway.enabled is true

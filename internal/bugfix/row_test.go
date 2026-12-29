@@ -97,9 +97,8 @@ func TestGoesOn(t *testing.T) {
 func TestRowStages(t *testing.T) {
 	set, err := definition.Load(definitions.Files, definition.Known)
 	require.NoError(t, err)
-	a := &Activities{Definitions: set}
 	for _, name := range []string{pipelineName, workName} {
-		flow, err := a.flow(name)
+		flow, err := flowOf(followed(set), name, false)
 		require.NoError(t, err)
 		want := map[string]bool{}
 		for _, step := range flat(flow.Steps) {

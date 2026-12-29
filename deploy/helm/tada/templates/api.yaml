@@ -9,6 +9,7 @@ spec:
   template:
     metadata:
       labels: {app: api}
+      annotations: {tada/definitions-version: {{ .Values.definitions.configVersion | quote }}}
     spec:
       automountServiceAccountToken: false
       enableServiceLinks: false
@@ -40,6 +41,7 @@ spec:
               valueFrom: {secretKeyRef: {name: {{ .Values.login.clientSecret }}, key: secret}}
             - {name: FIRST_ADMIN, value: {{ required "login.firstAdmin is not set: github:<id>" .Values.login.firstAdmin | quote }}}
             {{- end }}
+            - {name: DEFINITION_SIGNERS, value: /etc/definitions/signers}
             {{- with .Values.web.url }}
             - {name: WEB_DIR, value: /usr/share/tada/web}
             - {name: WEB_URL, value: {{ . | quote }}}
@@ -49,11 +51,16 @@ spec:
           readinessProbe:
             httpGet: {path: /healthz, port: http}
             periodSeconds: 5
+          volumeMounts:
+            - {name: definition-signers, mountPath: /etc/definitions, readOnly: true}
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
             runAsNonRoot: true
             capabilities: {drop: [ALL]}
+      volumes:
+        - name: definition-signers
+          configMap: {name: {{ .Values.definitions.signersConfigMap }}}
 ---
 apiVersion: v1
 kind: Service

@@ -35,7 +35,7 @@ var takenBase = Point{"base", "tree"}
 func newTakenRun(t *testing.T) *takenRun {
 	t.Helper()
 	r := &takenRun{inputs: map[string][]StepInput{}}
-	r.on(r.a.Start, 2, Plan{Base: takenBase}, nil)
+	r.on(r.a.Start, 3, Plan{Base: takenBase}, nil)
 	r.on(r.a.Baseline, 2, nil)
 	r.on(r.a.Pause, 2, func(context.Context, uuid.UUID) (bool, error) {
 		r.steps = append(r.steps, "pause")

@@ -1,6 +1,7 @@
 // Package definitions holds the agents, pipelines, gates, prompts and
 // guides that were reviewed with this binary, and the schemas of the language (ADR-0030).
-// internal/definition reads and checks them.
+// internal/definition reads and checks them. Runs follow the version that the owner
+// signed (ADR-0036), and not these files: they are for the seed, tests and evals.
 package definitions
 
 import "embed"

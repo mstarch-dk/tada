@@ -150,6 +150,7 @@ tests:
       # A tag that nobody signed, until somebody deletes it; a changed row; then no look any more.
       - {series: 'tada_definitions_refused{server="platform"}', values: "0x9 1x20 0x90"}
       - {series: 'tada_definitions_changed{server="platform"}', values: "0x39 1x10 0x70"}
+      - {series: 'tada_definitions_unusable{server="platform"}', values: "0x49 1x20 0x50"}
       - {series: 'tada_definitions_checked_seconds{server="platform"}', values: "0+60x60 3600x60"}
     alert_rule_test:
       - {eval_time: 5m, alertname: DefinitionsRefused, exp_alerts: []}
@@ -164,7 +165,13 @@ tests:
         alertname: DefinitionsChanged
         exp_alerts:
           - exp_labels: {server: platform}
-            exp_annotations: {summary: "Versions of the definitions in Postgres are not what the owner signed: 1. No run begins. docs/admin/alerts.md#definitionschanged"}
+            exp_annotations: {summary: "Versions of the definitions in Postgres are not what the owner signed: 1. No run may follow them. docs/admin/alerts.md#definitionschanged"}
+      - {eval_time: 60m, alertname: DefinitionsUnusable, exp_alerts: []}
+      - eval_time: 67m
+        alertname: DefinitionsUnusable
+        exp_alerts:
+          - exp_labels: {server: platform}
+            exp_annotations: {summary: "This version of tada cannot follow the newest version of the definitions, or there is none. No run begins. docs/admin/alerts.md#definitionsunusable"}
       - {eval_time: 85m, alertname: DefinitionsUnknown, exp_alerts: []}
       - eval_time: 95m
         alertname: DefinitionsUnknown

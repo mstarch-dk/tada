@@ -106,7 +106,7 @@ For 21.33 [Signed definitions, pilot]. **On the servers since 2026-12-28, and no
 
 **A mistake in the proof, found on 2026-12-28.** The check that nobody answers a DNS query took the answer "there is no such name" for no answer. So the proofs of 2026-12-26 did not show this one point. The others still held: no way to the internet, and no open TCP port of the platform server but the three, also with the firewall off. The check is repaired, and the proof of 2026-12-28 shows that nobody answers.
 
-**What the signature protects today, and what not.** Nobody but the owner can release a version, and a mail comes when somebody tries. On 2026-12-28 the owner pushed a tag without a signature: the pilot refused it, and the mail came. But runs still take their definitions from the binary of tada and not from the signed version. So the signature protects the record of what the owner released, and stops all runs when somebody changes it. It does not yet decide what an agent is told.
+**What the signature protects today, and what not.** Nobody but the owner can release a version, and a mail comes when somebody tries. On 2026-12-28 the owner pushed a tag without a signature: the pilot refused it, and the mail came. At the time of this review, runs took their definitions from the binary of tada, so the signature protected only the record. Since 21.34 [Runs follow the signed version], a run follows the signed version, on the pilot after its next update.
 
 **The bug-fix flow gets the tools too.** Its agents use every approved tool that their definition allows. So before the first approval, the owner has to say whether the yes to the first real run includes that, or do the first real run before.
 
@@ -123,7 +123,7 @@ For 21.24 [Review of the general pipeline]. State on 2026-12-28. It covers the p
 | Medium | The findings of a reviewer were stored as it wrote them | A password in the code could stand in the database, in object storage and on the page of the change. The text for GitHub had a scan of its own | Repaired: known forms of secrets, and the tokens of the run, are removed before anything is stored |
 | Low | Six names of files that instruct agents, such as `.cursorrules`, were not on the list of protected paths | An agent could change one, and only the person who approves would notice | Repaired here. The rules on the servers follow [after the update](#the-steps-on-the-pilot) |
 | Low | Planner and reworker get a login for git that they do not need | They can push to the branch of their own run. Nothing reads it | The threat model says so now. 21.36 [No git login for planner and reworker] takes the login away |
-| Known | A run follows the definitions in the binary of tada, and not the version that you signed | The signature protects the record, and not what an agent is told | 21.34 [Runs follow the signed version]. No condition for the first real run: the binary comes from a commit that you merged |
+| Built, not on the pilot yet | A run follows the version that you signed, and not the definitions in the binary of tada | Until the pilot is updated, the signature protects the record there, and not what an agent is told | 21.34 [Runs follow the signed version]. No condition for the first real run: the binary comes from a commit that you merged |
 
 ### What the tests show
 

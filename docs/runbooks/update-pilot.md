@@ -99,7 +99,7 @@ Keep the list of contents with it: `make sbom`, and copy `sbom/` to your private
 - [ ] Remove `sandbox_maintenance`, `apply`.
 - [ ] `deploy/pilot/pilot proof` passes. It shows also that the sandbox server is closed. Without it no run can work.
 - [ ] No alert is firing, and all services are green in Grafana.
-- [ ] **Did anything in `definitions/` change?** Then bring it into `platform-config` and [sign a version](platform-config.md#release-a-version). Until then, manifests name no signed version for new runs.
+- [ ] **Did anything in `definitions/` change?** Then bring it into `platform-config` and [sign a version](platform-config.md#release-a-version). Until then, runs follow the version from before. If the new tada cannot follow that one, no run begins and [DefinitionsUnusable](../admin/alerts.md#definitionsunusable) fires.
 - [ ] Write the date and what was updated in your private directory.
 
 ## The object storage
@@ -452,7 +452,7 @@ tada tools block backlog/<tool> "the test run is over"
 ### The way back
 
 - **Only the tools, at once:** `tada tools block backlog/<tool> "why"` for each. Agents go on without them.
-- **Only the definitions:** remove the lines in `definition-signers` and run `pilot secrets`. Nothing is copied any more, and `DefinitionsUnknown` fires. Runs do not change, because they use the definitions in the binary.
+- **Only the definitions:** remove the lines in `definition-signers` and run `pilot secrets`. Nothing is copied any more, no run begins, and `DefinitionsUnknown` fires. To go back to older definitions instead, [sign them with the next number](platform-config.md#release-a-version).
 - **All of it:** check out the commit that ran before, open the sandbox server, then `pilot deploy`, `pilot setup`, close, `pilot proof`. The containers go, and the port closes. The new secrets can stay in the file. Delete the repository `tada/platform-config` in Forgejo too, or `ProtectionDiffers` fires: the older check does not know the owner.
 
 ## When something is wrong

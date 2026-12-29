@@ -123,6 +123,7 @@ seed_definitions() {
     push "$DEFINITIONS" refs/tags/v1
     echo "  signed version 1 of the definitions"
   fi
+  release_definitions
   # Who may sign, for orchestrator-worker. Only the public key.
   mkdir -p "$ROOT/dev/.definitions"
   echo "local 1- $(<"$DEFINITIONS_KEY.pub")" >"$ROOT/dev/.definitions/signers"

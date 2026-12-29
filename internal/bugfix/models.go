@@ -134,8 +134,12 @@ func (s Settings) fits(agents []definition.Agent) error {
 
 // Obstacle says why no run could begin by itself in a repository with the models
 // that are set and the decision about real ones, or nothing.
-func Obstacle(ctx context.Context, q *db.Queries, set *definition.Set, repository pgtype.UUID, row db.GetStartSettingsRow) string {
-	s, err := startSettings(row.StartSettings)
+func Obstacle(ctx context.Context, q *db.Queries, versions Versions, repository pgtype.UUID, row db.GetStartSettingsRow) string {
+	set, err := newestSet(ctx, versions)
+	var s Settings
+	if err == nil {
+		s, err = startSettings(row.StartSettings)
+	}
 	if err == nil && (s.GatewayMode == runtoken.Live || s.GatewayMode == runtoken.Record) {
 		if missing := s.realModel(row.DataLevel, row.RealModelInWork); missing != nil {
 			err = unusable{missing}
@@ -156,7 +160,11 @@ func Obstacle(ctx context.Context, q *db.Queries, set *definition.Set, repositor
 
 // Model is the one of the agent that does the work of a repository, for an
 // estimate, or nothing if none can be used.
-func Model(ctx context.Context, q *db.Queries, set *definition.Set, repository pgtype.UUID) string {
+func Model(ctx context.Context, q *db.Queries, versions Versions, repository pgtype.UUID) string {
+	set, err := newestSet(ctx, versions)
+	if err != nil {
+		return ""
+	}
 	s, err := Settings{}.choose(ctx, q, set, repository, "")
 	if err != nil {
 		return "" // Obstacle says why
@@ -168,13 +176,13 @@ func Model(ctx context.Context, q *db.Queries, set *definition.Set, repository p
 // of the caller before it is called.
 type ModelAPI struct {
 	Pool        *pgxpool.Pool
-	Definitions *definition.Set
+	Definitions Versions
 }
 
-// roles that an agent has.
-func (a ModelAPI) roles() []string {
+// rolesOf are the roles that an agent has.
+func rolesOf(set *definition.Set) []string {
 	var roles []string
-	for _, agent := range a.Definitions.Agents {
+	for _, agent := range set.Agents {
 		roles = append(roles, agent.Role)
 	}
 	slices.Sort(roles)
@@ -186,12 +194,16 @@ func (a ModelAPI) roles() []string {
 var optional = []string{failures.Role, planning.Role}
 
 // settable are the roles that can have a model.
-func (a ModelAPI) settable() []string {
-	return slices.Sorted(slices.Values(slices.Concat(a.roles(), optional)))
+func settable(set *definition.Set) []string {
+	return slices.Sorted(slices.Values(slices.Concat(rolesOf(set), optional)))
 }
 
 // ListModels implements tadav1connect.ModelServiceHandler.
 func (a ModelAPI) ListModels(ctx context.Context, _ *connect.Request[tadav1.ListModelsRequest]) (*connect.Response[tadav1.ListModelsResponse], error) {
+	definitions, err := newestSet(ctx, a.Definitions)
+	if err != nil {
+		return nil, unfit(err)
+	}
 	rows, err := db.New(a.Pool).ListAllRoleModels(ctx)
 	if err != nil {
 		return nil, internal(err)
@@ -206,12 +218,12 @@ func (a ModelAPI) ListModels(ctx context.Context, _ *connect.Request[tadav1.List
 		answer.Models = append(answer.Models, &tadav1.RoleModel{Role: r.Role, Repository: r.Repository, Model: r.Model, SetBy: r.SetBy, SetAt: timestamppb.New(r.SetAt.Time)})
 		set[r.Role] = set[r.Role] || r.Repository == ""
 	}
-	for _, role := range a.roles() {
+	for _, role := range rolesOf(definitions) {
 		if set[role] {
 			continue
 		}
 		var primary []string
-		for _, agent := range a.Definitions.Agents {
+		for _, agent := range definitions.Agents {
 			if agent.Role == role {
 				primary = append(primary, agent.Model.Primary)
 			}
@@ -240,10 +252,17 @@ func (a ModelAPI) SetModel(ctx context.Context, req *connect.Request[tadav1.SetM
 		return nil, connect.NewError(connect.CodeUnauthenticated, errors.New("who are you?"))
 	}
 	m := req.Msg
+	var roles []string
+	if m.Model != "" { // one that is set for a role that is gone can still be taken back
+		set, err := newestSet(ctx, a.Definitions)
+		if err != nil {
+			return nil, unfit(err)
+		}
+		roles = settable(set)
+	}
 	switch {
-	// One that is set for a role that is gone can still be taken back.
-	case m.Model != "" && !slices.Contains(a.settable(), m.Role):
-		return nil, invalid(fmt.Sprintf("no agent has the role %q; there are %s", m.Role, strings.Join(a.settable(), ", ")))
+	case m.Model != "" && !slices.Contains(roles, m.Role):
+		return nil, invalid(fmt.Sprintf("no agent has the role %q; there are %s", m.Role, strings.Join(roles, ", ")))
 	case m.Model != "" && definition.Known.Models[m.Model] == "":
 		return nil, invalid(fmt.Sprintf("model-gateway has no model %q; there are %s", m.Model, strings.Join(known(), ", ")))
 	}

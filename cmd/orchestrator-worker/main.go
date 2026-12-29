@@ -6,7 +6,6 @@ import (
 	"context"
 	"crypto/rsa"
 	"fmt"
-	"io/fs"
 	"log"
 	"net/http"
 	"os"
@@ -18,10 +17,8 @@ import (
 	"go.temporal.io/sdk/interceptor"
 	"go.temporal.io/sdk/worker"
 
-	"tada/definitions"
 	"tada/internal/agentrun"
 	"tada/internal/bugfix"
-	"tada/internal/definition"
 	"tada/internal/executor"
 	"tada/internal/executor/fake"
 	"tada/internal/executor/openhands"
@@ -31,6 +28,7 @@ import (
 	"tada/internal/gen/db"
 	"tada/internal/hello"
 	"tada/internal/planning"
+	"tada/internal/platformconfig"
 	"tada/internal/recordeddata"
 	"tada/internal/runcreds"
 	"tada/internal/runtoken"
@@ -85,17 +83,12 @@ func run() error {
 	}
 	defer temporal.Close()
 
-	set, err := definition.Load(definitionFiles, definition.Known)
+	config, err := newDefinitions(pool, os.Getenv)
 	if err != nil {
 		return fmt.Errorf("definitions: %w", err)
 	}
 	store := agentrun.Postgres{Pool: pool, Objects: objects}
-	flow := &bugfix.Activities{Pool: pool, Objects: objects, Keeper: keeper, Forgejo: env["FORGEJO_URL"], Token: env["FORGEJO_TOKEN"], Definitions: set}
-	config, err := newDefinitions(pool, os.Getenv)
-	if err != nil {
-		return err
-	}
-	flow.Used = config.used
+	flow := &bugfix.Activities{Pool: pool, Objects: objects, Keeper: keeper, Forgejo: env["FORGEJO_URL"], Token: env["FORGEJO_TOKEN"], Definitions: config}
 	if err := sandboxes(ctx, store, flow, interval); err != nil {
 		return err
 	}
@@ -113,13 +106,15 @@ func run() error {
 	w.RegisterWorkflow(bugfix.RowGates)
 	w.RegisterWorkflow(bugfix.BugFix) // for runs that began before Pipeline
 	w.RegisterActivity(flow)
-	go bugfix.StartQueued(ctx, pool, temporal, set)
+	go bugfix.StartQueued(ctx, pool, temporal, config)
 	go bugfix.WatchRows(ctx, temporal, flow)
 	// Not with the interval of the clean-up: each round reads all branches in
 	// staging, and no test waits for it.
 	go (&recordeddata.Keeper{Pool: pool, Objects: objects, Branches: keeper}).Run(ctx)
-	if config.sync != nil {
-		go config.sync.Run(ctx)
+	if len(config.Signers) > 0 {
+		go config.Run(ctx)
+	} else {
+		log.Printf("no run begins: %v", platformconfig.ErrNobodySigns)
 	}
 	go watch(ctx, pool, interval, log.Printf)
 	go classes(pool, flow, keeper, interval).Run(ctx)
@@ -160,9 +155,6 @@ var newGates = func(store agentrun.Postgres, sandboxes sandbox.Provider) bugfix.
 	known := packages.Mirror{Address: cmp.Or(os.Getenv("PACKAGE_MIRROR"), "package-mirror:8080")}
 	return flowGates{&gates.Runner{Version: version(), Sandboxes: sandboxes, Store: reports, Packages: known}, reports}
 }
-
-// definitionFiles is a variable only for a test, which runs another pipeline.
-var definitionFiles fs.FS = definitions.Files
 
 // interceptors are only for a test, which kills the worker at chosen points.
 var interceptors []interceptor.WorkerInterceptor

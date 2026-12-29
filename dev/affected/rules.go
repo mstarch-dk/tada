@@ -215,7 +215,7 @@ var checks = []check{
 	{
 		name: "definitions-test", run: []string{"definitions-test"}, image: "forgejo/forgejo:",
 		paths: []string{
-			"internal/platformconfig/", "internal/gitclone/", "cmd/tada/definitions.go", "db/queries/definitions.sql", "db/migrations/*_definition_versions.sql",
+			"internal/platformconfig/", "internal/bugfix/definitions.go", "internal/gitclone/", "cmd/tada/definitions.go", "db/queries/definitions.sql", "db/migrations/*_definition_versions.sql",
 			"dev/staging/", "dev/seed/",
 		},
 	},
@@ -310,7 +310,7 @@ var checks = []check{
 
 // bugfixFlow are the worker and the bug-fix flow.
 var bugfixFlow = []string{
-	"internal/bugfix/", "internal/interpreter/", "definitions/pipelines/", "internal/gitclone/", "cmd/orchestrator-worker/", "dev/bugfix/", "dev/fakes/agent/",
+	"internal/bugfix/", "internal/platformconfig/", "internal/interpreter/", "definitions/pipelines/", "internal/gitclone/", "cmd/orchestrator-worker/", "dev/bugfix/", "dev/fakes/agent/",
 	"cmd/tada/takeover.go", // TestTakeover calls the client
 	"internal/runcontrol/", "db/queries/runs.sql", "db/queries/run_waits.sql", "db/queries/run_controls.sql", "db/queries/row.sql", "db/migrations/*_prepared_row.sql", "db/queries/pull_followup.sql", "db/migrations/*_pull_follow_up.sql",
 }

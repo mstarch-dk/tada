@@ -55,13 +55,13 @@ func TestPart(t *testing.T) {
 func TestFollowUpBeginsAtTheHead(t *testing.T) {
 	env := newEnvironment(t)
 	env.RegisterActivityWithOptions(func(context.Context, uuid.UUID) (Flow, error) {
-		flow, err := (&Activities{Definitions: shipped(t)}).flow(pipelineName)
+		flow, err := flowOf(followed(shipped(t)), pipelineName, false)
 		flow.Pipeline = part(shipped(t).Pipelines[pipelineName], true)
 		return flow, err
 	}, activity.RegisterOptions{Name: "Definition", DisableAlreadyRegisteredCheck: true})
 	var a *Activities
 	base, head := Point{"base", "t0"}, Point{"head", "t1"}
-	env.OnActivity(a.Start, mock.Anything, mock.Anything).Return(Plan{Base: base, Head: &head, Product: "product", Image: "sha256:i"}, nil)
+	env.OnActivity(a.Start, mock.Anything, mock.Anything, mock.Anything).Return(Plan{Base: base, Head: &head, Product: "product", Image: "sha256:i"}, nil)
 	env.OnActivity(a.Baseline, mock.Anything, mock.Anything).Return(func(_ context.Context, in StepInput) error {
 		require.Equal(t, base, in.Plan.Base)
 		return nil

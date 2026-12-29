@@ -38,7 +38,7 @@ func newModels(t *testing.T, set *definition.Set) modelWorld {
 }
 
 func (w modelWorld) change(role, repository, model string) error {
-	_, err := ModelAPI{Pool: w.Pool, Definitions: w.set}.SetModel(auth.WithCaller(w.Context(), w.admin),
+	_, err := ModelAPI{Pool: w.Pool, Definitions: only(w.set)}.SetModel(auth.WithCaller(w.Context(), w.admin),
 		connect.NewRequest(&tadav1.SetModelRequest{Role: role, Repository: repository, Model: model}))
 	return err
 }
@@ -56,7 +56,7 @@ func (w modelWorld) begin(change func(*tadav1.RunSettings)) (uuid.UUID, map[stri
 		change(settings)
 	}
 	item := w.item("by hand", backlog.Change{})
-	answer, err := API{Pool: w.Pool, Definitions: w.set}.StartRun(auth.WithCaller(w.Context(), w.operator),
+	answer, err := API{Pool: w.Pool, Definitions: only(w.set)}.StartRun(auth.WithCaller(w.Context(), w.operator),
 		connect.NewRequest(&tadav1.StartRunRequest{WorkItemId: item.String(), Settings: settings}))
 	if err != nil {
 		require.Equal(w, connect.CodeInvalidArgument, connect.CodeOf(err), "%v", err)
@@ -146,7 +146,7 @@ func TestModelsOfReleased(t *testing.T) {
 		t.Helper()
 		b := w.Backlog
 		b.Obstacle = func(ctx context.Context, q *db.Queries, repository pgtype.UUID, settings db.GetStartSettingsRow) string {
-			return Obstacle(ctx, q, w.set, repository, settings)
+			return Obstacle(ctx, q, only(w.set), repository, settings)
 		}
 		p, err := b.PreviewRelease(t.Context(), backlog.Person(w.operator), w.repository, []string{w.get(w.item("look", backlog.Change{})).Number})
 		require.NoError(t, err)
@@ -217,7 +217,7 @@ func TestModelsAreRecorded(t *testing.T) {
 	require.NoError(t, rows.Err())
 	require.Equal(t, [][]any{{"", mistral, false}, {"", claude, true}, {claude, glm, true}, {mistral, "", false}}, got)
 
-	answer, err := ModelAPI{Pool: w.Pool, Definitions: w.set}.ListModels(t.Context(), connect.NewRequest(&tadav1.ListModelsRequest{}))
+	answer, err := ModelAPI{Pool: w.Pool, Definitions: only(w.set)}.ListModels(t.Context(), connect.NewRequest(&tadav1.ListModelsRequest{}))
 	require.NoError(t, err)
 	var lines []string
 	for _, m := range answer.Msg.Models {
@@ -242,7 +242,7 @@ func TestReleasedOnlyPublic(t *testing.T) {
 
 	set := withReviewer(t, definition.Model{Primary: claude})
 	begin := func() error {
-		_, err := API{Pool: w.Pool, Definitions: set}.StartRun(auth.WithCaller(t.Context(), w.operator), connect.NewRequest(&tadav1.StartRunRequest{
+		_, err := API{Pool: w.Pool, Definitions: only(set)}.StartRun(auth.WithCaller(t.Context(), w.operator), connect.NewRequest(&tadav1.StartRunRequest{
 			WorkItemId: unmarked.String(), Settings: &tadav1.RunSettings{Executor: "fake:fix", GatewayMode: "fake", FakeScript: "s", Model: "mistral-5-flash"},
 		}))
 		return err
@@ -266,7 +266,7 @@ func TestStartMode(t *testing.T) {
 		if pipeline == "" {
 			w.release(w.operator, item)
 		}
-		answer, err := API{Pool: w.Pool, Definitions: set}.StartRun(auth.WithCaller(t.Context(), w.operator), connect.NewRequest(&tadav1.StartRunRequest{
+		answer, err := API{Pool: w.Pool, Definitions: only(set)}.StartRun(auth.WithCaller(t.Context(), w.operator), connect.NewRequest(&tadav1.StartRunRequest{
 			WorkItemId: item.String(), Mode: mode, Settings: &tadav1.RunSettings{Executor: "openhands", GatewayMode: "live", Model: "mistral-5-flash", Pipeline: pipeline}}))
 		if err != nil {
 			return "", err
@@ -344,7 +344,7 @@ func TestModelsNeedADecision(t *testing.T) {
 	require.True(t, w.get(item).Released)
 	row, err := db.New(w.Pool).GetStartSettings(t.Context(), pgtype.UUID{Bytes: w.repository, Valid: true})
 	require.NoError(t, err)
-	require.Contains(t, Obstacle(t.Context(), db.New(w.Pool), w.set, pgtype.UUID{Bytes: w.repository, Valid: true}, row), refusal)
+	require.Contains(t, Obstacle(t.Context(), db.New(w.Pool), only(w.set), pgtype.UUID{Bytes: w.repository, Valid: true}, row), refusal)
 
 	decide(true, "standard")
 	runs, err = startReleased(t.Context(), w.Pool, w.set)

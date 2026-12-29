@@ -64,7 +64,17 @@ env_file minio "MINIO_ROOT_USER=tada" "MINIO_ROOT_PASSWORD=$root" "MC_HOST_local
 env_file audit-copier "$(database tada_audit)" "S3_SECRET_KEY=$copier"
 client=$(get dex_client); id=$(get github/client_id); secret=$(get github/client_secret); password=${postgres[dex]}
 env_file dex "DEX_DATABASE_PASSWORD=$password" "DEX_CLIENT_SECRET=$client" "GITHUB_CLIENT_ID=$id" "GITHUB_CLIENT_SECRET=$secret"
-env_file api "$(database tada_api)" "OIDC_CLIENT_SECRET=$client" "S3_SECRET_KEY=$reader"
+# Who may sign the definitions (ADR-0036). Only public keys, from `pilot secrets`.
+# The hash restarts api and the worker when the file changes: they read it at their
+# start. Without the file, nothing is copied, no run begins, and DefinitionsUnknown fires.
+mkdir -p /run/tada/secrets/definitions
+chmod 755 /run/tada/secrets/definitions
+signing=()
+if [[ -s /etc/tada/definition-signers ]]; then
+  file definitions/signers "$(cat /etc/tada/definition-signers)"
+  signing=("DEFINITION_SIGNERS=/run/definitions/signers" "DEFINITION_SIGNERS_SHA256=$(sha256sum /etc/tada/definition-signers | cut -d' ' -f1)")
+fi
+env_file api "$(database tada_api)" "OIDC_CLIENT_SECRET=$client" "S3_SECRET_KEY=$reader" "${signing[@]}"
 env_file model-gateway "$(database tada_model_gateway)"
 env_file mcp-gateway "$(database tada_mcp_gateway)"
 env_file backlog-tools "$(database tada_backlog_tools)"
@@ -74,16 +84,6 @@ hook=$(get mcp_keys/hook.key); file mcp-keys/hook.key "$hook"
 backlog=$(get mcp_keys/backlog.key); file mcp-keys/backlog.key "$backlog"
 file backlog-tools/backlog.key "$backlog"
 bot=$(get forgejo/bot_token); admin=$(get forgejo/run_admin_token)
-# Who may sign the definitions (ADR-0036). Only public keys, from `pilot secrets`.
-# The hash restarts the worker when the file changes: it reads it at its start.
-# Without the file, nothing is copied, and DefinitionsUnknown fires.
-mkdir -p /run/tada/secrets/definitions
-chmod 755 /run/tada/secrets/definitions
-signing=()
-if [[ -s /etc/tada/definition-signers ]]; then
-  file definitions/signers "$(cat /etc/tada/definition-signers)"
-  signing=("DEFINITION_SIGNERS=/run/definitions/signers" "DEFINITION_SIGNERS_SHA256=$(sha256sum /etc/tada/definition-signers | cut -d' ' -f1)")
-fi
 env_file orchestrator-worker "$(database tada_orchestrator_worker)" "S3_SECRET_KEY=$worker" "FORGEJO_TOKEN=$bot" "FORGEJO_RUN_ADMIN_TOKEN=$admin" "${signing[@]}"
 env_file integrations "$(database tada_integrations)" "FORGEJO_TOKEN=$bot"
 value=$(get grafana_admin); env_file grafana "GF_SECURITY_ADMIN_PASSWORD=$value"

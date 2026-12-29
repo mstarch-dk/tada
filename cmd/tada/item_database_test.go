@@ -23,15 +23,14 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/stretchr/testify/require"
 
-	"tada/definitions"
 	"tada/internal/auth"
 	"tada/internal/backlog"
 	"tada/internal/backlogimport"
 	"tada/internal/bugfix"
-	"tada/internal/definition"
 	classes "tada/internal/failures"
 	"tada/internal/gen/proto/tada/v1/tadav1connect"
 	"tada/internal/overview"
+	"tada/internal/platformconfig/platformconfigtest"
 	"tada/internal/promotion"
 	"tada/internal/recordeddata"
 	"tada/internal/repositories"
@@ -76,8 +75,7 @@ func newCLI(t *testing.T) *cli {
 
 	sessions := &auth.Sessions{Pool: pool, Issuer: "cli-test"}
 	options := connect.WithInterceptors(sessions.Check())
-	set, err := definition.Load(definitions.Files, definition.Known)
-	require.NoError(t, err)
+	signed := platformconfigtest.Shipped(t)
 	mux := http.NewServeMux()
 	mux.Handle(tadav1connect.NewSessionServiceHandler(auth.SessionAPI{Sessions: sessions}, options))
 	mux.Handle(tadav1connect.NewAssistantServiceHandler(auth.AssistantAPI{Sessions: sessions}, options))
@@ -86,8 +84,8 @@ func newCLI(t *testing.T) *cli {
 	mux.Handle(tadav1connect.NewBacklogServiceHandler(backlog.API{Backlog: backlog.Backlog{Pool: pool, Service: "api"}}, options))
 	mux.Handle(tadav1connect.NewReleaseServiceHandler(backlog.ReleaseAPI{API: backlog.API{Backlog: backlog.Backlog{Pool: pool, Service: "api"}}}, options))
 	mux.Handle(tadav1connect.NewPlanServiceHandler(backlog.PlanAPI{API: backlog.API{Backlog: backlog.Backlog{Pool: pool, Service: "api"}}}, options))
-	mux.Handle(tadav1connect.NewRunServiceHandler(bugfix.API{Pool: pool, Definitions: set}, options))
-	mux.Handle(tadav1connect.NewModelServiceHandler(bugfix.ModelAPI{Pool: pool, Definitions: set}, options))
+	mux.Handle(tadav1connect.NewRunServiceHandler(bugfix.API{Pool: pool, Definitions: signed}, options))
+	mux.Handle(tadav1connect.NewModelServiceHandler(bugfix.ModelAPI{Pool: pool, Definitions: signed}, options))
 	mux.Handle(tadav1connect.NewRepositoryServiceHandler(repositories.API{Pool: pool}, options))
 	mux.Handle(tadav1connect.NewOverviewServiceHandler(overview.API{Pool: pool}, options)) // no evidence of gates: that needs object storage
 	mux.Handle(tadav1connect.NewTranscriptServiceHandler(recordeddata.API{Pool: pool}, options))

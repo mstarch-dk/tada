@@ -63,7 +63,7 @@ func TestPipelineWaits(t *testing.T) {
 	var worked []StepInput
 	base, newer := Point{"base", "tree"}, Point{"newer", "tree2"}
 	note := func(name string) { steps = append(steps, name) }
-	env.OnActivity(a.Start, mock.Anything, mock.Anything).Return(Plan{Base: base, Image: "old"}, nil)
+	env.OnActivity(a.Start, mock.Anything, mock.Anything, mock.Anything).Return(Plan{Base: base, Image: "old"}, nil)
 	env.OnActivity(a.Baseline, mock.Anything, mock.Anything).Return(func(_ context.Context, in StepInput) error {
 		note(stepBaseline + " " + in.Plan.Base.Commit)
 		return nil

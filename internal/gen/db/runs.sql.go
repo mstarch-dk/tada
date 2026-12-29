@@ -271,7 +271,7 @@ func (q *Queries) GetRepositoryByName(ctx context.Context, stagingName string) (
 
 const getRun = `-- name: GetRun :one
 SELECT r.status, r.title, r.body, r.backlog, r.base_commit, r.settings, r.end_reason, r.created_at, r.ended_at, r.staging_commit, r.staging_tree,
-       r.step_limit, r.try_seconds, r.quiet_seconds, r.deadline, r.pull_packages, coalesce(r.mode, '')::text AS mode, r.without_approval, coalesce(r.work_type, '')::text AS work_type,
+       r.step_limit, r.try_seconds, r.quiet_seconds, r.deadline, r.pull_packages, coalesce(r.mode, '')::text AS mode, r.without_approval, coalesce(r.work_type, '')::text AS work_type, r.reads_elsewhere,
        r.work_item_id, w.state AS work_item_state, w.number AS item_number, w.version AS item_version, w.source_url, p.staging_name, p.product_name, p.data_level,
        (SELECT coalesce(sum(c.cost_microeuro), 0)::bigint FROM model_calls c JOIN steps s ON s.id = c.step_id WHERE s.run_id = r.id) AS cost_microeuro
 FROM runs r
@@ -300,6 +300,7 @@ type GetRunRow struct {
 	Mode            string
 	WithoutApproval bool
 	WorkType        string
+	ReadsElsewhere  bool
 	WorkItemID      pgtype.UUID
 	WorkItemState   string
 	ItemNumber      string
@@ -334,6 +335,7 @@ func (q *Queries) GetRun(ctx context.Context, id pgtype.UUID) (GetRunRow, error)
 		&i.Mode,
 		&i.WithoutApproval,
 		&i.WorkType,
+		&i.ReadsElsewhere,
 		&i.WorkItemID,
 		&i.WorkItemState,
 		&i.ItemNumber,

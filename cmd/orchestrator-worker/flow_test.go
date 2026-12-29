@@ -15,7 +15,6 @@ import (
 	"encoding/pem"
 	"fmt"
 	"io"
-	"io/fs"
 	"log"
 	"net"
 	"net/http"
@@ -29,7 +28,6 @@ import (
 	"sync/atomic"
 	"syscall"
 	"testing"
-	"testing/fstest"
 	"time"
 
 	"connectrpc.com/connect"
@@ -54,13 +52,13 @@ import (
 	"tada/internal/auth"
 	"tada/internal/backlog"
 	"tada/internal/bugfix"
-	"tada/internal/definition"
 	"tada/internal/dockerproxy"
 	"tada/internal/gen/db"
 	tadav1 "tada/internal/gen/proto/tada/v1"
 	"tada/internal/gen/proto/tada/v1/tadav1connect"
 	"tada/internal/gitclone"
 	"tada/internal/modelgateway"
+	"tada/internal/platformconfig"
 	"tada/internal/runcontrol"
 	"tada/internal/runcreds"
 	"tada/internal/runtoken"
@@ -83,9 +81,6 @@ func TestMain(m *testing.M) {
 		newGates = func(store agentrun.Postgres, _ sandbox.Provider) bugfix.Gates {
 			return quickGates{store.Pool, store.Objects}
 		}
-	}
-	if os.Getenv("TEST_DEFINITIONS") == "two-agents" {
-		definitionFiles = twoAgents()
 	}
 	main()
 }
@@ -171,11 +166,18 @@ func newWorld(t *testing.T) *world {
 	require.NoError(t, err)
 	sessions := &auth.Sessions{Pool: w.pool, Issuer: method.Issuer()}
 	options := connect.WithInterceptors(sessions.Check())
-	set, err := definition.Load(definitions.Files, definition.Known)
+	signers, err := filepath.Abs("../../dev/.definitions/signers") // from the seed, as version 1 on Forgejo
 	require.NoError(t, err)
+	t.Setenv("DEFINITION_SIGNERS", signers)
+	t.Setenv("FORGEJO_TOKEN", os.Getenv("FORGEJO_BOT_TOKEN"))
+	signed, err := newDefinitions(w.pool, os.Getenv)
+	require.NoError(t, err)
+	refused, err := signed.Round(t.Context())
+	require.NoError(t, err)
+	require.Empty(t, refused)
 	mux := http.NewServeMux()
 	mux.Handle(method.Handler(sessions, options))
-	mux.Handle(tadav1connect.NewRunServiceHandler(bugfix.API{Pool: w.pool, Definitions: set}, options))
+	mux.Handle(tadav1connect.NewRunServiceHandler(bugfix.API{Pool: w.pool, Definitions: signed}, options))
 	mux.Handle(tadav1connect.NewControlServiceHandler(runcontrol.API{Pool: w.pool}, options))
 	w.server = httptest.NewServer(mux)
 	t.Cleanup(w.server.Close)
@@ -580,22 +582,51 @@ func (w *world) onlyReferences(t *testing.T, run uuid.UUID, texts ...string) {
 	assert.Greater(t, events, 20)
 }
 
+// signs releases definitions as the next version, as if the synchronisation had
+// brought it, until the test ends.
+func (w *world) signs(t *testing.T, files platformconfig.Files) int {
+	t.Helper()
+	version := 1 + w.count(t, "SELECT max(version) FROM definition_versions")
+	home, err := os.UserHomeDir()
+	require.NoError(t, err)
+	dir := t.TempDir()
+	git := func(args ...string) string {
+		cmd := exec.CommandContext(t.Context(), "git", append([]string{"-C", dir}, args...)...)
+		cmd.Env = append(os.Environ(), "GIT_CONFIG_GLOBAL=/dev/null", "GIT_CONFIG_NOSYSTEM=1", "GIT_AUTHOR_NAME=t", "GIT_AUTHOR_EMAIL=t@example.com", "GIT_COMMITTER_NAME=t", "GIT_COMMITTER_EMAIL=t@example.com")
+		out, err := cmd.Output()
+		require.NoError(t, err, "git %v", args)
+		return string(out)
+	}
+	name := fmt.Sprintf("v%d", version)
+	git("init", "--quiet")
+	git("commit", "--quiet", "--allow-empty", "--message", "x")
+	git("-c", "gpg.format=ssh", "-c", "user.signingkey="+filepath.Join(home, ".cache/tada/definitions-key"), "tag", "--sign", "--message", platformconfig.HashLine(files.SHA256()), name)
+	content, err := json.Marshal(files)
+	require.NoError(t, err)
+	_, err = w.fixtures.Exec(t.Context(), "INSERT INTO definition_versions (version, sha256, commit_sha, files, signed) VALUES ($1, $2, $3, $4, $5)",
+		version, files.SHA256(), strings.TrimSpace(git("rev-parse", "HEAD")), content, git("cat-file", "tag", name))
+	require.NoError(t, err)
+	t.Cleanup(func() {
+		_, err := w.fixtures.Exec(context.Background(), "DELETE FROM definition_versions WHERE version = $1", version)
+		assert.NoError(t, err)
+	})
+	return version
+}
+
+// followed are the versions of the definitions in the manifests of a run.
+func (w *world) followed(t *testing.T, run uuid.UUID) string {
+	t.Helper()
+	return w.text(t, `SELECT string_agg(DISTINCT coalesce(d->>'version', 'none'), ' ') FROM run_manifests m JOIN steps s ON s.id = m.step_id, jsonb_array_elements(m.definitions) d WHERE s.run_id = $1`, run)
+}
+
 // twoAgents are the shipped definitions with another pipeline: two agents, and
 // gates that are not those of phase 1. The second agent does not get the work
 // item.
-func twoAgents() fs.FS {
-	files := fstest.MapFS{}
-	if err := fs.WalkDir(definitions.Files, ".", func(name string, entry fs.DirEntry, err error) error {
-		if err != nil || entry.IsDir() {
-			return err
-		}
-		content, err := fs.ReadFile(definitions.Files, name)
-		files[name] = &fstest.MapFile{Data: content}
-		return err
-	}); err != nil {
-		log.Fatal(err)
-	}
-	files["pipelines/bugfix.yaml"] = &fstest.MapFile{Data: []byte(`language: 1
+func twoAgents(t *testing.T) platformconfig.Files {
+	t.Helper()
+	files, err := platformconfig.Read(definitions.Files)
+	require.NoError(t, err)
+	files["pipelines/bugfix.yaml"] = `language: 1
 kind: pipeline
 name: bugfix
 description: A test.
@@ -609,8 +640,8 @@ steps:
   - {id: late, kind: gate, stages: [[changed_files], [build, lint, tests]]}
   - {id: approve, kind: human_approval, shows: [work-item, diff, gate-results]}
   - {id: promote, kind: promote}
-`)}
-	files["agents/polisher.yaml"] = &fstest.MapFile{Data: []byte(`language: 1
+`
+	files["agents/polisher.yaml"] = `language: 1
 kind: agent
 name: polisher
 description: A test.
@@ -628,8 +659,8 @@ sandbox:
 budget: {cost_eur: 0.5, model_calls: 7, minutes: 1, quiet_minutes: 1}
 independence: {other_model_family_than: []}
 trifecta: {private_data: true, untrusted_content: true, outbound_channel: false}
-`)}
-	files["prompts/polisher.yaml"] = &fstest.MapFile{Data: []byte(`language: 1
+`
+	files["prompts/polisher.yaml"] = `language: 1
 kind: prompt
 name: polisher
 description: A test.
@@ -638,7 +669,7 @@ sections:
       Polish this change.
       {{diff}}
       {{gate-results}}
-`)}
+`
 	return files
 }
 
@@ -647,9 +678,11 @@ sections:
 func TestOtherPipeline(t *testing.T) {
 	w := newWorld(t)
 	w.reset(t)
-	w.worker(t, "TEST_DEFINITIONS=two-agents")
+	version := w.signs(t, twoAgents(t))
+	w.worker(t)
 	run := w.start(t, "two-agents", issue)
 	state := w.delivered(t, run)
+	assert.Equal(t, fmt.Sprint(version), w.followed(t, run))
 	assert.Equal(t, []string{
 		"baseline 1 succeeded", "write 1 succeeded", "commit 1 succeeded", "early 1 succeeded",
 		"polish 1 succeeded", "commit 2 succeeded", "late 1 succeeded", "deliver 1 succeeded",
@@ -874,11 +907,11 @@ func TestGates(t *testing.T) {
 	first := w.start(t, "fix", issue)
 	w.delivered(t, first)
 	// The manifest names every definition: the pipeline, its agent, the prompt and
-	// the gates. No version is known here, because this worker has no signers.
+	// the gates, each with the version that the run followed.
 	assert.Equal(t, 1, w.count(t, `SELECT count(*) FROM run_manifests m JOIN steps s ON s.id = m.step_id WHERE s.run_id = $1
 		AND m.definitions @> '[{"kind": "pipeline", "name": "bugfix"}, {"kind": "agent", "name": "implementer"},
 			{"kind": "prompt", "name": "implementer"}, {"kind": "gate", "name": "tests"}, {"kind": "gate", "name": "secrets"}]'
-		AND NOT jsonb_path_exists(m.definitions, '$[*].version')`, first))
+		AND NOT jsonb_path_exists(m.definitions, '$[*] ? (!exists(@.version))')`, first))
 	// A plan that nobody can use, or that lies, takes no gate away.
 	gates := func(run uuid.UUID, attempt int) string {
 		return w.text(t, `SELECT string_agg(g.gate || ' ' || g.outcome, ', ' ORDER BY g.gate COLLATE "C") FROM gate_results g JOIN steps s ON s.id = g.step_id
@@ -1098,11 +1131,16 @@ func TestWaits(t *testing.T) {
 	assert.Contains(t, wait.Questions[0].Text, "How many items does a page have?")
 	assert.Equal(t, "The item leaves the size of a page open.", wait.Plan.Summary)
 
-	// main moves meanwhile. Then the worker
+	// main moves meanwhile, and the owner signs another prompt. Then the worker
 	// dies, and another one does the rest.
 	w.moveMain(t)
+	const news = "Begin with the word banana."
+	files, err := platformconfig.Read(definitions.Files)
+	require.NoError(t, err)
+	files["prompts/implementer.yaml"] = strings.Replace(files["prompts/implementer.yaml"], "  - text: |\n", "  - text: |\n      "+news+"\n", 1)
+	version := w.signs(t, files)
 	w.kill()
-	_, err := w.runs.AnswerRun(t.Context(), connect.NewRequest(&tadav1.AnswerRunRequest{RunId: run.String(), ItemVersion: wait.ItemVersion}))
+	_, err = w.runs.AnswerRun(t.Context(), connect.NewRequest(&tadav1.AnswerRunRequest{RunId: run.String(), ItemVersion: wait.ItemVersion}))
 	require.Equal(t, connect.CodeInvalidArgument, connect.CodeOf(err), "%v", err)
 	_, err = w.as(t, "viewer").AnswerRun(t.Context(), connect.NewRequest(&tadav1.AnswerRunRequest{RunId: run.String(), ItemVersion: wait.ItemVersion}))
 	require.Equal(t, connect.CodePermissionDenied, connect.CodeOf(err))
@@ -1123,10 +1161,19 @@ func TestWaits(t *testing.T) {
 	state := w.delivered(t, run)
 	assert.Equal(t, []string{"resume 2 succeeded", "implement 3 succeeded", "commit 1 succeeded", "gates 1 succeeded", "deliver 1 succeeded"}, names(state)[5:], "nothing moved, so no new baseline")
 	assert.Contains(t, w.task(t, run, 3), "A person has read your plan and lets you do the work.")
+	for attempt := 1; attempt <= 3; attempt++ {
+		assert.NotContains(t, w.task(t, run, attempt), news, "the run keeps the definitions with which it began")
+	}
+	assert.Equal(t, fmt.Sprint(version-1), w.followed(t, run))
 	assert.Equal(t, 1, w.count(t, "SELECT count(*) FROM events WHERE run_id = $1 AND type = 'run.steered'", run), "the answer, and not the plain yes")
 	assert.Equal(t, 1, w.count(t, "SELECT count(*) FROM events WHERE run_id = $1 AND type = 'run.answered'", run))
 	assert.Equal(t, 0, w.count(t, "SELECT count(*) FROM run_waits WHERE run_id = $1 AND resumed_at IS NULL", run))
 	w.onlyReferences(t, run, "How many items does a page have", "As many as fit", "NOTES.md")
+
+	run = w.startIn(t, "asks-before-the-work", "plan") // the next one follows the new version
+	w.waits(t, run)
+	assert.Contains(t, w.task(t, run, 1), news)
+	assert.Equal(t, fmt.Sprint(version), w.followed(t, run))
 }
 
 // TestSameGatesInEachMode: criterion 6 of TASK-30.4. The same change passes the same

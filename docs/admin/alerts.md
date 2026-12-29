@@ -18,7 +18,7 @@ What each alert of the pilot of tada (Think, Architect, Develop, Assure) means, 
 | | Alerts |
 | --- | --- |
 | **At once** | [ProtectionDiffers](#protectiondiffers), [RulesetChanged](#rulesetchanged) if it was not you, [DefinitionsChanged](#definitionschanged), [DefinitionsRefused](#definitionsrefused) if it was not you, [ServerDown](#serverdown), [TunnelDown](#tunneldown), no message from the [Heartbeat](#heartbeat) |
-| **Today** | [ServiceDown](#servicedown), [UnitFailed](#unitfailed), [DiskFillsUp](#diskfillsup), [MemoryLow](#memorylow), [BackupOld](#backupold), [AuditLogNotCopied](#auditlognotcopied), [SandboxServerOpen](#sandboxserveropen), [RepositoryPaused](#repositorypaused), [ToolBlocked](#toolblocked), [GitHubUnusable](#githubunusable), and those that end in "Unknown" or "Old": nobody sees then whether something is wrong |
+| **Today** | [DefinitionsUnusable](#definitionsunusable), [ServiceDown](#servicedown), [UnitFailed](#unitfailed), [DiskFillsUp](#diskfillsup), [MemoryLow](#memorylow), [BackupOld](#backupold), [AuditLogNotCopied](#auditlognotcopied), [SandboxServerOpen](#sandboxserveropen), [RepositoryPaused](#repositorypaused), [ToolBlocked](#toolblocked), [GitHubUnusable](#githubunusable), and those that end in "Unknown" or "Old": nobody sees then whether something is wrong |
 | **This week** | [CertificateEnds](#certificateends), [ClockWrong](#clockwrong) |
 
 If you do not understand what happens and runs are active, [stop everything](../runbooks/stop-runs.md) first. Waiting costs little.
@@ -235,11 +235,19 @@ deploy/pilot/pilot ssh platform "docker logs --since 24h tada-orchestrator-worke
 
 ### DefinitionsChanged
 
-A version of the definitions in Postgres is not what the owner signed. **No run begins until this is repaired.** Look first whether a line is missing in `definition-signers`. If not, somebody wrote to the database: go on with [the runbook](../runbooks/platform-config.md#a-run-says-that-a-version-is-not-what-the-owner-signed).
+A version of the definitions in Postgres is not what the owner signed. **If it is the newest one, no run begins until this is repaired;** if it is an older one, only the runs that follow it stop. Look first whether a line is missing in `definition-signers`. If not, somebody wrote to the database: go on with [the runbook](../runbooks/platform-config.md#a-run-says-that-a-version-is-not-what-the-owner-signed).
+
+### DefinitionsUnusable
+
+For 15 minutes, there was no version of the definitions that this tada can follow. **No run begins, and released items wait in the queue.** Runs that have begun go on. Usually tada was updated and the owner has not signed the definitions that belong to it. This says what is wrong, and [the runbook](../runbooks/platform-config.md#no-run-begins) what to do:
+
+```bash
+deploy/pilot/pilot ssh platform docker exec tada-orchestrator-worker-1 orchestrator-worker definitions
+```
 
 ### DefinitionsUnknown
 
-For 30 minutes, nobody could compare the definitions with what the owner signed. Runs go on. Until version 1 is signed for the first time, this is normal. Otherwise Forgejo or `orchestrator-worker` does not answer, `platform-config` is gone, or `definition-signers` is missing on the server. This says which:
+For 30 minutes, nobody could compare the definitions with what the owner signed. Runs go on with the newest version in Postgres. Until version 1 is signed for the first time, this is normal. Otherwise Forgejo or `orchestrator-worker` does not answer, `platform-config` is gone, or `definition-signers` is missing on the server. This says which:
 
 ```bash
 deploy/pilot/pilot ssh platform docker exec tada-orchestrator-worker-1 orchestrator-worker definitions

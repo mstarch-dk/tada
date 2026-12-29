@@ -298,11 +298,17 @@ func (a *Activities) RowJudge(ctx context.Context, id uuid.UUID) (result RowResu
 		if err != nil {
 			return err
 		}
-		flow, err := a.flow(settings.pipeline())
+		// The newest version, and not that of the run, which has ended: a gate that is
+		// stricter now also counts for what is not merged yet.
+		followed, err := a.version(ctx, 0)
 		if err != nil {
 			return err
 		}
-		if change.Plan, err = gates.NewPlan(rowStages(flow), a.Definitions.Gates); err != nil {
+		flow, err := flowOf(followed, settings.pipeline(), false)
+		if err != nil {
+			return err
+		}
+		if change.Plan, err = gates.NewPlan(rowStages(flow), followed.Set.Gates); err != nil {
 			return person("the gates of the pipeline %s: %v", flow.Name, err)
 		}
 		if change.Work, err = a.rowWork(ctx, check.RunID, run); err != nil {

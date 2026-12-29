@@ -35,7 +35,6 @@ import (
 	"tada/internal/gen/db"
 	"tada/internal/gitclone"
 	"tada/internal/pg"
-	"tada/internal/platformconfig"
 	"tada/internal/promotion"
 	"tada/internal/redact"
 	findings "tada/internal/review" // a variable here is a review
@@ -74,11 +73,8 @@ type Activities struct {
 	// Mirror: the sandboxes of this worker can reach the package mirror. Without
 	// it, no run pulls packages, whatever its person may do.
 	Mirror bool
-	// Definitions are those that the workflow Pipeline runs.
-	Definitions *definition.Set
-	// Used returns the definitions of a pipeline, for the manifest of a run. Nil
-	// if nobody wants to know.
-	Used func(ctx context.Context, pipeline string) ([]agentrun.Definition, error)
+	// Definitions are the signed ones. A run follows one version of them.
+	Definitions Versions
 }
 
 // Snapshots finds the environments of repositories. environment.Images and
@@ -238,8 +234,9 @@ func point(ctx context.Context, c *gitclone.Clone, commit string) (Point, error)
 	return Point{Commit: read.Hash, Tree: read.Tree}, err
 }
 
-// Start decides what the run works on, and says that it runs.
-func (a *Activities) Start(ctx context.Context, run uuid.UUID) (plan Plan, err error) {
+// Start decides what the run works on, and says that it runs. version is that of
+// its definitions, from Definition; 0 is the newest one.
+func (a *Activities) Start(ctx context.Context, run uuid.UUID, version int) (plan Plan, err error) {
 	ctx, end := tracing.Run(ctx, run, "worker: start")
 	defer func() { end(err) }()
 	err = a.guard(ctx, run, func(ctx context.Context) error {
@@ -248,12 +245,16 @@ func (a *Activities) Start(ctx context.Context, run uuid.UUID) (plan Plan, err e
 		if err != nil {
 			return err
 		}
-		pipeline, snapshot, err := a.fit(ctx, row)
+		followed, err := a.version(ctx, version)
 		if err != nil {
 			return err
 		}
-		plan.Image = snapshot.Image
-		used, err := a.used(ctx, pipeline.Name)
+		pipeline, snapshot, err := a.fit(ctx, row, followed.Set)
+		if err != nil {
+			return err
+		}
+		plan.Image, plan.Definitions = snapshot.Image, followed.Number
+		used, err := followed.Used(pipeline.Name)
 		if err != nil {
 			return err
 		}
@@ -285,34 +286,6 @@ func (a *Activities) Start(ctx context.Context, run uuid.UUID) (plan Plan, err e
 	})
 	return plan, err
 }
-
-// used returns the definitions for the manifest. A version that somebody changed
-// in Postgres goes to a person at once, because trying again cannot help.
-func (a *Activities) used(ctx context.Context, pipeline string) ([]agentrun.Definition, error) {
-	if a.Used == nil {
-		return nil, nil
-	}
-	used, err := a.Used(ctx, pipeline)
-	if errors.Is(err, platformconfig.ErrChanged) {
-		return nil, person("%v. See docs/runbooks/platform-config.md", err)
-	}
-	return used, err
-}
-
-// usedBy is used for a step. This worker can be newer than the run, which keeps
-// its pipeline.
-func (a *Activities) usedBy(ctx context.Context, settings Settings, in StepInput) ([]agentrun.Definition, error) {
-	used, err := a.used(ctx, settings.pipeline())
-	if err != nil {
-		return nil, err
-	}
-	if at := slices.IndexFunc(used, isPipeline); at >= 0 && in.Plan.Pipeline != nil {
-		used[at] = *in.Plan.Pipeline
-	}
-	return used, nil
-}
-
-func isPipeline(d agentrun.Definition) bool { return d.Kind == "pipeline" }
 
 func (a *Activities) supports(settings Settings) error {
 	if a.Runner == nil {
@@ -448,7 +421,11 @@ func (a *Activities) Implement(ctx context.Context, in StepInput) (outcome agent
 		if err != nil {
 			return err
 		}
-		agent, prompt, err := a.agentOf(in)
+		followed, err := a.version(ctx, in.Plan.Definitions)
+		if err != nil {
+			return err
+		}
+		agent, prompt, err := agentOf(followed.Set, in)
 		if err != nil {
 			return err
 		}
@@ -460,7 +437,7 @@ func (a *Activities) Implement(ctx context.Context, in StepInput) (outcome agent
 		if err != nil {
 			return err
 		}
-		guides := a.Definitions.GuidesOf(agent)
+		guides := followed.Set.GuidesOf(agent)
 		var text string
 		if !ended {
 			if text, err = wholeTask(prompt, texts, guides, in.Unfinished); err != nil {
@@ -471,17 +448,14 @@ func (a *Activities) Implement(ctx context.Context, in StepInput) (outcome agent
 		if err != nil {
 			return err
 		}
-		used, err := a.usedBy(ctx, settings, in)
+		used, err := usedBy(followed, settings, in)
 		if err != nil {
 			return err
 		}
 		runner := *a.Runner
-		tools := agent.Tools
-		if runner.ToolGateway == "" { // the worker says so when it starts
-			tools = nil
-			if plans(settings.Pipeline) {
-				return person("this installation has no gateway for the tools of agents, and without one no agent can store a plan or change it")
-			}
+		tools, err := a.toolsOf(agent, settings)
+		if err != nil {
+			return err
 		}
 		var keep func(context.Context, []byte) (string, error)
 		var plan *agentrun.Plan
@@ -537,6 +511,18 @@ func (a *Activities) Implement(ctx context.Context, in StepInput) (outcome agent
 		return nil
 	})
 	return outcome, err
+}
+
+// toolsOf returns the tools of an agent: none without a gateway, and the worker says
+// so when it starts.
+func (a *Activities) toolsOf(agent definition.Agent, settings Settings) ([]string, error) {
+	if a.Runner.ToolGateway != "" {
+		return agent.Tools, nil
+	}
+	if plans(settings.Pipeline) {
+		return nil, person("this installation has no gateway for the tools of agents, and without one no agent can store a plan or change it")
+	}
+	return nil, nil
 }
 
 // asksInPlan says that an agent has no tool to ask: that ends the run, and a question
@@ -865,7 +851,7 @@ func (a *Activities) Deliver(ctx context.Context, in StepInput) (delivery Delive
 		if err != nil {
 			return err
 		}
-		required, verdict, err := a.required(in, run, found, review, unaccepted(results, review))
+		required, verdict, err := a.required(ctx, in, run, found, review, unaccepted(results, review))
 		if err != nil {
 			return err
 		}

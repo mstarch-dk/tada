@@ -2,8 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-12-22
-- **Changed:** 2026-12-28, TASK-34.2
-- **Not built:** that runs take their definitions from these versions, and the pilot (21.33 [Signed definitions and tools on the pilot])
+- **Changed:** 2026-12-28, TASK-21.34
 - **Deciders:** Martin Starch
 
 ## Context
@@ -23,14 +22,14 @@ So a signature must come from a key that none of them has.
 
 ## Decision
 
-**The owner signs each version with their own SSH key, on their own machine. A version is a signed git tag in `platform-config`. tada has only the public key, and checks the signature when it copies a version and again each time it reads one.**
+**The owner signs each version with their own SSH key, on their own machine. A version is a signed git tag in `platform-config`. tada has only the public key, and checks the signature when it copies a version and again each time it reads one. A run follows the newest version, and nothing else.**
 
 | Question | Answer |
 | --- | --- |
 | Who signs? | The owner. The signature is the approval that counts; the approval in Forgejo comes before it |
 | With which key? | An SSH key only for this, of the type `ed25519-sk` on a security key if the owner has one, so that each signature needs a touch. Otherwise `ed25519` with a passphrase, and never in an agent for keys: a coding assistant on the same machine could use it there |
 | What is signed? | A tag `v<number>` on a commit of `main`. Its text has the SHA-256 of all definitions, so the signature covers the content and not only git's SHA-1 |
-| Where is the public key? | In a file that is deployed with tada; the setting `DEFINITION_SIGNERS` of `orchestrator-worker` names it. Not in Postgres, and not in `platform-config` |
+| Where is the public key? | In a file that is deployed with tada; the setting `DEFINITION_SIGNERS` of `orchestrator-worker` and `api` names it. Not in Postgres, and not in `platform-config` |
 
 ### What the synchronisation checks
 
@@ -40,12 +39,18 @@ So a signature must come from a key that none of them has.
 2. The name in the signed text is that of the tag, so nobody can give an old signature a new number.
 3. The commit is on `main`, so it passed the rules of Forgejo.
 4. The content has the signed SHA-256.
-5. The definitions are valid for this version of tada ([ADR-0030](0030-a-small-definition-language.md)).
+5. The definitions are valid ([ADR-0030](0030-a-small-definition-language.md)), and this version of tada can run every pipeline in them.
 6. The number does not exist yet. The same number with another content is refused and logged.
 
 A service can add versions, and cannot change or delete one. **The highest number is the current version.** So nobody without the key can go back to an old version: the owner does that by signing its content with a new number.
 
-**A version in Postgres that does not fit its signature stops every run,** also when it is an old one. Going on with another version could be what an attacker wants, so a person has to look.
+### Which version a run follows
+
+- **The newest one when the run begins, to its end.** Its number is in the history of the run ([ADR-0032](0032-a-new-workflow-runs-pipelines-and-its-history-keeps-the-definition.md)), so neither a restart nor a newer version changes it. The manifest names it. Work that comes back from a pull request is a new run.
+- **Agents, pipelines, gates, prompts and guides come from it.** What they name stays in tada: the code of the checks, the models, the tools and the language itself.
+- **Without a newest version that can be used, no run begins,** and a person sees why. That is so if there is none, if it does not fit its signature, or if this version of tada cannot run it. tada takes neither an older version nor the copy in its binary instead: going on with another one could be what an attacker wants.
+- **A run stops if its own version no longer fits its signature.** Runs that follow another version go on, and an alert tells the owner of every version that does not fit.
+- **An update of tada and a new version can come in either order.** A tada that is too old for a version refuses it, goes on with the one before, and stores it by itself after the update.
 
 ### Commits need no signature
 
@@ -64,7 +69,7 @@ martin 42- sk-ssh-ed25519@openssh.com AAAA...
 | --- | --- |
 | A new key | End the old line at the last number, add a new one, and deploy tada. Old versions stay valid |
 | The key is lost | The same. Until then, runs go on with the current version, and nobody can bring in a new one |
-| The key is stolen | The same at once, with the last number that the owner signed. Compare the versions in Postgres with what you signed. If there is a false one, end the line before it: runs then stop until a person has deleted it in Postgres |
+| The key is stolen | The same at once, with the last number that the owner signed. Compare the versions in Postgres with what you signed. If there is a false one, end the line before it: runs that follow it then stop, and none begins until a person has deleted it in Postgres |
 
 ## Consequences
 
@@ -74,8 +79,10 @@ martin 42- sk-ssh-ed25519@openssh.com AAAA...
 - **Who can deploy tada can change the list of keys.** That is the owner, who can also change the code.
 - The owner is one person, so nobody else approves the owner's own changes. The same holds for tada's repository.
 - `platform-config` has agents, pipelines, gates, prompts and guides. Protected paths, environments and refused files follow when something reads them from there.
-- **Runs do not take their definitions from these versions yet.** They use those in the binary of tada, and the manifest of a run names for each one its hash and the newest version with the same text.
-- The local seed signs version 1 with a key without a passphrase, only for development.
+- **An update of tada that changes the definitions needs a signature too.** Until then, runs follow the version from before.
+- **A stricter version does not reach a run that has begun.** To bring one to it, a person stops the run and starts it again.
+- The binary of tada has a copy of the definitions, only for the local seed, tests, evals and runs of the old workflow `BugFix`.
+- The local seed signs the definitions of the checkout with a key without a passphrase, only for development.
 
 ## Alternatives considered
 

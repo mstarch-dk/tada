@@ -22,6 +22,9 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"tada/definitions"
+	"tada/internal/platformconfig"
 )
 
 // Each test that leads a work item to an agent has a source of its own, so that
@@ -63,9 +66,7 @@ func TestFlow(t *testing.T) {
 	checkNoProviderKey(t)
 	var deleted chan error
 	var outside func()
-	if !inKind {
-		waitForVersion(t, conn)
-	}
+	version := waitForVersion(t, conn)
 	if inKind {
 		outside = cutOffOutside(t)
 		deleted = deletePod(t, conn)
@@ -87,7 +88,7 @@ func TestFlow(t *testing.T) {
 		count(*) FILTER (WHERE c.provider <> 'fake') FROM model_calls c JOIN steps s ON s.id = c.step_id WHERE s.run_id = $1`, id).Scan(&calls, &others))
 	assert.GreaterOrEqual(t, calls, 6)
 	assert.Zero(t, others, "calls of the run that went to a provider")
-	checkDefinitions(t, conn, id)
+	checkDefinitions(t, conn, id, version)
 	trace := checkTrace(t, strings.ReplaceAll(id, "-", ""))
 	checkNoSecrets(t, tada, conn, id, since, trace)
 
@@ -126,27 +127,30 @@ func runFlow(source string, flags ...string) []string {
 	})
 }
 
-// checkDefinitions looks for the definitions in the manifest of a run. In
-// compose, the seed has signed version 1 of platform-config, so the worker knows
-// the version of each one that has not changed since the stack was seeded.
-func checkDefinitions(t *testing.T, conn *pgx.Conn, run string) {
+// checkDefinitions shows that each step of a run followed this version of
+// platform-config, and that its manifest says so.
+func checkDefinitions(t *testing.T, conn *pgx.Conn, run string, version int) {
 	t.Helper()
-	var definitions, unknown int
-	require.NoError(t, conn.QueryRow(t.Context(), `SELECT count(*), count(*) FILTER (WHERE NOT d ? 'version'
-			AND EXISTS (SELECT FROM definition_versions v WHERE encode(sha256(convert_to(v.files->>((d->>'kind') || 's/' || (d->>'name') || '.yaml'), 'UTF8')), 'hex') = d->>'sha256'))
-		FROM run_manifests m JOIN steps s ON s.id = m.step_id, jsonb_array_elements(m.definitions) d WHERE s.run_id = $1`, run).Scan(&definitions, &unknown))
-	assert.GreaterOrEqual(t, definitions, 5)
-	assert.Zero(t, unknown, "definitions whose version is in the database, and not in the manifest")
+	var named, others int
+	require.NoError(t, conn.QueryRow(t.Context(), `SELECT count(*), count(*) FILTER (WHERE (d->>'version')::integer IS DISTINCT FROM $2)
+		FROM run_manifests m JOIN steps s ON s.id = m.step_id, jsonb_array_elements(m.definitions) d WHERE s.run_id = $1`, run, version).Scan(&named, &others))
+	assert.GreaterOrEqual(t, named, 5)
+	assert.Zero(t, others, "definitions that are not of version %d", version)
 }
 
-// waitForVersion waits for version 1 of platform-config, which the seed has
-// signed. In kind nothing copies it.
-func waitForVersion(t *testing.T, conn *pgx.Conn) {
+// waitForVersion waits until the newest version in Postgres has the definitions of
+// this checkout, which the seed has signed, and returns its number.
+func waitForVersion(t *testing.T, conn *pgx.Conn) int {
 	t.Helper()
+	files, err := platformconfig.Read(definitions.Files)
+	require.NoError(t, err)
+	var version int
 	require.Eventually(t, func() bool {
-		var versions int
-		return conn.QueryRow(t.Context(), "SELECT count(*) FROM definition_versions").Scan(&versions) == nil && versions > 0
-	}, time.Minute, time.Second, "no version of platform-config is in Postgres")
+		var sha256 string
+		return conn.QueryRow(t.Context(), "SELECT version, sha256 FROM definition_versions ORDER BY version DESC LIMIT 1").Scan(&version, &sha256) == nil &&
+			sha256 == files.SHA256()
+	}, 90*time.Second, time.Second, "the newest version in Postgres is not that of this checkout: run make dev-seed")
+	return version
 }
 
 // checkNoProviderKey shows that the gateway has no key of a provider: in compose

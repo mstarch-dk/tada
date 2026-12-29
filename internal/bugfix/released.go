@@ -78,8 +78,14 @@ func startSettings(data []byte) (Settings, error) {
 // repository by itself. nil: it starts none there. Runs that work go on. The models
 // are those that are set for the roles, also when they change later. It returns the
 // items whose release ended, because the pipeline does not do their type of work.
-func SetAutoStart(ctx context.Context, pool *pgxpool.Pool, set *definition.Set, repository string, settings *Settings, by runcontrol.By, reason string) (ended []string, err error) {
+func SetAutoStart(ctx context.Context, pool *pgxpool.Pool, versions Versions, repository string, settings *Settings, by runcontrol.By, reason string) (ended []string, err error) {
 	var stored []byte
+	var set *definition.Set
+	if settings != nil { // nobody needs definitions to switch it off
+		if set, err = newestSet(ctx, versions); err != nil {
+			return nil, err
+		}
+	}
 	err = runcontrol.ChangeRepository(ctx, pool, repository, "repository.auto_start", by, func(q *db.Queries, row db.GetRepositoryByNameRow) (map[string]any, error) {
 		if settings != nil {
 			// A recorded run answers one item, and not the next one.

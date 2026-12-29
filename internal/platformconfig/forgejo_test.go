@@ -6,8 +6,8 @@ package platformconfig
 
 import (
 	"bytes"
-	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"os"
@@ -21,6 +21,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"tada/definitions"
+	"tada/internal/definition"
 	"tada/internal/gitclone"
 )
 
@@ -134,7 +135,7 @@ func (w *world) accepts() {
 }
 
 // metrics wants what the alerts of the pilot read, and nothing that a stranger wrote.
-func (w *world) metrics(refused, changed, newest int) {
+func (w *world) metrics(refused, changed, unusable, newest int) {
 	w.Helper()
 	text, err := w.sync.Metrics(w.Context(), time.Unix(7, 0))
 	require.NoError(w, err)
@@ -142,11 +143,13 @@ func (w *world) metrics(refused, changed, newest int) {
 tada_definitions_refused %d
 # TYPE tada_definitions_changed gauge
 tada_definitions_changed %d
+# TYPE tada_definitions_unusable gauge
+tada_definitions_unusable %d
 # TYPE tada_definitions_version gauge
 tada_definitions_version %d
 # TYPE tada_definitions_checked_seconds gauge
 tada_definitions_checked_seconds 7
-`, refused, changed, newest), text)
+`, refused, changed, unusable, newest), text)
 }
 
 func (w *world) count(sql string) (n int) {
@@ -186,13 +189,20 @@ func TestVersions(t *testing.T) {
 	require.Error(t, err)
 	require.Contains(t, out, "nothing to sign")
 
-	// What this binary has is version 1.
-	used, err := w.sync.Used(ctx, definitions.Files, "bugfix")
-	require.NoError(t, err)
-	require.NotEmpty(t, used)
-	for _, d := range used {
-		require.Equal(t, 1, d.Version, "%v", d)
+	// A run that begins now follows it, and its manifest says so.
+	follows := func(number, want int) Loaded {
+		t.Helper()
+		followed, err := w.sync.Follow(ctx, number)
+		require.NoError(t, err)
+		used, err := followed.Used("bugfix")
+		require.NoError(t, err)
+		require.NotEmpty(t, used)
+		for _, d := range used {
+			require.Equal(t, want, d.Version, "%v", d)
+		}
+		return followed
 	}
+	follows(0, 1)
 
 	// The next version changes one gate. The old one stays readable.
 	const gate = "gates/tests.yaml"
@@ -216,16 +226,59 @@ func TestVersions(t *testing.T) {
 	_, err = w.sync.Get(ctx, 3)
 	require.ErrorIs(t, err, ErrNone)
 
-	// tada still runs the gate of version 1, and the others are the same in both.
-	used, err = w.sync.Used(ctx, definitions.Files, "bugfix")
-	require.NoError(t, err)
-	for _, d := range used {
-		want := 2
-		if d.Kind == "gate" && d.Name == "tests" {
-			want = 1
+	// A run that began before keeps version 1, and the next one follows version 2.
+	require.NotContains(t, follows(1, 1).Files[gate], "# changed")
+	require.Contains(t, follows(0, 2).Files[gate], "# changed")
+	_, err = w.sync.Follow(ctx, 3)
+	require.ErrorIs(t, err, ErrNone)
+	require.True(t, NeedsPerson(err))
+}
+
+// TestEitherOrder: a version for a newer tada waits for it, and a newer tada for
+// its version. Nothing falls back to an older one that it can follow.
+func TestEitherOrder(t *testing.T) {
+	w := newWorld(t, "definitions-order")
+	ctx := t.Context()
+	tada := func(good bool, guide string) func(*definition.Set) error { // one that wants a guide, or knows none of this name
+		return func(set *definition.Set) error {
+			if _, ok := set.Guides[guide]; ok != good {
+				return errors.New("this tada cannot run it")
+			}
+			return nil
 		}
-		require.Equal(t, want, d.Version, "%v", d)
 	}
+	w.tag(w.key, "v1", w.files().SHA256())
+	w.accepts()
+
+	// The version first. The old tada goes on with version 1.
+	w.sync.Supported = tada(false, "new")
+	w.write("guides/new.yaml", strings.Replace(w.files()["guides/bug_fix.yaml"], "name: bug_fix", "name: new", 1))
+	w.commit("main")
+	w.tag(w.key, "v2", w.files().SHA256())
+	refused, err := w.sync.Round(ctx)
+	require.NoError(t, err)
+	require.Len(t, refused, 1)
+	require.Contains(t, refused[0].Why, "this tada cannot run it")
+	w.metrics(1, 0, 0, 1)
+	next := &Sync{Pool: w.sync.Pool, Signers: w.sync.Signers, Remote: w.sync.Remote, Supported: tada(true, "new")}
+
+	// Then the update, before anybody looked again: it cannot follow version 1.
+	_, err = next.Follow(ctx, 0)
+	require.ErrorIs(t, err, ErrUnusable)
+	require.ErrorContains(t, err, "version 1: this tada cannot run it")
+	require.True(t, NeedsPerson(err))
+	w.sync = next
+	w.accepts() // the refused one arrives by itself
+	followed, err := w.sync.Follow(ctx, 0)
+	require.NoError(t, err)
+	require.Equal(t, 2, followed.Number)
+	w.metrics(0, 0, 0, 2)
+	_, err = w.sync.Follow(ctx, 1) // a run that began before
+	require.ErrorIs(t, err, ErrUnusable)
+
+	// A tada that needs another one still: no run begins, and nobody takes version 1.
+	w.sync = &Sync{Pool: next.Pool, Signers: next.Signers, Remote: next.Remote, Supported: tada(true, "newer")}
+	w.metrics(0, 0, 1, 2)
 }
 
 func TestRefused(t *testing.T) {
@@ -275,7 +328,7 @@ func TestRefused(t *testing.T) {
 	refused, err := w.sync.Round(t.Context())
 	require.NoError(t, err)
 	require.Equal(t, []Refusal{{"v9", "the signature is for v3"}}, refused)
-	w.metrics(1, 0, 3)
+	w.metrics(1, 0, 0, 3)
 	git(t, w.dir, "push", "--quiet", "origin", ":refs/tags/v9")
 	require.Equal(t, 1, w.count("SELECT count(*) FROM definition_versions"))
 
@@ -287,7 +340,7 @@ func TestRefused(t *testing.T) {
 	w.refuses("v3", "exists already")
 	// Without its tag, the version stays.
 	w.accepts()
-	w.metrics(0, 0, 3)
+	w.metrics(0, 0, 0, 3)
 	current, err := w.sync.Current(t.Context())
 	require.NoError(t, err)
 	require.Equal(t, 3, current.Number)
@@ -311,14 +364,14 @@ func TestChangedInPostgres(t *testing.T) {
 		t.Helper()
 		_, err := w.sync.Current(ctx)
 		require.ErrorIs(t, err, ErrChanged)
-		_, err = w.sync.Used(ctx, definitions.Files, "bugfix")
+		_, err = w.sync.Follow(ctx, 0)
 		require.ErrorIs(t, err, ErrChanged, "a run does not start")
 	}
 	// A service can add a version, for which it has no signature.
 	require.NoError(t, exec(w.sync.Pool, `INSERT INTO definition_versions (version, sha256, commit_sha, files, signed)
 		SELECT 2, sha256, commit_sha, files, signed FROM definition_versions`))
 	refuses()
-	w.metrics(0, 1, 2)
+	w.metrics(0, 1, 0, 2)
 	require.NoError(t, exec(w.admin, "DELETE FROM definition_versions WHERE version = 2"))
 	_, err := w.sync.Current(ctx)
 	require.NoError(t, err)
@@ -329,8 +382,7 @@ func TestChangedInPostgres(t *testing.T) {
 	require.NoError(t, exec(w.admin, "UPDATE definition_versions SET sha256 = repeat('a', 64)"))
 	refuses()
 
-	var none *Store
-	used, err := none.Used(context.Background(), definitions.Files, "bugfix")
-	require.NoError(t, err)
-	require.Zero(t, used[0].Version)
+	// Without a key, no version can be good.
+	_, err = (&Store{Pool: w.sync.Pool}).Follow(ctx, 0)
+	require.ErrorIs(t, err, ErrNobodySigns)
 }
