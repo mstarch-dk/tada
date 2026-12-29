@@ -123,6 +123,12 @@ func newHandler(login auth.Method, pool *pgxpool.Pool, objects *s3.Client, webDi
 		return bugfix.Obstacle(ctx, q, signed, repository, settings)
 	}, Model: func(ctx context.Context, q *db.Queries, repository pgtype.UUID) string {
 		return bugfix.Model(ctx, q, signed, repository)
+	}, Reviewable: func(ctx context.Context, q *db.Queries, repository pgtype.UUID, settings []byte) error {
+		row, err := q.GetStartSettings(ctx, repository)
+		if err != nil {
+			return err
+		}
+		return bugfix.Reviewable(ctx, q, signed, repository, row.DataLevel, settings)
 	}}}
 	mux.Handle(tadav1connect.NewBacklogServiceHandler(items, options...))
 	mux.Handle(tadav1connect.NewReleaseServiceHandler(backlog.ReleaseAPI{API: items}, options...))

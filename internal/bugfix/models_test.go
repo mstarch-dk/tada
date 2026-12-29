@@ -50,13 +50,16 @@ func TestFits(t *testing.T) {
 	set := withReviewer(t, definition.Model{ChosenAtStart: true})
 	agents := set.AgentsOf(set.Pipelines[pipelineName])
 	require.Len(t, agents, 2, "also the one in the loop")
-	require.NoError(t, Settings{Models: map[string]string{"implementer": "mistral-5-flash", "reviewer": "claude-sonnet-5-5"}}.fits(agents))
+	require.NoError(t, Settings{Models: map[string]string{"implementer": "mistral-5-flash", "reviewer": "claude-sonnet-5-5"}}.fits(agents, nil))
+	alone := Settings{Models: map[string]string{"implementer": "mistral-5-flash"}}
+	require.NoError(t, alone.fits(agents, []string{"reviewer"}), "a run that began without a reviewer")
+	require.ErrorContains(t, Settings{Models: map[string]string{"reviewer": "claude-sonnet-5-5"}}.fits(agents, []string{"reviewer"}), "implementer")
 	for want, s := range map[string]Settings{
 		"both of the family claude":      {Models: map[string]string{"implementer": "claude-sonnet-5-5", "reviewer": "claude-sonnet-5-5"}},
 		"both of the family mistral":     {Model: "mistral-5-flash"},
 		"no model for the role reviewer": {Models: map[string]string{"implementer": "mistral-5-flash"}},
 	} {
-		err := s.fits(agents)
+		err := s.fits(agents, nil)
 		require.ErrorContains(t, err, want)
 		require.True(t, isPerson(err))
 	}

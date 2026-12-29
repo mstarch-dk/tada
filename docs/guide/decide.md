@@ -25,7 +25,7 @@ The page of the run has everything in this order. `tada review` shows the same f
 | **Look here first: tests of the product that this change alters** | Only there if the agent changed a test that existed, and said which acceptance criterion asks for it. tada checked that the criterion exists, not that it fits. Read the criterion: does it really ask for this? If not, reject. A test marked *deleted* is gone: what did it show, and does that still matter? |
 | **New names in the tests of the product** | Only there if the change renamed something in the product, and its tests use the new name. tada compared the tests: nothing else in them differs. Is each new name a good one, and did the item need it? |
 | **Warnings of the gates** | Only there if a gate found something that it leaves to you, such as a change that is larger than usual. It is no error. Is there a good reason for it in this task? |
-| **The reviewer** | Only in the pipeline `work`. A second agent of another model family looked for faults. Read its findings, also those that do not block, and its answer to each warning. *Not checked* means that it gave no answer. It can be wrong in both directions. A change with the tier *high* gets a second review of the same kind: the page then shows what both found, and where they differ, the one that doubts counts |
+| **The reviewer** | Only in the pipeline `work`. It says first whether anybody looked. *By its review policy none had to* means that only the gates have judged the change before you: [who decides that](runs.md#choose-who-reviews-the-change). If the tier is high, the page then advises you to go through it with your own assistant. Otherwise a second agent of another model family looked for faults. Read its findings, also those that do not block, and its answer to each warning. *Not checked* means that it gave no answer. It can be wrong in both directions. A change with the tier *high* gets a second review of the same kind: the page then shows what both found, and where they differ, the one that doubts counts |
 | **What was asked for, and the tests that show it** | Each acceptance criterion of the item, with the tests that the agent named for it. tada checked that they exist and passed, not that they prove the criterion. Read the test: would it fail if the criterion were not met? For a criterion that is **not shown**, follow it by hand through the difference, or reject |
 | **Effect, in the words of the agent** | Is this what the item asked for? Nobody has checked these words, so compare them with the difference |
 | **Closing note of the agent** | What did it decide by itself, and what did it not check? After your approval, later agents read exactly this text. If it is wrong, reject |
@@ -86,13 +86,14 @@ The reviewer is an agent and can be wrong, or no review could be used. You can a
 | Name | What happened | A yes accepts |
 | --- | --- | --- |
 | `reviewer:blocked` | A finding that blocks still stands after the last try | The change goes to the product with this finding |
-| `reviewer:missing` | No reviewer has looked at this change | Only the checks and you have judged it. Read it with more care |
+| `reviewer:missing` | A review was due, and no reviewer has looked at this change | Only the checks and you have judged it. Read it with more care |
 | `reviewer:second` | One reviewer passed it. Its risk tier asks for two, and the second review could not be used | One independent look is enough for you |
 
 ```bash
 tada approve --in-spite-of reviewer:blocked <run id> <tree> "The case that it names cannot happen: the caller refuses it"
 ```
 
+- **A change for which no review was due needs no reason.** The page and the pull request say that nobody reviewed it.
 - **Name everything that did not pass** in one list, with a comma: `lint,reviewer:blocked`. The page does it for you.
 - **The pull request says that there was a finding, and what it says.** Your reason is there too, so write nothing in it that readers of the repository may not know.
 

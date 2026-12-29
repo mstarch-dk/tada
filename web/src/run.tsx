@@ -8,6 +8,7 @@ import { Evidence } from "./evidence";
 import type { ChangedFile, ChangedTests, Criteria, Dependencies, GetChangeResponse, Review, RiskTier } from "./gen/tada/v1/change_pb";
 import type { GetRunResponse, Step } from "./gen/tada/v1/run_pb";
 import { ModeControl } from "./mode";
+import { ReviewControl, reviewText } from "./review";
 import { Interventions, ResumeRun, Steer } from "./steer";
 import { Block, Note, Source, Text } from "./text";
 import { Badge, duration, euro, ItemLink, Problem, Section, Time } from "./ui";
@@ -49,6 +50,15 @@ export function RunPage({ api, id, roles }: { api: Api; id: string; roles: strin
               <ModeControl api={api} repository={run.repository} number={run.item} version={run.itemVersion} mode={run.mode} plan={run.wait?.kind === "plan"} roles={roles} busy={loading} onChanged={reload} />
             ) : (
               <Text>{run.mode}</Text>
+            )}
+          </Fact>
+        )}
+        {run.review && (
+          <Fact name="Review">
+            {["queued", "running", "waiting"].includes(run.status) ? (
+              <ReviewControl api={api} repository={run.repository} number={run.item} version={run.itemVersion} review={run.review} roles={roles} busy={loading} onChanged={reload} />
+            ) : (
+              <Text>{reviewText(run.review)}</Text>
             )}
           </Fact>
         )}
@@ -309,7 +319,17 @@ function Reviewed({ review }: { review: Review }) {
       {review.result === "passed" ? (
         <p>It has no finding that blocks.</p>
       ) : (
-        <p className="warning">{review.result === "blocked" ? "It has findings that block the change." : "No reviewer has looked at this change. That is no pass."}</p>
+        <p className="warning">{review.result === "blocked" ? "It has findings that block the change." : review.result === "not_due" ? "No reviewer has looked at this change, and by its review policy none had to." : "No reviewer has looked at this change. That is no pass."}</p>
+      )}
+      {review.policy && (
+        <p className="note">
+          Review policy: <Text>{reviewText(review.policy)}</Text>
+        </p>
+      )}
+      {review.advice && (
+        <p className="warning">
+          <Text>{review.advice}</Text>
+        </p>
       )}
       {review.tree && (
         <p>
@@ -320,7 +340,7 @@ function Reviewed({ review }: { review: Review }) {
       <ReviewFindings review={review} />
       {review.warnings.length > 0 && (
         <>
-          <p>Its answers to the warnings of the gates:</p>
+          <p>{review.result === "not_due" ? "Nobody has judged the warnings of these gates:" : "Its answers to the warnings of the gates:"}</p>
           <ul>
             {review.warnings.map((w) => (
               <li key={w.gate}>
@@ -329,7 +349,7 @@ function Reviewed({ review }: { review: Review }) {
                 </strong>
                 :{" "}
                 {!w.answered ? (
-                  <strong>not checked, the reviewer gave no answer</strong>
+                  <strong>{review.result === "not_due" ? "look at it yourself" : "not checked, the reviewer gave no answer"}</strong>
                 ) : (
                   <>
                     {w.acceptable ? "right for this change" : <strong>not right for this change</strong>}. <Text>{w.explanation}</Text>

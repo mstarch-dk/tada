@@ -39,6 +39,8 @@ type Item struct {
 	Released             bool
 	ReleaseType          string
 	ReleaseMode          string
+	ReviewPolicy         string // chosen for the item; empty: the repository decides
+	Review               Review // what counts while it is released
 
 	Criteria, CriteriaMet, OpenQuestions int32
 
@@ -134,9 +136,15 @@ func items(ctx context.Context, q *db.Queries, repository, id pgtype.UUID, f Fil
 			Priority: r.Priority.String, Due: day(r.DueDate), ForPerson: r.ForPerson, Public: r.Public, Labels: r.Labels, Assignees: r.Assignees,
 			Milestone: r.Milestone, Parent: r.Parent, DeclineReason: r.DeclineReason.String, CreatedAt: r.CreatedAt.Time, UpdatedAt: r.UpdatedAt.Time,
 			TakenBy: Who(r.TakenKind, r.TakenLogin, r.TakenName, r.TakenRun), TakenAt: r.TakenAt.Time,
-			Released: r.ReleasedAt.Valid, ReleaseType: r.ReleaseType.String, ReleaseMode: r.ReleaseMode.String,
+			Released: r.ReleasedAt.Valid, ReleaseType: r.ReleaseType.String, ReleaseMode: r.ReleaseMode.String, ReviewPolicy: r.ReviewPolicy.String,
 			Criteria: r.Criteria, CriteriaMet: r.CriteriaMet, OpenQuestions: r.OpenQuestions,
 			Blockers: r.Blockers, Finished: r.FinishedBlockers, WaitsFor: r.WaitsFor, Children: r.Children, Blocked: r.Blocked, Ready: r.Ready, Startable: r.Startable,
+		}
+		if r.ReleasedAt.Valid && r.ReleaseReview.Valid {
+			found[i].Review = Review{Policy: r.ReleaseReview.String, From: r.ReleaseReviewFrom.String}
+			if r.ReviewPolicy.Valid {
+				found[i].Review = Review{Policy: r.ReviewPolicy.String, From: fromItem}
+			}
 		}
 		if r.Rank.Valid {
 			found[i].Rank = &r.Rank.Float64

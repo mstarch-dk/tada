@@ -127,6 +127,10 @@ func notesOf(plan *artifact.Plan, found gates.Findings, review artifact.ReviewFi
 	}
 	for _, gate := range unaccepted {
 		at := slices.IndexFunc(review.Warnings, func(w artifact.WarningReview) bool { return w.Gate == gate })
+		if at < 0 && review.Tree == "" {
+			add(promotion.NoteWarning, gate, "No reviewer has judged whether it is acceptable.")
+			continue
+		}
 		if at < 0 {
 			add(promotion.NoteWarning, gate, "The reviewer does not say whether it is acceptable.")
 			continue

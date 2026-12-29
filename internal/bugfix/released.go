@@ -98,10 +98,14 @@ func SetAutoStart(ctx context.Context, pool *pgxpool.Pool, versions Versions, re
 			if plans(settings.Pipeline) {
 				return nil, errors.New("tada makes no plan by itself")
 			}
-			if _, err := settings.choose(ctx, q, set, row.ID, row.DataLevel); err != nil {
+			// A rule or a choice for one item is checked at its release.
+			policy, err := q.GetDefaultReview(ctx, row.ID)
+			if err != nil {
 				return nil, err
 			}
-			var err error
+			if _, err := settings.choose(ctx, q, set, row.ID, row.DataLevel, canReview(policy)); err != nil {
+				return nil, err
+			}
 			if stored, err = json.Marshal(settings); err != nil {
 				return nil, err
 			}

@@ -207,3 +207,31 @@ func TestPullTexts(t *testing.T) {
 		{Gate: "reproduction", Why: "The item is a refactoring | @x"}, {Gate: "only_tests", Why: "The item is a refactoring | @x"}, {Gate: "criteria", Why: "Other"},
 	}}))
 }
+
+// TestJudgeNotDue: a change that needed no review by its policy lacks nothing, and
+// everything else about it counts as before.
+func TestJudgeNotDue(t *testing.T) {
+	r := record(always...)
+	r.NotDue = true
+	problems, open := judge(r, aTree, "refactoring", "", passedGates(always...))
+	require.Empty(t, problems)
+	require.Empty(t, open)
+	for _, gate := range always {
+		problems, _ = judge(r, aTree, "refactoring", "", passedGates(without(always, gate)...))
+		require.Len(t, problems, 1, gate)
+	}
+	problems, _ = judge(r, "bbbb", "refactoring", "", passedGates(always...))
+	require.NotEmpty(t, problems, "another tree")
+	none := record(always...)
+	none.Reviewer, none.NotDue = false, true
+	problems, _ = judge(none, aTree, "refactoring", "", passedGates(always...))
+	require.Len(t, problems, 1, "a definition without a reviewer")
+
+	require.False(t, r.alteredUnseen())
+	r.ChangedTests = 1
+	require.True(t, r.alteredUnseen())
+	require.False(t, (*Requirements)(nil).alteredUnseen())
+	require.Contains(t, pullNotReviewed(r), "No reviewer of tada has looked at this change")
+	require.Empty(t, pullNotReviewed(record(always...)))
+	require.Equal(t, reviewNotDue, reviewMessage(r, "", nil, nil).Result)
+}

@@ -45,6 +45,9 @@ const (
 	// ReleaseServiceChangeModeProcedure is the fully-qualified name of the ReleaseService's ChangeMode
 	// RPC.
 	ReleaseServiceChangeModeProcedure = "/tada.v1.ReleaseService/ChangeMode"
+	// ReleaseServiceChangeReviewProcedure is the fully-qualified name of the ReleaseService's
+	// ChangeReview RPC.
+	ReleaseServiceChangeReviewProcedure = "/tada.v1.ReleaseService/ChangeReview"
 	// ReleaseServiceEndReleaseProcedure is the fully-qualified name of the ReleaseService's EndRelease
 	// RPC.
 	ReleaseServiceEndReleaseProcedure = "/tada.v1.ReleaseService/EndRelease"
@@ -66,6 +69,10 @@ type ReleaseServiceClient interface {
 	// wait. Only a person who may release changes it towards fewer stops. With
 	// auto, a run that waits for a yes to its plan goes on.
 	ChangeMode(context.Context, *connect.Request[v1.ChangeModeRequest]) (*connect.Response[v1.ChangeModeResponse], error)
+	// ChangeReview chooses the review policy of an item and of the run that works on
+	// it. For a run it counts until its gates have passed. Only a person who may
+	// release makes it less strict.
+	ChangeReview(context.Context, *connect.Request[v1.ChangeReviewRequest]) (*connect.Response[v1.ChangeReviewResponse], error)
 	// EndRelease takes a release back. A run that has begun goes on.
 	EndRelease(context.Context, *connect.Request[v1.EndReleaseRequest]) (*connect.Response[v1.EndReleaseResponse], error)
 }
@@ -105,6 +112,12 @@ func NewReleaseServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 			connect.WithSchema(releaseServiceMethods.ByName("ChangeMode")),
 			connect.WithClientOptions(opts...),
 		),
+		changeReview: connect.NewClient[v1.ChangeReviewRequest, v1.ChangeReviewResponse](
+			httpClient,
+			baseURL+ReleaseServiceChangeReviewProcedure,
+			connect.WithSchema(releaseServiceMethods.ByName("ChangeReview")),
+			connect.WithClientOptions(opts...),
+		),
 		endRelease: connect.NewClient[v1.EndReleaseRequest, v1.EndReleaseResponse](
 			httpClient,
 			baseURL+ReleaseServiceEndReleaseProcedure,
@@ -120,6 +133,7 @@ type releaseServiceClient struct {
 	releaseItems   *connect.Client[v1.ReleaseItemsRequest, v1.ReleaseItemsResponse]
 	overruleRules  *connect.Client[v1.OverruleRulesRequest, v1.OverruleRulesResponse]
 	changeMode     *connect.Client[v1.ChangeModeRequest, v1.ChangeModeResponse]
+	changeReview   *connect.Client[v1.ChangeReviewRequest, v1.ChangeReviewResponse]
 	endRelease     *connect.Client[v1.EndReleaseRequest, v1.EndReleaseResponse]
 }
 
@@ -143,6 +157,11 @@ func (c *releaseServiceClient) ChangeMode(ctx context.Context, req *connect.Requ
 	return c.changeMode.CallUnary(ctx, req)
 }
 
+// ChangeReview calls tada.v1.ReleaseService.ChangeReview.
+func (c *releaseServiceClient) ChangeReview(ctx context.Context, req *connect.Request[v1.ChangeReviewRequest]) (*connect.Response[v1.ChangeReviewResponse], error) {
+	return c.changeReview.CallUnary(ctx, req)
+}
+
 // EndRelease calls tada.v1.ReleaseService.EndRelease.
 func (c *releaseServiceClient) EndRelease(ctx context.Context, req *connect.Request[v1.EndReleaseRequest]) (*connect.Response[v1.EndReleaseResponse], error) {
 	return c.endRelease.CallUnary(ctx, req)
@@ -164,6 +183,10 @@ type ReleaseServiceHandler interface {
 	// wait. Only a person who may release changes it towards fewer stops. With
 	// auto, a run that waits for a yes to its plan goes on.
 	ChangeMode(context.Context, *connect.Request[v1.ChangeModeRequest]) (*connect.Response[v1.ChangeModeResponse], error)
+	// ChangeReview chooses the review policy of an item and of the run that works on
+	// it. For a run it counts until its gates have passed. Only a person who may
+	// release makes it less strict.
+	ChangeReview(context.Context, *connect.Request[v1.ChangeReviewRequest]) (*connect.Response[v1.ChangeReviewResponse], error)
 	// EndRelease takes a release back. A run that has begun goes on.
 	EndRelease(context.Context, *connect.Request[v1.EndReleaseRequest]) (*connect.Response[v1.EndReleaseResponse], error)
 }
@@ -199,6 +222,12 @@ func NewReleaseServiceHandler(svc ReleaseServiceHandler, opts ...connect.Handler
 		connect.WithSchema(releaseServiceMethods.ByName("ChangeMode")),
 		connect.WithHandlerOptions(opts...),
 	)
+	releaseServiceChangeReviewHandler := connect.NewUnaryHandler(
+		ReleaseServiceChangeReviewProcedure,
+		svc.ChangeReview,
+		connect.WithSchema(releaseServiceMethods.ByName("ChangeReview")),
+		connect.WithHandlerOptions(opts...),
+	)
 	releaseServiceEndReleaseHandler := connect.NewUnaryHandler(
 		ReleaseServiceEndReleaseProcedure,
 		svc.EndRelease,
@@ -215,6 +244,8 @@ func NewReleaseServiceHandler(svc ReleaseServiceHandler, opts ...connect.Handler
 			releaseServiceOverruleRulesHandler.ServeHTTP(w, r)
 		case ReleaseServiceChangeModeProcedure:
 			releaseServiceChangeModeHandler.ServeHTTP(w, r)
+		case ReleaseServiceChangeReviewProcedure:
+			releaseServiceChangeReviewHandler.ServeHTTP(w, r)
 		case ReleaseServiceEndReleaseProcedure:
 			releaseServiceEndReleaseHandler.ServeHTTP(w, r)
 		default:
@@ -240,6 +271,10 @@ func (UnimplementedReleaseServiceHandler) OverruleRules(context.Context, *connec
 
 func (UnimplementedReleaseServiceHandler) ChangeMode(context.Context, *connect.Request[v1.ChangeModeRequest]) (*connect.Response[v1.ChangeModeResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("tada.v1.ReleaseService.ChangeMode is not implemented"))
+}
+
+func (UnimplementedReleaseServiceHandler) ChangeReview(context.Context, *connect.Request[v1.ChangeReviewRequest]) (*connect.Response[v1.ChangeReviewResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("tada.v1.ReleaseService.ChangeReview is not implemented"))
 }
 
 func (UnimplementedReleaseServiceHandler) EndRelease(context.Context, *connect.Request[v1.EndReleaseRequest]) (*connect.Response[v1.EndReleaseResponse], error) {

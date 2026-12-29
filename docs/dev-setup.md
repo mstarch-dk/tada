@@ -236,10 +236,10 @@ With `make dev-app-up` and the snapshot of `make dev-snapshot`, a run from a fil
 go run ./cmd/tada run --pipeline bugfix --mode fake --script stockroom-fix-with-test acme/go-stockroom dev/fixtures/go-stockroom/bug/issue.md
 ```
 
-The same with the [general pipeline](guide/runs.md#which-pipeline), the default, whose reviewer has a script and a model family of its own:
+The same with the [general pipeline](guide/runs.md#which-pipeline), the default, and with a review, whose agent has a script and a model family of its own:
 
 ```bash
-go run ./cmd/tada run --type bug_fix --model mistral-5-flash --mode fake --script stockroom-fix-with-test --script reviewer=review-agent-pass acme/go-stockroom dev/fixtures/go-stockroom/bug/issue.md
+go run ./cmd/tada run --type bug_fix --review always --model mistral-5-flash --mode fake --script stockroom-fix-with-test --script reviewer=review-agent-pass acme/go-stockroom dev/fixtures/go-stockroom/bug/issue.md
 ```
 
 A plan from a specification, and a change of it. An administrator has to [approve the tools](../internal/backlogtools/README.md#a-new-environment) for plans once. The first script was written for the four parts of [the test](../dev/e2e/plan_test.go), so another specification needs a real model:

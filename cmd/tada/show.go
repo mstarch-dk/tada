@@ -49,6 +49,9 @@ func printRun(to io.Writer, id string, run *tadav1.GetRunResponse) {
 		}
 		line("%s %s%s. It stops as soon as its work is safe; tada resume run %s takes that back", oneLine(p.AskedBy), what, because(p.Reason), id)
 	}
+	if run.Review != nil {
+		line("Review policy: %s", oneLine(reviewText(run.Review)))
+	}
 	line("Cost: %s for the calls of the model", euro(run.CostMicroeuro))
 
 	if run.Wait != nil {

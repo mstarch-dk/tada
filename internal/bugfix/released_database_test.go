@@ -565,6 +565,7 @@ func TestReleasedTypes(t *testing.T) {
 
 	// The models of both roles must fit, and nobody has allowed a real one.
 	w.exec("UPDATE role_models SET model = 'claude-sonnet-5-5' WHERE role = 'reviewer'")
+	w.exec("UPDATE backlogs SET review_policy = 'always'")
 	for want, args := range map[string][]string{"both of the family claude": {"pipeline=work", "mode=fake", "script=s"}, "tada repositories real-model": {"pipeline=work"}} {
 		settings, err := ParseAutoStart(args)
 		require.NoError(t, err)

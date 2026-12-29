@@ -5,6 +5,7 @@ package definition
 
 import (
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 )
@@ -275,6 +276,9 @@ type Step struct {
 	Shows     []Artifact `yaml:"shows"`      // HumanApproval
 	MaxRounds int        `yaml:"max_rounds"` // LoopUntil, AwaitInput and PRFollowup
 	Steps     []Step     `yaml:"steps"`      // LoopUntil and PRFollowup
+	// Optional: the review policy decides whether the reviewer of this AgentStep
+	// works (ADR-0039). Without it, no change goes on without a review.
+	Optional bool `yaml:"optional"`
 }
 
 // Set has all definitions, by name.
@@ -299,6 +303,29 @@ func (s *Set) AgentsOf(p Pipeline) (agents []Agent) {
 	}
 	walk(p.Steps)
 	return agents
+}
+
+// OptionalRoles are the roles whose agents a run of the pipeline can do without:
+// they work only in optional steps.
+func (s *Set) OptionalRoles(p Pipeline) (roles []string) {
+	needed := map[string]bool{}
+	var walk func([]Step)
+	walk = func(steps []Step) {
+		for _, step := range steps {
+			if step.Kind == AgentStep {
+				role := s.Agents[step.Agent].Role
+				needed[role] = needed[role] || !step.Optional
+			}
+			walk(step.Steps)
+		}
+	}
+	walk(p.Steps)
+	for _, role := range slices.Sorted(maps.Keys(needed)) {
+		if !needed[role] {
+			roles = append(roles, role)
+		}
+	}
+	return roles
 }
 
 // ReadsElsewhere returns the tools of a pipeline that read private data without a

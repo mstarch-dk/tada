@@ -17,6 +17,7 @@ import (
 
 	"tada/internal/auth"
 	"tada/internal/backlog"
+	"tada/internal/definition"
 	"tada/internal/gen/db"
 	tadav1 "tada/internal/gen/proto/tada/v1"
 	"tada/internal/pg"
@@ -78,6 +79,12 @@ func (a API) GetChange(ctx context.Context, req *connect.Request[tadav1.GetChang
 		answer.Gates = append(answer.Gates, &tadav1.GateResult{Gate: r.Gate, Outcome: r.Outcome, Summary: r.Summary, NotChecked: r.NotChecked})
 	}
 	answer.Review = reviewMessage(c.required, c.Review.String, c.Results, c.Open)
+	if answer.Review != nil && c.ReviewPolicy != "" {
+		answer.Review.Policy = &tadav1.ReviewPolicy{Policy: c.ReviewPolicy, From: c.ReviewFrom}
+	}
+	if answer.Review.GetResult() == reviewNotDue && c.tier != nil && c.tier.Tier.Tier == definition.HighTier {
+		answer.Review.Advice = "Its risk tier is high, and nobody but the gates has looked at it. Go through it with your own assistant before you approve it."
+	}
 	answer.NotApplied = notAppliedMessage(c.required)
 	answer.Tier = tierMessage(c.tier)
 	if c.evidence.ObjectKey != "" {

@@ -44,8 +44,10 @@ func mainRole(agents []definition.Agent) string {
 // choose fills in the model of each role: the one that somebody chose for this
 // run, or else the one of the repository, of all repositories, or of the
 // definition. It refuses models that may not work together or not on this code,
-// so that nothing is paid before.
-func (s Settings) choose(ctx context.Context, q *db.Queries, set *definition.Set, repository pgtype.UUID, dataLevel string) (Settings, error) {
+// so that nothing is paid before. If no review can be due, the reviewer of an
+// optional step needs no model: it gets one if it can, for somebody who asks for a
+// review later.
+func (s Settings) choose(ctx context.Context, q *db.Queries, set *definition.Set, repository pgtype.UUID, dataLevel string, review bool) (Settings, error) {
 	pipeline, ok := set.Pipelines[s.pipeline()]
 	agents := set.AgentsOf(pipeline)
 	if !ok || len(agents) == 0 {
@@ -75,26 +77,78 @@ func (s Settings) choose(ctx context.Context, q *db.Queries, set *definition.Set
 	for _, row := range rows { // that of the repository comes first
 		chosen[row.Role] = cmp.Or(chosen[row.Role], row.Model)
 	}
+	var without []string // roles that the run can do without
+	if !review {
+		without = slices.DeleteFunc(set.OptionalRoles(pipeline), func(role string) bool { return s.Models[role] != "" })
+	}
 	models := map[string]string{}
 	for _, a := range agents {
 		model := cmp.Or(chosen[a.Role], a.Model.Primary)
 		switch before, twice := models[a.Role]; {
+		case slices.Contains(without, a.Role) && (definition.Known.Models[model] == "" || s.paid() && !modelgateway.Allows(model, dataLevel)):
+			continue
 		case model == "":
 			return s, unusablef("no model is set for the role %s. An administrator sets one with tada models set %s <model>, or name one for this run with --model", a.Role, a.Role)
 		case twice && before != model:
 			return s, unusablef("the definitions name two models for the role %s: %s and %s. Set one: tada models set %s <model>", a.Role, before, model, a.Role)
 		case definition.Known.Models[model] == "":
 			return s, unusablef("model-gateway has no model %q; there are %s", model, strings.Join(known(), ", "))
-		case (s.GatewayMode == runtoken.Live || s.GatewayMode == runtoken.Record) && !modelgateway.Allows(model, dataLevel):
+		case s.paid() && !modelgateway.Allows(model, dataLevel):
 			return s, unusablef("the data level %s of the repository does not allow the model %s of the role %s (docs/adr/0004)", dataLevel, model, a.Role)
 		}
 		models[a.Role] = model
 	}
 	s.Model, s.Models = models[main], models
-	if err := definition.Known.Independent(agents, models); err != nil {
+	err = definition.Known.Independent(with(agents, models), models)
+	if err != nil && len(without) > 0 { // the reviewer is not independent, and nobody needs one
+		maps.DeleteFunc(models, func(role, _ string) bool { return slices.Contains(without, role) })
+		err = definition.Known.Independent(with(agents, models), models)
+	}
+	if err != nil {
 		return s, unusablef("%w", err)
 	}
 	return s, nil
+}
+
+// paid says whether real models see the code.
+func (s Settings) paid() bool {
+	return s.GatewayMode == runtoken.Live || s.GatewayMode == runtoken.Record
+}
+
+// with returns the agents whose role has a model.
+func with(agents []definition.Agent, models map[string]string) []definition.Agent {
+	return slices.DeleteFunc(slices.Clone(agents), func(a definition.Agent) bool { return models[a.Role] == "" })
+}
+
+// Reviewable says why no reviewer can look at a change of a run with these
+// settings, or nothing. Those of a run that exists have the model of each role, and
+// those of runs that tada starts by itself have none yet.
+func Reviewable(ctx context.Context, q *db.Queries, versions Versions, repository pgtype.UUID, dataLevel string, data []byte) error {
+	s, err := parseSettings(data)
+	if err != nil {
+		return err
+	}
+	set, err := newestSet(ctx, versions)
+	if err != nil {
+		return err
+	}
+	if !hasReviewer(set, s.pipeline()) {
+		return unusablef("the pipeline %s has no reviewer. Choose never or by_hand, or let the repository use the pipeline %s", s.pipeline(), workName)
+	}
+	if s.Models == nil {
+		_, err = s.choose(ctx, q, set, repository, dataLevel, true)
+		return err
+	}
+	for _, a := range set.AgentsOf(set.Pipelines[s.pipeline()]) {
+		if reviews(a) && s.Models[a.Role] == "" {
+			return unusablef("this run began without a model for the role %s, because the one that is set cannot be used here: the data level of the repository forbids it, or it is of the family of the model that writes the change", a.Role)
+		}
+	}
+	return nil
+}
+
+func hasReviewer(set *definition.Set, pipeline string) bool {
+	return slices.ContainsFunc(set.AgentsOf(set.Pipelines[pipeline]), reviews)
 }
 
 // unusable: these models cannot do this run. The text is for a person.
@@ -117,16 +171,19 @@ func (s Settings) model(role string) (string, error) {
 
 // fits checks the models of a run against the definitions of this worker, which
 // can be others than those with which the run was made.
-func (s Settings) fits(agents []definition.Agent) error {
+func (s Settings) fits(agents []definition.Agent, optional []string) error {
 	models := map[string]string{}
 	for _, a := range agents {
+		if s.Models != nil && s.Models[a.Role] == "" && slices.Contains(optional, a.Role) {
+			continue // it began without a reviewer
+		}
 		model, err := s.model(a.Role)
 		if err != nil {
 			return err
 		}
 		models[a.Role] = model
 	}
-	if err := definition.Known.Independent(agents, models); err != nil {
+	if err := definition.Known.Independent(with(agents, models), models); err != nil {
 		return person("%v", err)
 	}
 	return nil
@@ -140,13 +197,13 @@ func Obstacle(ctx context.Context, q *db.Queries, versions Versions, repository 
 	if err == nil {
 		s, err = startSettings(row.StartSettings)
 	}
-	if err == nil && (s.GatewayMode == runtoken.Live || s.GatewayMode == runtoken.Record) {
+	if err == nil && s.paid() {
 		if missing := s.realModel(row.DataLevel, row.RealModelInWork); missing != nil {
 			err = unusable{missing}
 		}
 	}
 	if err == nil {
-		_, err = s.choose(ctx, q, set, repository, row.DataLevel)
+		_, err = s.choose(ctx, q, set, repository, row.DataLevel, false)
 	}
 	switch {
 	case err == nil:
@@ -165,7 +222,7 @@ func Model(ctx context.Context, q *db.Queries, versions Versions, repository pgt
 	if err != nil {
 		return ""
 	}
-	s, err := Settings{}.choose(ctx, q, set, repository, "")
+	s, err := Settings{}.choose(ctx, q, set, repository, "", false)
 	if err != nil {
 		return "" // Obstacle says why
 	}

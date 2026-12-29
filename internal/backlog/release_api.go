@@ -22,7 +22,7 @@ func (r ReleaseAPI) PreviewRelease(ctx context.Context, req *connect.Request[tad
 	return answer(&tadav1.PreviewReleaseResponse{
 		Items: each(p.Items, func(i PreviewItem) *tadav1.ReleasePreview {
 			return &tadav1.ReleasePreview{
-				Details: detailsMessage(i.Details), Refused: i.Refused, Type: i.Type, OverruledReason: i.OverruledReason,
+				Details: detailsMessage(i.Details), Refused: i.Refused, Type: i.Type, OverruledReason: i.OverruledReason, Reviews: reviewMessages(i.Reviews),
 				RefusedWork: each(i.RefusedWork, func(r Refused) *tadav1.RefusedWork {
 					return &tadav1.RefusedWork{Rule: r.Rule, Found: r.Found, Message: r.Message, Overruled: r.Overruled}
 				}),
@@ -53,7 +53,7 @@ func (r ReleaseAPI) ReleaseItems(ctx context.Context, req *connect.Request[tadav
 		return answer[tadav1.ReleaseItemsResponse](nil, err)
 	}
 	ids, err := r.API.Backlog.ReleaseAll(ctx, actor, repository, each(req.Msg.Items, func(i *tadav1.ItemRelease) Choice {
-		return Choice{Number: i.Number, Version: i.Version, Type: i.Type, Parent: i.ParentVersion, Mode: i.Mode}
+		return Choice{Number: i.Number, Version: i.Version, Type: i.Type, Parent: i.ParentVersion, Mode: i.Mode, Review: i.Review}
 	}))
 	if err != nil {
 		return answer[tadav1.ReleaseItemsResponse](nil, err)
@@ -102,6 +102,35 @@ func (r ReleaseAPI) ChangeMode(ctx context.Context, req *connect.Request[tadav1.
 		message.Items = append(message.Items, item)
 	}
 	return answer(message, nil)
+}
+
+// ChangeReview implements tadav1connect.ReleaseServiceHandler.
+func (r ReleaseAPI) ChangeReview(ctx context.Context, req *connect.Request[tadav1.ChangeReviewRequest]) (*connect.Response[tadav1.ChangeReviewResponse], error) {
+	actor, repository, err := r.API.in(ctx, req.Msg.Repository)
+	var item *tadav1.BacklogItem
+	if err == nil {
+		var id uuid.UUID
+		one := Choice{Number: req.Msg.Number, Version: req.Msg.Version}
+		if id, err = r.API.Backlog.ChangeReview(ctx, actor, repository, one, req.Msg.Policy, req.Msg.OnlyStricter); err == nil {
+			item, err = r.API.after(ctx, actor, id)
+		}
+	}
+	return answer(&tadav1.ChangeReviewResponse{Item: item}, err)
+}
+
+func reviewMessages(all map[string]Review) map[string]*tadav1.ReviewPolicy {
+	messages := map[string]*tadav1.ReviewPolicy{}
+	for workType, r := range all {
+		messages[workType] = reviewMessage(r)
+	}
+	return messages
+}
+
+func reviewMessage(r Review) *tadav1.ReviewPolicy {
+	if r.Policy == "" {
+		return nil
+	}
+	return &tadav1.ReviewPolicy{Policy: r.Policy, From: r.From}
 }
 
 // EndRelease implements tadav1connect.ReleaseServiceHandler.

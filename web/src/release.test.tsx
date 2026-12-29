@@ -92,8 +92,10 @@ test("a person chooses items, reads them, gives each a type and releases them", 
   expect((screen.getByLabelText("Release MR-3") as HTMLInputElement).disabled).toBe(true);
   expect(button("Release 2 items").disabled).toBe(true);
   fireEvent.change(screen.getByLabelText("Type of MR-2"), { target: { value: "bug_fix" } });
+  fireEvent.change(screen.getByLabelText("Review of MR-2"), { target: { value: "by_hand" } });
   fireEvent.click(button("Release 2 items"));
   await screen.findByText("2 items are released.");
+  expect(released[0]!.items.map((i) => i.review)).toEqual(["", "by_hand"]);
   expect(released[0]!.items.map((i) => [i.number, i.version, i.type, i.parentVersion])).toEqual([["MR-1", 3, "bug_fix", 7], ["MR-2", 3, "bug_fix", 0]]);
   expect(button("Release 0 items").disabled).toBe(true);
 });

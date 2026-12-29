@@ -11,14 +11,18 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 	"go.temporal.io/sdk/workflow"
 
 	"tada/internal/agentrun"
 	"tada/internal/artifact"
+	"tada/internal/backlog"
 	"tada/internal/definition"
+	"tada/internal/gates"
 	"tada/internal/gen/db"
 	"tada/internal/gitclone"
 	"tada/internal/interpreter"
+	"tada/internal/pg"
 	"tada/internal/review"
 	"tada/internal/runcreds"
 )
@@ -46,7 +50,13 @@ type Review struct {
 	// Another is the second review, if the tier of the change asked for one and
 	// this one passed.
 	Another *Review `json:",omitempty"`
+	// NotDue: by the review policy, no reviewer had to look at Tree. Nothing else is
+	// set then.
+	NotDue bool `json:",omitempty"`
 }
+
+// notDue says that nobody had to look at a tree.
+func (r *Review) notDue(tree string) bool { return r != nil && r.NotDue && r.Tree == tree }
 
 // The values of runs.review.
 const (
@@ -65,17 +75,17 @@ func (r *Review) done(tree string) int {
 		return 0
 	}
 	count := r.Another.done(tree)
-	if r.Missing == "" && r.Tree == tree {
+	if r.Missing == "" && !r.NotDue && r.Tree == tree {
 		count++
 	}
 	return count
 }
 
-// verdict is empty for a pipeline without a reviewer. Passed does not say that a
+// verdict is empty for a pipeline without a reviewer, and if no review was due. Passed does not say that a
 // second review took place: the promotion counts (Requirements.Reviews).
 func (r *Review) verdict() string {
 	switch {
-	case r == nil:
+	case r == nil || r.NotDue:
 		return ""
 	case r.Missing != "":
 		return reviewNone
@@ -101,6 +111,18 @@ type Reviewed struct {
 // has passed: the same agent, in a new sandbox and without the findings of the
 // first. So it costs nothing when the first one blocks.
 func (r *pipelineRun) review(ctx workflow.Context, step definition.Step, round int) (interpreter.Result, error) {
+	if r.OptionalReview {
+		var a *Activities
+		var due bool
+		in := ReviewDueInput{Run: r.Next.Run, Tree: r.Next.Tree}
+		if err := workflow.ExecuteActivity(r.short, a.ReviewDue, in).Get(ctx, &due); err != nil {
+			return interpreter.Result{}, err
+		}
+		if !due {
+			r.Next.Review = &Review{Tree: r.Next.Tree, NotDue: true}
+			return interpreter.Result{}, nil
+		}
+	}
 	done, err := r.look(ctx, step)
 	if err != nil {
 		return interpreter.Result{}, err
@@ -120,6 +142,45 @@ func (r *pipelineRun) review(ctx workflow.Context, step definition.Step, round i
 		return r.again(step.ID, "the reviewer has findings that block"), nil
 	}
 	return interpreter.Result{}, nil
+}
+
+// ReviewDueInput is a tree that has passed the gates.
+type ReviewDueInput struct {
+	Run  uuid.UUID
+	Tree string
+}
+
+// ReviewDue says whether the reviewer has to look at a tree, by the policy that
+// counts now (ADR-0039). Whoever chooses another one afterwards is told that it
+// comes too late.
+func (a *Activities) ReviewDue(ctx context.Context, in ReviewDueInput) (due bool, err error) {
+	err = a.guard(ctx, in.Run, func(ctx context.Context) error {
+		found, err := a.Gates.Findings(ctx, in.Run, in.Tree)
+		if err != nil {
+			return err
+		}
+		return pgx.BeginFunc(ctx, a.Pool, func(tx pgx.Tx) error {
+			q := db.New(tx)
+			policy, err := q.LockReviewOfRun(ctx, pg.UUID(in.Run))
+			if err != nil {
+				return err
+			}
+			due = reviewDue(policy, found.Tier)
+			return q.SetReviewSkipped(ctx, db.SetReviewSkippedParams{ID: pg.UUID(in.Run), Skipped: !due})
+		})
+	})
+	return due, err
+}
+
+// reviewDue: what tada cannot know, such as a change without a tier, needs a review.
+func reviewDue(policy string, tier *gates.Tier) bool {
+	switch policy {
+	case backlog.ReviewNever, backlog.ReviewByHand:
+		return false
+	case backlog.ReviewHighRisk:
+		return tier == nil || tier.Tier == definition.HighTier
+	}
+	return true
 }
 
 // look is one review.

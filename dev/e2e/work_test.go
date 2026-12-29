@@ -40,7 +40,7 @@ func TestWork(t *testing.T) {
 	putSecretInRepository(t)
 	since := time.Now()
 
-	text, err := tada("run", "--type", "bug_fix", "--mode", "fake",
+	text, err := tada("run", "--type", "bug_fix", "--review", "always", "--mode", "fake",
 		"--script", "stockroom-fix-with-secrets", "--script", "reviewer=review-agent-repeats-a-secret", "--model", "mistral-5-flash", "--source", workSource,
 		"acme/go-stockroom", "../fixtures/go-stockroom/bug/issue.md")
 	require.NoError(t, err)
@@ -113,10 +113,10 @@ func TestReleasedWork(t *testing.T) {
 	releases := tadav1connect.NewReleaseServiceClient(http.DefaultClient, env(t, "API_URL"))
 	server := strings.Fields(env(t, "ON_SERVER"))
 	runs := map[string]string{}
-	for _, c := range []struct{ work, script, criterion string }{
-		{"small_feature", "stockroom-adds-a-feature", "Len says how many items the stock list has"},
-		{"test_addition", "stockroom-adds-a-test", ""},
-		{"refactoring", "stockroom-refactors", ""},
+	for _, c := range []struct{ work, script, criterion, review string }{
+		{"small_feature", "stockroom-adds-a-feature", "Len says how many items the stock list has", "always"},
+		{"test_addition", "stockroom-adds-a-test", "", ""},
+		{"refactoring", "stockroom-refactors", "", "never"},
 	} {
 		// The script is a setting of the repository, so each item begins before the next.
 		out, err := exec.CommandContext(ctx, server[0], append(server[1:], "auto-start", repository, "on", "pipeline=work", "mode=fake", "script="+c.script, "script=reviewer=review-agent-pass", "end-to-end test")...).CombinedOutput()
@@ -137,7 +137,7 @@ func TestReleasedWork(t *testing.T) {
 		require.Contains(t, seen.Msg.Types, c.work)
 		require.Empty(t, seen.Msg.Items[0].Refused)
 		_, err = releases.ReleaseItems(ctx, devLogin(t, "operator", connect.NewRequest(&tadav1.ReleaseItemsRequest{Repository: repository, Items: []*tadav1.ItemRelease{
-			{Number: number, Version: seen.Msg.Items[0].Details.Item.Version, Type: c.work},
+			{Number: number, Version: seen.Msg.Items[0].Details.Item.Version, Type: c.work, Review: c.review},
 		}})))
 		require.NoError(t, err)
 		require.Eventually(t, func() bool {
@@ -155,7 +155,8 @@ func TestReleasedWork(t *testing.T) {
 				FROM runs WHERE id = $1::uuid AND settings->>'pipeline' = 'work'`, run).Scan(&status, &reason, &stored, &review, &skipped))
 			return status != "running" && status != "queued"
 		}, 10*time.Minute, time.Second, "the run %s of the %s does not end", run, work)
-		assert.Equal(t, []string{"succeeded", work, "passed"}, []string{status, stored, review}, reason)
+		reviewed := map[string]string{"small_feature": "passed"}[work] // the others need none by their policy
+		assert.Equal(t, []string{"succeeded", work, reviewed}, []string{status, stored, review}, reason)
 		assert.Positive(t, skipped, "a %s has gates that do not apply", work)
 	}
 	_, err = tada("login", "--dev", "approver")

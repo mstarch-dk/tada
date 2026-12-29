@@ -144,7 +144,7 @@ func (a API) StartRun(ctx context.Context, req *connect.Request[tadav1.StartRunR
 	var models map[string]string
 	ctx, end := tracing.Run(ctx, run, "api: start the run")
 	err = pgx.BeginFunc(ctx, a.Pool, func(tx pgx.Tx) error {
-		hidden, models, err = start(ctx, db.New(tx), set, beginning{Service: "api", Person: caller.ID, Item: item, Run: run, Settings: settings, Mode: req.Msg.Mode, WorkType: req.Msg.WorkType, Caller: caller, Request: req.Msg.Request})
+		hidden, models, err = start(ctx, db.New(tx), set, beginning{Service: "api", Person: caller.ID, Item: item, Run: run, Settings: settings, Mode: req.Msg.Mode, WorkType: req.Msg.WorkType, Review: req.Msg.Review, Caller: caller, Request: req.Msg.Request})
 		return err
 	})
 	end(err)
@@ -184,6 +184,9 @@ type beginning struct {
 	Mode string
 	// WorkType is what the person confirmed, or empty for that of the release.
 	WorkType string
+	// Review is the policy that the person chose for this run, or empty for that of
+	// the item or the repository.
+	Review string
 	// Only for a rework: who asks for it, and what the agent should change.
 	Caller  auth.Caller
 	Request string
@@ -249,7 +252,19 @@ func start(ctx context.Context, q *db.Queries, set *definition.Set, b beginning)
 	if err := settings.check(row.DataLevel, row.RealModelInWork); err != nil {
 		return nil, nil, invalid(err.Error())
 	}
-	settings, err = settings.choose(ctx, q, set, row.RepositoryID, row.DataLevel)
+	released, err := q.GetReleaseType(ctx, pg.UUID(item))
+	if err != nil {
+		return nil, nil, err
+	}
+	workType, err := workTypeOf(set.Pipelines[settings.pipeline()], b.WorkType, released)
+	if err != nil {
+		return nil, nil, invalid(err.Error())
+	}
+	review, err := reviewFor(ctx, q, set, b, workType)
+	if err != nil {
+		return nil, nil, err
+	}
+	settings, err = settings.choose(ctx, q, set, row.RepositoryID, row.DataLevel, canReview(review.Policy))
 	if errors.As(err, new(unusable)) {
 		return nil, nil, invalid(err.Error())
 	}
@@ -281,14 +296,6 @@ func start(ctx context.Context, q *db.Queries, set *definition.Set, b beginning)
 	if err != nil {
 		return nil, nil, err
 	}
-	released, err := q.GetReleaseType(ctx, pg.UUID(item))
-	if err != nil {
-		return nil, nil, err
-	}
-	workType, err := workTypeOf(set.Pipelines[settings.pipeline()], b.WorkType, released)
-	if err != nil {
-		return nil, nil, invalid(err.Error())
-	}
 	around, err := backlog.ForStart(ctx, q, pg.UUID(item))
 	if err != nil {
 		return nil, nil, err
@@ -296,6 +303,7 @@ func start(ctx context.Context, q *db.Queries, set *definition.Set, b beginning)
 	if err := q.CreateRun(ctx, db.CreateRunParams{
 		ID: pg.UUID(run), WorkItemID: pg.UUID(item), Title: row.Title, Body: row.Body, Backlog: around,
 		StartedBy: pg.UUID(person), Settings: stored, Mode: pg.Text(mode), ReadsElsewhere: len(elsewhere) > 0, WorkType: pg.Text(workType),
+		ReviewPolicy: pg.Text(review.Policy), ReviewFrom: pg.Text(review.From),
 	}); err != nil {
 		return nil, nil, err
 	}
@@ -309,7 +317,7 @@ func start(ctx context.Context, q *db.Queries, set *definition.Set, b beginning)
 		return nil, nil, err
 	}
 	hidden := hiddenIn(row.Title, row.Body+"\n"+around+"\n"+b.Request)
-	about, err := json.Marshal(map[string]any{"settings": settings, "hidden_characters": hidden.Characters, "released": b.Released, "mode": mode, "reads_elsewhere": elsewhere})
+	about, err := json.Marshal(map[string]any{"settings": settings, "hidden_characters": hidden.Characters, "released": b.Released, "mode": mode, "review": review.Policy, "review_from": review.From, "reads_elsewhere": elsewhere})
 	if err != nil {
 		return nil, nil, err
 	}
@@ -317,6 +325,36 @@ func start(ctx context.Context, q *db.Queries, set *definition.Set, b beginning)
 		Type: "run.started", Service: b.Service, PersonID: pg.UUID(person), RepositoryID: row.RepositoryID,
 		WorkItemID: pg.UUID(item), RunID: pg.UUID(run), Data: about,
 	})
+}
+
+// reviewFor is the review policy of a run that is about to be made. One that only
+// plans has none.
+func reviewFor(ctx context.Context, q *db.Queries, set *definition.Set, b beginning, workType string) (review backlog.Review, err error) {
+	pipeline := b.Settings.pipeline()
+	switch {
+	case plans(pipeline) && b.Review != "":
+		return review, invalid("a run that makes a plan of work items has no review policy: a person decides about its drafts at the end")
+	case plans(pipeline):
+		return review, nil
+	case b.Review != "":
+		if err := backlog.KnownReview(b.Review); err != nil {
+			return review, invalid(err.Error())
+		}
+		review = backlog.Review{Policy: b.Review, From: "run"}
+	default:
+		if review, err = backlog.ReviewOf(ctx, q, pg.UUID(b.Item), workType); err != nil {
+			return review, err
+		}
+	}
+	if canReview(review.Policy) && !hasReviewer(set, pipeline) {
+		return review, invalid(fmt.Sprintf("the review policy is %s (%s), and the pipeline %s has no reviewer. Use the pipeline %s, or choose never or by_hand", review.Policy, review.From, pipeline, workName))
+	}
+	return review, nil
+}
+
+// canReview: with this policy, tada's reviewer may have to work.
+func canReview(policy string) bool {
+	return policy == backlog.ReviewHighRisk || policy == backlog.ReviewAlways
 }
 
 // workTypeOf is the type of work of a run: what the person who starts it says, or
@@ -453,7 +491,7 @@ func (a API) GetRun(ctx context.Context, req *connect.Request[tadav1.GetRunReque
 		WorkItemId: uuid.UUID(run.WorkItemID.Bytes).String(), WorkItemState: run.WorkItemState, Repository: run.StagingName,
 		Title: run.Title, Status: run.Status, EndReason: run.EndReason.String, Branch: runcreds.Branch(id),
 		StagingCommit: run.StagingCommit.String, StagingTree: run.StagingTree.String, CostMicroeuro: run.CostMicroeuro,
-		Mode: run.Mode, Item: run.ItemNumber, ItemVersion: run.ItemVersion,
+		Mode: run.Mode, Review: reviewPolicy(run.ReviewPolicy, run.ReviewFrom), Item: run.ItemNumber, ItemVersion: run.ItemVersion,
 	}
 	fate, err := q.GetFateOfChange(ctx, pg.UUID(id))
 	if err != nil {
@@ -537,4 +575,11 @@ func at(t pgtype.Timestamptz) *timestamppb.Timestamp {
 		return nil
 	}
 	return timestamppb.New(t.Time)
+}
+
+func reviewPolicy(policy, from string) *tadav1.ReviewPolicy {
+	if policy == "" {
+		return nil
+	}
+	return &tadav1.ReviewPolicy{Policy: policy, From: from}
 }

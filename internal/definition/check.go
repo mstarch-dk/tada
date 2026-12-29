@@ -265,6 +265,9 @@ func (w *walk) agent(step, next Step, here []any) {
 		return
 	}
 	w.agents = append(w.agents, used{a, step.ID, at})
+	if step.Optional && !slices.Equal(a.Outputs, []Artifact{ReviewFindings}) {
+		w.problem(RuleFlow, join(here, "optional"), "only the step of a reviewer can be optional, and the agent %s does other work", a.Name)
+	}
 	w.inputs(a.Inputs, "the agent "+a.Name, at)
 	for _, output := range a.Outputs {
 		w.have[output] = true

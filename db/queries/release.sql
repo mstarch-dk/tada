@@ -59,7 +59,7 @@ UPDATE repositories SET start_settings = sqlc.narg(settings)::jsonb WHERE id = @
 
 -- name: GetActiveRunOfItem :one
 -- The run whose mode can still change something. An item has at most one.
-SELECT r.id, r.status, coalesce(r.mode, '')::text AS mode FROM runs r
+SELECT r.id, r.status, coalesce(r.mode, '')::text AS mode, coalesce(r.review_policy, '')::text AS review_policy, (r.review_skipped_at IS NOT NULL)::boolean AS review_skipped, r.settings, r.work_type FROM runs r
 WHERE r.work_item_id = $1 AND r.status IN ('queued', 'running', 'waiting') ORDER BY r.id DESC LIMIT 1 FOR UPDATE;
 
 -- name: SetModeOfRun :exec
@@ -70,3 +70,30 @@ UPDATE work_items SET release_mode = @mode::text WHERE id = @id;
 
 -- name: GetDefaultMode :one
 SELECT default_mode FROM backlogs WHERE repository_id = $1;
+
+-- name: GetDefaultReview :one
+SELECT review_policy FROM backlogs WHERE repository_id = $1;
+
+-- name: SetReviewOfItem :exec
+-- What somebody chose for the item. Empty: nobody does any more.
+UPDATE work_items SET review_policy = nullif(@policy::text, '') WHERE id = @id;
+
+-- name: SetReviewOfRelease :exec
+UPDATE work_items SET release_review = @policy::text, release_review_from = @decided_by::text WHERE id = @id;
+
+-- name: SetReviewOfRun :exec
+UPDATE runs SET review_policy = @policy::text, review_from = @decided_by::text WHERE id = @id;
+
+-- name: GetReviewSettings :one
+-- Everything that decides about the review of an item.
+SELECT w.labels, coalesce(w.review_policy, '')::text AS chosen, (w.released_at IS NOT NULL)::boolean AS released,
+       coalesce(w.release_review, '')::text AS release_review, coalesce(w.release_review_from, '')::text AS release_review_from,
+       b.review_policy, b.review_rules
+FROM work_items w JOIN backlogs b ON b.repository_id = w.repository_id WHERE w.id = $1;
+
+-- name: LockReviewOfRun :one
+-- Nobody changes the policy while a run decides whether a review is due.
+SELECT coalesce(review_policy, '')::text FROM runs WHERE id = $1 FOR UPDATE;
+
+-- name: SetReviewSkipped :exec
+UPDATE runs SET review_skipped_at = CASE WHEN @skipped::boolean THEN now() END WHERE id = @id;

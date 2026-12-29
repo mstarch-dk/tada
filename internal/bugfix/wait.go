@@ -432,7 +432,7 @@ func (a *Activities) fit(ctx context.Context, row db.GetRunRow, set *definition.
 	if pipeline, err = pipelineOf(set, settings.pipeline()); err != nil {
 		return pipeline, snapshot, err
 	}
-	if err = settings.fits(set.AgentsOf(pipeline)); err != nil {
+	if err = settings.fits(set.AgentsOf(pipeline), set.OptionalRoles(pipeline)); err != nil {
 		return pipeline, snapshot, err
 	}
 	if err = stillFits(set, pipeline, row); err != nil {

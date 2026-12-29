@@ -139,6 +139,9 @@ type Backlog struct {
 	// Model is the one of the agent that does the work in a repository, or nothing.
 	// bugfix.Model does it. Only for the estimate of PreviewRelease, too.
 	Model func(ctx context.Context, q *db.Queries, repository pgtype.UUID) string
+	// Reviewable says why no reviewer can look at a change of a run with these
+	// settings, or nothing. bugfix.Reviewable does it. nil if nobody asks.
+	Reviewable func(ctx context.Context, q *db.Queries, repository pgtype.UUID, settings []byte) error
 }
 
 // write makes changes of an actor in one backlog. Only one happens at a time in
@@ -257,6 +260,9 @@ type Settings struct {
 	Prefix       string // of new numbers
 	DoneDefaults []string
 	DefaultMode  string // of a release or a run for which nobody chooses one; empty in a change: it stays
+	// ReviewPolicy of a change that no rule is for; empty in a change: it stays.
+	ReviewPolicy string
+	ReviewRules  []ReviewRule
 	Version      int32
 }
 
@@ -269,7 +275,11 @@ func (b Backlog) Settings(ctx context.Context, a Actor, repository uuid.UUID) (S
 	if err != nil {
 		return Settings{}, missing(err, "repository")
 	}
-	return Settings{Prefix: row.ItemPrefix, DoneDefaults: row.DoneDefaults, DefaultMode: row.DefaultMode, Version: row.Version}, nil
+	rules, err := storedRules(row.ReviewRules)
+	return Settings{
+		Prefix: row.ItemPrefix, DoneDefaults: row.DoneDefaults, DefaultMode: row.DefaultMode,
+		ReviewPolicy: row.ReviewPolicy, ReviewRules: rules, Version: row.Version,
+	}, err
 }
 
 // ChangeSettings needs an admin. Items that exist keep their numbers.
@@ -286,11 +296,20 @@ func (b Backlog) ChangeSettings(ctx context.Context, a Actor, repository uuid.UU
 			return err
 		}
 	}
+	if s.ReviewPolicy != "" {
+		if err := knownPolicy(s.ReviewPolicy, false); err != nil {
+			return err
+		}
+	}
+	rules, err := checkRules(s.ReviewRules)
+	if err != nil {
+		return err
+	}
 	return b.write(ctx, a, repository, func(q *db.Queries, now db.Backlog) error {
 		if now.Version != s.Version {
 			return changed("the backlog", s.Version, now.Version)
 		}
-		return q.UpdateBacklog(ctx, db.UpdateBacklogParams{RepositoryID: now.RepositoryID, ItemPrefix: s.Prefix, DoneDefaults: defaults, DefaultMode: cmp.Or(s.DefaultMode, now.DefaultMode)})
+		return q.UpdateBacklog(ctx, db.UpdateBacklogParams{RepositoryID: now.RepositoryID, ItemPrefix: s.Prefix, DoneDefaults: defaults, DefaultMode: cmp.Or(s.DefaultMode, now.DefaultMode), ReviewPolicy: cmp.Or(s.ReviewPolicy, now.ReviewPolicy), ReviewRules: rules})
 	})
 }
 

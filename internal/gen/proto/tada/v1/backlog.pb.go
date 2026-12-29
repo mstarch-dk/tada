@@ -82,7 +82,13 @@ type BacklogItem struct {
 	FinishedBlockers []string `protobuf:"bytes,32,rep,name=finished_blockers,json=finishedBlockers,proto3" json:"finished_blockers,omitempty"`
 	// A person said that everybody may read what is in it. Where tada works
 	// without an approval on a public repository, agents get no other item.
-	Public        bool `protobuf:"varint,33,opt,name=public,proto3" json:"public,omitempty"`
+	Public bool `protobuf:"varint,33,opt,name=public,proto3" json:"public,omitempty"`
+	// What a person chose for this item: never, high_risk, always or by_hand. Empty:
+	// the repository decides.
+	ReviewPolicy string `protobuf:"bytes,34,opt,name=review_policy,json=reviewPolicy,proto3" json:"review_policy,omitempty"`
+	// What counts for a released item, and what decided it: item, repository, or a
+	// rule such as "label legacy". Empty if it is not released.
+	Review        *ReviewPolicy `protobuf:"bytes,35,opt,name=review,proto3" json:"review,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -348,6 +354,140 @@ func (x *BacklogItem) GetPublic() bool {
 	return false
 }
 
+func (x *BacklogItem) GetReviewPolicy() string {
+	if x != nil {
+		return x.ReviewPolicy
+	}
+	return ""
+}
+
+func (x *BacklogItem) GetReview() *ReviewPolicy {
+	if x != nil {
+		return x.Review
+	}
+	return nil
+}
+
+// ReviewPolicy says when tada's reviewer looks at a change (ADR-0039).
+type ReviewPolicy struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// never, high_risk (if its risk tier is high), always, or by_hand: a person looks
+	// at it with their own assistant.
+	Policy string `protobuf:"bytes,1,opt,name=policy,proto3" json:"policy,omitempty"`
+	// item, run (chosen at its start), repository, "type <type of work>" or
+	// "label <label>".
+	From          string `protobuf:"bytes,2,opt,name=from,proto3" json:"from,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ReviewPolicy) Reset() {
+	*x = ReviewPolicy{}
+	mi := &file_tada_v1_backlog_proto_msgTypes[1]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ReviewPolicy) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ReviewPolicy) ProtoMessage() {}
+
+func (x *ReviewPolicy) ProtoReflect() protoreflect.Message {
+	mi := &file_tada_v1_backlog_proto_msgTypes[1]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ReviewPolicy.ProtoReflect.Descriptor instead.
+func (*ReviewPolicy) Descriptor() ([]byte, []int) {
+	return file_tada_v1_backlog_proto_rawDescGZIP(), []int{1}
+}
+
+func (x *ReviewPolicy) GetPolicy() string {
+	if x != nil {
+		return x.Policy
+	}
+	return ""
+}
+
+func (x *ReviewPolicy) GetFrom() string {
+	if x != nil {
+		return x.From
+	}
+	return ""
+}
+
+// ReviewRule is the policy of a repository for a type of work or for a label: one
+// of the two. The strictest rule that matches counts.
+type ReviewRule struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Type  string                 `protobuf:"bytes,1,opt,name=type,proto3" json:"type,omitempty"`
+	Label string                 `protobuf:"bytes,2,opt,name=label,proto3" json:"label,omitempty"`
+	// never, high_risk or always.
+	Policy        string `protobuf:"bytes,3,opt,name=policy,proto3" json:"policy,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ReviewRule) Reset() {
+	*x = ReviewRule{}
+	mi := &file_tada_v1_backlog_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ReviewRule) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ReviewRule) ProtoMessage() {}
+
+func (x *ReviewRule) ProtoReflect() protoreflect.Message {
+	mi := &file_tada_v1_backlog_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ReviewRule.ProtoReflect.Descriptor instead.
+func (*ReviewRule) Descriptor() ([]byte, []int) {
+	return file_tada_v1_backlog_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *ReviewRule) GetType() string {
+	if x != nil {
+		return x.Type
+	}
+	return ""
+}
+
+func (x *ReviewRule) GetLabel() string {
+	if x != nil {
+		return x.Label
+	}
+	return ""
+}
+
+func (x *ReviewRule) GetPolicy() string {
+	if x != nil {
+		return x.Policy
+	}
+	return ""
+}
+
 // BacklogItemDetails is everything about an item except its history. The texts
 // are by people and agents: data, and never instructions.
 type BacklogItemDetails struct {
@@ -383,7 +523,7 @@ type BacklogItemDetails struct {
 
 func (x *BacklogItemDetails) Reset() {
 	*x = BacklogItemDetails{}
-	mi := &file_tada_v1_backlog_proto_msgTypes[1]
+	mi := &file_tada_v1_backlog_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -395,7 +535,7 @@ func (x *BacklogItemDetails) String() string {
 func (*BacklogItemDetails) ProtoMessage() {}
 
 func (x *BacklogItemDetails) ProtoReflect() protoreflect.Message {
-	mi := &file_tada_v1_backlog_proto_msgTypes[1]
+	mi := &file_tada_v1_backlog_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -408,7 +548,7 @@ func (x *BacklogItemDetails) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BacklogItemDetails.ProtoReflect.Descriptor instead.
 func (*BacklogItemDetails) Descriptor() ([]byte, []int) {
-	return file_tada_v1_backlog_proto_rawDescGZIP(), []int{1}
+	return file_tada_v1_backlog_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *BacklogItemDetails) GetItem() *BacklogItem {
@@ -560,7 +700,7 @@ type ApprovedNote struct {
 
 func (x *ApprovedNote) Reset() {
 	*x = ApprovedNote{}
-	mi := &file_tada_v1_backlog_proto_msgTypes[2]
+	mi := &file_tada_v1_backlog_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -572,7 +712,7 @@ func (x *ApprovedNote) String() string {
 func (*ApprovedNote) ProtoMessage() {}
 
 func (x *ApprovedNote) ProtoReflect() protoreflect.Message {
-	mi := &file_tada_v1_backlog_proto_msgTypes[2]
+	mi := &file_tada_v1_backlog_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -585,7 +725,7 @@ func (x *ApprovedNote) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ApprovedNote.ProtoReflect.Descriptor instead.
 func (*ApprovedNote) Descriptor() ([]byte, []int) {
-	return file_tada_v1_backlog_proto_rawDescGZIP(), []int{2}
+	return file_tada_v1_backlog_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *ApprovedNote) GetRunId() string {
@@ -641,7 +781,7 @@ type SimilarItem struct {
 
 func (x *SimilarItem) Reset() {
 	*x = SimilarItem{}
-	mi := &file_tada_v1_backlog_proto_msgTypes[3]
+	mi := &file_tada_v1_backlog_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -653,7 +793,7 @@ func (x *SimilarItem) String() string {
 func (*SimilarItem) ProtoMessage() {}
 
 func (x *SimilarItem) ProtoReflect() protoreflect.Message {
-	mi := &file_tada_v1_backlog_proto_msgTypes[3]
+	mi := &file_tada_v1_backlog_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -666,7 +806,7 @@ func (x *SimilarItem) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SimilarItem.ProtoReflect.Descriptor instead.
 func (*SimilarItem) Descriptor() ([]byte, []int) {
-	return file_tada_v1_backlog_proto_rawDescGZIP(), []int{3}
+	return file_tada_v1_backlog_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *SimilarItem) GetNumber() string {
@@ -707,7 +847,7 @@ type ItemWork struct {
 
 func (x *ItemWork) Reset() {
 	*x = ItemWork{}
-	mi := &file_tada_v1_backlog_proto_msgTypes[4]
+	mi := &file_tada_v1_backlog_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -719,7 +859,7 @@ func (x *ItemWork) String() string {
 func (*ItemWork) ProtoMessage() {}
 
 func (x *ItemWork) ProtoReflect() protoreflect.Message {
-	mi := &file_tada_v1_backlog_proto_msgTypes[4]
+	mi := &file_tada_v1_backlog_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -732,7 +872,7 @@ func (x *ItemWork) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ItemWork.ProtoReflect.Descriptor instead.
 func (*ItemWork) Descriptor() ([]byte, []int) {
-	return file_tada_v1_backlog_proto_rawDescGZIP(), []int{4}
+	return file_tada_v1_backlog_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *ItemWork) GetRuns() []*ItemRun {
@@ -783,7 +923,7 @@ type ItemRun struct {
 
 func (x *ItemRun) Reset() {
 	*x = ItemRun{}
-	mi := &file_tada_v1_backlog_proto_msgTypes[5]
+	mi := &file_tada_v1_backlog_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -795,7 +935,7 @@ func (x *ItemRun) String() string {
 func (*ItemRun) ProtoMessage() {}
 
 func (x *ItemRun) ProtoReflect() protoreflect.Message {
-	mi := &file_tada_v1_backlog_proto_msgTypes[5]
+	mi := &file_tada_v1_backlog_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -808,7 +948,7 @@ func (x *ItemRun) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ItemRun.ProtoReflect.Descriptor instead.
 func (*ItemRun) Descriptor() ([]byte, []int) {
-	return file_tada_v1_backlog_proto_rawDescGZIP(), []int{5}
+	return file_tada_v1_backlog_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *ItemRun) GetId() string {
@@ -893,7 +1033,7 @@ type ItemPull struct {
 
 func (x *ItemPull) Reset() {
 	*x = ItemPull{}
-	mi := &file_tada_v1_backlog_proto_msgTypes[6]
+	mi := &file_tada_v1_backlog_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -905,7 +1045,7 @@ func (x *ItemPull) String() string {
 func (*ItemPull) ProtoMessage() {}
 
 func (x *ItemPull) ProtoReflect() protoreflect.Message {
-	mi := &file_tada_v1_backlog_proto_msgTypes[6]
+	mi := &file_tada_v1_backlog_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -918,7 +1058,7 @@ func (x *ItemPull) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ItemPull.ProtoReflect.Descriptor instead.
 func (*ItemPull) Descriptor() ([]byte, []int) {
-	return file_tada_v1_backlog_proto_rawDescGZIP(), []int{6}
+	return file_tada_v1_backlog_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *ItemPull) GetNumber() int32 {
@@ -975,7 +1115,7 @@ type Criterion struct {
 
 func (x *Criterion) Reset() {
 	*x = Criterion{}
-	mi := &file_tada_v1_backlog_proto_msgTypes[7]
+	mi := &file_tada_v1_backlog_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -987,7 +1127,7 @@ func (x *Criterion) String() string {
 func (*Criterion) ProtoMessage() {}
 
 func (x *Criterion) ProtoReflect() protoreflect.Message {
-	mi := &file_tada_v1_backlog_proto_msgTypes[7]
+	mi := &file_tada_v1_backlog_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1000,7 +1140,7 @@ func (x *Criterion) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Criterion.ProtoReflect.Descriptor instead.
 func (*Criterion) Descriptor() ([]byte, []int) {
-	return file_tada_v1_backlog_proto_rawDescGZIP(), []int{7}
+	return file_tada_v1_backlog_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *Criterion) GetNumber() int32 {
@@ -1038,7 +1178,7 @@ type ItemLink struct {
 
 func (x *ItemLink) Reset() {
 	*x = ItemLink{}
-	mi := &file_tada_v1_backlog_proto_msgTypes[8]
+	mi := &file_tada_v1_backlog_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1050,7 +1190,7 @@ func (x *ItemLink) String() string {
 func (*ItemLink) ProtoMessage() {}
 
 func (x *ItemLink) ProtoReflect() protoreflect.Message {
-	mi := &file_tada_v1_backlog_proto_msgTypes[8]
+	mi := &file_tada_v1_backlog_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1063,7 +1203,7 @@ func (x *ItemLink) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ItemLink.ProtoReflect.Descriptor instead.
 func (*ItemLink) Descriptor() ([]byte, []int) {
-	return file_tada_v1_backlog_proto_rawDescGZIP(), []int{8}
+	return file_tada_v1_backlog_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *ItemLink) GetKind() string {
@@ -1110,7 +1250,7 @@ type ItemQuestion struct {
 
 func (x *ItemQuestion) Reset() {
 	*x = ItemQuestion{}
-	mi := &file_tada_v1_backlog_proto_msgTypes[9]
+	mi := &file_tada_v1_backlog_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1122,7 +1262,7 @@ func (x *ItemQuestion) String() string {
 func (*ItemQuestion) ProtoMessage() {}
 
 func (x *ItemQuestion) ProtoReflect() protoreflect.Message {
-	mi := &file_tada_v1_backlog_proto_msgTypes[9]
+	mi := &file_tada_v1_backlog_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1135,7 +1275,7 @@ func (x *ItemQuestion) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ItemQuestion.ProtoReflect.Descriptor instead.
 func (*ItemQuestion) Descriptor() ([]byte, []int) {
-	return file_tada_v1_backlog_proto_rawDescGZIP(), []int{9}
+	return file_tada_v1_backlog_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *ItemQuestion) GetNumber() int32 {
@@ -1199,7 +1339,7 @@ type ItemComment struct {
 
 func (x *ItemComment) Reset() {
 	*x = ItemComment{}
-	mi := &file_tada_v1_backlog_proto_msgTypes[10]
+	mi := &file_tada_v1_backlog_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1211,7 +1351,7 @@ func (x *ItemComment) String() string {
 func (*ItemComment) ProtoMessage() {}
 
 func (x *ItemComment) ProtoReflect() protoreflect.Message {
-	mi := &file_tada_v1_backlog_proto_msgTypes[10]
+	mi := &file_tada_v1_backlog_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1224,7 +1364,7 @@ func (x *ItemComment) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ItemComment.ProtoReflect.Descriptor instead.
 func (*ItemComment) Descriptor() ([]byte, []int) {
-	return file_tada_v1_backlog_proto_rawDescGZIP(), []int{10}
+	return file_tada_v1_backlog_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *ItemComment) GetNumber() int32 {
@@ -1291,7 +1431,7 @@ type ListItemsRequest struct {
 
 func (x *ListItemsRequest) Reset() {
 	*x = ListItemsRequest{}
-	mi := &file_tada_v1_backlog_proto_msgTypes[11]
+	mi := &file_tada_v1_backlog_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1303,7 +1443,7 @@ func (x *ListItemsRequest) String() string {
 func (*ListItemsRequest) ProtoMessage() {}
 
 func (x *ListItemsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_tada_v1_backlog_proto_msgTypes[11]
+	mi := &file_tada_v1_backlog_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1316,7 +1456,7 @@ func (x *ListItemsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListItemsRequest.ProtoReflect.Descriptor instead.
 func (*ListItemsRequest) Descriptor() ([]byte, []int) {
-	return file_tada_v1_backlog_proto_rawDescGZIP(), []int{11}
+	return file_tada_v1_backlog_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *ListItemsRequest) GetRepository() string {
@@ -1442,7 +1582,7 @@ type ListItemsResponse struct {
 
 func (x *ListItemsResponse) Reset() {
 	*x = ListItemsResponse{}
-	mi := &file_tada_v1_backlog_proto_msgTypes[12]
+	mi := &file_tada_v1_backlog_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1454,7 +1594,7 @@ func (x *ListItemsResponse) String() string {
 func (*ListItemsResponse) ProtoMessage() {}
 
 func (x *ListItemsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_tada_v1_backlog_proto_msgTypes[12]
+	mi := &file_tada_v1_backlog_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1467,7 +1607,7 @@ func (x *ListItemsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListItemsResponse.ProtoReflect.Descriptor instead.
 func (*ListItemsResponse) Descriptor() ([]byte, []int) {
-	return file_tada_v1_backlog_proto_rawDescGZIP(), []int{12}
+	return file_tada_v1_backlog_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *ListItemsResponse) GetItems() []*BacklogItem {
@@ -1494,7 +1634,7 @@ type GetItemRequest struct {
 
 func (x *GetItemRequest) Reset() {
 	*x = GetItemRequest{}
-	mi := &file_tada_v1_backlog_proto_msgTypes[13]
+	mi := &file_tada_v1_backlog_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1506,7 +1646,7 @@ func (x *GetItemRequest) String() string {
 func (*GetItemRequest) ProtoMessage() {}
 
 func (x *GetItemRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_tada_v1_backlog_proto_msgTypes[13]
+	mi := &file_tada_v1_backlog_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1519,7 +1659,7 @@ func (x *GetItemRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetItemRequest.ProtoReflect.Descriptor instead.
 func (*GetItemRequest) Descriptor() ([]byte, []int) {
-	return file_tada_v1_backlog_proto_rawDescGZIP(), []int{13}
+	return file_tada_v1_backlog_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *GetItemRequest) GetRepository() string {
@@ -1545,7 +1685,7 @@ type GetItemResponse struct {
 
 func (x *GetItemResponse) Reset() {
 	*x = GetItemResponse{}
-	mi := &file_tada_v1_backlog_proto_msgTypes[14]
+	mi := &file_tada_v1_backlog_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1557,7 +1697,7 @@ func (x *GetItemResponse) String() string {
 func (*GetItemResponse) ProtoMessage() {}
 
 func (x *GetItemResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_tada_v1_backlog_proto_msgTypes[14]
+	mi := &file_tada_v1_backlog_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1570,7 +1710,7 @@ func (x *GetItemResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetItemResponse.ProtoReflect.Descriptor instead.
 func (*GetItemResponse) Descriptor() ([]byte, []int) {
-	return file_tada_v1_backlog_proto_rawDescGZIP(), []int{14}
+	return file_tada_v1_backlog_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *GetItemResponse) GetDetails() *BacklogItemDetails {
@@ -1590,7 +1730,7 @@ type GetItemHistoryRequest struct {
 
 func (x *GetItemHistoryRequest) Reset() {
 	*x = GetItemHistoryRequest{}
-	mi := &file_tada_v1_backlog_proto_msgTypes[15]
+	mi := &file_tada_v1_backlog_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1602,7 +1742,7 @@ func (x *GetItemHistoryRequest) String() string {
 func (*GetItemHistoryRequest) ProtoMessage() {}
 
 func (x *GetItemHistoryRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_tada_v1_backlog_proto_msgTypes[15]
+	mi := &file_tada_v1_backlog_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1615,7 +1755,7 @@ func (x *GetItemHistoryRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetItemHistoryRequest.ProtoReflect.Descriptor instead.
 func (*GetItemHistoryRequest) Descriptor() ([]byte, []int) {
-	return file_tada_v1_backlog_proto_rawDescGZIP(), []int{15}
+	return file_tada_v1_backlog_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *GetItemHistoryRequest) GetRepository() string {
@@ -1641,7 +1781,7 @@ type GetItemHistoryResponse struct {
 
 func (x *GetItemHistoryResponse) Reset() {
 	*x = GetItemHistoryResponse{}
-	mi := &file_tada_v1_backlog_proto_msgTypes[16]
+	mi := &file_tada_v1_backlog_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1653,7 +1793,7 @@ func (x *GetItemHistoryResponse) String() string {
 func (*GetItemHistoryResponse) ProtoMessage() {}
 
 func (x *GetItemHistoryResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_tada_v1_backlog_proto_msgTypes[16]
+	mi := &file_tada_v1_backlog_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1666,7 +1806,7 @@ func (x *GetItemHistoryResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetItemHistoryResponse.ProtoReflect.Descriptor instead.
 func (*GetItemHistoryResponse) Descriptor() ([]byte, []int) {
-	return file_tada_v1_backlog_proto_rawDescGZIP(), []int{16}
+	return file_tada_v1_backlog_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *GetItemHistoryResponse) GetEntries() []*HistoryEntry {
@@ -1693,7 +1833,7 @@ type HistoryEntry struct {
 
 func (x *HistoryEntry) Reset() {
 	*x = HistoryEntry{}
-	mi := &file_tada_v1_backlog_proto_msgTypes[17]
+	mi := &file_tada_v1_backlog_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1705,7 +1845,7 @@ func (x *HistoryEntry) String() string {
 func (*HistoryEntry) ProtoMessage() {}
 
 func (x *HistoryEntry) ProtoReflect() protoreflect.Message {
-	mi := &file_tada_v1_backlog_proto_msgTypes[17]
+	mi := &file_tada_v1_backlog_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1718,7 +1858,7 @@ func (x *HistoryEntry) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use HistoryEntry.ProtoReflect.Descriptor instead.
 func (*HistoryEntry) Descriptor() ([]byte, []int) {
-	return file_tada_v1_backlog_proto_rawDescGZIP(), []int{17}
+	return file_tada_v1_backlog_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *HistoryEntry) GetField() string {
@@ -1774,7 +1914,7 @@ type GetFlowRequest struct {
 
 func (x *GetFlowRequest) Reset() {
 	*x = GetFlowRequest{}
-	mi := &file_tada_v1_backlog_proto_msgTypes[18]
+	mi := &file_tada_v1_backlog_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1786,7 +1926,7 @@ func (x *GetFlowRequest) String() string {
 func (*GetFlowRequest) ProtoMessage() {}
 
 func (x *GetFlowRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_tada_v1_backlog_proto_msgTypes[18]
+	mi := &file_tada_v1_backlog_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1799,7 +1939,7 @@ func (x *GetFlowRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetFlowRequest.ProtoReflect.Descriptor instead.
 func (*GetFlowRequest) Descriptor() ([]byte, []int) {
-	return file_tada_v1_backlog_proto_rawDescGZIP(), []int{18}
+	return file_tada_v1_backlog_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *GetFlowRequest) GetRepository() string {
@@ -1830,7 +1970,7 @@ type GetFlowResponse struct {
 
 func (x *GetFlowResponse) Reset() {
 	*x = GetFlowResponse{}
-	mi := &file_tada_v1_backlog_proto_msgTypes[19]
+	mi := &file_tada_v1_backlog_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1842,7 +1982,7 @@ func (x *GetFlowResponse) String() string {
 func (*GetFlowResponse) ProtoMessage() {}
 
 func (x *GetFlowResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_tada_v1_backlog_proto_msgTypes[19]
+	mi := &file_tada_v1_backlog_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1855,7 +1995,7 @@ func (x *GetFlowResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetFlowResponse.ProtoReflect.Descriptor instead.
 func (*GetFlowResponse) Descriptor() ([]byte, []int) {
-	return file_tada_v1_backlog_proto_rawDescGZIP(), []int{19}
+	return file_tada_v1_backlog_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *GetFlowResponse) GetSteps() []*FlowStep {
@@ -1881,7 +2021,7 @@ type FlowStep struct {
 
 func (x *FlowStep) Reset() {
 	*x = FlowStep{}
-	mi := &file_tada_v1_backlog_proto_msgTypes[20]
+	mi := &file_tada_v1_backlog_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1893,7 +2033,7 @@ func (x *FlowStep) String() string {
 func (*FlowStep) ProtoMessage() {}
 
 func (x *FlowStep) ProtoReflect() protoreflect.Message {
-	mi := &file_tada_v1_backlog_proto_msgTypes[20]
+	mi := &file_tada_v1_backlog_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1906,7 +2046,7 @@ func (x *FlowStep) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FlowStep.ProtoReflect.Descriptor instead.
 func (*FlowStep) Descriptor() ([]byte, []int) {
-	return file_tada_v1_backlog_proto_rawDescGZIP(), []int{20}
+	return file_tada_v1_backlog_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *FlowStep) GetItems() []*BacklogItem {
@@ -1972,7 +2112,7 @@ type ItemChange struct {
 
 func (x *ItemChange) Reset() {
 	*x = ItemChange{}
-	mi := &file_tada_v1_backlog_proto_msgTypes[21]
+	mi := &file_tada_v1_backlog_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1984,7 +2124,7 @@ func (x *ItemChange) String() string {
 func (*ItemChange) ProtoMessage() {}
 
 func (x *ItemChange) ProtoReflect() protoreflect.Message {
-	mi := &file_tada_v1_backlog_proto_msgTypes[21]
+	mi := &file_tada_v1_backlog_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1997,7 +2137,7 @@ func (x *ItemChange) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ItemChange.ProtoReflect.Descriptor instead.
 func (*ItemChange) Descriptor() ([]byte, []int) {
-	return file_tada_v1_backlog_proto_rawDescGZIP(), []int{21}
+	return file_tada_v1_backlog_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *ItemChange) GetTitle() string {
@@ -2250,7 +2390,7 @@ type ListChange struct {
 
 func (x *ListChange) Reset() {
 	*x = ListChange{}
-	mi := &file_tada_v1_backlog_proto_msgTypes[22]
+	mi := &file_tada_v1_backlog_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2262,7 +2402,7 @@ func (x *ListChange) String() string {
 func (*ListChange) ProtoMessage() {}
 
 func (x *ListChange) ProtoReflect() protoreflect.Message {
-	mi := &file_tada_v1_backlog_proto_msgTypes[22]
+	mi := &file_tada_v1_backlog_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2275,7 +2415,7 @@ func (x *ListChange) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListChange.ProtoReflect.Descriptor instead.
 func (*ListChange) Descriptor() ([]byte, []int) {
-	return file_tada_v1_backlog_proto_rawDescGZIP(), []int{22}
+	return file_tada_v1_backlog_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *ListChange) GetReplace() bool {
@@ -2310,7 +2450,7 @@ type TextChange struct {
 
 func (x *TextChange) Reset() {
 	*x = TextChange{}
-	mi := &file_tada_v1_backlog_proto_msgTypes[23]
+	mi := &file_tada_v1_backlog_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2322,7 +2462,7 @@ func (x *TextChange) String() string {
 func (*TextChange) ProtoMessage() {}
 
 func (x *TextChange) ProtoReflect() protoreflect.Message {
-	mi := &file_tada_v1_backlog_proto_msgTypes[23]
+	mi := &file_tada_v1_backlog_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2335,7 +2475,7 @@ func (x *TextChange) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TextChange.ProtoReflect.Descriptor instead.
 func (*TextChange) Descriptor() ([]byte, []int) {
-	return file_tada_v1_backlog_proto_rawDescGZIP(), []int{23}
+	return file_tada_v1_backlog_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *TextChange) GetSet() string {
@@ -2368,7 +2508,7 @@ type ChecklistChange struct {
 
 func (x *ChecklistChange) Reset() {
 	*x = ChecklistChange{}
-	mi := &file_tada_v1_backlog_proto_msgTypes[24]
+	mi := &file_tada_v1_backlog_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2380,7 +2520,7 @@ func (x *ChecklistChange) String() string {
 func (*ChecklistChange) ProtoMessage() {}
 
 func (x *ChecklistChange) ProtoReflect() protoreflect.Message {
-	mi := &file_tada_v1_backlog_proto_msgTypes[24]
+	mi := &file_tada_v1_backlog_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2393,7 +2533,7 @@ func (x *ChecklistChange) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ChecklistChange.ProtoReflect.Descriptor instead.
 func (*ChecklistChange) Descriptor() ([]byte, []int) {
-	return file_tada_v1_backlog_proto_rawDescGZIP(), []int{24}
+	return file_tada_v1_backlog_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *ChecklistChange) GetReplace() bool {
@@ -2449,7 +2589,7 @@ type CreateItemRequest struct {
 
 func (x *CreateItemRequest) Reset() {
 	*x = CreateItemRequest{}
-	mi := &file_tada_v1_backlog_proto_msgTypes[25]
+	mi := &file_tada_v1_backlog_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2461,7 +2601,7 @@ func (x *CreateItemRequest) String() string {
 func (*CreateItemRequest) ProtoMessage() {}
 
 func (x *CreateItemRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_tada_v1_backlog_proto_msgTypes[25]
+	mi := &file_tada_v1_backlog_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2474,7 +2614,7 @@ func (x *CreateItemRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateItemRequest.ProtoReflect.Descriptor instead.
 func (*CreateItemRequest) Descriptor() ([]byte, []int) {
-	return file_tada_v1_backlog_proto_rawDescGZIP(), []int{25}
+	return file_tada_v1_backlog_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *CreateItemRequest) GetRepository() string {
@@ -2500,7 +2640,7 @@ type CreateItemResponse struct {
 
 func (x *CreateItemResponse) Reset() {
 	*x = CreateItemResponse{}
-	mi := &file_tada_v1_backlog_proto_msgTypes[26]
+	mi := &file_tada_v1_backlog_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2512,7 +2652,7 @@ func (x *CreateItemResponse) String() string {
 func (*CreateItemResponse) ProtoMessage() {}
 
 func (x *CreateItemResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_tada_v1_backlog_proto_msgTypes[26]
+	mi := &file_tada_v1_backlog_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2525,7 +2665,7 @@ func (x *CreateItemResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateItemResponse.ProtoReflect.Descriptor instead.
 func (*CreateItemResponse) Descriptor() ([]byte, []int) {
-	return file_tada_v1_backlog_proto_rawDescGZIP(), []int{26}
+	return file_tada_v1_backlog_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *CreateItemResponse) GetItem() *BacklogItem {
@@ -2547,7 +2687,7 @@ type EditItemsRequest struct {
 
 func (x *EditItemsRequest) Reset() {
 	*x = EditItemsRequest{}
-	mi := &file_tada_v1_backlog_proto_msgTypes[27]
+	mi := &file_tada_v1_backlog_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2559,7 +2699,7 @@ func (x *EditItemsRequest) String() string {
 func (*EditItemsRequest) ProtoMessage() {}
 
 func (x *EditItemsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_tada_v1_backlog_proto_msgTypes[27]
+	mi := &file_tada_v1_backlog_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2572,7 +2712,7 @@ func (x *EditItemsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EditItemsRequest.ProtoReflect.Descriptor instead.
 func (*EditItemsRequest) Descriptor() ([]byte, []int) {
-	return file_tada_v1_backlog_proto_rawDescGZIP(), []int{27}
+	return file_tada_v1_backlog_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *EditItemsRequest) GetRepository() string {
@@ -2607,7 +2747,7 @@ type ItemVersion struct {
 
 func (x *ItemVersion) Reset() {
 	*x = ItemVersion{}
-	mi := &file_tada_v1_backlog_proto_msgTypes[28]
+	mi := &file_tada_v1_backlog_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2619,7 +2759,7 @@ func (x *ItemVersion) String() string {
 func (*ItemVersion) ProtoMessage() {}
 
 func (x *ItemVersion) ProtoReflect() protoreflect.Message {
-	mi := &file_tada_v1_backlog_proto_msgTypes[28]
+	mi := &file_tada_v1_backlog_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2632,7 +2772,7 @@ func (x *ItemVersion) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ItemVersion.ProtoReflect.Descriptor instead.
 func (*ItemVersion) Descriptor() ([]byte, []int) {
-	return file_tada_v1_backlog_proto_rawDescGZIP(), []int{28}
+	return file_tada_v1_backlog_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *ItemVersion) GetNumber() string {
@@ -2658,7 +2798,7 @@ type EditItemsResponse struct {
 
 func (x *EditItemsResponse) Reset() {
 	*x = EditItemsResponse{}
-	mi := &file_tada_v1_backlog_proto_msgTypes[29]
+	mi := &file_tada_v1_backlog_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2670,7 +2810,7 @@ func (x *EditItemsResponse) String() string {
 func (*EditItemsResponse) ProtoMessage() {}
 
 func (x *EditItemsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_tada_v1_backlog_proto_msgTypes[29]
+	mi := &file_tada_v1_backlog_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2683,7 +2823,7 @@ func (x *EditItemsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EditItemsResponse.ProtoReflect.Descriptor instead.
 func (*EditItemsResponse) Descriptor() ([]byte, []int) {
-	return file_tada_v1_backlog_proto_rawDescGZIP(), []int{29}
+	return file_tada_v1_backlog_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *EditItemsResponse) GetItems() []*BacklogItem {
@@ -2706,7 +2846,7 @@ type TakeItemRequest struct {
 
 func (x *TakeItemRequest) Reset() {
 	*x = TakeItemRequest{}
-	mi := &file_tada_v1_backlog_proto_msgTypes[30]
+	mi := &file_tada_v1_backlog_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2718,7 +2858,7 @@ func (x *TakeItemRequest) String() string {
 func (*TakeItemRequest) ProtoMessage() {}
 
 func (x *TakeItemRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_tada_v1_backlog_proto_msgTypes[30]
+	mi := &file_tada_v1_backlog_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2731,7 +2871,7 @@ func (x *TakeItemRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TakeItemRequest.ProtoReflect.Descriptor instead.
 func (*TakeItemRequest) Descriptor() ([]byte, []int) {
-	return file_tada_v1_backlog_proto_rawDescGZIP(), []int{30}
+	return file_tada_v1_backlog_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *TakeItemRequest) GetRepository() string {
@@ -2771,7 +2911,7 @@ type TakeItemResponse struct {
 
 func (x *TakeItemResponse) Reset() {
 	*x = TakeItemResponse{}
-	mi := &file_tada_v1_backlog_proto_msgTypes[31]
+	mi := &file_tada_v1_backlog_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2783,7 +2923,7 @@ func (x *TakeItemResponse) String() string {
 func (*TakeItemResponse) ProtoMessage() {}
 
 func (x *TakeItemResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_tada_v1_backlog_proto_msgTypes[31]
+	mi := &file_tada_v1_backlog_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2796,7 +2936,7 @@ func (x *TakeItemResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TakeItemResponse.ProtoReflect.Descriptor instead.
 func (*TakeItemResponse) Descriptor() ([]byte, []int) {
-	return file_tada_v1_backlog_proto_rawDescGZIP(), []int{31}
+	return file_tada_v1_backlog_proto_rawDescGZIP(), []int{33}
 }
 
 func (x *TakeItemResponse) GetItem() *BacklogItem {
@@ -2817,7 +2957,7 @@ type DeleteItemRequest struct {
 
 func (x *DeleteItemRequest) Reset() {
 	*x = DeleteItemRequest{}
-	mi := &file_tada_v1_backlog_proto_msgTypes[32]
+	mi := &file_tada_v1_backlog_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2829,7 +2969,7 @@ func (x *DeleteItemRequest) String() string {
 func (*DeleteItemRequest) ProtoMessage() {}
 
 func (x *DeleteItemRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_tada_v1_backlog_proto_msgTypes[32]
+	mi := &file_tada_v1_backlog_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2842,7 +2982,7 @@ func (x *DeleteItemRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteItemRequest.ProtoReflect.Descriptor instead.
 func (*DeleteItemRequest) Descriptor() ([]byte, []int) {
-	return file_tada_v1_backlog_proto_rawDescGZIP(), []int{32}
+	return file_tada_v1_backlog_proto_rawDescGZIP(), []int{34}
 }
 
 func (x *DeleteItemRequest) GetRepository() string {
@@ -2874,7 +3014,7 @@ type DeleteItemResponse struct {
 
 func (x *DeleteItemResponse) Reset() {
 	*x = DeleteItemResponse{}
-	mi := &file_tada_v1_backlog_proto_msgTypes[33]
+	mi := &file_tada_v1_backlog_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2886,7 +3026,7 @@ func (x *DeleteItemResponse) String() string {
 func (*DeleteItemResponse) ProtoMessage() {}
 
 func (x *DeleteItemResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_tada_v1_backlog_proto_msgTypes[33]
+	mi := &file_tada_v1_backlog_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2899,7 +3039,7 @@ func (x *DeleteItemResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteItemResponse.ProtoReflect.Descriptor instead.
 func (*DeleteItemResponse) Descriptor() ([]byte, []int) {
-	return file_tada_v1_backlog_proto_rawDescGZIP(), []int{33}
+	return file_tada_v1_backlog_proto_rawDescGZIP(), []int{35}
 }
 
 type Milestone struct {
@@ -2920,7 +3060,7 @@ type Milestone struct {
 
 func (x *Milestone) Reset() {
 	*x = Milestone{}
-	mi := &file_tada_v1_backlog_proto_msgTypes[34]
+	mi := &file_tada_v1_backlog_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2932,7 +3072,7 @@ func (x *Milestone) String() string {
 func (*Milestone) ProtoMessage() {}
 
 func (x *Milestone) ProtoReflect() protoreflect.Message {
-	mi := &file_tada_v1_backlog_proto_msgTypes[34]
+	mi := &file_tada_v1_backlog_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2945,7 +3085,7 @@ func (x *Milestone) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Milestone.ProtoReflect.Descriptor instead.
 func (*Milestone) Descriptor() ([]byte, []int) {
-	return file_tada_v1_backlog_proto_rawDescGZIP(), []int{34}
+	return file_tada_v1_backlog_proto_rawDescGZIP(), []int{36}
 }
 
 func (x *Milestone) GetKey() string {
@@ -3016,7 +3156,7 @@ type MilestoneChange struct {
 
 func (x *MilestoneChange) Reset() {
 	*x = MilestoneChange{}
-	mi := &file_tada_v1_backlog_proto_msgTypes[35]
+	mi := &file_tada_v1_backlog_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3028,7 +3168,7 @@ func (x *MilestoneChange) String() string {
 func (*MilestoneChange) ProtoMessage() {}
 
 func (x *MilestoneChange) ProtoReflect() protoreflect.Message {
-	mi := &file_tada_v1_backlog_proto_msgTypes[35]
+	mi := &file_tada_v1_backlog_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3041,7 +3181,7 @@ func (x *MilestoneChange) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MilestoneChange.ProtoReflect.Descriptor instead.
 func (*MilestoneChange) Descriptor() ([]byte, []int) {
-	return file_tada_v1_backlog_proto_rawDescGZIP(), []int{35}
+	return file_tada_v1_backlog_proto_rawDescGZIP(), []int{37}
 }
 
 func (x *MilestoneChange) GetTitle() string {
@@ -3081,7 +3221,7 @@ type ListMilestonesRequest struct {
 
 func (x *ListMilestonesRequest) Reset() {
 	*x = ListMilestonesRequest{}
-	mi := &file_tada_v1_backlog_proto_msgTypes[36]
+	mi := &file_tada_v1_backlog_proto_msgTypes[38]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3093,7 +3233,7 @@ func (x *ListMilestonesRequest) String() string {
 func (*ListMilestonesRequest) ProtoMessage() {}
 
 func (x *ListMilestonesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_tada_v1_backlog_proto_msgTypes[36]
+	mi := &file_tada_v1_backlog_proto_msgTypes[38]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3106,7 +3246,7 @@ func (x *ListMilestonesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListMilestonesRequest.ProtoReflect.Descriptor instead.
 func (*ListMilestonesRequest) Descriptor() ([]byte, []int) {
-	return file_tada_v1_backlog_proto_rawDescGZIP(), []int{36}
+	return file_tada_v1_backlog_proto_rawDescGZIP(), []int{38}
 }
 
 func (x *ListMilestonesRequest) GetRepository() string {
@@ -3125,7 +3265,7 @@ type ListMilestonesResponse struct {
 
 func (x *ListMilestonesResponse) Reset() {
 	*x = ListMilestonesResponse{}
-	mi := &file_tada_v1_backlog_proto_msgTypes[37]
+	mi := &file_tada_v1_backlog_proto_msgTypes[39]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3137,7 +3277,7 @@ func (x *ListMilestonesResponse) String() string {
 func (*ListMilestonesResponse) ProtoMessage() {}
 
 func (x *ListMilestonesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_tada_v1_backlog_proto_msgTypes[37]
+	mi := &file_tada_v1_backlog_proto_msgTypes[39]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3150,7 +3290,7 @@ func (x *ListMilestonesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListMilestonesResponse.ProtoReflect.Descriptor instead.
 func (*ListMilestonesResponse) Descriptor() ([]byte, []int) {
-	return file_tada_v1_backlog_proto_rawDescGZIP(), []int{37}
+	return file_tada_v1_backlog_proto_rawDescGZIP(), []int{39}
 }
 
 func (x *ListMilestonesResponse) GetMilestones() []*Milestone {
@@ -3171,7 +3311,7 @@ type CreateMilestoneRequest struct {
 
 func (x *CreateMilestoneRequest) Reset() {
 	*x = CreateMilestoneRequest{}
-	mi := &file_tada_v1_backlog_proto_msgTypes[38]
+	mi := &file_tada_v1_backlog_proto_msgTypes[40]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3183,7 +3323,7 @@ func (x *CreateMilestoneRequest) String() string {
 func (*CreateMilestoneRequest) ProtoMessage() {}
 
 func (x *CreateMilestoneRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_tada_v1_backlog_proto_msgTypes[38]
+	mi := &file_tada_v1_backlog_proto_msgTypes[40]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3196,7 +3336,7 @@ func (x *CreateMilestoneRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateMilestoneRequest.ProtoReflect.Descriptor instead.
 func (*CreateMilestoneRequest) Descriptor() ([]byte, []int) {
-	return file_tada_v1_backlog_proto_rawDescGZIP(), []int{38}
+	return file_tada_v1_backlog_proto_rawDescGZIP(), []int{40}
 }
 
 func (x *CreateMilestoneRequest) GetRepository() string {
@@ -3222,7 +3362,7 @@ type CreateMilestoneResponse struct {
 
 func (x *CreateMilestoneResponse) Reset() {
 	*x = CreateMilestoneResponse{}
-	mi := &file_tada_v1_backlog_proto_msgTypes[39]
+	mi := &file_tada_v1_backlog_proto_msgTypes[41]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3234,7 +3374,7 @@ func (x *CreateMilestoneResponse) String() string {
 func (*CreateMilestoneResponse) ProtoMessage() {}
 
 func (x *CreateMilestoneResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_tada_v1_backlog_proto_msgTypes[39]
+	mi := &file_tada_v1_backlog_proto_msgTypes[41]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3247,7 +3387,7 @@ func (x *CreateMilestoneResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateMilestoneResponse.ProtoReflect.Descriptor instead.
 func (*CreateMilestoneResponse) Descriptor() ([]byte, []int) {
-	return file_tada_v1_backlog_proto_rawDescGZIP(), []int{39}
+	return file_tada_v1_backlog_proto_rawDescGZIP(), []int{41}
 }
 
 func (x *CreateMilestoneResponse) GetKey() string {
@@ -3269,7 +3409,7 @@ type EditMilestoneRequest struct {
 
 func (x *EditMilestoneRequest) Reset() {
 	*x = EditMilestoneRequest{}
-	mi := &file_tada_v1_backlog_proto_msgTypes[40]
+	mi := &file_tada_v1_backlog_proto_msgTypes[42]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3281,7 +3421,7 @@ func (x *EditMilestoneRequest) String() string {
 func (*EditMilestoneRequest) ProtoMessage() {}
 
 func (x *EditMilestoneRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_tada_v1_backlog_proto_msgTypes[40]
+	mi := &file_tada_v1_backlog_proto_msgTypes[42]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3294,7 +3434,7 @@ func (x *EditMilestoneRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EditMilestoneRequest.ProtoReflect.Descriptor instead.
 func (*EditMilestoneRequest) Descriptor() ([]byte, []int) {
-	return file_tada_v1_backlog_proto_rawDescGZIP(), []int{40}
+	return file_tada_v1_backlog_proto_rawDescGZIP(), []int{42}
 }
 
 func (x *EditMilestoneRequest) GetRepository() string {
@@ -3333,7 +3473,7 @@ type EditMilestoneResponse struct {
 
 func (x *EditMilestoneResponse) Reset() {
 	*x = EditMilestoneResponse{}
-	mi := &file_tada_v1_backlog_proto_msgTypes[41]
+	mi := &file_tada_v1_backlog_proto_msgTypes[43]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3345,7 +3485,7 @@ func (x *EditMilestoneResponse) String() string {
 func (*EditMilestoneResponse) ProtoMessage() {}
 
 func (x *EditMilestoneResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_tada_v1_backlog_proto_msgTypes[41]
+	mi := &file_tada_v1_backlog_proto_msgTypes[43]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3358,7 +3498,7 @@ func (x *EditMilestoneResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EditMilestoneResponse.ProtoReflect.Descriptor instead.
 func (*EditMilestoneResponse) Descriptor() ([]byte, []int) {
-	return file_tada_v1_backlog_proto_rawDescGZIP(), []int{41}
+	return file_tada_v1_backlog_proto_rawDescGZIP(), []int{43}
 }
 
 // BacklogRequest is a question that a yes or a no of a person answers.
@@ -3387,7 +3527,7 @@ type BacklogRequest struct {
 
 func (x *BacklogRequest) Reset() {
 	*x = BacklogRequest{}
-	mi := &file_tada_v1_backlog_proto_msgTypes[42]
+	mi := &file_tada_v1_backlog_proto_msgTypes[44]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3399,7 +3539,7 @@ func (x *BacklogRequest) String() string {
 func (*BacklogRequest) ProtoMessage() {}
 
 func (x *BacklogRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_tada_v1_backlog_proto_msgTypes[42]
+	mi := &file_tada_v1_backlog_proto_msgTypes[44]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3412,7 +3552,7 @@ func (x *BacklogRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BacklogRequest.ProtoReflect.Descriptor instead.
 func (*BacklogRequest) Descriptor() ([]byte, []int) {
-	return file_tada_v1_backlog_proto_rawDescGZIP(), []int{42}
+	return file_tada_v1_backlog_proto_rawDescGZIP(), []int{44}
 }
 
 func (x *BacklogRequest) GetNumber() int32 {
@@ -3517,7 +3657,7 @@ type ListRequestsRequest struct {
 
 func (x *ListRequestsRequest) Reset() {
 	*x = ListRequestsRequest{}
-	mi := &file_tada_v1_backlog_proto_msgTypes[43]
+	mi := &file_tada_v1_backlog_proto_msgTypes[45]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3529,7 +3669,7 @@ func (x *ListRequestsRequest) String() string {
 func (*ListRequestsRequest) ProtoMessage() {}
 
 func (x *ListRequestsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_tada_v1_backlog_proto_msgTypes[43]
+	mi := &file_tada_v1_backlog_proto_msgTypes[45]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3542,7 +3682,7 @@ func (x *ListRequestsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListRequestsRequest.ProtoReflect.Descriptor instead.
 func (*ListRequestsRequest) Descriptor() ([]byte, []int) {
-	return file_tada_v1_backlog_proto_rawDescGZIP(), []int{43}
+	return file_tada_v1_backlog_proto_rawDescGZIP(), []int{45}
 }
 
 func (x *ListRequestsRequest) GetRepository() string {
@@ -3568,7 +3708,7 @@ type ListRequestsResponse struct {
 
 func (x *ListRequestsResponse) Reset() {
 	*x = ListRequestsResponse{}
-	mi := &file_tada_v1_backlog_proto_msgTypes[44]
+	mi := &file_tada_v1_backlog_proto_msgTypes[46]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3580,7 +3720,7 @@ func (x *ListRequestsResponse) String() string {
 func (*ListRequestsResponse) ProtoMessage() {}
 
 func (x *ListRequestsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_tada_v1_backlog_proto_msgTypes[44]
+	mi := &file_tada_v1_backlog_proto_msgTypes[46]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3593,7 +3733,7 @@ func (x *ListRequestsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListRequestsResponse.ProtoReflect.Descriptor instead.
 func (*ListRequestsResponse) Descriptor() ([]byte, []int) {
-	return file_tada_v1_backlog_proto_rawDescGZIP(), []int{44}
+	return file_tada_v1_backlog_proto_rawDescGZIP(), []int{46}
 }
 
 func (x *ListRequestsResponse) GetRequests() []*BacklogRequest {
@@ -3620,7 +3760,7 @@ type RaiseRequestRequest struct {
 
 func (x *RaiseRequestRequest) Reset() {
 	*x = RaiseRequestRequest{}
-	mi := &file_tada_v1_backlog_proto_msgTypes[45]
+	mi := &file_tada_v1_backlog_proto_msgTypes[47]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3632,7 +3772,7 @@ func (x *RaiseRequestRequest) String() string {
 func (*RaiseRequestRequest) ProtoMessage() {}
 
 func (x *RaiseRequestRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_tada_v1_backlog_proto_msgTypes[45]
+	mi := &file_tada_v1_backlog_proto_msgTypes[47]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3645,7 +3785,7 @@ func (x *RaiseRequestRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RaiseRequestRequest.ProtoReflect.Descriptor instead.
 func (*RaiseRequestRequest) Descriptor() ([]byte, []int) {
-	return file_tada_v1_backlog_proto_rawDescGZIP(), []int{45}
+	return file_tada_v1_backlog_proto_rawDescGZIP(), []int{47}
 }
 
 func (x *RaiseRequestRequest) GetRepository() string {
@@ -3700,7 +3840,7 @@ type RaiseRequestResponse struct {
 
 func (x *RaiseRequestResponse) Reset() {
 	*x = RaiseRequestResponse{}
-	mi := &file_tada_v1_backlog_proto_msgTypes[46]
+	mi := &file_tada_v1_backlog_proto_msgTypes[48]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3712,7 +3852,7 @@ func (x *RaiseRequestResponse) String() string {
 func (*RaiseRequestResponse) ProtoMessage() {}
 
 func (x *RaiseRequestResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_tada_v1_backlog_proto_msgTypes[46]
+	mi := &file_tada_v1_backlog_proto_msgTypes[48]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3725,7 +3865,7 @@ func (x *RaiseRequestResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RaiseRequestResponse.ProtoReflect.Descriptor instead.
 func (*RaiseRequestResponse) Descriptor() ([]byte, []int) {
-	return file_tada_v1_backlog_proto_rawDescGZIP(), []int{46}
+	return file_tada_v1_backlog_proto_rawDescGZIP(), []int{48}
 }
 
 func (x *RaiseRequestResponse) GetNumber() int32 {
@@ -3749,7 +3889,7 @@ type AnswerRequestRequest struct {
 
 func (x *AnswerRequestRequest) Reset() {
 	*x = AnswerRequestRequest{}
-	mi := &file_tada_v1_backlog_proto_msgTypes[47]
+	mi := &file_tada_v1_backlog_proto_msgTypes[49]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3761,7 +3901,7 @@ func (x *AnswerRequestRequest) String() string {
 func (*AnswerRequestRequest) ProtoMessage() {}
 
 func (x *AnswerRequestRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_tada_v1_backlog_proto_msgTypes[47]
+	mi := &file_tada_v1_backlog_proto_msgTypes[49]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3774,7 +3914,7 @@ func (x *AnswerRequestRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AnswerRequestRequest.ProtoReflect.Descriptor instead.
 func (*AnswerRequestRequest) Descriptor() ([]byte, []int) {
-	return file_tada_v1_backlog_proto_rawDescGZIP(), []int{47}
+	return file_tada_v1_backlog_proto_rawDescGZIP(), []int{49}
 }
 
 func (x *AnswerRequestRequest) GetRepository() string {
@@ -3820,7 +3960,7 @@ type AnswerRequestResponse struct {
 
 func (x *AnswerRequestResponse) Reset() {
 	*x = AnswerRequestResponse{}
-	mi := &file_tada_v1_backlog_proto_msgTypes[48]
+	mi := &file_tada_v1_backlog_proto_msgTypes[50]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3832,7 +3972,7 @@ func (x *AnswerRequestResponse) String() string {
 func (*AnswerRequestResponse) ProtoMessage() {}
 
 func (x *AnswerRequestResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_tada_v1_backlog_proto_msgTypes[48]
+	mi := &file_tada_v1_backlog_proto_msgTypes[50]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3845,7 +3985,7 @@ func (x *AnswerRequestResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AnswerRequestResponse.ProtoReflect.Descriptor instead.
 func (*AnswerRequestResponse) Descriptor() ([]byte, []int) {
-	return file_tada_v1_backlog_proto_rawDescGZIP(), []int{48}
+	return file_tada_v1_backlog_proto_rawDescGZIP(), []int{50}
 }
 
 type WithdrawAnswerRequest struct {
@@ -3860,7 +4000,7 @@ type WithdrawAnswerRequest struct {
 
 func (x *WithdrawAnswerRequest) Reset() {
 	*x = WithdrawAnswerRequest{}
-	mi := &file_tada_v1_backlog_proto_msgTypes[49]
+	mi := &file_tada_v1_backlog_proto_msgTypes[51]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3872,7 +4012,7 @@ func (x *WithdrawAnswerRequest) String() string {
 func (*WithdrawAnswerRequest) ProtoMessage() {}
 
 func (x *WithdrawAnswerRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_tada_v1_backlog_proto_msgTypes[49]
+	mi := &file_tada_v1_backlog_proto_msgTypes[51]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3885,7 +4025,7 @@ func (x *WithdrawAnswerRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WithdrawAnswerRequest.ProtoReflect.Descriptor instead.
 func (*WithdrawAnswerRequest) Descriptor() ([]byte, []int) {
-	return file_tada_v1_backlog_proto_rawDescGZIP(), []int{49}
+	return file_tada_v1_backlog_proto_rawDescGZIP(), []int{51}
 }
 
 func (x *WithdrawAnswerRequest) GetRepository() string {
@@ -3924,7 +4064,7 @@ type WithdrawAnswerResponse struct {
 
 func (x *WithdrawAnswerResponse) Reset() {
 	*x = WithdrawAnswerResponse{}
-	mi := &file_tada_v1_backlog_proto_msgTypes[50]
+	mi := &file_tada_v1_backlog_proto_msgTypes[52]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3936,7 +4076,7 @@ func (x *WithdrawAnswerResponse) String() string {
 func (*WithdrawAnswerResponse) ProtoMessage() {}
 
 func (x *WithdrawAnswerResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_tada_v1_backlog_proto_msgTypes[50]
+	mi := &file_tada_v1_backlog_proto_msgTypes[52]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3949,7 +4089,7 @@ func (x *WithdrawAnswerResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WithdrawAnswerResponse.ProtoReflect.Descriptor instead.
 func (*WithdrawAnswerResponse) Descriptor() ([]byte, []int) {
-	return file_tada_v1_backlog_proto_rawDescGZIP(), []int{50}
+	return file_tada_v1_backlog_proto_rawDescGZIP(), []int{52}
 }
 
 type BacklogSettings struct {
@@ -3961,14 +4101,19 @@ type BacklogSettings struct {
 	Version      int32    `protobuf:"varint,3,opt,name=version,proto3" json:"version,omitempty"`
 	// auto, plan or manual: of a release or a run for which nobody chooses one.
 	// Empty in a change: it stays.
-	DefaultMode   string `protobuf:"bytes,4,opt,name=default_mode,json=defaultMode,proto3" json:"default_mode,omitempty"`
+	DefaultMode string `protobuf:"bytes,4,opt,name=default_mode,json=defaultMode,proto3" json:"default_mode,omitempty"`
+	// never, high_risk or always: of a change that no rule is for. Empty in a change:
+	// it stays.
+	ReviewPolicy string `protobuf:"bytes,5,opt,name=review_policy,json=reviewPolicy,proto3" json:"review_policy,omitempty"`
+	// A change replaces them all.
+	ReviewRules   []*ReviewRule `protobuf:"bytes,6,rep,name=review_rules,json=reviewRules,proto3" json:"review_rules,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *BacklogSettings) Reset() {
 	*x = BacklogSettings{}
-	mi := &file_tada_v1_backlog_proto_msgTypes[51]
+	mi := &file_tada_v1_backlog_proto_msgTypes[53]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3980,7 +4125,7 @@ func (x *BacklogSettings) String() string {
 func (*BacklogSettings) ProtoMessage() {}
 
 func (x *BacklogSettings) ProtoReflect() protoreflect.Message {
-	mi := &file_tada_v1_backlog_proto_msgTypes[51]
+	mi := &file_tada_v1_backlog_proto_msgTypes[53]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3993,7 +4138,7 @@ func (x *BacklogSettings) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BacklogSettings.ProtoReflect.Descriptor instead.
 func (*BacklogSettings) Descriptor() ([]byte, []int) {
-	return file_tada_v1_backlog_proto_rawDescGZIP(), []int{51}
+	return file_tada_v1_backlog_proto_rawDescGZIP(), []int{53}
 }
 
 func (x *BacklogSettings) GetPrefix() string {
@@ -4024,6 +4169,20 @@ func (x *BacklogSettings) GetDefaultMode() string {
 	return ""
 }
 
+func (x *BacklogSettings) GetReviewPolicy() string {
+	if x != nil {
+		return x.ReviewPolicy
+	}
+	return ""
+}
+
+func (x *BacklogSettings) GetReviewRules() []*ReviewRule {
+	if x != nil {
+		return x.ReviewRules
+	}
+	return nil
+}
+
 type GetBacklogSettingsRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Repository    string                 `protobuf:"bytes,1,opt,name=repository,proto3" json:"repository,omitempty"`
@@ -4033,7 +4192,7 @@ type GetBacklogSettingsRequest struct {
 
 func (x *GetBacklogSettingsRequest) Reset() {
 	*x = GetBacklogSettingsRequest{}
-	mi := &file_tada_v1_backlog_proto_msgTypes[52]
+	mi := &file_tada_v1_backlog_proto_msgTypes[54]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4045,7 +4204,7 @@ func (x *GetBacklogSettingsRequest) String() string {
 func (*GetBacklogSettingsRequest) ProtoMessage() {}
 
 func (x *GetBacklogSettingsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_tada_v1_backlog_proto_msgTypes[52]
+	mi := &file_tada_v1_backlog_proto_msgTypes[54]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4058,7 +4217,7 @@ func (x *GetBacklogSettingsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetBacklogSettingsRequest.ProtoReflect.Descriptor instead.
 func (*GetBacklogSettingsRequest) Descriptor() ([]byte, []int) {
-	return file_tada_v1_backlog_proto_rawDescGZIP(), []int{52}
+	return file_tada_v1_backlog_proto_rawDescGZIP(), []int{54}
 }
 
 func (x *GetBacklogSettingsRequest) GetRepository() string {
@@ -4077,7 +4236,7 @@ type GetBacklogSettingsResponse struct {
 
 func (x *GetBacklogSettingsResponse) Reset() {
 	*x = GetBacklogSettingsResponse{}
-	mi := &file_tada_v1_backlog_proto_msgTypes[53]
+	mi := &file_tada_v1_backlog_proto_msgTypes[55]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4089,7 +4248,7 @@ func (x *GetBacklogSettingsResponse) String() string {
 func (*GetBacklogSettingsResponse) ProtoMessage() {}
 
 func (x *GetBacklogSettingsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_tada_v1_backlog_proto_msgTypes[53]
+	mi := &file_tada_v1_backlog_proto_msgTypes[55]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4102,7 +4261,7 @@ func (x *GetBacklogSettingsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetBacklogSettingsResponse.ProtoReflect.Descriptor instead.
 func (*GetBacklogSettingsResponse) Descriptor() ([]byte, []int) {
-	return file_tada_v1_backlog_proto_rawDescGZIP(), []int{53}
+	return file_tada_v1_backlog_proto_rawDescGZIP(), []int{55}
 }
 
 func (x *GetBacklogSettingsResponse) GetSettings() *BacklogSettings {
@@ -4123,7 +4282,7 @@ type ChangeBacklogSettingsRequest struct {
 
 func (x *ChangeBacklogSettingsRequest) Reset() {
 	*x = ChangeBacklogSettingsRequest{}
-	mi := &file_tada_v1_backlog_proto_msgTypes[54]
+	mi := &file_tada_v1_backlog_proto_msgTypes[56]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4135,7 +4294,7 @@ func (x *ChangeBacklogSettingsRequest) String() string {
 func (*ChangeBacklogSettingsRequest) ProtoMessage() {}
 
 func (x *ChangeBacklogSettingsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_tada_v1_backlog_proto_msgTypes[54]
+	mi := &file_tada_v1_backlog_proto_msgTypes[56]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4148,7 +4307,7 @@ func (x *ChangeBacklogSettingsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ChangeBacklogSettingsRequest.ProtoReflect.Descriptor instead.
 func (*ChangeBacklogSettingsRequest) Descriptor() ([]byte, []int) {
-	return file_tada_v1_backlog_proto_rawDescGZIP(), []int{54}
+	return file_tada_v1_backlog_proto_rawDescGZIP(), []int{56}
 }
 
 func (x *ChangeBacklogSettingsRequest) GetRepository() string {
@@ -4173,7 +4332,7 @@ type ChangeBacklogSettingsResponse struct {
 
 func (x *ChangeBacklogSettingsResponse) Reset() {
 	*x = ChangeBacklogSettingsResponse{}
-	mi := &file_tada_v1_backlog_proto_msgTypes[55]
+	mi := &file_tada_v1_backlog_proto_msgTypes[57]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4185,7 +4344,7 @@ func (x *ChangeBacklogSettingsResponse) String() string {
 func (*ChangeBacklogSettingsResponse) ProtoMessage() {}
 
 func (x *ChangeBacklogSettingsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_tada_v1_backlog_proto_msgTypes[55]
+	mi := &file_tada_v1_backlog_proto_msgTypes[57]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4198,14 +4357,14 @@ func (x *ChangeBacklogSettingsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ChangeBacklogSettingsResponse.ProtoReflect.Descriptor instead.
 func (*ChangeBacklogSettingsResponse) Descriptor() ([]byte, []int) {
-	return file_tada_v1_backlog_proto_rawDescGZIP(), []int{55}
+	return file_tada_v1_backlog_proto_rawDescGZIP(), []int{57}
 }
 
 var File_tada_v1_backlog_proto protoreflect.FileDescriptor
 
 const file_tada_v1_backlog_proto_rawDesc = "" +
 	"\n" +
-	"\x15tada/v1/backlog.proto\x12\atada.v1\x1a\x1cgoogle/protobuf/struct.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xe1\b\n" +
+	"\x15tada/v1/backlog.proto\x12\atada.v1\x1a\x1cgoogle/protobuf/struct.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xb5\t\n" +
 	"\vBacklogItem\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x16\n" +
 	"\x06number\x18\x02 \x01(\tR\x06number\x12\x18\n" +
@@ -4243,8 +4402,18 @@ const file_tada_v1_backlog_proto_rawDesc = "" +
 	"\n" +
 	"updated_at\x18\x1f \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\x12+\n" +
 	"\x11finished_blockers\x18  \x03(\tR\x10finishedBlockers\x12\x16\n" +
-	"\x06public\x18! \x01(\bR\x06publicB\a\n" +
-	"\x05_rank\"\xb6\x06\n" +
+	"\x06public\x18! \x01(\bR\x06public\x12#\n" +
+	"\rreview_policy\x18\" \x01(\tR\freviewPolicy\x12-\n" +
+	"\x06review\x18# \x01(\v2\x15.tada.v1.ReviewPolicyR\x06reviewB\a\n" +
+	"\x05_rank\":\n" +
+	"\fReviewPolicy\x12\x16\n" +
+	"\x06policy\x18\x01 \x01(\tR\x06policy\x12\x12\n" +
+	"\x04from\x18\x02 \x01(\tR\x04from\"N\n" +
+	"\n" +
+	"ReviewRule\x12\x12\n" +
+	"\x04type\x18\x01 \x01(\tR\x04type\x12\x14\n" +
+	"\x05label\x18\x02 \x01(\tR\x05label\x12\x16\n" +
+	"\x06policy\x18\x03 \x01(\tR\x06policy\"\xb6\x06\n" +
 	"\x12BacklogItemDetails\x12(\n" +
 	"\x04item\x18\x01 \x01(\v2\x14.tada.v1.BacklogItemR\x04item\x12 \n" +
 	"\vdescription\x18\x02 \x01(\tR\vdescription\x12C\n" +
@@ -4597,12 +4766,14 @@ const file_tada_v1_backlog_proto_rawDesc = "" +
 	"\x06number\x18\x02 \x01(\x05R\x06number\x12\x18\n" +
 	"\aversion\x18\x03 \x01(\x05R\aversion\x12\x16\n" +
 	"\x06reason\x18\x04 \x01(\tR\x06reason\"\x18\n" +
-	"\x16WithdrawAnswerResponse\"\x8b\x01\n" +
+	"\x16WithdrawAnswerResponse\"\xe8\x01\n" +
 	"\x0fBacklogSettings\x12\x16\n" +
 	"\x06prefix\x18\x01 \x01(\tR\x06prefix\x12#\n" +
 	"\rdone_defaults\x18\x02 \x03(\tR\fdoneDefaults\x12\x18\n" +
 	"\aversion\x18\x03 \x01(\x05R\aversion\x12!\n" +
-	"\fdefault_mode\x18\x04 \x01(\tR\vdefaultMode\";\n" +
+	"\fdefault_mode\x18\x04 \x01(\tR\vdefaultMode\x12#\n" +
+	"\rreview_policy\x18\x05 \x01(\tR\freviewPolicy\x126\n" +
+	"\freview_rules\x18\x06 \x03(\v2\x13.tada.v1.ReviewRuleR\vreviewRules\";\n" +
 	"\x19GetBacklogSettingsRequest\x12\x1e\n" +
 	"\n" +
 	"repository\x18\x01 \x01(\tR\n" +
@@ -4650,168 +4821,172 @@ func file_tada_v1_backlog_proto_rawDescGZIP() []byte {
 	return file_tada_v1_backlog_proto_rawDescData
 }
 
-var file_tada_v1_backlog_proto_msgTypes = make([]protoimpl.MessageInfo, 57)
+var file_tada_v1_backlog_proto_msgTypes = make([]protoimpl.MessageInfo, 59)
 var file_tada_v1_backlog_proto_goTypes = []any{
 	(*BacklogItem)(nil),                   // 0: tada.v1.BacklogItem
-	(*BacklogItemDetails)(nil),            // 1: tada.v1.BacklogItemDetails
-	(*ApprovedNote)(nil),                  // 2: tada.v1.ApprovedNote
-	(*SimilarItem)(nil),                   // 3: tada.v1.SimilarItem
-	(*ItemWork)(nil),                      // 4: tada.v1.ItemWork
-	(*ItemRun)(nil),                       // 5: tada.v1.ItemRun
-	(*ItemPull)(nil),                      // 6: tada.v1.ItemPull
-	(*Criterion)(nil),                     // 7: tada.v1.Criterion
-	(*ItemLink)(nil),                      // 8: tada.v1.ItemLink
-	(*ItemQuestion)(nil),                  // 9: tada.v1.ItemQuestion
-	(*ItemComment)(nil),                   // 10: tada.v1.ItemComment
-	(*ListItemsRequest)(nil),              // 11: tada.v1.ListItemsRequest
-	(*ListItemsResponse)(nil),             // 12: tada.v1.ListItemsResponse
-	(*GetItemRequest)(nil),                // 13: tada.v1.GetItemRequest
-	(*GetItemResponse)(nil),               // 14: tada.v1.GetItemResponse
-	(*GetItemHistoryRequest)(nil),         // 15: tada.v1.GetItemHistoryRequest
-	(*GetItemHistoryResponse)(nil),        // 16: tada.v1.GetItemHistoryResponse
-	(*HistoryEntry)(nil),                  // 17: tada.v1.HistoryEntry
-	(*GetFlowRequest)(nil),                // 18: tada.v1.GetFlowRequest
-	(*GetFlowResponse)(nil),               // 19: tada.v1.GetFlowResponse
-	(*FlowStep)(nil),                      // 20: tada.v1.FlowStep
-	(*ItemChange)(nil),                    // 21: tada.v1.ItemChange
-	(*ListChange)(nil),                    // 22: tada.v1.ListChange
-	(*TextChange)(nil),                    // 23: tada.v1.TextChange
-	(*ChecklistChange)(nil),               // 24: tada.v1.ChecklistChange
-	(*CreateItemRequest)(nil),             // 25: tada.v1.CreateItemRequest
-	(*CreateItemResponse)(nil),            // 26: tada.v1.CreateItemResponse
-	(*EditItemsRequest)(nil),              // 27: tada.v1.EditItemsRequest
-	(*ItemVersion)(nil),                   // 28: tada.v1.ItemVersion
-	(*EditItemsResponse)(nil),             // 29: tada.v1.EditItemsResponse
-	(*TakeItemRequest)(nil),               // 30: tada.v1.TakeItemRequest
-	(*TakeItemResponse)(nil),              // 31: tada.v1.TakeItemResponse
-	(*DeleteItemRequest)(nil),             // 32: tada.v1.DeleteItemRequest
-	(*DeleteItemResponse)(nil),            // 33: tada.v1.DeleteItemResponse
-	(*Milestone)(nil),                     // 34: tada.v1.Milestone
-	(*MilestoneChange)(nil),               // 35: tada.v1.MilestoneChange
-	(*ListMilestonesRequest)(nil),         // 36: tada.v1.ListMilestonesRequest
-	(*ListMilestonesResponse)(nil),        // 37: tada.v1.ListMilestonesResponse
-	(*CreateMilestoneRequest)(nil),        // 38: tada.v1.CreateMilestoneRequest
-	(*CreateMilestoneResponse)(nil),       // 39: tada.v1.CreateMilestoneResponse
-	(*EditMilestoneRequest)(nil),          // 40: tada.v1.EditMilestoneRequest
-	(*EditMilestoneResponse)(nil),         // 41: tada.v1.EditMilestoneResponse
-	(*BacklogRequest)(nil),                // 42: tada.v1.BacklogRequest
-	(*ListRequestsRequest)(nil),           // 43: tada.v1.ListRequestsRequest
-	(*ListRequestsResponse)(nil),          // 44: tada.v1.ListRequestsResponse
-	(*RaiseRequestRequest)(nil),           // 45: tada.v1.RaiseRequestRequest
-	(*RaiseRequestResponse)(nil),          // 46: tada.v1.RaiseRequestResponse
-	(*AnswerRequestRequest)(nil),          // 47: tada.v1.AnswerRequestRequest
-	(*AnswerRequestResponse)(nil),         // 48: tada.v1.AnswerRequestResponse
-	(*WithdrawAnswerRequest)(nil),         // 49: tada.v1.WithdrawAnswerRequest
-	(*WithdrawAnswerResponse)(nil),        // 50: tada.v1.WithdrawAnswerResponse
-	(*BacklogSettings)(nil),               // 51: tada.v1.BacklogSettings
-	(*GetBacklogSettingsRequest)(nil),     // 52: tada.v1.GetBacklogSettingsRequest
-	(*GetBacklogSettingsResponse)(nil),    // 53: tada.v1.GetBacklogSettingsResponse
-	(*ChangeBacklogSettingsRequest)(nil),  // 54: tada.v1.ChangeBacklogSettingsRequest
-	(*ChangeBacklogSettingsResponse)(nil), // 55: tada.v1.ChangeBacklogSettingsResponse
-	nil,                                   // 56: tada.v1.ItemChange.AnswersEntry
-	(*timestamppb.Timestamp)(nil),         // 57: google.protobuf.Timestamp
-	(*structpb.Value)(nil),                // 58: google.protobuf.Value
+	(*ReviewPolicy)(nil),                  // 1: tada.v1.ReviewPolicy
+	(*ReviewRule)(nil),                    // 2: tada.v1.ReviewRule
+	(*BacklogItemDetails)(nil),            // 3: tada.v1.BacklogItemDetails
+	(*ApprovedNote)(nil),                  // 4: tada.v1.ApprovedNote
+	(*SimilarItem)(nil),                   // 5: tada.v1.SimilarItem
+	(*ItemWork)(nil),                      // 6: tada.v1.ItemWork
+	(*ItemRun)(nil),                       // 7: tada.v1.ItemRun
+	(*ItemPull)(nil),                      // 8: tada.v1.ItemPull
+	(*Criterion)(nil),                     // 9: tada.v1.Criterion
+	(*ItemLink)(nil),                      // 10: tada.v1.ItemLink
+	(*ItemQuestion)(nil),                  // 11: tada.v1.ItemQuestion
+	(*ItemComment)(nil),                   // 12: tada.v1.ItemComment
+	(*ListItemsRequest)(nil),              // 13: tada.v1.ListItemsRequest
+	(*ListItemsResponse)(nil),             // 14: tada.v1.ListItemsResponse
+	(*GetItemRequest)(nil),                // 15: tada.v1.GetItemRequest
+	(*GetItemResponse)(nil),               // 16: tada.v1.GetItemResponse
+	(*GetItemHistoryRequest)(nil),         // 17: tada.v1.GetItemHistoryRequest
+	(*GetItemHistoryResponse)(nil),        // 18: tada.v1.GetItemHistoryResponse
+	(*HistoryEntry)(nil),                  // 19: tada.v1.HistoryEntry
+	(*GetFlowRequest)(nil),                // 20: tada.v1.GetFlowRequest
+	(*GetFlowResponse)(nil),               // 21: tada.v1.GetFlowResponse
+	(*FlowStep)(nil),                      // 22: tada.v1.FlowStep
+	(*ItemChange)(nil),                    // 23: tada.v1.ItemChange
+	(*ListChange)(nil),                    // 24: tada.v1.ListChange
+	(*TextChange)(nil),                    // 25: tada.v1.TextChange
+	(*ChecklistChange)(nil),               // 26: tada.v1.ChecklistChange
+	(*CreateItemRequest)(nil),             // 27: tada.v1.CreateItemRequest
+	(*CreateItemResponse)(nil),            // 28: tada.v1.CreateItemResponse
+	(*EditItemsRequest)(nil),              // 29: tada.v1.EditItemsRequest
+	(*ItemVersion)(nil),                   // 30: tada.v1.ItemVersion
+	(*EditItemsResponse)(nil),             // 31: tada.v1.EditItemsResponse
+	(*TakeItemRequest)(nil),               // 32: tada.v1.TakeItemRequest
+	(*TakeItemResponse)(nil),              // 33: tada.v1.TakeItemResponse
+	(*DeleteItemRequest)(nil),             // 34: tada.v1.DeleteItemRequest
+	(*DeleteItemResponse)(nil),            // 35: tada.v1.DeleteItemResponse
+	(*Milestone)(nil),                     // 36: tada.v1.Milestone
+	(*MilestoneChange)(nil),               // 37: tada.v1.MilestoneChange
+	(*ListMilestonesRequest)(nil),         // 38: tada.v1.ListMilestonesRequest
+	(*ListMilestonesResponse)(nil),        // 39: tada.v1.ListMilestonesResponse
+	(*CreateMilestoneRequest)(nil),        // 40: tada.v1.CreateMilestoneRequest
+	(*CreateMilestoneResponse)(nil),       // 41: tada.v1.CreateMilestoneResponse
+	(*EditMilestoneRequest)(nil),          // 42: tada.v1.EditMilestoneRequest
+	(*EditMilestoneResponse)(nil),         // 43: tada.v1.EditMilestoneResponse
+	(*BacklogRequest)(nil),                // 44: tada.v1.BacklogRequest
+	(*ListRequestsRequest)(nil),           // 45: tada.v1.ListRequestsRequest
+	(*ListRequestsResponse)(nil),          // 46: tada.v1.ListRequestsResponse
+	(*RaiseRequestRequest)(nil),           // 47: tada.v1.RaiseRequestRequest
+	(*RaiseRequestResponse)(nil),          // 48: tada.v1.RaiseRequestResponse
+	(*AnswerRequestRequest)(nil),          // 49: tada.v1.AnswerRequestRequest
+	(*AnswerRequestResponse)(nil),         // 50: tada.v1.AnswerRequestResponse
+	(*WithdrawAnswerRequest)(nil),         // 51: tada.v1.WithdrawAnswerRequest
+	(*WithdrawAnswerResponse)(nil),        // 52: tada.v1.WithdrawAnswerResponse
+	(*BacklogSettings)(nil),               // 53: tada.v1.BacklogSettings
+	(*GetBacklogSettingsRequest)(nil),     // 54: tada.v1.GetBacklogSettingsRequest
+	(*GetBacklogSettingsResponse)(nil),    // 55: tada.v1.GetBacklogSettingsResponse
+	(*ChangeBacklogSettingsRequest)(nil),  // 56: tada.v1.ChangeBacklogSettingsRequest
+	(*ChangeBacklogSettingsResponse)(nil), // 57: tada.v1.ChangeBacklogSettingsResponse
+	nil,                                   // 58: tada.v1.ItemChange.AnswersEntry
+	(*timestamppb.Timestamp)(nil),         // 59: google.protobuf.Timestamp
+	(*structpb.Value)(nil),                // 60: google.protobuf.Value
 }
 var file_tada_v1_backlog_proto_depIdxs = []int32{
-	57, // 0: tada.v1.BacklogItem.taken_at:type_name -> google.protobuf.Timestamp
-	57, // 1: tada.v1.BacklogItem.created_at:type_name -> google.protobuf.Timestamp
-	57, // 2: tada.v1.BacklogItem.updated_at:type_name -> google.protobuf.Timestamp
-	0,  // 3: tada.v1.BacklogItemDetails.item:type_name -> tada.v1.BacklogItem
-	7,  // 4: tada.v1.BacklogItemDetails.acceptance_criteria:type_name -> tada.v1.Criterion
-	7,  // 5: tada.v1.BacklogItemDetails.definition_of_done:type_name -> tada.v1.Criterion
-	8,  // 6: tada.v1.BacklogItemDetails.links:type_name -> tada.v1.ItemLink
-	42, // 7: tada.v1.BacklogItemDetails.requests:type_name -> tada.v1.BacklogRequest
-	9,  // 8: tada.v1.BacklogItemDetails.questions:type_name -> tada.v1.ItemQuestion
-	10, // 9: tada.v1.BacklogItemDetails.comments:type_name -> tada.v1.ItemComment
-	4,  // 10: tada.v1.BacklogItemDetails.work:type_name -> tada.v1.ItemWork
-	2,  // 11: tada.v1.BacklogItemDetails.closing_notes:type_name -> tada.v1.ApprovedNote
-	3,  // 12: tada.v1.BacklogItemDetails.similar:type_name -> tada.v1.SimilarItem
-	57, // 13: tada.v1.ApprovedNote.approved_at:type_name -> google.protobuf.Timestamp
-	5,  // 14: tada.v1.ItemWork.runs:type_name -> tada.v1.ItemRun
-	6,  // 15: tada.v1.ItemWork.pull_requests:type_name -> tada.v1.ItemPull
-	57, // 16: tada.v1.ItemRun.created_at:type_name -> google.protobuf.Timestamp
-	57, // 17: tada.v1.ItemRun.ended_at:type_name -> google.protobuf.Timestamp
-	57, // 18: tada.v1.ItemPull.merged_at:type_name -> google.protobuf.Timestamp
-	57, // 19: tada.v1.ItemQuestion.asked_at:type_name -> google.protobuf.Timestamp
-	57, // 20: tada.v1.ItemQuestion.answered_at:type_name -> google.protobuf.Timestamp
-	57, // 21: tada.v1.ItemComment.created_at:type_name -> google.protobuf.Timestamp
-	0,  // 22: tada.v1.ListItemsResponse.items:type_name -> tada.v1.BacklogItem
-	1,  // 23: tada.v1.GetItemResponse.details:type_name -> tada.v1.BacklogItemDetails
-	17, // 24: tada.v1.GetItemHistoryResponse.entries:type_name -> tada.v1.HistoryEntry
-	58, // 25: tada.v1.HistoryEntry.before:type_name -> google.protobuf.Value
-	58, // 26: tada.v1.HistoryEntry.after:type_name -> google.protobuf.Value
-	57, // 27: tada.v1.HistoryEntry.changed_at:type_name -> google.protobuf.Timestamp
-	20, // 28: tada.v1.GetFlowResponse.steps:type_name -> tada.v1.FlowStep
-	0,  // 29: tada.v1.GetFlowResponse.stuck:type_name -> tada.v1.BacklogItem
-	0,  // 30: tada.v1.FlowStep.items:type_name -> tada.v1.BacklogItem
-	22, // 31: tada.v1.ItemChange.labels:type_name -> tada.v1.ListChange
-	22, // 32: tada.v1.ItemChange.blocked_by:type_name -> tada.v1.ListChange
-	22, // 33: tada.v1.ItemChange.related:type_name -> tada.v1.ListChange
-	22, // 34: tada.v1.ItemChange.discovered_from:type_name -> tada.v1.ListChange
-	22, // 35: tada.v1.ItemChange.assignees:type_name -> tada.v1.ListChange
-	22, // 36: tada.v1.ItemChange.references:type_name -> tada.v1.ListChange
-	22, // 37: tada.v1.ItemChange.documentation:type_name -> tada.v1.ListChange
-	22, // 38: tada.v1.ItemChange.decisions:type_name -> tada.v1.ListChange
-	22, // 39: tada.v1.ItemChange.changed_files:type_name -> tada.v1.ListChange
-	23, // 40: tada.v1.ItemChange.plan:type_name -> tada.v1.TextChange
-	23, // 41: tada.v1.ItemChange.notes:type_name -> tada.v1.TextChange
-	23, // 42: tada.v1.ItemChange.final_summary:type_name -> tada.v1.TextChange
-	24, // 43: tada.v1.ItemChange.acceptance_criteria:type_name -> tada.v1.ChecklistChange
-	24, // 44: tada.v1.ItemChange.definition_of_done:type_name -> tada.v1.ChecklistChange
-	56, // 45: tada.v1.ItemChange.answers:type_name -> tada.v1.ItemChange.AnswersEntry
-	21, // 46: tada.v1.CreateItemRequest.change:type_name -> tada.v1.ItemChange
-	0,  // 47: tada.v1.CreateItemResponse.item:type_name -> tada.v1.BacklogItem
-	28, // 48: tada.v1.EditItemsRequest.items:type_name -> tada.v1.ItemVersion
-	21, // 49: tada.v1.EditItemsRequest.change:type_name -> tada.v1.ItemChange
-	0,  // 50: tada.v1.EditItemsResponse.items:type_name -> tada.v1.BacklogItem
-	0,  // 51: tada.v1.TakeItemResponse.item:type_name -> tada.v1.BacklogItem
-	34, // 52: tada.v1.ListMilestonesResponse.milestones:type_name -> tada.v1.Milestone
-	35, // 53: tada.v1.CreateMilestoneRequest.change:type_name -> tada.v1.MilestoneChange
-	35, // 54: tada.v1.EditMilestoneRequest.change:type_name -> tada.v1.MilestoneChange
-	57, // 55: tada.v1.BacklogRequest.asked_at:type_name -> google.protobuf.Timestamp
-	57, // 56: tada.v1.BacklogRequest.answered_at:type_name -> google.protobuf.Timestamp
-	42, // 57: tada.v1.ListRequestsResponse.requests:type_name -> tada.v1.BacklogRequest
-	51, // 58: tada.v1.GetBacklogSettingsResponse.settings:type_name -> tada.v1.BacklogSettings
-	51, // 59: tada.v1.ChangeBacklogSettingsRequest.settings:type_name -> tada.v1.BacklogSettings
-	11, // 60: tada.v1.BacklogService.ListItems:input_type -> tada.v1.ListItemsRequest
-	13, // 61: tada.v1.BacklogService.GetItem:input_type -> tada.v1.GetItemRequest
-	15, // 62: tada.v1.BacklogService.GetItemHistory:input_type -> tada.v1.GetItemHistoryRequest
-	18, // 63: tada.v1.BacklogService.GetFlow:input_type -> tada.v1.GetFlowRequest
-	25, // 64: tada.v1.BacklogService.CreateItem:input_type -> tada.v1.CreateItemRequest
-	27, // 65: tada.v1.BacklogService.EditItems:input_type -> tada.v1.EditItemsRequest
-	30, // 66: tada.v1.BacklogService.TakeItem:input_type -> tada.v1.TakeItemRequest
-	32, // 67: tada.v1.BacklogService.DeleteItem:input_type -> tada.v1.DeleteItemRequest
-	36, // 68: tada.v1.BacklogService.ListMilestones:input_type -> tada.v1.ListMilestonesRequest
-	38, // 69: tada.v1.BacklogService.CreateMilestone:input_type -> tada.v1.CreateMilestoneRequest
-	40, // 70: tada.v1.BacklogService.EditMilestone:input_type -> tada.v1.EditMilestoneRequest
-	43, // 71: tada.v1.BacklogService.ListRequests:input_type -> tada.v1.ListRequestsRequest
-	45, // 72: tada.v1.BacklogService.RaiseRequest:input_type -> tada.v1.RaiseRequestRequest
-	47, // 73: tada.v1.BacklogService.AnswerRequest:input_type -> tada.v1.AnswerRequestRequest
-	49, // 74: tada.v1.BacklogService.WithdrawAnswer:input_type -> tada.v1.WithdrawAnswerRequest
-	52, // 75: tada.v1.BacklogService.GetBacklogSettings:input_type -> tada.v1.GetBacklogSettingsRequest
-	54, // 76: tada.v1.BacklogService.ChangeBacklogSettings:input_type -> tada.v1.ChangeBacklogSettingsRequest
-	12, // 77: tada.v1.BacklogService.ListItems:output_type -> tada.v1.ListItemsResponse
-	14, // 78: tada.v1.BacklogService.GetItem:output_type -> tada.v1.GetItemResponse
-	16, // 79: tada.v1.BacklogService.GetItemHistory:output_type -> tada.v1.GetItemHistoryResponse
-	19, // 80: tada.v1.BacklogService.GetFlow:output_type -> tada.v1.GetFlowResponse
-	26, // 81: tada.v1.BacklogService.CreateItem:output_type -> tada.v1.CreateItemResponse
-	29, // 82: tada.v1.BacklogService.EditItems:output_type -> tada.v1.EditItemsResponse
-	31, // 83: tada.v1.BacklogService.TakeItem:output_type -> tada.v1.TakeItemResponse
-	33, // 84: tada.v1.BacklogService.DeleteItem:output_type -> tada.v1.DeleteItemResponse
-	37, // 85: tada.v1.BacklogService.ListMilestones:output_type -> tada.v1.ListMilestonesResponse
-	39, // 86: tada.v1.BacklogService.CreateMilestone:output_type -> tada.v1.CreateMilestoneResponse
-	41, // 87: tada.v1.BacklogService.EditMilestone:output_type -> tada.v1.EditMilestoneResponse
-	44, // 88: tada.v1.BacklogService.ListRequests:output_type -> tada.v1.ListRequestsResponse
-	46, // 89: tada.v1.BacklogService.RaiseRequest:output_type -> tada.v1.RaiseRequestResponse
-	48, // 90: tada.v1.BacklogService.AnswerRequest:output_type -> tada.v1.AnswerRequestResponse
-	50, // 91: tada.v1.BacklogService.WithdrawAnswer:output_type -> tada.v1.WithdrawAnswerResponse
-	53, // 92: tada.v1.BacklogService.GetBacklogSettings:output_type -> tada.v1.GetBacklogSettingsResponse
-	55, // 93: tada.v1.BacklogService.ChangeBacklogSettings:output_type -> tada.v1.ChangeBacklogSettingsResponse
-	77, // [77:94] is the sub-list for method output_type
-	60, // [60:77] is the sub-list for method input_type
-	60, // [60:60] is the sub-list for extension type_name
-	60, // [60:60] is the sub-list for extension extendee
-	0,  // [0:60] is the sub-list for field type_name
+	59, // 0: tada.v1.BacklogItem.taken_at:type_name -> google.protobuf.Timestamp
+	59, // 1: tada.v1.BacklogItem.created_at:type_name -> google.protobuf.Timestamp
+	59, // 2: tada.v1.BacklogItem.updated_at:type_name -> google.protobuf.Timestamp
+	1,  // 3: tada.v1.BacklogItem.review:type_name -> tada.v1.ReviewPolicy
+	0,  // 4: tada.v1.BacklogItemDetails.item:type_name -> tada.v1.BacklogItem
+	9,  // 5: tada.v1.BacklogItemDetails.acceptance_criteria:type_name -> tada.v1.Criterion
+	9,  // 6: tada.v1.BacklogItemDetails.definition_of_done:type_name -> tada.v1.Criterion
+	10, // 7: tada.v1.BacklogItemDetails.links:type_name -> tada.v1.ItemLink
+	44, // 8: tada.v1.BacklogItemDetails.requests:type_name -> tada.v1.BacklogRequest
+	11, // 9: tada.v1.BacklogItemDetails.questions:type_name -> tada.v1.ItemQuestion
+	12, // 10: tada.v1.BacklogItemDetails.comments:type_name -> tada.v1.ItemComment
+	6,  // 11: tada.v1.BacklogItemDetails.work:type_name -> tada.v1.ItemWork
+	4,  // 12: tada.v1.BacklogItemDetails.closing_notes:type_name -> tada.v1.ApprovedNote
+	5,  // 13: tada.v1.BacklogItemDetails.similar:type_name -> tada.v1.SimilarItem
+	59, // 14: tada.v1.ApprovedNote.approved_at:type_name -> google.protobuf.Timestamp
+	7,  // 15: tada.v1.ItemWork.runs:type_name -> tada.v1.ItemRun
+	8,  // 16: tada.v1.ItemWork.pull_requests:type_name -> tada.v1.ItemPull
+	59, // 17: tada.v1.ItemRun.created_at:type_name -> google.protobuf.Timestamp
+	59, // 18: tada.v1.ItemRun.ended_at:type_name -> google.protobuf.Timestamp
+	59, // 19: tada.v1.ItemPull.merged_at:type_name -> google.protobuf.Timestamp
+	59, // 20: tada.v1.ItemQuestion.asked_at:type_name -> google.protobuf.Timestamp
+	59, // 21: tada.v1.ItemQuestion.answered_at:type_name -> google.protobuf.Timestamp
+	59, // 22: tada.v1.ItemComment.created_at:type_name -> google.protobuf.Timestamp
+	0,  // 23: tada.v1.ListItemsResponse.items:type_name -> tada.v1.BacklogItem
+	3,  // 24: tada.v1.GetItemResponse.details:type_name -> tada.v1.BacklogItemDetails
+	19, // 25: tada.v1.GetItemHistoryResponse.entries:type_name -> tada.v1.HistoryEntry
+	60, // 26: tada.v1.HistoryEntry.before:type_name -> google.protobuf.Value
+	60, // 27: tada.v1.HistoryEntry.after:type_name -> google.protobuf.Value
+	59, // 28: tada.v1.HistoryEntry.changed_at:type_name -> google.protobuf.Timestamp
+	22, // 29: tada.v1.GetFlowResponse.steps:type_name -> tada.v1.FlowStep
+	0,  // 30: tada.v1.GetFlowResponse.stuck:type_name -> tada.v1.BacklogItem
+	0,  // 31: tada.v1.FlowStep.items:type_name -> tada.v1.BacklogItem
+	24, // 32: tada.v1.ItemChange.labels:type_name -> tada.v1.ListChange
+	24, // 33: tada.v1.ItemChange.blocked_by:type_name -> tada.v1.ListChange
+	24, // 34: tada.v1.ItemChange.related:type_name -> tada.v1.ListChange
+	24, // 35: tada.v1.ItemChange.discovered_from:type_name -> tada.v1.ListChange
+	24, // 36: tada.v1.ItemChange.assignees:type_name -> tada.v1.ListChange
+	24, // 37: tada.v1.ItemChange.references:type_name -> tada.v1.ListChange
+	24, // 38: tada.v1.ItemChange.documentation:type_name -> tada.v1.ListChange
+	24, // 39: tada.v1.ItemChange.decisions:type_name -> tada.v1.ListChange
+	24, // 40: tada.v1.ItemChange.changed_files:type_name -> tada.v1.ListChange
+	25, // 41: tada.v1.ItemChange.plan:type_name -> tada.v1.TextChange
+	25, // 42: tada.v1.ItemChange.notes:type_name -> tada.v1.TextChange
+	25, // 43: tada.v1.ItemChange.final_summary:type_name -> tada.v1.TextChange
+	26, // 44: tada.v1.ItemChange.acceptance_criteria:type_name -> tada.v1.ChecklistChange
+	26, // 45: tada.v1.ItemChange.definition_of_done:type_name -> tada.v1.ChecklistChange
+	58, // 46: tada.v1.ItemChange.answers:type_name -> tada.v1.ItemChange.AnswersEntry
+	23, // 47: tada.v1.CreateItemRequest.change:type_name -> tada.v1.ItemChange
+	0,  // 48: tada.v1.CreateItemResponse.item:type_name -> tada.v1.BacklogItem
+	30, // 49: tada.v1.EditItemsRequest.items:type_name -> tada.v1.ItemVersion
+	23, // 50: tada.v1.EditItemsRequest.change:type_name -> tada.v1.ItemChange
+	0,  // 51: tada.v1.EditItemsResponse.items:type_name -> tada.v1.BacklogItem
+	0,  // 52: tada.v1.TakeItemResponse.item:type_name -> tada.v1.BacklogItem
+	36, // 53: tada.v1.ListMilestonesResponse.milestones:type_name -> tada.v1.Milestone
+	37, // 54: tada.v1.CreateMilestoneRequest.change:type_name -> tada.v1.MilestoneChange
+	37, // 55: tada.v1.EditMilestoneRequest.change:type_name -> tada.v1.MilestoneChange
+	59, // 56: tada.v1.BacklogRequest.asked_at:type_name -> google.protobuf.Timestamp
+	59, // 57: tada.v1.BacklogRequest.answered_at:type_name -> google.protobuf.Timestamp
+	44, // 58: tada.v1.ListRequestsResponse.requests:type_name -> tada.v1.BacklogRequest
+	2,  // 59: tada.v1.BacklogSettings.review_rules:type_name -> tada.v1.ReviewRule
+	53, // 60: tada.v1.GetBacklogSettingsResponse.settings:type_name -> tada.v1.BacklogSettings
+	53, // 61: tada.v1.ChangeBacklogSettingsRequest.settings:type_name -> tada.v1.BacklogSettings
+	13, // 62: tada.v1.BacklogService.ListItems:input_type -> tada.v1.ListItemsRequest
+	15, // 63: tada.v1.BacklogService.GetItem:input_type -> tada.v1.GetItemRequest
+	17, // 64: tada.v1.BacklogService.GetItemHistory:input_type -> tada.v1.GetItemHistoryRequest
+	20, // 65: tada.v1.BacklogService.GetFlow:input_type -> tada.v1.GetFlowRequest
+	27, // 66: tada.v1.BacklogService.CreateItem:input_type -> tada.v1.CreateItemRequest
+	29, // 67: tada.v1.BacklogService.EditItems:input_type -> tada.v1.EditItemsRequest
+	32, // 68: tada.v1.BacklogService.TakeItem:input_type -> tada.v1.TakeItemRequest
+	34, // 69: tada.v1.BacklogService.DeleteItem:input_type -> tada.v1.DeleteItemRequest
+	38, // 70: tada.v1.BacklogService.ListMilestones:input_type -> tada.v1.ListMilestonesRequest
+	40, // 71: tada.v1.BacklogService.CreateMilestone:input_type -> tada.v1.CreateMilestoneRequest
+	42, // 72: tada.v1.BacklogService.EditMilestone:input_type -> tada.v1.EditMilestoneRequest
+	45, // 73: tada.v1.BacklogService.ListRequests:input_type -> tada.v1.ListRequestsRequest
+	47, // 74: tada.v1.BacklogService.RaiseRequest:input_type -> tada.v1.RaiseRequestRequest
+	49, // 75: tada.v1.BacklogService.AnswerRequest:input_type -> tada.v1.AnswerRequestRequest
+	51, // 76: tada.v1.BacklogService.WithdrawAnswer:input_type -> tada.v1.WithdrawAnswerRequest
+	54, // 77: tada.v1.BacklogService.GetBacklogSettings:input_type -> tada.v1.GetBacklogSettingsRequest
+	56, // 78: tada.v1.BacklogService.ChangeBacklogSettings:input_type -> tada.v1.ChangeBacklogSettingsRequest
+	14, // 79: tada.v1.BacklogService.ListItems:output_type -> tada.v1.ListItemsResponse
+	16, // 80: tada.v1.BacklogService.GetItem:output_type -> tada.v1.GetItemResponse
+	18, // 81: tada.v1.BacklogService.GetItemHistory:output_type -> tada.v1.GetItemHistoryResponse
+	21, // 82: tada.v1.BacklogService.GetFlow:output_type -> tada.v1.GetFlowResponse
+	28, // 83: tada.v1.BacklogService.CreateItem:output_type -> tada.v1.CreateItemResponse
+	31, // 84: tada.v1.BacklogService.EditItems:output_type -> tada.v1.EditItemsResponse
+	33, // 85: tada.v1.BacklogService.TakeItem:output_type -> tada.v1.TakeItemResponse
+	35, // 86: tada.v1.BacklogService.DeleteItem:output_type -> tada.v1.DeleteItemResponse
+	39, // 87: tada.v1.BacklogService.ListMilestones:output_type -> tada.v1.ListMilestonesResponse
+	41, // 88: tada.v1.BacklogService.CreateMilestone:output_type -> tada.v1.CreateMilestoneResponse
+	43, // 89: tada.v1.BacklogService.EditMilestone:output_type -> tada.v1.EditMilestoneResponse
+	46, // 90: tada.v1.BacklogService.ListRequests:output_type -> tada.v1.ListRequestsResponse
+	48, // 91: tada.v1.BacklogService.RaiseRequest:output_type -> tada.v1.RaiseRequestResponse
+	50, // 92: tada.v1.BacklogService.AnswerRequest:output_type -> tada.v1.AnswerRequestResponse
+	52, // 93: tada.v1.BacklogService.WithdrawAnswer:output_type -> tada.v1.WithdrawAnswerResponse
+	55, // 94: tada.v1.BacklogService.GetBacklogSettings:output_type -> tada.v1.GetBacklogSettingsResponse
+	57, // 95: tada.v1.BacklogService.ChangeBacklogSettings:output_type -> tada.v1.ChangeBacklogSettingsResponse
+	79, // [79:96] is the sub-list for method output_type
+	62, // [62:79] is the sub-list for method input_type
+	62, // [62:62] is the sub-list for extension type_name
+	62, // [62:62] is the sub-list for extension extendee
+	0,  // [0:62] is the sub-list for field type_name
 }
 
 func init() { file_tada_v1_backlog_proto_init() }
@@ -4820,17 +4995,17 @@ func file_tada_v1_backlog_proto_init() {
 		return
 	}
 	file_tada_v1_backlog_proto_msgTypes[0].OneofWrappers = []any{}
-	file_tada_v1_backlog_proto_msgTypes[11].OneofWrappers = []any{}
-	file_tada_v1_backlog_proto_msgTypes[21].OneofWrappers = []any{}
+	file_tada_v1_backlog_proto_msgTypes[13].OneofWrappers = []any{}
 	file_tada_v1_backlog_proto_msgTypes[23].OneofWrappers = []any{}
-	file_tada_v1_backlog_proto_msgTypes[35].OneofWrappers = []any{}
+	file_tada_v1_backlog_proto_msgTypes[25].OneofWrappers = []any{}
+	file_tada_v1_backlog_proto_msgTypes[37].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_tada_v1_backlog_proto_rawDesc), len(file_tada_v1_backlog_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   57,
+			NumMessages:   59,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

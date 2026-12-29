@@ -4,6 +4,7 @@ import { AnswerRun } from "./answer";
 import { useLoad, type Api } from "./api";
 import type { ClosedItem, RunToAnswer, WaitingChange, WaitingItem } from "./gen/tada/v1/overview_pb";
 import { ModeControl } from "./mode";
+import { ReviewControl } from "./review";
 import { RequestEntry } from "./requests";
 import { Block, Text } from "./text";
 import { backlogAddress, ItemLink, Link, mayChange, Problem, Section, Time } from "./ui";
@@ -271,6 +272,11 @@ function OneRun({ api, run, roles, busy, onDone }: { api: Api; run: RunToAnswer;
       <p>
         Mode: <ModeControl api={api} repository={run.repository} number={run.item} version={now.itemVersion} mode={now.mode} plan={now.wait.kind === "plan"} roles={roles} busy={busy || loading || !same} onChanged={onDone} />
       </p>
+      {now.review && (
+        <p>
+          Review: <ReviewControl api={api} repository={run.repository} number={run.item} version={now.itemVersion} review={now.review} roles={roles} busy={busy || loading || !same} onChanged={onDone} />
+        </p>
+      )}
     </>
   );
 }

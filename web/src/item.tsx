@@ -12,6 +12,7 @@ import { planAddress } from "./planpage";
 import { QuickAdd } from "./quickadd";
 import { Proposals } from "./proposals";
 import { ModeControl } from "./mode";
+import { ReviewControl } from "./review";
 import { releaseAddress } from "./release";
 import { RequestEntry, type SendAnswer } from "./requests";
 import { chosen, milestoneOptions, NoNames, Several, useNames, valueIn, valuesOf, type Names } from "./suggest";
@@ -121,7 +122,7 @@ export function ItemPage({ api, repository, number, person }: { api: Api; reposi
       {refusal && <Refused refusal={refusal} busy={busy} onShow={() => (setRefusal(undefined), loaded.reload())} onClose={() => setRefusal(undefined)} />}
       <Created api={api} repository={repository} details={details} canChange={save !== undefined} busy={busy} onLinked={loaded.reload} />
       {save && adding && <QuickAdd api={api} repository={repository} parent={item} milestones={milestones} onCreated={loaded.reload} onClose={() => setAdding(false)} />}
-      <Facts {...part} {...suggests} details={details} milestones={milestones} mode={<ModeControl api={api} repository={repository} number={number} version={item.version} mode={item.releaseMode} roles={person.roles} busy={busy} onChanged={loaded.reload} />} />
+      <Facts {...part} {...suggests} details={details} milestones={milestones} mode={<ModeControl api={api} repository={repository} number={number} version={item.version} mode={item.releaseMode} roles={person.roles} busy={busy} onChanged={loaded.reload} />} review={<ReviewControl api={api} repository={repository} number={number} version={item.version} review={item.review} chosen={item.reviewPolicy} roles={person.roles} busy={busy} onChanged={loaded.reload} />} />
       {reasons.length > 0 && (
         <p className="warning">
           Waits for a person: <Text>{reasons.join(", ")}</Text>
@@ -208,7 +209,7 @@ function Title({ item, save, busy, children }: Editable & { children: ReactNode 
   );
 }
 
-function Facts({ item, save, busy, details, milestones, mode, ...suggests }: Editable & Suggests & { details: BacklogItemDetails; milestones: Milestone[]; mode: ReactNode }) {
+function Facts({ item, save, busy, details, milestones, mode, review, ...suggests }: Editable & Suggests & { details: BacklogItemDetails; milestones: Milestone[]; mode: ReactNode; review: ReactNode }) {
   const [editing, setEditing] = useState(false);
   const milestone = milestones.find((m) => m.key === item.milestone);
   const notSet = <span className="note">not set</span>;
@@ -248,6 +249,7 @@ function Facts({ item, save, busy, details, milestones, mode, ...suggests }: Edi
           </Field>
         )}
         {item.released && <Field name="Mode">{mode}</Field>}
+        {isOpen(item) && !item.forPerson && <Field name="Review">{review}</Field>}
         {details.sourceUrl && (
           <Field name="From">
             <Text>{details.sourceUrl}</Text>

@@ -35,6 +35,7 @@ type runFlags struct {
 	request  string // only of a rework
 	mode     string // only of a run that changes code, as is work
 	work     string
+	review   string // the policy, only of a run that changes code
 }
 
 // newRunFlags returns a pointer, because the flags write into the struct itself.
@@ -46,7 +47,7 @@ func newRunFlags(name string, item bool) *runFlags {
 		f.set.Func("executor", "the `agent`, openhands by default; fake:<script> in a development environment; <role>=<agent> for one role only, as often as needed", forRole(&f.settings.Executor, &f.settings.Executors))
 		if name == "run" || name == "start" {
 			f.settings.Pipeline = "work"
-			f.set.Func("pipeline", "the `pipeline`: work by default, for every type of work and with an independent reviewer; bug or bugfix for the one that only fixes bugs. work uses a real model only where an administrator allows it: tada repositories shows where", func(name string) error {
+			f.set.Func("pipeline", "the `pipeline`: work by default, for every type of work, and with an independent reviewer if the review policy asks for one; bug or bugfix for the one that only fixes bugs. work uses a real model only where an administrator allows it: tada repositories shows where", func(name string) error {
 				if name == "bug" {
 					name = "bugfix"
 				}
@@ -61,6 +62,9 @@ func newRunFlags(name string, item bool) *runFlags {
 		f.set.StringVar(&f.settings.RecordedRunId, "recorded-run", "", "the run whose recording answers, for the mode replay")
 		if name == "run" || name == "start" {
 			f.set.StringVar(&f.mode, "work-mode", "", "where the run waits for you, for as long as you need: auto, nowhere; plan, once the agent has a plan and before the work; manual, also at each question of the agent, and for your approval of the change. In auto and plan, a change that meets its gates becomes a pull request without your approval, if tada unattended shows the repository as allowed. Otherwise the default of the repository: tada item settings")
+		}
+		if name == "run" || name == "start" {
+			f.set.StringVar(&f.review, "review", "", "when the reviewer of tada looks at the change: never; high_risk, if its risk tier is high; always; or by_hand, so that the change waits for you and you go through it with your own assistant. Otherwise the policy of the item or the repository: tada item settings")
 		}
 		f.detach = f.set.Bool("detach", false, "do not wait for the end")
 	}
@@ -299,7 +303,7 @@ func warnHidden(hidden *tadav1.HiddenText, what string) {
 }
 
 func begin(ctx context.Context, client tadav1connect.RunServiceClient, control tadav1connect.ControlServiceClient, item string, f *runFlags) error {
-	started, err := client.StartRun(ctx, connect.NewRequest(&tadav1.StartRunRequest{WorkItemId: item, Settings: f.settings, Request: f.request, Mode: f.mode, WorkType: f.work}))
+	started, err := client.StartRun(ctx, connect.NewRequest(&tadav1.StartRunRequest{WorkItemId: item, Settings: f.settings, Request: f.request, Mode: f.mode, WorkType: f.work, Review: f.review}))
 	if err != nil {
 		return fmt.Errorf("work item %s is stored, but the run did not start: %s", item, message(err))
 	}

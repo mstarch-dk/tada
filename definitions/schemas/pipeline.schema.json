@@ -113,7 +113,8 @@
       "properties": {
         "id": true,
         "kind": true,
-        "agent": {"description": "Name of an agent definition.", "$ref": "common.schema.json#/$defs/name"}
+        "agent": {"description": "Name of an agent definition.", "$ref": "common.schema.json#/$defs/name"},
+        "optional": {"description": "Only for a reviewer: the review policy of the item and of the repository decides whether it works (ADR-0039). Without this, each change needs a review.", "type": "boolean"}
       }
     },
     "loop_until": {

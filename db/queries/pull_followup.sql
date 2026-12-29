@@ -142,8 +142,8 @@ ORDER BY p.created_at, p.id;
 
 -- name: CreateFollowupRun :exec
 -- As the run before it, with the limits of now. A person has seen its text already.
-INSERT INTO runs (id, work_item_id, title, body, backlog, started_by, settings, mode, reads_elsewhere, work_type, cost_limit_microeuro, step_limit, try_seconds, quiet_seconds)
-SELECT @id, r.work_item_id, r.title, r.body, r.backlog, r.started_by, r.settings, r.mode, r.reads_elsewhere, r.work_type, c.run_cost_microeuro, c.step_limit, c.try_seconds, c.quiet_seconds
+INSERT INTO runs (id, work_item_id, title, body, backlog, started_by, settings, mode, reads_elsewhere, work_type, review_policy, review_from, cost_limit_microeuro, step_limit, try_seconds, quiet_seconds)
+SELECT @id, r.work_item_id, r.title, r.body, r.backlog, r.started_by, r.settings, r.mode, r.reads_elsewhere, r.work_type, r.review_policy, r.review_from, c.run_cost_microeuro, c.step_limit, c.try_seconds, c.quiet_seconds
 FROM runs r, run_controls c WHERE r.id = @of_run_id;
 
 -- name: CreateFollowup :exec

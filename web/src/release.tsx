@@ -6,6 +6,7 @@ import type { BacklogItemDetails } from "./gen/tada/v1/backlog_pb";
 import type { ForeseenRequest, PreviewReleaseResponse, ReleasePreview } from "./gen/tada/v1/release_pb";
 import { AnswerForm, RequestEntry, type SendAnswer } from "./requests";
 import { modeChoices } from "./mode";
+import { reviewChoices, reviewText } from "./review";
 import { Costs, Duplicates, RefusedWorkForm } from "./releasecheck";
 import { Block, Text } from "./text";
 import { backlogAddress, Badge, go, ItemLink, Link, mayChange, Problem, Section } from "./ui";
@@ -78,6 +79,7 @@ function Decide({ api, repository, numbers, roles }: { api: Api; repository: str
   const [types, setTypes] = useState<Record<string, string>>({});
   const [mode, setMode] = useState<string>();
   const [modesOf, setModesOf] = useState<Record<string, string>>({});
+  const [reviewsOf, setReviewsOf] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
   const [refusal, setRefusal] = useState<ConnectError>();
   const [released, setReleased] = useState(0);
@@ -89,6 +91,7 @@ function Decide({ api, repository, numbers, roles }: { api: Api; repository: str
   const isChanged = (i: ReleasePreview) => accepted?.[i.details!.item!.number] !== undefined && !isChosen(i) && !i.refused;
   const typeOf = (i: ReleasePreview) => types[i.details!.item!.number] ?? (data.types.includes(i.type) ? i.type : "");
   const modeOf = (i: ReleasePreview) => modesOf[i.details!.item!.number] ?? mode ?? data.defaultMode;
+  const reviewOf = (i: ReleasePreview) => reviewsOf[i.details!.item!.number] ?? (i.details!.item!.reviewPolicy || "repository");
   const lacksCriteria = (i: ReleasePreview) => data.typesWithCriteria.includes(typeOf(i)) && i.details!.acceptanceCriteria.length === 0;
   const chosen = data.items.filter(isChosen);
   const accept = (i: ReleasePreview, on: boolean) => {
@@ -113,7 +116,7 @@ function Decide({ api, repository, numbers, roles }: { api: Api; repository: str
   const release = () =>
     void write(async () => {
       const parent = (number: string) => data.parents.find((p) => p.item!.number === number)?.item!.version ?? 0;
-      const items = chosen.map((i) => ({ number: i.details!.item!.number, version: i.details!.item!.version, type: typeOf(i), mode: modeOf(i), parentVersion: parent(i.details!.item!.parent) }));
+      const items = chosen.map((i) => ({ number: i.details!.item!.number, version: i.details!.item!.version, type: typeOf(i), mode: modeOf(i), review: reviewsOf[i.details!.item!.number] ?? "", parentVersion: parent(i.details!.item!.parent) }));
       await api.release.releaseItems({ repository, items });
       setReleased(items.length);
       setAccepted({});
@@ -141,7 +144,7 @@ function Decide({ api, repository, numbers, roles }: { api: Api; repository: str
         </p>
       )}
       <Conditions data={data} />
-      <Section title="Where tada waits for you" note="The mode changes no check: the gates and the reviewer are the same in all three. You can change it later, also while tada works.">
+      <Section title="Where tada waits for you" note="The mode changes no check: the gates are the same in all three, and whether tada's reviewer looks at a change is a choice of its own, below. You can change it later, also while tada works.">
         {/* A choice for all takes back those for one item. */}
         <Choice name="Mode of all items" value={mode ?? data.defaultMode} options={modeChoices} onChange={(all) => (setMode(all), setModesOf({}))} />
         {data.needsApproval.length === 0 ? (
@@ -191,6 +194,16 @@ function Decide({ api, repository, numbers, roles }: { api: Api; repository: str
                 {isChosen(i) && <Choice name={`Type of ${item.number}`} value={typeOf(i)} options={data.types} empty="Choose" onChange={(type) => setTypes({ ...types, [item.number]: type })} />}
                 {isChosen(i) && data.items.length > 1 && <Choice name={`Mode of ${item.number}`} value={modeOf(i)} options={modeChoices} onChange={(one) => setModesOf({ ...modesOf, [item.number]: one })} />}
               </div>
+              {isChosen(i) && (
+                <>
+                  <Choice name={`Review of ${item.number}`} value={reviewOf(i)} options={reviewChoices} onChange={(one) => setReviewsOf({ ...reviewsOf, [item.number]: one })} />
+                  {reviewOf(i) === "repository" && i.reviews[typeOf(i)] && (
+                    <p className="note">
+                      Here that is: <Text>{reviewText(i.reviews[typeOf(i)])}</Text>
+                    </p>
+                  )}
+                </>
+              )}
               {i.refused && (
                 <p className="warning">
                   It cannot be released: <Text>{i.refused}</Text>

@@ -23,6 +23,10 @@ type Requirements struct {
 	NotApplied []SkippedGate `json:"not_applied,omitempty"`
 	// Reviewer says that the pipeline has a reviewer. Its result is in runs.review.
 	Reviewer bool `json:"reviewer"`
+	// NotDue: by the review policy, no reviewer had to look at this tree.
+	NotDue bool `json:"not_due,omitempty"`
+	// ChangedTests is how many tests of main the change alters.
+	ChangedTests int `json:"changed_tests,omitempty"`
 	// Reviews is how many reviews the change needs, and Reviewed how many looked at
 	// this tree and gave a usable answer. Reviews is 0 in a record from before
 	// TASK-21.13: then one is enough. More are only ever an addition.
@@ -103,6 +107,7 @@ const (
 	reviewPassed  = "passed"
 	reviewBlocked = "blocked"
 	reviewNone    = "none"
+	reviewNotDue  = "not_due" // only for people, and never in runs.review
 )
 
 // What an approval in spite of the reviewer names, in the list with the gates
@@ -171,6 +176,7 @@ func judge(required *Requirements, tree, workType, review string, results []db.L
 	switch {
 	case !required.Reviewer:
 		problems = append(problems, "The pipeline of this run had no reviewer, and tada always asks for one. The definitions cannot leave it out.")
+	case required.NotDue:
 	case review == reviewPassed && required.lacksReview():
 		open = append(open, inSpiteOfNoSecond)
 	case review == reviewPassed:
@@ -218,6 +224,20 @@ func openText(open []string) string {
 		parts = append(parts, "the second review that its risk tier asks for is missing ("+inSpiteOfNoSecond+")")
 	}
 	return strings.Join(parts, ", and ")
+}
+
+// alteredUnseen: the change alters tests of main, and no reviewer had to look. Then
+// a person has to, in every mode (ADR-0039).
+func (r *Requirements) alteredUnseen() bool {
+	return r != nil && r.NotDue && r.ChangedTests > 0
+}
+
+// pullNotReviewed says that nobody but the gates has looked at the change.
+func pullNotReviewed(r *Requirements) string {
+	if r == nil || !r.NotDue {
+		return ""
+	}
+	return "**No reviewer of tada has looked at this change.** Its review policy did not ask for one.\n\n"
 }
 
 // The parts of a pull request about the requirements. They have no text of an

@@ -307,8 +307,16 @@ func printReview(line func(string, ...any), r *tadav1.Review) {
 		line("  It has no finding that blocks.")
 	case "blocked":
 		line("  It has findings that BLOCK the change.")
+	case "not_due":
+		line("  NO REVIEWER HAS LOOKED at this change, and by its review policy none had to.")
 	default:
 		line("  NO REVIEWER HAS LOOKED at this change. That is no pass.")
+	}
+	if r.Policy != nil {
+		line("  Review policy: %s", oneLine(reviewText(r.Policy)))
+	}
+	if r.Advice != "" {
+		line("  %s", oneLine(r.Advice))
 	}
 	if r.Tree != "" {
 		line("  It looked at the tree %s", revealed(r.Tree))
@@ -319,6 +327,8 @@ func printReview(line func(string, ...any), r *tadav1.Review) {
 	printFindings(line, r, false)
 	for _, w := range r.Warnings {
 		switch text := strings.TrimSpace(indent(indent(revealed(w.Explanation)))); {
+		case !w.Answered && r.Result == "not_due":
+			line("  Warning of %s: nobody has judged it", w.Gate)
 		case !w.Answered:
 			line("  Warning of %s: NOT CHECKED, the reviewer gave no answer", w.Gate)
 		case w.Acceptable:

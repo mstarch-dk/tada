@@ -27,6 +27,7 @@ type Choice struct {
 	// Parent is the version of its parent, whose text the agent gets too.
 	Parent int32
 	Mode   string // empty: the default of the repository
+	Review string // the review policy for the item; empty: it stays
 }
 
 // General is the pipeline for every type of work, and any other one does bug fixes.
@@ -59,7 +60,7 @@ func (b Backlog) Release(ctx context.Context, a Actor, id uuid.UUID, version int
 	if err := a.decides(auth.ReleaseItem); err != nil {
 		return err
 	}
-	return b.writeItem(ctx, a, id, version, func(q *db.Queries, item db.WorkItem) error { return b.release(ctx, q, a, item, workType, mode) })
+	return b.writeItem(ctx, a, id, version, func(q *db.Queries, item db.WorkItem) error { return b.release(ctx, q, a, item, workType, mode, "") })
 }
 
 // ReleaseAll releases several items, or none if one refuses it. It returns their
@@ -89,7 +90,7 @@ func (b Backlog) ReleaseAll(ctx context.Context, a Actor, repository uuid.UUID, 
 				_, err = lockVersion(ctx, q, item.ParentID, one.Parent)
 			}
 			if err == nil {
-				err = b.release(ctx, q, a, item, one.Type, one.Mode)
+				err = b.release(ctx, q, a, item, one.Type, one.Mode, one.Review)
 			}
 			if err = explain(err); len(items) > 1 && errors.As(err, new(refusal)) {
 				return refuse(errors.Unwrap(err), "%s: %s. Nothing was released", one.Number, err)
@@ -130,7 +131,7 @@ func MayRead(ctx context.Context, q *db.Queries, item pgtype.UUID) error {
 	return err
 }
 
-func (b Backlog) release(ctx context.Context, q *db.Queries, a Actor, item db.WorkItem, workType, mode string) error {
+func (b Backlog) release(ctx context.Context, q *db.Queries, a Actor, item db.WorkItem, workType, mode, review string) error {
 	if !slices.Contains(workTypes, workType) {
 		return refuse(ErrInvalid, "tada cannot do the type %q: it can do %s", workType, strings.Join(workTypes, ", "))
 	}
@@ -174,6 +175,10 @@ func (b Backlog) release(ctx context.Context, q *db.Queries, a Actor, item db.Wo
 	if err := MayRead(ctx, q, item.ID); err != nil {
 		return err
 	}
+	counts, err := b.releaseReview(ctx, q, a, item, workType, review, settings.StartSettings)
+	if err != nil {
+		return err
+	}
 	version := item.Version
 	item.State = Ready
 	item.ReleasedAt = pgtype.Timestamptz{Time: time.Now(), Valid: true}
@@ -182,7 +187,7 @@ func (b Backlog) release(ctx context.Context, q *db.Queries, a Actor, item db.Wo
 	if err := updateRelease(ctx, q, item); err != nil {
 		return err
 	}
-	if err := b.audit(ctx, q, a, "work_item.released", item.RepositoryID, item.ID, map[string]any{"number": item.Number, "version": version, "type": workType, "mode": mode}); err != nil {
+	if err := b.audit(ctx, q, a, "work_item.released", item.RepositoryID, item.ID, map[string]any{"number": item.Number, "version": version, "type": workType, "mode": mode, "review": counts.Policy, "review_from": counts.From}); err != nil {
 		return err
 	}
 
@@ -337,6 +342,8 @@ type PreviewItem struct {
 	Details
 	Refused string // why it cannot be released
 	Type    string // the type of work that it stands for, or nothing
+	// Reviews is what the repository says for each type of work.
+	Reviews map[string]Review
 	// RefusedWork is what rules found, and OverruledReason why a person said that
 	// some are wrong.
 	RefusedWork     []Refused
@@ -451,6 +458,11 @@ func (b Backlog) PreviewRelease(ctx context.Context, a Actor, repository uuid.UU
 		}
 	}
 	p.Types = ReleaseTypes(settings.StartSettings)
+	for i := range p.Items {
+		if p.Items[i].Reviews, err = reviews(ctx, db.New(b.Pool), p.Items[i].ID, p.Types); err != nil {
+			return p, err
+		}
+	}
 	if p.Mode, err = ModeOf(ctx, db.New(b.Pool), pg.UUID(repository), ""); err != nil {
 		return p, err
 	}

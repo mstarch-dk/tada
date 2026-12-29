@@ -494,7 +494,8 @@ func (x *WithoutApproval) GetNeedsPerson() []string {
 // checked it.
 type Review struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// passed, blocked or none. none: no reviewer has looked. That is never a pass.
+	// passed, blocked, none or not_due. none: no reviewer has looked, although one had
+	// to. That is never a pass. not_due: by the review policy, no reviewer had to look.
 	Result string `protobuf:"bytes,1,opt,name=result,proto3" json:"result,omitempty"`
 	// The tree that the reviewer looked at.
 	Tree    string `protobuf:"bytes,2,opt,name=tree,proto3" json:"tree,omitempty"`
@@ -509,8 +510,12 @@ type Review struct {
 	// means that this review passed, and a second one is missing.
 	InSpiteOf string `protobuf:"bytes,7,opt,name=in_spite_of,json=inSpiteOf,proto3" json:"in_spite_of,omitempty"`
 	// How many reviewers had to look, and how many did. 0: a run from before this.
-	Wanted        int32 `protobuf:"varint,8,opt,name=wanted,proto3" json:"wanted,omitempty"`
-	Done          int32 `protobuf:"varint,9,opt,name=done,proto3" json:"done,omitempty"`
+	Wanted int32 `protobuf:"varint,8,opt,name=wanted,proto3" json:"wanted,omitempty"`
+	Done   int32 `protobuf:"varint,9,opt,name=done,proto3" json:"done,omitempty"`
+	// Empty: a run from before the policies.
+	Policy *ReviewPolicy `protobuf:"bytes,10,opt,name=policy,proto3" json:"policy,omitempty"`
+	// Why somebody should think about a review of a change that had none, or empty.
+	Advice        string `protobuf:"bytes,11,opt,name=advice,proto3" json:"advice,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -606,6 +611,20 @@ func (x *Review) GetDone() int32 {
 		return x.Done
 	}
 	return 0
+}
+
+func (x *Review) GetPolicy() *ReviewPolicy {
+	if x != nil {
+		return x.Policy
+	}
+	return nil
+}
+
+func (x *Review) GetAdvice() string {
+	if x != nil {
+		return x.Advice
+	}
+	return ""
 }
 
 // ReviewFinding is a fault that the reviewer sees.
@@ -2254,7 +2273,7 @@ var File_tada_v1_change_proto protoreflect.FileDescriptor
 
 const file_tada_v1_change_proto_rawDesc = "" +
 	"\n" +
-	"\x14tada/v1/change.proto\x12\atada.v1\x1a\x1fgoogle/protobuf/timestamp.proto\")\n" +
+	"\x14tada/v1/change.proto\x12\atada.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x15tada/v1/backlog.proto\")\n" +
 	"\x10GetChangeRequest\x12\x15\n" +
 	"\x06run_id\x18\x01 \x01(\tR\x05runId\"\xeb\a\n" +
 	"\x11GetChangeResponse\x12\x1e\n" +
@@ -2297,7 +2316,7 @@ const file_tada_v1_change_proto_rawDesc = "" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x12\n" +
 	"\x04when\x18\x02 \x01(\tR\x04when\"4\n" +
 	"\x0fWithoutApproval\x12!\n" +
-	"\fneeds_person\x18\x01 \x03(\tR\vneedsPerson\"\xa3\x02\n" +
+	"\fneeds_person\x18\x01 \x03(\tR\vneedsPerson\"\xea\x02\n" +
 	"\x06Review\x12\x16\n" +
 	"\x06result\x18\x01 \x01(\tR\x06result\x12\x12\n" +
 	"\x04tree\x18\x02 \x01(\tR\x04tree\x12\x18\n" +
@@ -2308,7 +2327,10 @@ const file_tada_v1_change_proto_rawDesc = "" +
 	"\bwarnings\x18\x06 \x03(\v2\x16.tada.v1.WarningAnswerR\bwarnings\x12\x1e\n" +
 	"\vin_spite_of\x18\a \x01(\tR\tinSpiteOf\x12\x16\n" +
 	"\x06wanted\x18\b \x01(\x05R\x06wanted\x12\x12\n" +
-	"\x04done\x18\t \x01(\x05R\x04done\"\xa3\x01\n" +
+	"\x04done\x18\t \x01(\x05R\x04done\x12-\n" +
+	"\x06policy\x18\n" +
+	" \x01(\v2\x15.tada.v1.ReviewPolicyR\x06policy\x12\x16\n" +
+	"\x06advice\x18\v \x01(\tR\x06advice\"\xa3\x01\n" +
 	"\rReviewFinding\x12\x1a\n" +
 	"\bseverity\x18\x01 \x01(\tR\bseverity\x12\x16\n" +
 	"\x06blocks\x18\x02 \x01(\bR\x06blocks\x12\x14\n" +
@@ -2485,7 +2507,8 @@ var file_tada_v1_change_proto_goTypes = []any{
 	(*ApproveChangeResponse)(nil),  // 26: tada.v1.ApproveChangeResponse
 	(*RejectChangeRequest)(nil),    // 27: tada.v1.RejectChangeRequest
 	(*RejectChangeResponse)(nil),   // 28: tada.v1.RejectChangeResponse
-	(*timestamppb.Timestamp)(nil),  // 29: google.protobuf.Timestamp
+	(*ReviewPolicy)(nil),           // 29: tada.v1.ReviewPolicy
+	(*timestamppb.Timestamp)(nil),  // 30: google.protobuf.Timestamp
 }
 var file_tada_v1_change_proto_depIdxs = []int32{
 	19, // 0: tada.v1.GetChangeResponse.files:type_name -> tada.v1.ChangedFile
@@ -2503,26 +2526,27 @@ var file_tada_v1_change_proto_depIdxs = []int32{
 	3,  // 12: tada.v1.RiskTier.rules:type_name -> tada.v1.TierRule
 	6,  // 13: tada.v1.Review.findings:type_name -> tada.v1.ReviewFinding
 	7,  // 14: tada.v1.Review.warnings:type_name -> tada.v1.WarningAnswer
-	10, // 15: tada.v1.Criteria.criteria:type_name -> tada.v1.ShownCriterion
-	11, // 16: tada.v1.ShownCriterion.tests:type_name -> tada.v1.CriterionTest
-	12, // 17: tada.v1.ShownCriterion.review:type_name -> tada.v1.CriterionReview
-	15, // 18: tada.v1.ChangedTests.tests:type_name -> tada.v1.ChangedTest
-	14, // 19: tada.v1.ChangedTests.renames:type_name -> tada.v1.Rename
-	17, // 20: tada.v1.Dependencies.packages:type_name -> tada.v1.Dependency
-	29, // 21: tada.v1.Decision.decided_at:type_name -> google.protobuf.Timestamp
-	0,  // 22: tada.v1.ChangeService.GetChange:input_type -> tada.v1.GetChangeRequest
-	20, // 23: tada.v1.ChangeService.GetChangedFile:input_type -> tada.v1.GetChangedFileRequest
-	25, // 24: tada.v1.ChangeService.ApproveChange:input_type -> tada.v1.ApproveChangeRequest
-	27, // 25: tada.v1.ChangeService.RejectChange:input_type -> tada.v1.RejectChangeRequest
-	1,  // 26: tada.v1.ChangeService.GetChange:output_type -> tada.v1.GetChangeResponse
-	21, // 27: tada.v1.ChangeService.GetChangedFile:output_type -> tada.v1.GetChangedFileResponse
-	26, // 28: tada.v1.ChangeService.ApproveChange:output_type -> tada.v1.ApproveChangeResponse
-	28, // 29: tada.v1.ChangeService.RejectChange:output_type -> tada.v1.RejectChangeResponse
-	26, // [26:30] is the sub-list for method output_type
-	22, // [22:26] is the sub-list for method input_type
-	22, // [22:22] is the sub-list for extension type_name
-	22, // [22:22] is the sub-list for extension extendee
-	0,  // [0:22] is the sub-list for field type_name
+	29, // 15: tada.v1.Review.policy:type_name -> tada.v1.ReviewPolicy
+	10, // 16: tada.v1.Criteria.criteria:type_name -> tada.v1.ShownCriterion
+	11, // 17: tada.v1.ShownCriterion.tests:type_name -> tada.v1.CriterionTest
+	12, // 18: tada.v1.ShownCriterion.review:type_name -> tada.v1.CriterionReview
+	15, // 19: tada.v1.ChangedTests.tests:type_name -> tada.v1.ChangedTest
+	14, // 20: tada.v1.ChangedTests.renames:type_name -> tada.v1.Rename
+	17, // 21: tada.v1.Dependencies.packages:type_name -> tada.v1.Dependency
+	30, // 22: tada.v1.Decision.decided_at:type_name -> google.protobuf.Timestamp
+	0,  // 23: tada.v1.ChangeService.GetChange:input_type -> tada.v1.GetChangeRequest
+	20, // 24: tada.v1.ChangeService.GetChangedFile:input_type -> tada.v1.GetChangedFileRequest
+	25, // 25: tada.v1.ChangeService.ApproveChange:input_type -> tada.v1.ApproveChangeRequest
+	27, // 26: tada.v1.ChangeService.RejectChange:input_type -> tada.v1.RejectChangeRequest
+	1,  // 27: tada.v1.ChangeService.GetChange:output_type -> tada.v1.GetChangeResponse
+	21, // 28: tada.v1.ChangeService.GetChangedFile:output_type -> tada.v1.GetChangedFileResponse
+	26, // 29: tada.v1.ChangeService.ApproveChange:output_type -> tada.v1.ApproveChangeResponse
+	28, // 30: tada.v1.ChangeService.RejectChange:output_type -> tada.v1.RejectChangeResponse
+	27, // [27:31] is the sub-list for method output_type
+	23, // [23:27] is the sub-list for method input_type
+	23, // [23:23] is the sub-list for extension type_name
+	23, // [23:23] is the sub-list for extension extendee
+	0,  // [0:23] is the sub-list for field type_name
 }
 
 func init() { file_tada_v1_change_proto_init() }
@@ -2530,6 +2554,7 @@ func file_tada_v1_change_proto_init() {
 	if File_tada_v1_change_proto != nil {
 		return
 	}
+	file_tada_v1_backlog_proto_init()
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{

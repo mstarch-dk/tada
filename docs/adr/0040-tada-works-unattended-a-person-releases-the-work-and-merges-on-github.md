@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-12-22
-- **Changed:** 2026-12-28, TASK-21.19
+- **Changed:** 2026-12-29, TASK-21.38
 - **Deciders:** Martin Starch
 
 ## Context
@@ -42,7 +42,7 @@ flowchart LR
 
 1. **A person chooses it at the release,** for one item, many or an epic. Each repository has a default, so usually there is nothing to choose.
 2. **It can change at any time,** and counts from the next point where tada could wait. Only a person changes it towards fewer stops.
-3. **The mode never changes the checks.** Gates and reviewer are the same in all three. (`bugfix`, still the default pipeline, [has no reviewer](0039-one-general-pipeline-the-agent-chooses-how-to-work-tada-chooses-the-checks.md#introduction).)
+3. **The mode never changes the checks.** Gates are the same in all three. Whether a reviewer looks depends on the review policy and not on the mode ([ADR-0039](0039-one-general-pipeline-the-agent-chooses-how-to-work-tada-chooses-the-checks.md#when-a-reviewer-looks)). (`bugfix`, still the default pipeline, [has no reviewer](0039-one-general-pipeline-the-agent-chooses-how-to-work-tada-chooses-the-checks.md#introduction).)
 4. **An item that waits blocks nobody.** It holds no sandbox and no place among the runs, and has no time limit. If `main` moved meanwhile, the agent checks its plan again.
 5. **There is no question for each command or file.** The sandbox already limits what an agent can damage.
 6. **All modes work in every repository.** Without the permission below, a change in `auto` or `plan` waits for an approval at the end. Only the way to GitHub needs the permission, not the work.
@@ -64,7 +64,7 @@ tada is no chat and no editor: the conversation is the one with the person's own
 | Situation | tada |
 | --- | --- |
 | Something in the item is unclear | Takes the most sensible reading and notes the assumption. If every reading could be badly wrong, the run ends with the question |
-| An existing test has to change | Allowed if the plan names the test and the criterion. Noted first |
+| An existing test has to change | Allowed if the plan names the test and the criterion. Noted first. Without a review that passed, the change waits for a person |
 | A new package | The gate decides. Noted |
 | A criterion without a test | Noted as not shown |
 | The type does not fit | The checks of both types apply. Noted |

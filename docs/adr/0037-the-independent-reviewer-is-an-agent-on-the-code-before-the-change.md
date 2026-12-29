@@ -2,12 +2,12 @@
 
 - **Status:** Accepted
 - **Date:** 2026-12-22
-- **Changed:** 2026-12-28, TASK-30.3
+- **Changed:** 2026-12-29, TASK-21.38
 - **Deciders:** Martin Starch
 
 ## Context
 
-Gates pass patches that are wrong: in the [baseline](../research/success-criteria.md#what-the-baseline-says), 3 of 12 gave wrong results while all tests passed. So a reviewer of another family of models looks at a change after the gates ([ADR-0039](0039-one-general-pipeline-the-agent-chooses-how-to-work-tada-chooses-the-checks.md)).
+Gates pass patches that are wrong: in the [baseline](../research/success-criteria.md#what-the-baseline-says), 3 of 12 gave wrong results while all tests passed. So a reviewer of another family of models can look at a change after the gates. The review policy of [ADR-0039](0039-one-general-pipeline-the-agent-chooses-how-to-work-tada-chooses-the-checks.md#when-a-reviewer-looks) says when.
 
 The reviewer reads text of whoever wrote the change. That text can try to talk it into a pass ([T17 and T18](../threat-model.md)), and its findings can attack the person who reads them (T12).
 
@@ -27,6 +27,7 @@ The reviewer reads text of whoever wrote the change. That text can try to talk i
 
 ## Consequences
 
+- **A change without a review has no independent look before a person's.** In the baseline, 3 of 12 changes were wrong although all tests passed. The page and the pull request say when nobody reviewed.
 - **How good it is, is not known.** The recording comes from scripts, and shows only that the code works.
 - **A review costs more than one question,** and takes minutes. The definition limits it to €0.80, 60 calls and 40 minutes.
 - **Private code goes to a second provider.** The data level of the repository must allow it ([ADR-0004](0004-model-providers-api-keys-only-and-a-data-level-per-repository.md)).
@@ -44,3 +45,4 @@ The reviewer reads text of whoever wrote the change. That text can try to talk i
 
 - In the first real use, a person disagrees with most findings that block, or the reviews cost more than the changes.
 - The implementer changes to a model of the family `claude`.
+- A wrong change is merged that had no review.

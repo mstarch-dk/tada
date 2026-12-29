@@ -200,8 +200,9 @@ tada plan acme/go-stockroom specification.md
    - **Likely duplicates,** by similar words. Declined items count too.
 4. **Choose the type of work** of each item. [The checks go by it](runs.md#which-pipeline). A repository offers only bug fixes, or all four types if an administrator has [chosen the general pipeline](../runbooks/stop-runs.md#let-tada-start-released-items) for it.
 5. **Choose the mode,** for all items or for one: [where tada waits for you](runs.md#where-a-run-waits-for-you). The default of the repository is chosen already.
-6. **Look at the cost.** The page adds up the items that you ticked, and shows the limits next to it.
-7. **Release.**
+6. **Choose who reviews the change,** if the policy of the repository does not fit: [the review policy](runs.md#choose-who-reviews-the-change). The page says what counts for the type that you chose.
+7. **Look at the cost.** The page adds up the items that you ticked, and shows the limits next to it.
+8. **Release.**
 
 | Then | |
 | --- | --- |

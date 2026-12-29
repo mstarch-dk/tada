@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-12-25
-- **Changed:** 2026-12-28, TASK-57
+- **Changed:** 2026-12-29, TASK-21.38
 - **Deciders:** Martin Starch
 
 ## Context
@@ -27,10 +27,10 @@ A change can also contain files that tada cannot show. A game has textures, a da
 | `test_integrity`, `unchanged_tests` | A person can approve | A tool cannot tell a better test from a weaker one |
 | `existing_tests` | A person can approve | The old behaviour may be what had to change |
 | `reproduction` | A person can approve | Some faults cannot be shown by a test that fails each time |
-| The reviewer blocks, or nobody reviewed | A person can approve | It is a model, and can be wrong or fail |
+| The reviewer blocks, or a review that was due is missing | A person can approve | It is a model, and can be wrong or fail |
 
 1. **The agent repairs first.** The last try runs all gates that still can run, so that the person knows what else is wrong.
-2. **The approval names each open check and needs a reason.** Another list than the current one is refused.
+2. **The approval names each open check and needs a reason.** Another list than the current one is refused. A change for which no review was due needs no reason. The page and the pull request say that nobody reviewed it.
 3. **Only an approver can do it.** An agent has no way to ask for it, and is not told. An assistant can show the page and not decide.
 4. **It counts for one tree,** and is no example for the next change.
 5. **The result stays `failed`.** The approval, the audit log and the pull request have the gates and the reason. The pull request can be public, so tada refuses a reason with a known form of a secret, and shows findings of the reviewer only as cleaned and scanned text ([ADR-0037](0037-the-independent-reviewer-is-an-agent-on-the-code-before-the-change.md)).

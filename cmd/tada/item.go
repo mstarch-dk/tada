@@ -38,6 +38,7 @@ var backlogCommands = []command{
 	{"item promote", "[flags] <number>...", "make a draft ready", ownHelp, stateCommand("item promote", "ready", "draft")},
 	{"item demote", "[flags] <number>...", "make an item a draft", ownHelp, stateCommand("item demote", "draft", "ready", "needs_info", "needs_person")},
 	{"item mode", "[flags] <plan|manual> <number>...", "let tada wait for a person more often at released items, or at those that it works on: plan, after the plan; manual, also at each question and before the pull request. It counts from the next such point. For fewer stops, a person uses the page of the item", ownHelp, modeOfItems},
+	{"item review", "[flags] <high_risk|always> <number>", "let tada's reviewer look at the change of an item more often than now, also while tada works on it. Only a person makes it less often, on the page of the item", ownHelp, reviewOfItem},
 	{"item rule-wrong", "[flags] <number> <reason>", "say that a rule is wrong which holds an item back as work that tada does not do. Read the item first: it shows what the rules found, and counts until the text changes. It releases nothing. Not for assistants", ownHelp, ruleWrong},
 	{"item delete", "--yes [flags] <number>", "remove an item and its history for good; needs the role admin. To drop an item, archive it", ownHelp, deleteItem},
 	{"item settings", "[flags]", "show the settings of the backlog, or change them with the role admin", ownHelp, itemSettings},
@@ -591,6 +592,53 @@ func modeOfItems(ctx context.Context, args []string) error {
 	return nil
 }
 
+// reviewOfItem changes the review policy only to a stricter one. The way back is on
+// the pages, like that of the mode.
+func reviewOfItem(ctx context.Context, args []string) error {
+	f := newBacklogFlags("item review", "[flags] <high_risk|always> <number>")
+	rest, err := f.open(args, 2, 2)
+	if err != nil {
+		return helped(err)
+	}
+	client, address, option, err := connection()
+	if err != nil {
+		return err
+	}
+	item, err := f.client.GetItem(ctx, connect.NewRequest(&tadav1.GetItemRequest{Repository: f.repository, Number: rest[1]}))
+	if err != nil {
+		return err
+	}
+	now := item.Msg.Details.Item
+	answer, err := tadav1connect.NewReleaseServiceClient(client, address, option).ChangeReview(ctx, connect.NewRequest(&tadav1.ChangeReviewRequest{
+		Repository: f.repository, Number: now.Number, Version: now.Version, Policy: rest[0], OnlyStricter: true,
+	}))
+	if err != nil {
+		return err
+	}
+	if f.json {
+		return printJSON("item", answer.Msg)
+	}
+	say("%s has the review policy %s now", oneLine(answer.Msg.Item.Number), oneLine(rest[0]))
+	return nil
+}
+
+// reviewRules reads <type>=<policy> or label:<label>=<policy>. The last = counts,
+// because a label can have one.
+func reviewRules(texts []string) (rules []*tadav1.ReviewRule, err error) {
+	for _, text := range texts {
+		at := strings.LastIndex(text, "=")
+		if at < 1 {
+			return nil, fmt.Errorf("%q: want <type of work>=<policy> or label:<label>=<policy>", text)
+		}
+		rule := &tadav1.ReviewRule{Type: text[:at], Policy: text[at+1:]}
+		if label, ok := strings.CutPrefix(text[:at], "label:"); ok {
+			rule.Type, rule.Label = "", label
+		}
+		rules = append(rules, rule)
+	}
+	return rules, nil
+}
+
 func commentItem(ctx context.Context, args []string) error {
 	f := newBacklogFlags("item comment", "[flags] <number> <text>")
 	rest, err := f.open(args, 2, 2)
@@ -701,6 +749,10 @@ func itemSettings(ctx context.Context, args []string) error {
 	f.text(&prefix, "what new numbers begin with, as `letters`. Items that exist keep theirs", "prefix")
 	f.list(&defaults, false, "a `line` of the definition of done that new items get, instead of all that are there", "dod-default")
 	mode := f.String("default-mode", "", "where tada waits for a person if nobody says it at the release or the start: auto, plan or manual")
+	review := f.String("review", "", "when the reviewer of tada looks at a change that no rule is for: never, high_risk or always")
+	var rules []string
+	f.list(&rules, false, "a `rule` for the review, instead of all that are there: <type of work>=<policy> or label:<label>=<policy>. The strictest that matches counts", "review-rule")
+	clearRules := f.Bool("clear-review-rules", false, "no rules for the review")
 	clearDefaults := f.Bool("clear-dod-defaults", false, "new items get no definition of done")
 	if _, err := f.open(args, 0, 0); err != nil {
 		return helped(err)
@@ -716,7 +768,13 @@ func itemSettings(ctx context.Context, args []string) error {
 	if err != nil {
 		return err
 	}
-	if prefix != nil || defaults != nil || *clearDefaults || *mode != "" {
+	if prefix != nil || defaults != nil || *clearDefaults || *mode != "" || *review != "" || rules != nil || *clearRules {
+		now.Settings.ReviewPolicy = cmp.Or(*review, now.Settings.ReviewPolicy)
+		if rules != nil || *clearRules {
+			if now.Settings.ReviewRules, err = reviewRules(rules); err != nil {
+				return err
+			}
+		}
 		now.Settings.DefaultMode = cmp.Or(*mode, now.Settings.DefaultMode)
 		if prefix != nil {
 			now.Settings.Prefix = *prefix
@@ -736,6 +794,14 @@ func itemSettings(ctx context.Context, args []string) error {
 	}
 	say("New numbers begin with %s", oneLine(now.Settings.Prefix))
 	say("Mode if nobody chooses one: %s", oneLine(now.Settings.DefaultMode))
+	say("Review of a change that no rule is for: %s", oneLine(now.Settings.ReviewPolicy))
+	for _, r := range now.Settings.ReviewRules {
+		of := "the label " + r.Label
+		if r.Type != "" {
+			of = r.Type
+		}
+		say("  - for %s: %s", oneLine(of), oneLine(r.Policy))
+	}
 	say("Definition of done of new items:")
 	for _, line := range now.Settings.DoneDefaults {
 		say("  - %s", oneLine(line))

@@ -115,6 +115,31 @@ message BacklogItem {
   // A person said that everybody may read what is in it. Where tada works
   // without an approval on a public repository, agents get no other item.
   bool public = 33;
+  // What a person chose for this item: never, high_risk, always or by_hand. Empty:
+  // the repository decides.
+  string review_policy = 34;
+  // What counts for a released item, and what decided it: item, repository, or a
+  // rule such as "label legacy". Empty if it is not released.
+  ReviewPolicy review = 35;
+}
+
+// ReviewPolicy says when tada's reviewer looks at a change (ADR-0039).
+message ReviewPolicy {
+  // never, high_risk (if its risk tier is high), always, or by_hand: a person looks
+  // at it with their own assistant.
+  string policy = 1;
+  // item, run (chosen at its start), repository, "type <type of work>" or
+  // "label <label>".
+  string from = 2;
+}
+
+// ReviewRule is the policy of a repository for a type of work or for a label: one
+// of the two. The strictest rule that matches counts.
+message ReviewRule {
+  string type = 1;
+  string label = 2;
+  // never, high_risk or always.
+  string policy = 3;
 }
 
 // BacklogItemDetails is everything about an item except its history. The texts
@@ -576,6 +601,11 @@ message BacklogSettings {
   // auto, plan or manual: of a release or a run for which nobody chooses one.
   // Empty in a change: it stays.
   string default_mode = 4;
+  // never, high_risk or always: of a change that no rule is for. Empty in a change:
+  // it stays.
+  string review_policy = 5;
+  // A change replaces them all.
+  repeated ReviewRule review_rules = 6;
 }
 
 message GetBacklogSettingsRequest {

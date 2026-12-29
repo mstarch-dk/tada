@@ -22,6 +22,10 @@ service ReleaseService {
   // wait. Only a person who may release changes it towards fewer stops. With
   // auto, a run that waits for a yes to its plan goes on.
   rpc ChangeMode(ChangeModeRequest) returns (ChangeModeResponse) {}
+  // ChangeReview chooses the review policy of an item and of the run that works on
+  // it. For a run it counts until its gates have passed. Only a person who may
+  // release makes it less strict.
+  rpc ChangeReview(ChangeReviewRequest) returns (ChangeReviewResponse) {}
   // EndRelease takes a release back. A run that has begun goes on.
   rpc EndRelease(EndReleaseRequest) returns (EndReleaseResponse) {}
 }
@@ -97,6 +101,9 @@ message ReleasePreview {
   repeated RefusedWork refused_work = 4;
   // What a person said about the rules that are overruled.
   string overruled_reason = 5;
+  // What the repository says for each type of work, with the labels of the item. A
+  // choice for the item itself comes before it: BacklogItem.review_policy.
+  map<string, ReviewPolicy> reviews = 6;
 }
 
 message RefusedWork {
@@ -147,6 +154,9 @@ message ItemRelease {
   // Where tada waits for a person: auto, plan or manual (ADR-0040). Empty: the
   // default of the repository.
   string mode = 5;
+  // The review policy that the person chooses for the item: never, high_risk,
+  // always or by_hand. repository: no choice any more. Empty: it stays.
+  string review = 6;
 }
 
 message ReleaseItemsResponse {
@@ -173,6 +183,22 @@ message ChangeModeResponse {
   repeated BacklogItem items = 1;
   // The runs that waited for a yes to their plan and go on now.
   repeated string went_on = 2;
+}
+
+message ChangeReviewRequest {
+  string repository = 1;
+  string number = 2;
+  // The version that the caller has read.
+  int32 version = 3;
+  // never, high_risk, always, by_hand, or repository, which takes a choice back.
+  string policy = 4;
+  // Refuse everything that is not stricter than now, also to a person. For a client
+  // that is no place for that decision, such as the command line.
+  bool only_stricter = 5;
+}
+
+message ChangeReviewResponse {
+  BacklogItem item = 1;
 }
 
 message EndReleaseRequest {
