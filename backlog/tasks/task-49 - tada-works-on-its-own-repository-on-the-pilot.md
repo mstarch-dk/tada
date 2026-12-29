@@ -5,11 +5,11 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-26T15:34:19Z'
-updated_date: '2026-12-28T21:11:38Z'
+updated_date: '2026-12-29T19:46:55Z'
 field_updated_at:
   status: '2026-12-28T19:48:04.511Z'
   assignee: '2026-12-28T19:48:04.511Z'
-  content: '2026-12-28T21:11:38.134Z'
+  content: '2026-12-29T19:46:55.902Z'
 labels:
   - pilot
   - security
@@ -93,6 +93,8 @@ sharpquill was looked at as the alternative: tada has no toolchain for .NET, no 
 - **The report waits for the merge of pull request 206,** because it reads the workflows on main, and says "blocked" until then. The environment file is on the branch claude/task-49-environment.
 - **The rules for GitHub, with the two ADR texts of question 3,** are on the branch claude/task-49-rules-on-github. Merge them together with step 8.
 - **Criterion 5 is still open:** the answers in dev/fixtures and evals/stockroom are declared known. But the defects of replay-17 in tada-evals are public in docs/research/baseline.md, so a measurement with that suite depends on answers that are here.
+
+2026-12-29: TASK-63 [Any kind of project] is the proof beside this one, with sharpquill, and adds what the description says is missing for .NET. 63.11 [Go and Node together] lets agents work on web/ here later. docs/research/language-providers.md has where tada is tied to a language.
 <!-- SECTION:NOTES:END -->
 
 ## Questions & answers
