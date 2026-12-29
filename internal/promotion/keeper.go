@@ -21,7 +21,6 @@ import (
 	"tada/internal/gen/db"
 	"tada/internal/gitclone"
 	"tada/internal/pg"
-	"tada/internal/runcontrol"
 	"tada/internal/runcreds"
 )
 
@@ -624,7 +623,7 @@ func (r round) next(ctx context.Context, run uuid.UUID) error {
 	if err != nil {
 		return err
 	}
-	if places.Promotions >= runcontrol.MaxOpenChanges && f == nil {
+	if places.Promotions >= int64(places.MostOpen) && f == nil {
 		log.Printf("promotion: the change %s waits: %s has %d open pull requests", run, r.repository.StagingName, places.Promotions)
 		return nil
 	}

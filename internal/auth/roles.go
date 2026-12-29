@@ -38,15 +38,15 @@ const (
 	AnswerRun          Action = "answer a question of a run"
 	TakeOverRun        Action = "take over a run"
 	StopRun            Action = "stop a run"
-	Approve            Action = "approve a promotion" // also needs a login less than 1 hour old
+	Approve            Action = "approve a promotion"
 	AnswerGate         Action = "answer a gate"
 	ChangePeople       Action = "change people and their roles"
 	ChangeBudgets      Action = "change budgets"
 	ChangeRepositories Action = "change repositories"
 	ChangeModels       Action = "change the model of a role"
-	ApproveTool        Action = "approve a tool" // also needs a login less than 1 hour old
+	ApproveTool        Action = "approve a tool"
 	BlockTool          Action = "block a tool"
-	AllowUnattended    Action = "allow work without an approval" // also needs a login less than 1 hour old
+	AllowUnattended    Action = "allow work without an approval"
 	ClassifyFailure    Action = "say why a run failed"
 	AgreeToEnd         Action = "agree that nothing had to be done"
 	// For the runs of a person. Nobody asks for it: the worker looks when a run
@@ -108,7 +108,6 @@ type Caller struct {
 	ID    uuid.UUID
 	Login string // only for display
 	Roles []Role
-	Fresh bool // logged in less than 1 hour ago
 	// Assistant is the name of the assistant that sent the request, with a token of
 	// its own. Empty: the person did.
 	Assistant string
@@ -131,13 +130,7 @@ func (c Caller) May(action Action) error {
 	if !known {
 		return connect.NewError(connect.CodePermissionDenied, fmt.Errorf("nobody may %q", action))
 	}
-	if err := c.Needs(least, string(action)); err != nil {
-		return err
-	}
-	if (action == Approve || action == ApproveTool || action == AllowUnattended) && !c.Fresh {
-		return connect.NewError(connect.CodeUnauthenticated, errors.New("an approval needs a login that is less than 1 hour old: log in again"))
-	}
-	return nil
+	return c.Needs(least, string(action))
 }
 
 // Needs returns nil if the caller has the role, or one that includes it. It is

@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"net/http"
 	"strings"
+	"time"
 	"unicode"
 
 	"connectrpc.com/connect"
@@ -21,8 +22,14 @@ import (
 	"tada/internal/gen/db"
 )
 
-// Sessions knows who is logged in. The limits of 12 hours, and of 1 hour
-// without use, are in db/queries/auth.sql.
+// How long the session of a person lasts. It is enough for an approval too. The
+// owner chose both (ADR-0019).
+const (
+	sessionLife   = 30 * 24 * time.Hour // after the login
+	sessionUnused = 7 * 24 * time.Hour  // after the last use
+)
+
+// Sessions knows who is logged in.
 type Sessions struct {
 	Pool   *pgxpool.Pool
 	Issuer string // of the logins that count
@@ -69,7 +76,7 @@ func (s *Sessions) begin(ctx context.Context, who identity) (token string, err e
 				"%s has no role in tada; an administrator can give you one. You are person %s", printable(who.login), uuid.UUID(person.Bytes)))
 			return writeEvent(ctx, q, "person.login_refused", person, nil)
 		}
-		if err := errors.Join(q.DeleteEndedSessions(ctx), q.DeleteEndedAssistantTokens(ctx, db.DeleteEndedAssistantTokensParams{Life: interval(assistantLife), Unused: interval(assistantUnused)})); err != nil {
+		if err := errors.Join(q.DeleteEndedSessions(ctx, db.DeleteEndedSessionsParams{Life: interval(sessionLife), Unused: interval(sessionUnused)}), q.DeleteEndedAssistantTokens(ctx, db.DeleteEndedAssistantTokensParams{Life: interval(assistantLife), Unused: interval(assistantUnused)})); err != nil {
 			return err
 		}
 		if err := writeEvent(ctx, q, "person.logged_in", person, nil); err != nil {
@@ -101,14 +108,16 @@ func (s *Sessions) caller(ctx context.Context, header http.Header) (Caller, erro
 	if strings.HasPrefix(token, AssistantPrefix) {
 		return s.assistant(ctx, token)
 	}
-	row, err := db.New(s.Pool).UseSession(ctx, db.UseSessionParams{TokenSha256: hash(token), Issuer: s.Issuer})
+	row, err := db.New(s.Pool).UseSession(ctx, db.UseSessionParams{
+		TokenSha256: hash(token), Issuer: s.Issuer, Life: interval(sessionLife), Unused: interval(sessionUnused),
+	})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Caller{}, connect.NewError(connect.CodeUnauthenticated, errors.New("your session has ended: log in again"))
 	}
 	if err != nil {
 		return Caller{}, internal("look up the session", err)
 	}
-	c := Caller{ID: row.PersonID.Bytes, Login: row.Login, Fresh: row.Fresh}
+	c := Caller{ID: row.PersonID.Bytes, Login: row.Login}
 	for _, r := range row.Roles {
 		c.Roles = append(c.Roles, Role(r))
 	}

@@ -8,7 +8,13 @@ SELECT * FROM run_controls FOR UPDATE;
 
 -- name: SetLimits :exec
 UPDATE run_controls SET run_cost_microeuro = $1, unusual_cost_microeuro = $2, day_cost_microeuro = $3, runs_at_once = $4,
-    step_limit = $5, try_seconds = $6, quiet_seconds = $7, run_seconds = $8, lost_seconds = $9, failures_in_a_row = $10, planning_cost_microeuro = $11;
+    step_limit = $5, try_seconds = $6, quiet_seconds = $7, run_seconds = $8, lost_seconds = $9, failures_in_a_row = $10, planning_cost_microeuro = $11,
+    open_changes = $12, day_cost_ceiling_microeuro = $13, planning_cost_ceiling_microeuro = $14, runs_at_once_ceiling = $15, open_changes_ceiling = $16;
+
+-- name: SetLimitsBelowCeilings :exec
+-- For api, which may change nothing else here. The database refuses a value above
+-- its ceiling.
+UPDATE run_controls SET day_cost_microeuro = $1, planning_cost_microeuro = $2, runs_at_once = $3, open_changes = $4;
 
 -- name: GetUse :one
 -- What limits the next run. Runs in the modes fake and replay cost nothing. An

@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math"
 	"os"
 	"strings"
 	"sync"
@@ -494,11 +495,11 @@ func TestLimits(t *testing.T) {
 	lines, err := Limits(t.Context(), w.pool)
 	require.NoError(t, err)
 	text := strings.Join(lines, "\n")
-	for _, want := range []string{"run-cost              2 ", "day-cost             10 ", "steps               150 ", "try-minutes          45 ", "lost-minutes         90 "} {
+	for _, want := range []string{"run-cost                     2 ", "day-cost                    10 ", "steps                      150 ", "try-minutes                 45 ", "lost-minutes                90 ", "open-changes-ceiling        10 "} {
 		require.Contains(t, text, want)
 	}
-	for _, wrong := range []string{"other=1", "day-cost=", "day-cost=x", "day-cost=NaN", "day-cost=-1", "steps=0", "steps=1e300", "day-cost=1.99", "run-cost=10.01"} {
-		require.Error(t, SetLimits(t.Context(), w.pool, []string{"failures=9", wrong}, tester, "test"), wrong)
+	for _, wrong := range []string{"other=1", "day-cost=", "day-cost=x", "day-cost=NaN", "day-cost=-1", "steps=0", "steps=1e300", "day-cost=1.99", "run-cost=10.01", "day-cost-ceiling=9", "runs-at-once=5 runs-at-once-ceiling=4"} {
+		require.Error(t, SetLimits(t.Context(), w.pool, append([]string{"failures=9"}, strings.Fields(wrong)...), tester, "test"), wrong)
 	}
 	require.Equal(t, "3", w.text("SELECT failures_in_a_row FROM run_controls"), "all or nothing")
 	before := w.queue("acme/a", "fake")
@@ -507,6 +508,75 @@ func TestLimits(t *testing.T) {
 	require.Equal(t, "2000000", w.text("SELECT cost_limit_microeuro FROM runs WHERE id = $1", before))
 	require.Equal(t, "2500000", w.text("SELECT cost_limit_microeuro FROM runs WHERE id = $1", after))
 	require.Contains(t, w.text("SELECT data FROM events WHERE type = 'limits.changed'"), `2 to 2.5`)
+}
+
+// TestCeilings: api changes four limits, up to what the server allows, and the
+// limit for open changes counts at once.
+func TestCeilings(t *testing.T) {
+	w := newWorld(t)
+	person := uuid.New()
+	w.exec("INSERT INTO people (id, issuer, subject, login) VALUES ($1, 'test', $2, $2)", person, person.String())
+	a := API{w.pool}
+	ctx := auth.WithCaller(t.Context(), auth.Caller{ID: person, Login: "ada", Roles: []auth.Role{auth.Admin}})
+	set := func(reason string, changes ...*tadav1.LimitChange) error {
+		_, err := a.SetLimits(ctx, connect.NewRequest(&tadav1.SetLimitsRequest{Reason: reason, Changes: changes}))
+		return err
+	}
+	change := func(name string, before, value float64) *tadav1.LimitChange {
+		return &tadav1.LimitChange{Name: name, Before: before, Value: value}
+	}
+	for name, test := range map[string]struct {
+		change *tadav1.LimitChange
+		want   string
+	}{
+		"above the ceiling": {change("runs-at-once", 2, 3), "at most 2"},
+		"no ceiling":        {change("run-cost", 2, 1), "only the command on the server"},
+		"a ceiling":         {change("day-cost-ceiling", 10, 100), "only the command on the server"},
+		"unknown":           {change("other", 1, 1), "there is no limit"},
+		"zero":              {change("runs-at-once", 2, 0), "not a number"},
+		"not a number":      {change("day-cost", 10, math.NaN()), "not a number"},
+		"old":               {change("day-cost", 9, 5), "somebody has changed day-cost to 10"},
+		"below a run":       {change("day-cost", 10, 1.5), "at least one run"},
+		"more than the day": {change("planning-cost", 1, 11), "cannot be higher"},
+	} {
+		err := set("test", change("open-changes", 10, 9), test.change)
+		require.ErrorContains(t, err, test.want, name)
+		require.Equal(t, connect.CodeFailedPrecondition, connect.CodeOf(err), name)
+	}
+	require.Equal(t, connect.CodeInvalidArgument, connect.CodeOf(set("", change("day-cost", 10, 5))), "a reason is needed")
+	require.Equal(t, connect.CodeInvalidArgument, connect.CodeOf(set("test")))
+	require.Equal(t, "10 10000000", w.text("SELECT open_changes || ' ' || day_cost_microeuro FROM run_controls"), "all or nothing")
+	require.Equal(t, "0", w.text("SELECT count(*) FROM events WHERE type = 'limits.changed'"))
+
+	require.NoError(t, set("a quiet week", change("open-changes", 10, 1), change("day-cost", 10, 4.5)))
+	require.Equal(t, "1 4500000", w.text("SELECT open_changes || ' ' || day_cost_microeuro FROM run_controls"))
+	require.Equal(t, person.String(), w.text("SELECT person_id FROM events WHERE type = 'limits.changed'"))
+	logged := w.text("SELECT data FROM events WHERE type = 'limits.changed'")
+	for _, want := range []string{"10 to 4.5", "10 to 1", "by ada: a quiet week"} {
+		require.Contains(t, logged, want)
+	}
+	first, second := w.queue("acme/a", "fake"), w.queue("acme/a", "fake")
+	require.Len(t, w.admit(), 2, "a script makes no open change")
+	w.finish(first, "succeeded")
+	w.finish(second, "succeeded")
+	w.queue("acme/b", "live")
+	w.queue("acme/b", "live")
+	require.Len(t, w.admit(), 1)
+
+	require.NoError(t, SetLimits(t.Context(), w.pool, []string{"runs-at-once=3"}, tester, "test"))
+	answer, err := a.GetLimits(ctx, connect.NewRequest(&tadav1.GetLimitsRequest{}))
+	require.NoError(t, err)
+	shown := map[string]string{}
+	for _, l := range answer.Msg.Limits {
+		shown[l.Name] = fmt.Sprint(l.Value)
+		if l.Ceiling != nil {
+			shown[l.Name] += fmt.Sprint(" of ", *l.Ceiling)
+		}
+	}
+	require.Len(t, shown, 12)
+	require.Equal(t, "3 of 3", shown["runs-at-once"], "the server raises the ceiling with the value")
+	require.Equal(t, "4.5 of 10", shown["day-cost"])
+	require.Equal(t, "2", shown["run-cost"])
 }
 
 // TestTarget: a request that names nothing must not stop everything.
@@ -564,6 +634,8 @@ func TestTarget(t *testing.T) {
 	require.Empty(t, w.text("SELECT paused_reason FROM run_controls"))
 }
 
+const mostOpen = 10 // the limit in the database
+
 // TestOpenChanges: at most ten changes of a repository are open. Whoever works
 // has its place already, also when many workers let runs begin.
 func TestOpenChanges(t *testing.T) {
@@ -575,10 +647,10 @@ func TestOpenChanges(t *testing.T) {
 		w.exec("UPDATE repositories SET paused_at = NULL, paused_reason = NULL")
 	}
 	var changes []uuid.UUID
-	for range MaxOpenChanges - 2 {
+	for range mostOpen - 2 {
 		changes = append(changes, w.queue("acme/a", "live"))
 	}
-	require.Len(t, w.admit(), MaxOpenChanges-2)
+	require.Len(t, w.admit(), mostOpen-2)
 	for _, run := range changes {
 		place(run)
 	}

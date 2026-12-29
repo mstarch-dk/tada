@@ -5,11 +5,11 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-26T15:34:19Z'
-updated_date: '2026-12-28T20:06:24Z'
+updated_date: '2026-12-28T21:11:38Z'
 field_updated_at:
   status: '2026-12-28T19:48:04.511Z'
   assignee: '2026-12-28T19:48:04.511Z'
-  content: '2026-12-28T20:06:24.695Z'
+  content: '2026-12-28T21:11:38.134Z'
 labels:
   - pilot
   - security
@@ -52,25 +52,25 @@ sharpquill was looked at as the alternative: tada has no toolchain for .NET, no 
 ## Implementation Plan
 
 <!-- SECTION:PLAN:BEGIN -->
-**State: proposed on 2026-12-28. Nothing is built before the owner has answered the questions below.** (n) is the acceptance criterion that a step serves.
+**State: accepted by the owner on 2026-12-28, with all six recommendations.** Part A is in pull request 206, except the report of step 3 and the merge of step 5. Part B is not begun. (n) is the acceptance criterion that a step serves.
 
 ## A. Can be prepared now, without the pilot, GitHub settings or a real model
 
 1. **ADR texts** (1), after the owner's yes to the exact words in questions 1 and 3: ADR-0016 rule 1 and the paragraph about the relaxed rules, and one sentence of ADR-0025.
-2. **CI that a run cannot use** (4). docs.yml has `id-token: write`, so a report for tada would say "blocked" today. Move publishing into a workflow of its own that only a push to main starts, and let the report judge a workflow by what a branch or pull request of tada can start, with WorkflowReach, which the permission to work unattended uses already. Unit tests, and a test that a workflow for pull requests with the same right still blocks. Needs question 6.
-3. **Environment** (4): definitions/environments/tada.yaml with the toolchain go, install, `go build`, golangci-lint and `go test -json ./...`. The checkout of a gate has no .git, and 12 unit tests need `git ls-files`, so the test command first makes a repository there. Limits so that two sandboxes still fit on the server. Try under gVisor with `make environment NAME=tada`, then commit docs/readiness/tada.md.
-4. **What an agent of tada reads and may touch** (4, 5): an AGENTS.md with how to build and test in a sandbox without Docker and what is protected, because CLAUDE.md tells it to use the Backlog CLI, whose files it may not change. definitions/refused-files/tada.yaml refuses /web, since the toolchain has no Node and nothing would check it.
+2. **CI that a run cannot use** (3). docs.yml has `id-token: write`, so a report for tada would say "blocked" today. Move publishing into a workflow of its own that only a push to main starts, and let the report judge a workflow by what a branch or pull request of tada can start, with WorkflowReach, which the permission to work unattended uses already. Unit tests, and a test that a workflow for pull requests with the same right still blocks. Needs question 6.
+3. **Environment** (3): definitions/environments/tada.yaml with the toolchain go, install, `go build`, golangci-lint and `go test -json ./...`. The checkout of a gate has no .git, and 12 unit tests need `git ls-files`, so the test command first makes a repository there. Limits so that two sandboxes still fit on the server. Try under gVisor with `make environment NAME=tada`, then commit docs/readiness/tada.md.
+4. **What an agent of tada reads and may touch** (3, 4): an AGENTS.md with how to build and test in a sandbox without Docker and what is protected, because CLAUDE.md tells it to use the Backlog CLI, whose files it may not change. definitions/refused-files/tada.yaml refuses /web, since the toolchain has no Node and nothing would check it.
 5. **Product** (2): definitions/products/tada.yaml with the check `check`, the owner's exception for tada as in question 3, and its test in internal/protection. Merge it together with step 8: otherwise the check of the rules reports a difference.
-6. **Answers** (3), as the owner decides in question 5.
+6. **Answers** (5), as the owner decides in question 5.
 7. Documents and diagrams that these steps change, one or two pull requests, one `make check` each.
 
 ## B. Waits for 21.24 [Review of the general pipeline], and for the owner's yes to each action
 
 8. **Rules on GitHub** (2): the owner runs `protection apply-github tada`, and `make protection-check` finds no difference.
 9. **Access for the app** (2): only then the owner adds tada to the app. `make github-product-test PRODUCT=tada` shows that GitHub refuses the merge, the push to main and a workflow. It opens and closes public pull requests.
-10. **Pilot** (4, 5): update it with the version that has steps 2 to 5, proof, a repository on its Forgejo with rules, the 221 checks of the protected paths again with the list of tada, and the snapshot. Compare the minimum controls with the new version, as docs/admin/security-review.md asks.
+10. **Pilot** (3, 4): update it with the version that has steps 2 to 5, proof, a repository on its Forgejo with rules, the checks of the protected paths again with the list of tada (`SEED_TADA_PATHS=1`, 321 checks), and the snapshot. Compare the minimum controls with the new version, as docs/admin/security-review.md asks.
 11. **The owner's yes to runs on tada** (1), in the words of question 2, and the data level.
-12. **First change** (5): a small item outside the protected paths, chosen by the owner, at most 2 euros. The owner approves in tada, reads the check on GitHub and merges. tada records it. Write down model, cost, time and each stop, apart from the results of other repositories (rule 7).
+12. **First change** (4): a small item outside the protected paths, chosen by the owner, at most 2 euros. The owner approves in tada, reads the check on GitHub and merges. tada records it. Write down model, cost, time and each stop, apart from the results of other repositories (rule 7).
 <!-- SECTION:PLAN:END -->
 
 ## Implementation Notes
@@ -86,6 +86,13 @@ sharpquill was looked at as the alternative: tada has no toolchain for .NET, no 
 - **Protected paths:** half of the Go lines (50 % of the code, 54 % of the tests, without generated files), not a third. internal/promotion and internal/review joined on 2026-12-28.
 - **Environment:** in a copy without git, Docker and internet, go test ./... passed but for 18 tests: 12 need `git ls-files`, and 6 of internal/dockerproxy failed because the temporary path of this trial was too long for a socket. About 55 s on a busy machine. The build cache has 0.85 GB. The package mirror allows every host of the modules. Not tried: gVisor, memory, and golangci-lint in a sandbox.
 - **Readiness report:** gitleaks with the rules of the report finds nothing in the history. But `id-token: write` in docs.yml counts as a secret, so the verdict would be "blocked". AGENTS.md is missing, which the report only mentions.
+
+2026-12-28, part A:
+- **A gap, found and closed in pull request 206:** the rule on Forgejo for the branch of a run had only common.txt. On tada's own repository only tada's gate would have stopped a change to a path in tada.txt, and ADR-0016 demands both. All 321 checks passed on a throwaway Forgejo with the longer list.
+- **Environment, tried under gVisor on main at 6e4b349a, two rounds:** build and lint passed, 1 of 1583 tests failed in both, because the sandbox has no jq. The test is repaired in pull request 206 and not yet tried again there. Tests took about 162 s, lint 65 s, making the snapshot 8m45s on a busy machine.
+- **The report waits for the merge of pull request 206,** because it reads the workflows on main, and says "blocked" until then. The environment file is on the branch claude/task-49-environment.
+- **The rules for GitHub, with the two ADR texts of question 3,** are on the branch claude/task-49-rules-on-github. Merge them together with step 8.
+- **Criterion 5 is still open:** the answers in dev/fixtures and evals/stockroom are declared known. But the defects of replay-17 in tada-evals are public in docs/research/baseline.md, so a measurement with that suite depends on answers that are here.
 <!-- SECTION:NOTES:END -->
 
 ## Questions & answers

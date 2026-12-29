@@ -103,6 +103,10 @@ dialog { max-width: 34rem; padding: 1.25rem; border: 1px solid var(--notice); bo
 dialog::backdrop { background: rgb(0 0 0 / 50%); }
 dialog ul { margin: 0; padding-left: 1.2rem; overflow-wrap: anywhere; }
 dialog .actions { margin-top: 1rem; }
+.limits td input { width: 6.5rem; }
+.limits label { display: block; margin-top: 1rem; }
+.limits label input { display: block; width: 100%; max-width: 26rem; margin-top: 0.25rem; }
+@media (max-width: 40rem) { .limits th, .limits td { padding-left: 0.25rem; padding-right: 0.25rem; } .limits td input { width: 4.5rem; } }
 .token label input { display: block; width: 100%; max-width: 26rem; margin-top: 0.25rem; }
 textarea { display: block; width: 100%; font: inherit; margin-top: 0.25rem; padding: 0.5rem; border: 1px solid var(--line); border-radius: 6px; background: var(--page); color: var(--ink); }
 

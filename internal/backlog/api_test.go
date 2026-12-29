@@ -144,7 +144,6 @@ func TestTableOfRights(t *testing.T) {
 		{"Start a run", func(a Actor) error { return a.decides(auth.StartRun) }, []string{operator, admin},
 			func() error { return agent.decides(auth.StartRun) }, false},
 		{"Approve a change", func(a Actor) error {
-			a.caller.Fresh = true
 			return a.decides(auth.Approve)
 		}, []string{admin}, func() error { return agent.decides(auth.Approve) }, false},
 	} {

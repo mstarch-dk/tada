@@ -34,7 +34,7 @@ func (q *Queries) AdmitRun(ctx context.Context, arg AdmitRunParams) (int64, erro
 }
 
 const getControls = `-- name: GetControls :one
-SELECT one, run_cost_microeuro, unusual_cost_microeuro, day_cost_microeuro, runs_at_once, step_limit, try_seconds, quiet_seconds, run_seconds, lost_seconds, failures_in_a_row, paused_at, paused_reason, planning_cost_microeuro FROM run_controls
+SELECT one, run_cost_microeuro, unusual_cost_microeuro, day_cost_microeuro, runs_at_once, step_limit, try_seconds, quiet_seconds, run_seconds, lost_seconds, failures_in_a_row, paused_at, paused_reason, planning_cost_microeuro, open_changes, day_cost_ceiling_microeuro, planning_cost_ceiling_microeuro, runs_at_once_ceiling, open_changes_ceiling FROM run_controls
 `
 
 func (q *Queries) GetControls(ctx context.Context) (RunControl, error) {
@@ -55,6 +55,11 @@ func (q *Queries) GetControls(ctx context.Context) (RunControl, error) {
 		&i.PausedAt,
 		&i.PausedReason,
 		&i.PlanningCostMicroeuro,
+		&i.OpenChanges,
+		&i.DayCostCeilingMicroeuro,
+		&i.PlanningCostCeilingMicroeuro,
+		&i.RunsAtOnceCeiling,
+		&i.OpenChangesCeiling,
 	)
 	return i, err
 }
@@ -441,7 +446,7 @@ func (q *Queries) ListWaitingRuns(ctx context.Context) ([]ListWaitingRunsRow, er
 }
 
 const lockControls = `-- name: LockControls :one
-SELECT one, run_cost_microeuro, unusual_cost_microeuro, day_cost_microeuro, runs_at_once, step_limit, try_seconds, quiet_seconds, run_seconds, lost_seconds, failures_in_a_row, paused_at, paused_reason, planning_cost_microeuro FROM run_controls FOR UPDATE
+SELECT one, run_cost_microeuro, unusual_cost_microeuro, day_cost_microeuro, runs_at_once, step_limit, try_seconds, quiet_seconds, run_seconds, lost_seconds, failures_in_a_row, paused_at, paused_reason, planning_cost_microeuro, open_changes, day_cost_ceiling_microeuro, planning_cost_ceiling_microeuro, runs_at_once_ceiling, open_changes_ceiling FROM run_controls FOR UPDATE
 `
 
 // Whoever lets a run begin, stops runs or pauses something holds this row, so
@@ -464,6 +469,11 @@ func (q *Queries) LockControls(ctx context.Context) (RunControl, error) {
 		&i.PausedAt,
 		&i.PausedReason,
 		&i.PlanningCostMicroeuro,
+		&i.OpenChanges,
+		&i.DayCostCeilingMicroeuro,
+		&i.PlanningCostCeilingMicroeuro,
+		&i.RunsAtOnceCeiling,
+		&i.OpenChangesCeiling,
 	)
 	return i, err
 }
@@ -559,21 +569,27 @@ func (q *Queries) ResumeRepository(ctx context.Context, id pgtype.UUID) (int64, 
 
 const setLimits = `-- name: SetLimits :exec
 UPDATE run_controls SET run_cost_microeuro = $1, unusual_cost_microeuro = $2, day_cost_microeuro = $3, runs_at_once = $4,
-    step_limit = $5, try_seconds = $6, quiet_seconds = $7, run_seconds = $8, lost_seconds = $9, failures_in_a_row = $10, planning_cost_microeuro = $11
+    step_limit = $5, try_seconds = $6, quiet_seconds = $7, run_seconds = $8, lost_seconds = $9, failures_in_a_row = $10, planning_cost_microeuro = $11,
+    open_changes = $12, day_cost_ceiling_microeuro = $13, planning_cost_ceiling_microeuro = $14, runs_at_once_ceiling = $15, open_changes_ceiling = $16
 `
 
 type SetLimitsParams struct {
-	RunCostMicroeuro      int64
-	UnusualCostMicroeuro  int64
-	DayCostMicroeuro      int64
-	RunsAtOnce            int32
-	StepLimit             int32
-	TrySeconds            int32
-	QuietSeconds          int32
-	RunSeconds            int32
-	LostSeconds           int32
-	FailuresInARow        int32
-	PlanningCostMicroeuro int64
+	RunCostMicroeuro             int64
+	UnusualCostMicroeuro         int64
+	DayCostMicroeuro             int64
+	RunsAtOnce                   int32
+	StepLimit                    int32
+	TrySeconds                   int32
+	QuietSeconds                 int32
+	RunSeconds                   int32
+	LostSeconds                  int32
+	FailuresInARow               int32
+	PlanningCostMicroeuro        int64
+	OpenChanges                  int32
+	DayCostCeilingMicroeuro      int64
+	PlanningCostCeilingMicroeuro int64
+	RunsAtOnceCeiling            int32
+	OpenChangesCeiling           int32
 }
 
 func (q *Queries) SetLimits(ctx context.Context, arg SetLimitsParams) error {
@@ -589,6 +605,34 @@ func (q *Queries) SetLimits(ctx context.Context, arg SetLimitsParams) error {
 		arg.LostSeconds,
 		arg.FailuresInARow,
 		arg.PlanningCostMicroeuro,
+		arg.OpenChanges,
+		arg.DayCostCeilingMicroeuro,
+		arg.PlanningCostCeilingMicroeuro,
+		arg.RunsAtOnceCeiling,
+		arg.OpenChangesCeiling,
+	)
+	return err
+}
+
+const setLimitsBelowCeilings = `-- name: SetLimitsBelowCeilings :exec
+UPDATE run_controls SET day_cost_microeuro = $1, planning_cost_microeuro = $2, runs_at_once = $3, open_changes = $4
+`
+
+type SetLimitsBelowCeilingsParams struct {
+	DayCostMicroeuro      int64
+	PlanningCostMicroeuro int64
+	RunsAtOnce            int32
+	OpenChanges           int32
+}
+
+// For api, which may change nothing else here. The database refuses a value above
+// its ceiling.
+func (q *Queries) SetLimitsBelowCeilings(ctx context.Context, arg SetLimitsBelowCeilingsParams) error {
+	_, err := q.db.Exec(ctx, setLimitsBelowCeilings,
+		arg.DayCostMicroeuro,
+		arg.PlanningCostMicroeuro,
+		arg.RunsAtOnce,
+		arg.OpenChanges,
 	)
 	return err
 }

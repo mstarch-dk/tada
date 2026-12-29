@@ -221,8 +221,8 @@
     <use href="#person" x="10" y="9" width="22" height="22"/>
     <text class="name" x="36" y="25">Approval</text>
     <text class="tech" x="12" y="46">by a person, role approver</text>
-    <text class="small" x="12" y="64">this exact state, with a</text>
-    <text class="small" x="12" y="80">login of the last hour;</text>
+    <text class="small" x="12" y="64">this exact state, in a</text>
+    <text class="small" x="12" y="80">session of their own;</text>
     <text class="small" x="12" y="96">no service or assistant can.</text>
     <text class="small" x="12" y="112">Or the owner allowed none</text>
   </g>

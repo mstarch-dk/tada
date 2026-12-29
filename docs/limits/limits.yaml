@@ -385,7 +385,7 @@ limits:
     value: €10
     by: orchestrator-worker
     set: database row
-    show: '`orchestrator-worker limits`'
+    show: 'the page Limits, or `orchestrator-worker limits`'
     at: ['db/migrations/00010_run_controls.sql: day_cost_microeuro bigint NOT NULL DEFAULT 10000000']
     per: installation
     protects: money
@@ -401,7 +401,7 @@ limits:
     value: '2'
     by: orchestrator-worker
     set: database row
-    show: '`orchestrator-worker limits`'
+    show: 'the page Limits, or `orchestrator-worker limits`'
     at: ['db/migrations/00010_run_controls.sql: runs_at_once integer NOT NULL DEFAULT 2']
     per: installation
     protects: stability
@@ -1727,12 +1727,14 @@ limits:
     what: Changes of a repository that are open at once
     value: '10'
     by: orchestrator-worker
-    set: constant
-    at: ['internal/runcontrol/runcontrol.go: const MaxOpenChanges = 10']
+    set: database row
+    show: 'the page Limits, or `orchestrator-worker limits`'
+    at: ['db/migrations/00061_limits_page.sql: open_changes integer NOT NULL DEFAULT 10']
     per: repository
     protects: quality
     effect: waits
     message: 'changes are open: runs that work, changes that wait for a decision, and pull requests'
+    message_in: internal/runcontrol/runcontrol.go
     seen: '`tada status` shows the repository as `HELD`'
     note: Runs that work and changes that wait for a decision count too. Those of a script or a recording, and runs that only plan, do not.
     why: ADR-0040, more would only bury the reader. A starting value
@@ -2200,29 +2202,17 @@ limits:
   - id: session
     area: access
     what: Session of a person
-    value: 12 h, or 1 h without use
+    value: 30 days, or 7 days without use
     by: api
     set: constant
-    at: ["db/queries/auth.sql: AND s.logged_in_at > now() - interval '12 hours' AND s.last_used_at > now() - interval '1 hour'"]
+    at:
+      - 'internal/auth/sessions.go: sessionLife = 30 * 24 * time.Hour'
+      - 'internal/auth/sessions.go: sessionUnused = 7 * 24 * time.Hour'
     per: login
     protects: access
     effect: expires
     message: 'your session has ended: log in again'
     message_in: internal/auth/sessions.go
-    seen: The page or the command
-    why: ADR-0019
-  - id: approval-login
-    area: access
-    what: Age of the login for an approval
-    value: 1 h
-    by: api
-    set: constant
-    at: ["db/queries/auth.sql: (s.logged_in_at > now() - interval '1 hour')::boolean AS fresh"]
-    per: approval
-    protects: access
-    effect: refuses
-    message: 'an approval needs a login that is less than 1 hour old: log in again'
-    message_in: internal/auth/roles.go
     seen: The page or the command
     why: ADR-0019
   - id: device-login
@@ -2604,7 +2594,7 @@ limits:
     value: €1
     by: model-gateway
     set: database row
-    show: '`orchestrator-worker limits`'
+    show: 'the page Limits, or `orchestrator-worker limits`'
     at: ['db/migrations/00055_planning_calls.sql: planning_cost_microeuro bigint NOT NULL DEFAULT 1000000']
     per: installation
     protects: money
@@ -3371,7 +3361,7 @@ paths:
       - {at: It leaves the sandbox, limits: [patch]}
       - {at: git checks it, limits: [git-fetch, git-output, gate-files, gate-file-size, path-length]}
       - {at: The gates, limits: [gate-files, gate-file-size, tries]}
-      - {at: A person decides, limits: [approval-diff, explanation, evidence-object, approval-login, decision-reason]}
+      - {at: A person decides, limits: [approval-diff, explanation, evidence-object, decision-reason]}
       - {at: The promotion, limits: [open-changes, promotion-look, row-checks, row-tries, row-time, keeper-time, own-pull, comment-quiet, remark-text, followups, github-call, github-rate, github-token]}
       - {at: After the merge, limits: [pulls-in-a-look, main-commits, merge-commits, signal-text, revert-window]}
     effective:
@@ -3417,7 +3407,6 @@ symptoms:
   - {what: 'An item does not start', limits: [release-types, failures, startable-items], look: 'The page of the item, and `tada status`'}
   - {what: 'A run ended without a clear reason', limits: [sandbox-lifetime, stuck, activity-attempts], look: 'The Temporal UI, within 72 hours. `docker-proxy` and the alerts for the server'}
   - {what: 'A test fails only in the sandbox', limits: [sandbox-resources, shm, sandbox-tmp, forwarder-connections, command-time], look: 'Result of the gate'}
-  - {what: 'A change is good, and nobody can approve it', limits: [approval-login], look: 'The page of the change'}
   - {what: 'An approved change does not move on', limits: [github-rate, keeper-time, row-checks, row-tries, row-time], look: '`tada status`, and the log of `integrations`'}
   - {what: 'A revert or a merge was not noticed', limits: [signal-text, merge-commits, main-commits, own-pull], look: 'Nothing shows it. Compare with GitHub'}
   - {what: 'An item shows old faults of its plan', limits: [plan-faults], look: 'The page of the plan has the right ones'}
@@ -3529,7 +3518,7 @@ left_out:
   - {in: internal/gitclone/gitclone.go, text: 'len(name) > 200', reason: 'The name of a branch, which tada makes'}
   - {in: internal/gitclone/gitclone.go, text: 'waitDelay', reason: 'Time for git to end'}
   - {in: internal/platformconfig/sync.go, text: 'const Interval', reason: 'How often tada looks for new definitions'}
-  - {in: internal/runcontrol/status.go, text: 'euro, minutes', reason: 'Units'}
+  - {in: internal/runcontrol/limits.go, text: 'euro, minutes', reason: 'Units'}
   - {in: internal/protection/protection.go, reason: 'A check by a timer; an alert says that it failed'}
   - {in: cmd/protection/main.go, reason: 'A check by a timer; an alert says that it failed'}
   - {in: cmd/integrations/main.go, text: '2*time.Minute', reason: 'A check by a timer; an alert says that it failed'}
@@ -3551,7 +3540,7 @@ left_out:
   - {in: db/migrations/00028_backlog_for_agents.sql, reason: 'In database-texts, or behind a check in the code'}
   - {in: db/migrations/00029_assistant_tokens.sql, reason: 'In database-texts, or behind a check in the code'}
   - {in: db/migrations/00034_rework_plans.sql, reason: 'In database-texts, or behind a check in the code'}
-  - {in: db/queries/auth.sql, text: 'WHERE logged_in_at', reason: 'Deletes the sessions of the limit session'}
+  - {in: db/migrations/00060_sessions_last_longer.sql, text: 'WHERE logged_in_at', reason: 'The old limits of the limit session, once'}
   - {in: db/queries/backlog.sql, text: 'LIMIT 2', reason: 'Finds out whether a name is unique'}
   - {in: db/queries/backlog_agents.sql, text: 'place <= 5', reason: 'Likely duplicates, of which five are enough'}
   - {in: db/queries/run_controls.sql, text: 'interval ''24 hours''', reason: 'In day-cost'}

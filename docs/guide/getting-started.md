@@ -30,7 +30,7 @@ From no access to your first change, in tada (Think, Architect, Develop, Assure)
    tada whoami
    ```
 
-A session ends after 12 hours, or after 1 hour without use. An approval needs a login of the last hour. **Never confirm a login that you did not start yourself.**
+A session ends 30 days after the login, or after 7 days without use. `tada logout` ends it at once. **Never confirm a login that you did not start yourself.**
 
 In a browser, open the address of tada and log in there. The [roles](README.md#which-role-may-do-what) are the same.
 

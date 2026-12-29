@@ -3,12 +3,6 @@ package runcontrol
 import (
 	"cmp"
 	"context"
-	"encoding/json"
-	"errors"
-	"fmt"
-	"math"
-	"strconv"
-	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -177,18 +171,18 @@ func GetStatus(ctx context.Context, pool *pgxpool.Pool) (s Status, err error) {
 			return err
 		}
 		for _, r := range waiting {
-			reason := cmp.Or(why(c, use, r), holds(r.SideBySide, r.CanBecomePull, r.OpenChanges, nil))
+			reason := cmp.Or(why(c, use, r), holds(c, r.SideBySide, r.CanBecomePull, r.OpenChanges, nil))
 			if reason == "" {
 				reason = "it begins in a few seconds, if a worker runs"
 			}
 			s.Waiting = append(s.Waiting, Waiting{r.ID.Bytes, r.StagingName, reason})
 		}
-		held, err := q.ListHeldRepositories(ctx, MaxOpenChanges)
+		held, err := q.ListHeldRepositories(ctx, int64(c.OpenChanges))
 		if err != nil {
 			return err
 		}
 		for _, r := range held {
-			s.Held = append(s.Held, Held{r.StagingName, holds(r.SideBySide, true, r.OpenChanges, r.Waiting)})
+			s.Held = append(s.Held, Held{r.StagingName, holds(c, r.SideBySide, true, r.OpenChanges, r.Waiting)})
 		}
 		row, err := q.ListRow(ctx)
 		if err != nil {
@@ -224,111 +218,4 @@ func GetStatus(ctx context.Context, pool *pgxpool.Pool) (s Status, err error) {
 		return nil
 	})
 	return s, err
-}
-
-// limit is one that a person can change. Its unit is that of the person.
-type limit struct {
-	name, help string
-	scale      float64 // from the unit of the person to that of the database
-	get        func(*db.RunControl) int64
-	set        func(*db.RunControl, int64)
-}
-
-func big(field func(*db.RunControl) *int64) (get func(*db.RunControl) int64, set func(*db.RunControl, int64)) {
-	return func(c *db.RunControl) int64 { return *field(c) }, func(c *db.RunControl, v int64) { *field(c) = v }
-}
-
-func small(field func(*db.RunControl) *int32) (get func(*db.RunControl) int64, set func(*db.RunControl, int64)) {
-	return func(c *db.RunControl) int64 { return int64(*field(c)) },
-		func(c *db.RunControl, v int64) { *field(c) = int32(v) } //nolint:gosec // parse has checked it
-}
-
-var limits = func() []limit {
-	add := func(name, help string, scale float64) func(func(*db.RunControl) int64, func(*db.RunControl, int64)) limit {
-		return func(get func(*db.RunControl) int64, set func(*db.RunControl, int64)) limit {
-			return limit{name, help, scale, get, set}
-		}
-	}
-	const euro, minutes = 1e6, 60
-	return []limit{
-		add("run-cost", "euros that one run may cost", euro)(big(func(c *db.RunControl) *int64 { return &c.RunCostMicroeuro })),
-		add("unusual-cost", "euros of one run after which it begins no other try", euro)(big(func(c *db.RunControl) *int64 { return &c.UnusualCostMicroeuro })),
-		add("day-cost", "euros of all runs and of planning in 24 hours", euro)(big(func(c *db.RunControl) *int64 { return &c.DayCostMicroeuro })),
-		add("planning-cost", "of these, euros for planning: proposals of a model for the backlog", euro)(big(func(c *db.RunControl) *int64 { return &c.PlanningCostMicroeuro })),
-		add("runs-at-once", "runs that work at the same time", 1)(small(func(c *db.RunControl) *int32 { return &c.RunsAtOnce })),
-		add("steps", "calls of the model in one try of the agent", 1)(small(func(c *db.RunControl) *int32 { return &c.StepLimit })),
-		add("try-minutes", "of one try of the agent", minutes)(small(func(c *db.RunControl) *int32 { return &c.TrySeconds })),
-		add("quiet-minutes", "without an event of the agent, which end the try", minutes)(small(func(c *db.RunControl) *int32 { return &c.QuietSeconds })),
-		add("run-minutes", "of a whole run", minutes)(small(func(c *db.RunControl) *int32 { return &c.RunSeconds })),
-		add("lost-minutes", "without a sign of life, which end the run", minutes)(small(func(c *db.RunControl) *int32 { return &c.LostSeconds })),
-		add("failures", "runs in a row that fail, which pause the repository", 1)(small(func(c *db.RunControl) *int32 { return &c.FailuresInARow })),
-	}
-}()
-
-// Limits lists the limits, one on each line.
-func Limits(ctx context.Context, pool *pgxpool.Pool) ([]string, error) {
-	c, err := db.New(pool).GetControls(ctx)
-	if err != nil {
-		return nil, err
-	}
-	var lines []string
-	for _, l := range limits {
-		lines = append(lines, fmt.Sprintf("%-14s %8s  %s", l.name, l.show(&c), l.help))
-	}
-	return lines, nil
-}
-
-func (l limit) show(c *db.RunControl) string {
-	return strconv.FormatFloat(float64(l.get(c))/l.scale, 'f', -1, 64)
-}
-
-// SetLimits changes limits, such as day-cost=20. Those of one run count for the
-// runs that are started later.
-func SetLimits(ctx context.Context, pool *pgxpool.Pool, changes []string, by By, reason string) error {
-	return locked(ctx, pool, func(q *db.Queries, c db.RunControl) error {
-		done := map[string]string{}
-		for _, change := range changes {
-			name, value, _ := strings.Cut(change, "=")
-			l, err := find(name)
-			if err != nil {
-				return err
-			}
-			amount, err := strconv.ParseFloat(value, 64)
-			stored := math.Round(amount * l.scale)
-			if err != nil || !(stored >= 1 && stored <= math.MaxInt32) { // also not a number
-				return fmt.Errorf("%s: %q is not a number that can be used", name, value)
-			}
-			before := l.show(&c)
-			l.set(&c, int64(stored))
-			done[name] = before + " to " + l.show(&c)
-		}
-		if c.DayCostMicroeuro < c.RunCostMicroeuro {
-			return errors.New("day-cost must allow at least one run: run-cost is higher")
-		}
-		if c.PlanningCostMicroeuro > c.DayCostMicroeuro {
-			return errors.New("planning-cost is a part of day-cost, so it cannot be higher")
-		}
-		if err := q.SetLimits(ctx, db.SetLimitsParams{
-			RunCostMicroeuro: c.RunCostMicroeuro, UnusualCostMicroeuro: c.UnusualCostMicroeuro, DayCostMicroeuro: c.DayCostMicroeuro,
-			RunsAtOnce: c.RunsAtOnce, StepLimit: c.StepLimit, TrySeconds: c.TrySeconds, QuietSeconds: c.QuietSeconds,
-			RunSeconds: c.RunSeconds, LostSeconds: c.LostSeconds, FailuresInARow: c.FailuresInARow,
-			PlanningCostMicroeuro: c.PlanningCostMicroeuro,
-		}); err != nil {
-			return err
-		}
-		data, err := json.Marshal(done)
-		if err != nil {
-			return err
-		}
-		return write(ctx, q, "limits.changed", by, pgtype.UUID{}, pgtype.UUID{}, map[string]string{"changes": string(data), "reason": reason})
-	})
-}
-
-func find(name string) (limit, error) {
-	for _, l := range limits {
-		if l.name == name {
-			return l, nil
-		}
-	}
-	return limit{}, fmt.Errorf("there is no limit %q", name)
 }

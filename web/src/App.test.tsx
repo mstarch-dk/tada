@@ -314,10 +314,10 @@ test("a rejection needs a reason and names the tree", async () => {
 });
 
 test("a refused approval says why, and offers the login when that is the reason", async () => {
-  open(`/runs/${id}`, { refuse: new ConnectError("an approval needs a login that is less than 1 hour old: log in again", Code.Unauthenticated) });
+  open(`/runs/${id}`, { refuse: new ConnectError("your session has ended: log in again", Code.Unauthenticated) });
   fireEvent.click(await screen.findByText("Approve this tree"));
   fireEvent.click(screen.getByText(`Approve ${tree.slice(0, 12)}`));
-  expect((await screen.findByRole("alert")).textContent).toContain("less than 1 hour old");
+  expect((await screen.findByRole("alert")).textContent).toContain("your session has ended");
   screen.getByText("Log in again");
 });
 
@@ -386,7 +386,7 @@ test("text of an agent is only text", async () => {
   await screen.findByText("commands");
   // The page has no element that the text describes, and no address from it.
   expect(container.querySelectorAll("img, script, iframe, svg, style, object, embed, form, link, base")).toHaveLength(0);
-  for (const link of container.querySelectorAll("a")) expect(link.getAttribute("href")).toMatch(/^\/(backlog|assistants|models|waiting)?$/);
+  for (const link of container.querySelectorAll("a")) expect(link.getAttribute("href")).toMatch(/^\/(backlog|assistants|models|limits|waiting)?$/);
   for (const element of container.querySelectorAll("*")) {
     for (const name of element.getAttributeNames()) expect(["class", "href", "open", "aria-current", "scope", "title", "datetime"]).toContain(name);
   }
