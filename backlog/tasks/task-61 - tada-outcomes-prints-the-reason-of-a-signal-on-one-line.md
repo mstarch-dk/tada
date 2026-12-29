@@ -4,6 +4,9 @@ title: tada outcomes prints the reason of a signal on one line
 status: To Do
 assignee: []
 created_date: '2026-12-29T08:04:54Z'
+updated_date: '2026-12-29T08:05:35Z'
+field_updated_at:
+  content: '2026-12-29T08:05:35.092Z'
 labels: []
 dependencies: []
 references:
@@ -22,7 +25,7 @@ workflow_history:
 <!-- SECTION:DESCRIPTION:BEGIN -->
 Found by reading the code during TASK-49 [tada works on its own repository]. printOutcomes shows the reason of each signal with revealed, which keeps line breaks, although oneLine exists for a reason in a list (cmd/tada/output.go). A reason with a line break would look like another signal.
 
-This cannot happen today: the reasons are fixed texts of tada (internal/promotion/links.go) with at most the number of a pull request in them, and never the text of a revert or a commit. It is a safeguard for the day when a reason gets text from outside, and makes the command do what its own rule says.
+This cannot happen today: the reasons are texts of tada (internal/promotion/links.go). From outside they hold only numbers of pull requests, commit hashes and run ids, which strict patterns check (internal/promotion/outcome.go). It is a safeguard for the day when a reason gets other text, and makes the command do what its own rule says.
 
 It is small, only Go, outside the protected and refused paths, and can be tested without a build tag. So it is a candidate for the first change of tada on its own repository, step 12 of TASK-49.
 <!-- SECTION:DESCRIPTION:END -->
