@@ -5,17 +5,21 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-22T07:39:43Z'
-updated_date: '2026-12-29T16:39:56Z'
+updated_date: '2026-12-29T16:40:15Z'
 field_updated_at:
   status: '2026-12-28T15:28:04.592Z'
   assignee: '2026-12-28T15:28:04.592Z'
-  content: '2026-12-29T16:39:56.375Z'
+  content: '2026-12-29T16:40:15.666Z'
 labels:
   - phase-2
   - security
   - pilot
 milestone: m-2
 dependencies:
+  - TASK-21.23
+  - TASK-21.31
+  - TASK-12.17
+  - TASK-21.33
   - TASK-21.38
 references:
   - docs/threat-model.md
