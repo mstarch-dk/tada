@@ -90,7 +90,7 @@ func TestCause(t *testing.T) {
 // changes where it is written.
 func TestTexts(t *testing.T) {
 	var source strings.Builder
-	for _, dir := range []string{"../bugfix", "../runcontrol", "../modelgateway"} {
+	for _, dir := range []string{"../pipeline", "../runcontrol", "../modelgateway"} {
 		files, err := filepath.Glob(dir + "/*.go")
 		require.NoError(t, err)
 		for _, file := range files {
