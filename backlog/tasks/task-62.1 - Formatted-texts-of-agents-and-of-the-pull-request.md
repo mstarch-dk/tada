@@ -1,13 +1,14 @@
 ---
 id: TASK-62.1
 title: Formatted texts of agents and of the pull request
-status: In Progress
+status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-29T18:17:19Z'
-updated_date: '2026-12-29T18:42:53Z'
+updated_date: '2026-12-29T19:30:00Z'
 field_updated_at:
   content: '2026-12-29T18:42:53.038Z'
+  status: '2026-12-29T19:30:00.500Z'
 labels: []
 milestone: m-2
 dependencies: []
@@ -20,6 +21,9 @@ workflow_history:
     status: In Progress
   - at: '2026-12-29T18:42:53Z'
     checked: {ac: [1, 2, 3, 4]}
+  - at: '2026-12-29T19:30:00Z'
+    from: In Progress
+    status: Done
 ---
 
 ## Description

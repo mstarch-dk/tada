@@ -1,13 +1,14 @@
 ---
 id: TASK-62.2
 title: One folded page that begins with what the run needs
-status: To Do
+status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-29T18:17:20Z'
-updated_date: '2026-12-29T18:42:54Z'
+updated_date: '2026-12-29T19:30:02Z'
 field_updated_at:
   content: '2026-12-29T18:42:54.924Z'
+  status: '2026-12-29T19:30:02.399Z'
 labels: []
 milestone: m-2
 dependencies:
@@ -21,6 +22,9 @@ workflow_history:
     status: To Do
   - at: '2026-12-29T18:42:54Z'
     checked: {ac: [1, 2, 3, 4, 5]}
+  - at: '2026-12-29T19:30:02Z'
+    from: To Do
+    status: Done
 ---
 
 ## Description
