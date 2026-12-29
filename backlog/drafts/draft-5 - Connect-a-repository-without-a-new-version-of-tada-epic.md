@@ -4,7 +4,7 @@ title: Connect a repository without a new version of tada (epic)
 status: Draft
 assignee: []
 created_date: '2026-12-28T19:35:12Z'
-updated_date: '2026-12-28T19:35:13Z'
+updated_date: '2026-12-29T19:47:08Z'
 labels:
   - epic
   - beyond-pilot
@@ -31,9 +31,9 @@ Features to refine into sub-tasks:
 - Private repositories, with a credential that can only read and that no sandbox sees.
 - A second real repository goes through all of it. This is the proof, and shows what in tada fits only market-radar.
 
-The owner decides first: which repository is the second one. tada has environments for Go, Python and Node. sharpquill needs .NET, which is missing. TASK-49 [tada on its own repository] stays a task of its own, and could be this one.
+The second repository is sharpquill, and TASK-63 [Any kind of project] brings what it needs, .NET above all (the owner, 2026-12-29). TASK-63 connects it by hand, in the way of today; here it goes through the new one. TASK-49 [tada on its own repository] stays a task of its own.
 
-Not in this epic: new languages, and more servers. On a free account, GitHub has the rules for branches only for public repositories, so a private one may need a paid plan.
+Not in this epic: new languages, which are in TASK-63, and more servers. On a free account, GitHub has the rules for branches only for public repositories, so a private one may need a paid plan.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
