@@ -907,11 +907,11 @@ func TestGates(t *testing.T) {
 	first := w.start(t, "fix", issue)
 	w.delivered(t, first)
 	// The manifest names every definition: the pipeline, its agent, the prompt and
-	// the gates. No version is known here, because this worker has no signers.
+	// the gates, each with the version that the run followed.
 	assert.Equal(t, 1, w.count(t, `SELECT count(*) FROM run_manifests m JOIN steps s ON s.id = m.step_id WHERE s.run_id = $1
 		AND m.definitions @> '[{"kind": "pipeline", "name": "bugfix"}, {"kind": "agent", "name": "implementer"},
 			{"kind": "prompt", "name": "implementer"}, {"kind": "gate", "name": "tests"}, {"kind": "gate", "name": "secrets"}]'
-		AND NOT jsonb_path_exists(m.definitions, '$[*].version')`, first))
+		AND NOT jsonb_path_exists(m.definitions, '$[*] ? (!exists(@.version))')`, first))
 	// A plan that nobody can use, or that lies, takes no gate away.
 	gates := func(run uuid.UUID, attempt int) string {
 		return w.text(t, `SELECT string_agg(g.gate || ' ' || g.outcome, ', ' ORDER BY g.gate COLLATE "C") FROM gate_results g JOIN steps s ON s.id = g.step_id

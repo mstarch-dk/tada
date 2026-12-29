@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-12-22
-- **Changed:** 2026-12-28, TASK-21.19
+- **Changed:** 2026-12-28, TASK-21.34
 - **Deciders:** Martin Starch
 
 ## Context
@@ -25,18 +25,17 @@ A pipeline is a definition ([ADR-0030](0030-a-small-definition-language.md)), an
 ## Consequences
 
 - **A change of the interpreter must replay the recorded histories.** If it cannot, it needs `workflow.GetVersion`.
-- **A run keeps the order of steps that it began with, but not what a step does.** A step takes the prompt and the gates of the worker of the moment. The manifest has their hashes.
+- **A run keeps the order of steps that it began with, and the version of the definitions.** The history has the number of the signed version ([ADR-0036](0036-the-owner-signs-each-version-of-the-definitions.md)), and each step reads its prompt and gates from it. The code of the checks is that of the worker of the moment.
 - **An older worker cannot go on with a newer run.** After going back to an older version, such runs wait until a newer worker is there, or until somebody stops them.
 - The older workflow `BugFix` stays only for runs that began with it. It can go when Temporal has deleted their histories.
 
 ## Alternatives considered
 
-- **Only the name and hash of the definition in the history.** The workflow would have to find the same content again at each replay, also after an update. It saves less than 1 KB.
+- **Only the version of the definitions in the history, without the steps.** The workflow would have to read it again at each replay, and a workflow must not read a database. It saves less than 1 KB.
 - **References to artifacts in the workflow.** The usual way in Temporal, but each version would have to replay it. The database already fixes the inputs of a step.
 - **One activity for each agent step.** A child workflow keeps the repeats after a lost sandbox out of the parent, and can wait or take messages by itself.
 - **A workflow that waits for the approval.** The state would be in Temporal and in Postgres, and a stop or a restore would have to keep both equal.
 
 ## Revisit trigger
 
-- Runs use the signed definitions of platform-config, with versions that stay available.
 - A pipeline needs steps after the approval that cannot be a run of their own.

@@ -202,7 +202,7 @@ release_definitions() {
   git_admin fetch "$DEFINITIONS" '+refs/heads/main:refs/seeded/main' '+refs/tags/v*:refs/seeded/v*'
   last=$(git -C "$repo" for-each-ref --format='%(refname:lstrip=2)' 'refs/seeded/v*' | sort --version-sort | tail -n 1)
   if git -C "$repo" diff --quiet "refs/seeded/$last" main; then return 0; fi
-  commit=$("${DEFINITIONS_GIT[@]}" -C "$repo" commit-tree --message 'The definitions of another checkout' -p refs/seeded/main 'main^{tree}')
+  commit=$("${DEFINITIONS_GIT[@]}" -C "$repo" commit-tree -m 'The definitions of another checkout' -p refs/seeded/main 'main^{tree}')
   sign_definitions "$repo" $((${last#v} + 1)) "$commit"
   # Nobody may push to main, so the rule goes for a moment.
   api DELETE "/repos/$ORG/$DEFINITIONS/branch_protections/main"
