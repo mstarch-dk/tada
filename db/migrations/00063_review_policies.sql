@@ -24,7 +24,7 @@ COMMENT ON COLUMN runs.review_from IS 'What decided the policy: item, run, type 
 COMMENT ON COLUMN runs.review_skipped_at IS 'The gates passed and no review was due, so the run ends without one and a stricter policy comes too late';
 
 GRANT UPDATE (review_policy, review_rules) ON backlogs TO tada_api;
-GRANT UPDATE (review_policy, release_review, release_review_from) ON work_items TO tada_api, tada_orchestrator_worker;
+GRANT UPDATE (review_policy, release_review, release_review_from) ON work_items TO tada_api;
 GRANT UPDATE (review_policy, review_from) ON runs TO tada_api;
 GRANT UPDATE (review_skipped_at) ON runs TO tada_orchestrator_worker;
 
