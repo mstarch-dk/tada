@@ -1,6 +1,6 @@
 import { cleanup, render } from "@testing-library/react";
 import { afterEach, expect, test } from "vitest";
-import { parseDiff } from "./diff";
+import { fileName, parseDiff } from "./diff";
 import { Source, Text } from "./text";
 
 afterEach(cleanup);
@@ -20,6 +20,12 @@ test("only a web address is a link", () => {
   for (const url of ["javascript:alert(1)", " https://a", "data:text/html,x", "//evil.example"]) {
     expect(render(<Source url={url} />).container.querySelector("a")).toBeNull();
   }
+});
+
+test("the title of a file is its name, and a moved file has both", () => {
+  expect(fileName("a/x y.go b/x y.go")).toBe("x y.go");
+  expect(fileName("a/old.go b/new.go")).toBe("a/old.go b/new.go");
+  expect(fileName("")).toBe("");
 });
 
 test("a diff loses no line, and a line cannot pretend to be another file", () => {

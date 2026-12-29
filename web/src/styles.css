@@ -67,6 +67,27 @@ td.wide { white-space: normal; }
 .facts dt { color: var(--soft); font-size: 0.85rem; }
 .facts dd { margin: 0; }
 
+/* The facts of a run, in one quiet line. */
+.line { display: flex; flex-wrap: wrap; align-items: center; gap: 0.2rem 1.5rem; margin: 0 0 1rem; font-size: 0.9rem; }
+.line > div { display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; }
+.line dt { color: var(--soft); }
+.line dd { margin: 0; }
+.now { border: 2px solid var(--accent); }
+.now h2 { font-size: 1.3rem; }
+.now .warning h3 { margin-top: 0; }
+.summary { display: flex; flex-wrap: wrap; gap: 0.3rem 1.5rem; list-style: none; margin: 0.4rem 0 0.75rem; padding: 0; }
+.jump { border: 0; padding: 0; background: none; color: var(--accent); text-align: left; overflow-wrap: anywhere; }
+.jump:hover { text-decoration: underline; }
+#look { border-color: var(--notice); }
+.look { list-style: none; margin: 0; padding: 0; }
+.look > li { padding: 0.6rem 0 0.6rem 0.9rem; border-left: 3px solid var(--notice); margin: 0.75rem 0; }
+.look > li > h3 { margin-top: 0; }
+.fold { background: var(--card); border: 1px solid var(--line); border-radius: 8px; margin: 0 0 0.6rem; padding: 0 1.25rem; }
+.fold[open] { padding-bottom: 1rem; }
+.fold > summary { padding: 0.7rem 0; color: var(--ink); }
+.fold > summary h3 { display: inline; margin: 0; }
+.fold > summary .result { color: var(--soft); font-size: 0.87rem; margin-left: 0.6rem; }
+
 .badge, .tag { display: inline-block; font-size: 0.83rem; padding: 0.05rem 0.55rem; border-radius: 99px; white-space: nowrap; }
 .good { background: var(--good-back); color: var(--good); }
 .bad { background: var(--bad-back); color: var(--bad); }
