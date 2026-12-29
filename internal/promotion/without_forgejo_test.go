@@ -15,6 +15,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"
 
+	"tada/internal/gates"
 	tadav1 "tada/internal/gen/proto/tada/v1"
 )
 
@@ -294,4 +295,43 @@ func TestGroundOfAPromotion(t *testing.T) {
 	require.ErrorContains(t, insert(chosen, strings.Repeat("a", 40), permission(w)), "promotes_the_delivered_tree")
 	require.ErrorContains(t, insert(not, not.Tree, permission(w)), "promotes_the_delivered_tree", "nobody chose it for this run")
 	require.ErrorContains(t, insert(chosen, chosen.Tree, permission(other)), "permission_of_the_repository")
+}
+
+// TestNotReviewed: without a review, by the policy of the run, a person looks at
+// what a reviewer would have judged. Everything else goes on as with a review.
+func TestNotReviewed(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t)
+	w.allow(t)
+	c := w.alone(t, files{"notes.txt": "second\n"})
+	store := func(policy string, change func(*Requirements)) {
+		r := &Requirements{Tree: c.Tree, Reviewer: true, NotDue: true}
+		for _, name := range gates.All {
+			r.Gates = append(r.Gates, RequiredGate{string(name), string(name)})
+		}
+		change(r)
+		data, err := r.Store()
+		require.NoError(t, err)
+		w.exec(t, `UPDATE runs SET review = NULL, review_policy = $2, review_from = 'item', requirements = $3 WHERE id = $1`, c.run, policy, data)
+	}
+	nothing := func(*Requirements) {}
+	for why, one := range map[string]struct {
+		policy string
+		change func(*Requirements)
+	}{
+		"a person chose to review it by hand":                                      {"by_hand", nothing},
+		"it changes tests that were there before, and no reviewer has judged that": {"never", func(r *Requirements) { r.ChangedTests = 1 }},
+		"these gates warned, and no reviewer has judged that: size":                {"never", func(r *Requirements) { r.Unaccepted = []string{"size"} }},
+	} {
+		store(one.policy, one.change)
+		w.round(t)
+		require.Equal(t, []string{why}, w.see(t, c).WithoutApproval.NeedsPerson)
+		w.requireStates(t, c, "", "in_progress")
+		require.Empty(t, w.branches(t), "nothing of it is on the product")
+	}
+	store("never", nothing)
+	require.Empty(t, w.see(t, c).WithoutApproval.NeedsPerson)
+	w.round(t)
+	w.requireStates(t, c, "open", "in_progress")
+	require.Contains(t, w.pulls(t)[0].Body, "No reviewer of tada has looked at this change")
 }
