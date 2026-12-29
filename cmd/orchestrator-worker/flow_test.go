@@ -1174,6 +1174,11 @@ func TestWaits(t *testing.T) {
 	w.waits(t, run)
 	assert.Contains(t, w.task(t, run, 1), news)
 	assert.Equal(t, fmt.Sprint(version), w.followed(t, run))
+
+	// Otherwise it waits on, and TestStop finds one more run in the repository.
+	_, err = w.control.Stop(t.Context(), connect.NewRequest(&tadav1.StopRequest{Target: &tadav1.StopRequest_RunId{RunId: run.String()}, Reason: "the test is over"}))
+	require.NoError(t, err)
+	assert.Equal(t, "stopped", w.end(t, run).Status)
 }
 
 // TestSameGatesInEachMode: criterion 6 of TASK-30.4. The same change passes the same
