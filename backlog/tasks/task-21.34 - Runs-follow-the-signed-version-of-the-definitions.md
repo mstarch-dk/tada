@@ -5,11 +5,11 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-28T15:46:09Z'
-updated_date: '2026-12-28T21:06:10Z'
+updated_date: '2026-12-29T08:39:21Z'
 field_updated_at:
-  content: '2026-12-28T21:06:10.513Z'
   status: '2026-12-28T21:06:10.513Z'
   assignee: '2026-12-28T21:06:10.513Z'
+  content: '2026-12-29T08:39:21.302Z'
 labels: []
 dependencies:
   - TASK-21.33
@@ -26,6 +26,8 @@ workflow_history:
   - at: '2026-12-28T21:06:10Z'
     from: To Do
     status: In Progress
+  - at: '2026-12-29T08:39:21Z'
+    checked: {ac: [2, 3, 4, 5]}
 ---
 
 ## Description
@@ -37,10 +39,10 @@ Found in the review of the general pipeline (TASK-21.24); the owner agreed to th
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
 - [ ] #1 A run follows the newest signed version that was valid when it began, and keeps it to its end, also after a restart of the worker
-- [ ] #2 Without a valid version no run begins, and a person sees why
-- [ ] #3 A version that this tada cannot follow is refused before a run costs anything, and an update of tada and a new version can come in either order
-- [ ] #4 The manifest names the version that the run followed
-- [ ] #5 The owner has accepted the new text of ADR-0036, and the threat model and the runbook say what the signature now protects
+- [x] #2 Without a valid version no run begins, and a person sees why
+- [x] #3 A version that this tada cannot follow is refused before a run costs anything, and an update of tada and a new version can come in either order
+- [x] #4 The manifest names the version that the run followed
+- [x] #5 The owner has accepted the new text of ADR-0036, and the threat model and the runbook say what the signature now protects
 <!-- AC:END -->
 
 ## Implementation Plan
@@ -63,4 +65,6 @@ The binary keeps `definitions/` for the seed, the tests, the evals and the old w
 
 <!-- SECTION:NOTES:BEGIN -->
 From the assessment of hardcoded values on 2026-12-28, for later and not in the scope of this task: quarantine, package-age, licences, environments and products are compiled in too. Quarantine is the likeliest to hurt, because one unstable test needs a deploy. They could join the signed versions after this task. Protected paths stay in the repository (ADR-0016).
+
+2026-12-29: built in pull request 208, with the text of ADR-0036 and ADR-0032 that the owner accepted. Criterion 1 is open: TestWaits and TestOtherPipeline show that a run keeps its version when a newer one comes, but kill-test, which kills the worker, has no result yet. The owner tests in a later branch what had not passed: dev-e2e with its new limit of 15 minutes, bugfix-test, pilot-test and kill-test. The pilot is unchanged: after its update, the owner signs a version with the definitions of the new tada.
 <!-- SECTION:NOTES:END -->
