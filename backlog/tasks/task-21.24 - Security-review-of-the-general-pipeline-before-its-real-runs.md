@@ -5,11 +5,11 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-22T07:39:43Z'
-updated_date: '2026-12-29T16:40:15Z'
+updated_date: '2026-12-29T20:08:12Z'
 field_updated_at:
   status: '2026-12-28T15:28:04.592Z'
   assignee: '2026-12-28T15:28:04.592Z'
-  content: '2026-12-29T16:40:15.666Z'
+  content: '2026-12-29T20:08:12.089Z'
 labels:
   - phase-2
   - security
@@ -122,6 +122,10 @@ Asked was a yes to: Mistral as implementer and Claude as reviewer, level standar
 It cannot be applied yet: the pipeline work always has the reviewer, and internal/promotion/required.go refuses a change without one (ADR-0037, and points 3 and 4 of the decision in ADR-0039). So the criterion stays open, and a real model stays refused in work on market-radar. Until that is changed, Mistral can fix bugs there with the pipeline bugfix, which has no reviewer and is approved in TASK-12.17.
 
 Planned on 2026-12-29: 21.38 [Review only when asked] makes the decision possible. After it, the general pipeline can be allowed on market-radar with Mistral alone, at the level eu.
+
+2026-12-29, after the update of the pilot to 99239525: a comment of the owner on pull request 6 of tada-rehearsal was stored within a minute and counts, but no run began, because a real model in work is refused there and the data level is none since the end of the canary test. Only the log of orchestrator-worker says so; the pull request says nothing. The comment waits, and tada begins by itself when the access is open again. That run keeps the settings of the run before it, from before the review policies, so it needs the reviewer too, and with Claude the level standard.
+
+2026-12-29, the review policies of 21.38 [Review policies] on the pilot: both servers updated from dd28ce2a to 99239525, proof passed 20:04:47Z (48 checks), migration 63. Both repositories have the policy never and no rules, but version 2 of the definitions is in force, so every change in work is still reviewed. Version 3 is prepared as a local branch in the clone of platform-config; only pipelines/work.yaml changes, with optional: true at review and review-again. Before criterion 5 can be met, the owner chooses the policies, signs version 3 and allows a real model in work on market-radar, where the level eu is enough with never. Then the first run, one small bug in the mode manual.
 <!-- SECTION:NOTES:END -->
 
 ## Questions & answers
