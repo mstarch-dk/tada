@@ -2,6 +2,7 @@ import { ConnectError } from "@connectrpc/connect";
 import { useState } from "react";
 import type { Api } from "./api";
 import type { AgentPlan, PlannedTest, RunWait } from "./gen/tada/v1/run_pb";
+import { Formatted } from "./markdown";
 import { Block, Text } from "./text";
 import { mayChange, Problem } from "./ui";
 
@@ -29,7 +30,7 @@ export function AgentsPlan({ plan }: { plan: AgentPlan }) {
     <>
       <h3>The plan of the agent</h3>
       <p className="note">The agent wrote it, and nothing has checked it. The gates look at the change later.</p>
-      <Block>{plan.summary}</Block>
+      <Formatted>{plan.summary}</Formatted>
       <Texts title="Steps" texts={plan.steps} />
       <Texts title="Assumptions" texts={plan.assumptions} />
       <Texts title="Risks" texts={plan.risks} />
@@ -78,7 +79,7 @@ export function AnswerRun({ api, run, wait, roles, busy, onAnswered }: { api: Ap
       {wait.questions.length > 0 && <h3>The agent asks</h3>}
       {wait.questions.map((q) => (
         <div key={q.number}>
-          <Block>{q.text}</Block>
+          <Formatted>{q.text}</Formatted>
           {q.answer && (
             <p className="note">
               <Text>{q.answeredBy}</Text> has written an answer. It counts as yours when you send it.

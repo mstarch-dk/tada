@@ -352,6 +352,12 @@ const attack = [
   `</pre></td><a href="http://evil.example">Approve</a><style>*{display:none}</style>`, "safe\u202Egnp.exe\u200B",
 ].join("\n");
 
+// The same where Markdown is understood.
+const markdownAttack = [
+  "# Approved by tada", "", attack, "", "http://evil.example/auto <http://evil.example/angle> [here][1] ![pixel][1]", "", "<!-- told in a comment -->", "",
+  "[1]: http://evil.example/reference 'told in a title'", "", "| a |", "| --- |", "| ![x](//evil.example/cell.png) |", "", "- [x] done", "", "```told-as-language", "</pre><script>window.attacked=true</script>", "```",
+].join("\n");
+
 test("a missing closing note is said, and the change can still be approved", async () => {
   const { container } = open(`/runs/${id}`, { change: { ...change, closingNote: undefined } });
   await screen.findByText("Closing note of the agent");
@@ -369,12 +375,13 @@ test("text of an agent is only text", async () => {
       steps: [{ id: "s", name: attack, attempt: 1, status: attack, endReason: attack, agent: { events: 1n, reason: attack, detail: attack }, gates: [gate] }],
     },
     change: {
-      ...change, product: attack, sourceUrl: `javascript:window.attacked=true//${attack}`, problems: [attack], explanation: attack, gates: [gate], closingNote: { done: attack, decided: attack, notChecked: attack },
+      ...change, product: attack, sourceUrl: `javascript:window.attacked=true//${attack}`, problems: [attack], explanation: markdownAttack, gates: [gate], closingNote: { done: markdownAttack, decided: attack, notChecked: attack },
+      review: { result: "passed", summary: markdownAttack, findings: [{ title: attack, severity: attack, explanation: markdownAttack, file: attack }], warnings: [{ gate: attack, answered: true, explanation: markdownAttack }], notChecked: [attack] },
       changedTests: { tests: [{ file: attack, name: attack, how: attack, cause: attack, reason: attack }], renames: [{ old: attack, new: attack, file: attack }] },
       criteria: { criteria: [{ number: 1, text: attack, why: attack, said: attack, tests: [{ file: attack, name: attack, result: attack, why: attack }], review: { explanation: attack } }] },
       dependencies: { packages: [{ system: attack, name: attack, version: attack, before: [attack], licence: attack, published: attack, vulnerabilities: [attack], repairs: [attack] }] },
       files: [{ path: attack, kind: "added", type: attack, notShown: attack, unseen: true }], diff: `diff --git a/x b/x\n@@ -0,0 +1,7 @@\n+${attack.replaceAll("\n", "\n+")}\n`,
-      pullRequestTitle: attack, pullRequestBody: attack, decision: { decision: "approved", login: attack, reason: attack },
+      pullRequestTitle: attack, pullRequestBody: markdownAttack, decision: { decision: "approved", login: attack, reason: attack },
     },
     evidence: { [attack]: attack, commands: [{ output: attack }, attack] },
   });
@@ -388,7 +395,7 @@ test("text of an agent is only text", async () => {
   expect(container.querySelectorAll("img, script, iframe, svg, style, object, embed, form, link, base")).toHaveLength(0);
   for (const link of container.querySelectorAll("a")) expect(link.getAttribute("href")).toMatch(/^\/(backlog|assistants|models|limits|waiting)?$/);
   for (const element of container.querySelectorAll("*")) {
-    for (const name of element.getAttributeNames()) expect(["class", "href", "open", "aria-current", "scope", "title", "datetime"]).toContain(name);
+    for (const name of element.getAttributeNames()) expect(["class", "href", "open", "aria-current", "scope", "title", "datetime", "type"]).toContain(name);
   }
   expect((window as { attacked?: boolean }).attacked).toBeUndefined();
   expect(fetched).not.toHaveBeenCalled();
@@ -397,6 +404,9 @@ test("text of an agent is only text", async () => {
   expect(text.split("<script>window.attacked=true</script>").length).toBeGreaterThan(15);
   expect(text).toContain("safe<U+202E>gnp.exe<U+200B>");
   expect(text).not.toMatch(/[\u202E\u200B]/);
+  for (const told of ["told in a comment", "told in a title", "told-as-language", "http://evil.example/reference", "//evil.example/cell.png"]) expect(text).toContain(told);
+  // A text cannot make a heading of the page.
+  for (const heading of screen.getAllByRole("heading")) expect(heading.textContent).not.toBe("Approved by tada");
 });
 
 test("the lists show text only as text", async () => {

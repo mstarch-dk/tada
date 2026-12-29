@@ -2,12 +2,13 @@ import type { ReactNode } from "react";
 
 /*
  * Text of an agent, a repository or an issue can attack its reader (threat T12).
- * It reaches a page only through the components here. They put it into the page
- * as text, never as HTML or Markdown, and show what a person would not see.
+ * It reaches a page only through the components here, which put it into the page
+ * as text, never as HTML, and show what a person would not see. Formatted in
+ * markdown.tsx shows Markdown, and uses Text for every piece of it.
  */
 
 // The same characters as revealed in cmd/tada/output.go.
-const hidden =
+export const hidden =
   /[\u2800\p{Default_Ignorable_Code_Point}\p{Variation_Selector}]|(?! )\p{Zs}|[^\p{L}\p{M}\p{N}\p{P}\p{S}\p{Zs}\n\t]/gu;
 
 const code = (character: string) => `<U+${character.codePointAt(0)!.toString(16).toUpperCase().padStart(4, "0")}>`;
@@ -39,20 +40,6 @@ export function Block({ children }: { children: string }) {
     <pre className="block">
       <Text>{children}</Text>
     </pre>
-  );
-}
-
-/** The three parts of the closing note of an agent. */
-export function Note({ note }: { note: { done: string; decided: string; notChecked: string } }) {
-  return (
-    <>
-      <h3>Done</h3>
-      <Block>{note.done}</Block>
-      <h3>Decided, and why</h3>
-      <Block>{note.decided}</Block>
-      <h3>Not checked, says the agent</h3>
-      <Block>{note.notChecked}</Block>
-    </>
   );
 }
 

@@ -76,6 +76,20 @@ td.wide { white-space: normal; }
 
 .block { margin: 0.25rem 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 section > .block, .evidence .block { background: var(--page); border-radius: 6px; padding: 0.6rem 0.8rem; max-height: 32rem; overflow: auto; }
+/* A text of an agent with its Markdown. The line at its side says where the words of the agent begin and end. */
+.formatted { margin: 0.4rem 0; padding: 0.1rem 0 0.1rem 0.9rem; border-left: 3px solid var(--line); max-width: 48rem; overflow-wrap: anywhere; }
+.formatted .heading { font-weight: 600; margin-top: 0.8rem; }
+.formatted ul, .formatted ol { margin: 0.4rem 0; padding-left: 1.5rem; }
+.formatted li > p { margin: 0.2rem 0; }
+.formatted code { background: var(--page); border-radius: 4px; padding: 0.05rem 0.3rem; }
+.formatted pre { margin: 0.4rem 0; padding: 0.5rem 0.75rem; background: var(--page); border-radius: 6px; white-space: pre-wrap; }
+.formatted blockquote { margin: 0.4rem 0; padding-left: 0.75rem; border-left: 2px solid var(--line); color: var(--soft); }
+.formatted hr { border: 0; border-top: 1px solid var(--line); }
+.formatted table { width: auto; margin: 0.4rem 0; }
+.formatted td, .formatted th { padding: 0.25rem 0.75rem 0.25rem 0; white-space: normal; }
+.scrolls { overflow-x: auto; }
+.as-written { white-space: pre-wrap; }
+.written { border: 0; padding: 0; background: none; color: var(--accent); font-size: 0.83rem; }
 .tree { overflow-wrap: anywhere; }
 .hidden-character { background: var(--bad); color: var(--card); border-radius: 3px; padding: 0 0.2rem; }
 .problem { color: var(--bad); }

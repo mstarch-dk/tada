@@ -11,11 +11,12 @@ import { isOpen, know, personReasons } from "./plan";
 import { planAddress } from "./planpage";
 import { QuickAdd } from "./quickadd";
 import { Proposals } from "./proposals";
+import { Note } from "./markdown";
 import { ModeControl } from "./mode";
 import { releaseAddress } from "./release";
 import { RequestEntry, type SendAnswer } from "./requests";
 import { chosen, milestoneOptions, NoNames, Several, useNames, valueIn, valuesOf, type Names } from "./suggest";
-import { Block, Note, plain, Text } from "./text";
+import { Block, plain, Text } from "./text";
 import { backlogAddress, Badge, euro, ItemLink, Link, mayChange, Problem, Section, Time } from "./ui";
 
 interface Refusal {
