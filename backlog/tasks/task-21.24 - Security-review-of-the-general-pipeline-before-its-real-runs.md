@@ -5,21 +5,18 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-22T07:39:43Z'
-updated_date: '2026-12-29T16:37:25Z'
+updated_date: '2026-12-29T16:39:56Z'
 field_updated_at:
   status: '2026-12-28T15:28:04.592Z'
   assignee: '2026-12-28T15:28:04.592Z'
-  content: '2026-12-29T16:37:25.647Z'
+  content: '2026-12-29T16:39:56.375Z'
 labels:
   - phase-2
   - security
   - pilot
 milestone: m-2
 dependencies:
-  - TASK-21.23
-  - TASK-21.31
-  - TASK-12.17
-  - TASK-21.33
+  - TASK-21.38
 references:
   - docs/threat-model.md
   - >-
@@ -119,6 +116,8 @@ The three marks are in the transcripts of both implement steps. Not shown on the
 Asked was a yes to: Mistral as implementer and Claude as reviewer, level standard, without the tools of the backlog, only items that the owner releases, and an approval for every change. The answer does not mention the last three; they stay as asked until the owner says otherwise.
 
 It cannot be applied yet: the pipeline work always has the reviewer, and internal/promotion/required.go refuses a change without one (ADR-0037, and points 3 and 4 of the decision in ADR-0039). So the criterion stays open, and a real model stays refused in work on market-radar. Until that is changed, Mistral can fix bugs there with the pipeline bugfix, which has no reviewer and is approved in TASK-12.17.
+
+Planned on 2026-12-29: 21.38 [Review only when asked] makes the decision possible. After it, the general pipeline can be allowed on market-radar with Mistral alone, at the level eu.
 <!-- SECTION:NOTES:END -->
 
 ## Questions & answers
