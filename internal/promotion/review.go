@@ -14,6 +14,15 @@ func reviewMessage(required *Requirements, result string, results []db.ListResul
 	if result == "" && (required == nil || !required.Reviewer) {
 		return nil
 	}
+	if required != nil && required.NotDue {
+		review := &tadav1.Review{Result: reviewNotDue}
+		for _, r := range results {
+			if gates.Outcome(r.Outcome) == gates.Warned {
+				review.Warnings = append(review.Warnings, &tadav1.WarningAnswer{Gate: r.Gate})
+			}
+		}
+		return review
+	}
 	if result != reviewPassed && result != reviewBlocked {
 		result = reviewNone // never shown as a pass
 	}

@@ -377,15 +377,23 @@ func (a *Activities) required(ctx context.Context, in StepInput, run db.GetRunRo
 	if err != nil {
 		return nil, "", err
 	}
-	flow, err := flowOf(followed, workName, false)
+	flow, err := flowOf(followed, workName, in.Plan.Head != nil)
 	if err != nil {
 		return nil, "", err
 	}
 	r = &promotion.Requirements{Tree: in.Tree, Unaccepted: unaccepted, Gates: []promotion.RequiredGate{}, Reviewer: in.Review != nil || len(flow.Reviewers) > 0}
-	if r.Reviewer && (in.Review == nil || in.Review.Tree != in.Tree) { // it judged nothing, or another change
+	if r.Reviewer {
+		if in.Review.notDue(in.Tree) || in.Review == nil && flow.OptionalReview && !reviewDue(run.ReviewPolicy, found.Tier) {
+			r.NotDue = true
+		}
+		if found.TestIntegrity != nil {
+			r.ChangedTests = len(found.TestIntegrity.Changed)
+		}
+	}
+	if r.Reviewer && !r.NotDue && (in.Review == nil || in.Review.Tree != in.Tree) { // it judged nothing, or another change
 		verdict = reviewNone
 	}
-	if r.Reviewer { // from the report of the gates for this tree, and not from the workflow
+	if r.Reviewer && !r.NotDue { // from the report of the gates for this tree, and not from the workflow
 		r.Reviews, r.Reviewed = 1, in.Review.done(in.Tree)
 		if found.Tier != nil && found.Tier.AnotherReview {
 			r.Reviews = 2

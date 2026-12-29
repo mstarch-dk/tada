@@ -21,6 +21,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"tada/internal/agentrun"
+	"tada/internal/backlog"
 	tadav1 "tada/internal/gen/proto/tada/v1"
 	"tada/internal/promotion"
 	"tada/internal/review"
@@ -30,8 +31,14 @@ import (
 // another one that reviews it.
 func (w *world) startWork(t *testing.T, agent, reviewer, work string) uuid.UUID {
 	t.Helper()
+	return w.startPolicy(t, agent, reviewer, work, backlog.ReviewAlways)
+}
+
+func (w *world) startPolicy(t *testing.T, agent, reviewer, work, policy string) uuid.UUID {
+	t.Helper()
 	req := request(w.item(t, issue), agent)
 	s := req.Msg.Settings
+	req.Msg.Review = policy
 	req.Msg.WorkType, s.Pipeline, s.Model = work, "work", "mistral-5-flash" // the reviewer has another family
 	s.Executors = map[string]string{"reviewer": "fake:" + reviewer}
 	answer, err := w.runs.StartRun(t.Context(), req)
@@ -134,6 +141,43 @@ func TestHighTier(t *testing.T) {
 	assert.Equal(t, 9, w.count(t, "SELECT count(*) FROM gate_results g JOIN steps s ON s.id = g.step_id WHERE s.run_id = $1 AND g.outcome = 'passed'", run), "the same gates as for a small feature")
 }
 
+// TestWithoutReview: by its policy nobody has to look at the change. It says so, and
+// a high tier or an altered test is no pass either.
+func TestWithoutReview(t *testing.T) {
+	w := newWorld(t)
+	w.reset(t)
+	w.worker(t)
+	for name, c := range map[string]struct {
+		agent, work, policy string
+		reviewed            bool
+	}{
+		"never":                   {"adds-a-feature", "small_feature", backlog.ReviewNever, false},
+		"by hand":                 {"adds-a-feature", "small_feature", backlog.ReviewByHand, false},
+		"high_risk, low tier":     {"adds-a-feature", "small_feature", backlog.ReviewHighRisk, false},
+		"high_risk, highest tier": {"adds-a-sensitive-file", "small_feature", backlog.ReviewHighRisk, true},
+		"never, highest tier":     {"adds-a-sensitive-file", "small_feature", backlog.ReviewNever, false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			run := w.startPolicy(t, c.agent, "review-passes", c.work, c.policy)
+			state := w.delivered(t, run)
+			change := w.change(t, run)
+			assert.Equal(t, []string{"A script or a recording did a part of this work, and not a model. Such a run is only a test."}, change.Problems)
+			assert.Equal(t, c.policy, change.Review.GetPolicy().GetPolicy())
+			assert.Empty(t, change.Review.GetInSpiteOf())
+			if c.reviewed {
+				assert.Contains(t, names(state), "review 2 succeeded")
+				assert.Equal(t, "passed", change.Review.GetResult())
+				return
+			}
+			assert.Equal(t, []string{"baseline 1 succeeded", "implement 1 succeeded", "commit 1 succeeded", "gates 1 succeeded", "deliver 1 succeeded"}, names(state))
+			assert.Equal(t, "not_due", change.Review.GetResult())
+			assert.Equal(t, "true", w.text(t, "SELECT (review IS NULL AND review_skipped_at IS NOT NULL)::text FROM runs WHERE id = $1", run))
+			assert.Contains(t, change.PullRequestBody, "No reviewer of tada has looked at this change")
+			assert.Equal(t, change.Tier.GetTier() == "high", change.Review.GetAdvice() != "", "a risky change comes with advice")
+		})
+	}
+}
+
 // TestReview is what a reviewer can do to a run.
 func TestReview(t *testing.T) {
 	w := newWorld(t)
@@ -189,6 +233,7 @@ func TestReview(t *testing.T) {
 		_, err := w.runs.StartRun(t.Context(), req)
 		require.Equal(t, connect.CodeInvalidArgument, connect.CodeOf(err))
 		require.ErrorContains(t, err, "say which one it is")
+		req.Msg.Review = backlog.ReviewAlways
 		req.Msg.WorkType, req.Msg.Settings.Model = "refactoring", "claude-sonnet-5-5"
 		_, err = w.runs.StartRun(t.Context(), req)
 		require.ErrorContains(t, err, "claude", "the reviewer would be of the same family")
@@ -237,6 +282,7 @@ func TestDrafts(t *testing.T) {
 		exec("UPDATE work_items SET public = true WHERE id = $1", item)
 		req := request(item, c.agent)
 		s := req.Msg.Settings
+		req.Msg.Review = backlog.ReviewAlways
 		req.Msg.Mode, req.Msg.WorkType, s.Pipeline, s.Model = "auto", "bug_fix", "work", "mistral-5-flash"
 		s.Executors = map[string]string{"reviewer": "fake:" + c.reviewer}
 		answer, err := w.runs.StartRun(t.Context(), req)

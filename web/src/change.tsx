@@ -4,6 +4,7 @@ import type { DiffFile } from "./diff";
 import { Diff } from "./diff";
 import type { ChangedFile, ChangedTests, Criteria, Dependencies, GetChangeResponse, Review, WarningAnswer } from "./gen/tada/v1/change_pb";
 import { Formatted, Note } from "./markdown";
+import { reviewText } from "./review";
 import { Block, Text } from "./text";
 import { Badge, Fold, Jump, Section } from "./ui";
 
@@ -22,6 +23,7 @@ export function outcomes(gates: { outcome: string }[]): string {
 
 /** What the reviewer said, in a few words. Without a review it never looks like a pass. */
 export function reviewed(review: Review | undefined): string {
+  if (review?.result === "not_due") return "no reviewer has looked, and none had to";
   if (!review || !["passed", "blocked"].includes(review.result)) return "no reviewer has looked";
   const findings = review.findings.length > 0 ? `, ${many(review.findings.length, "finding")}` : "";
   return `${review.result === "passed" ? "nothing blocks" : "blocks the change"}${findings}${review.wanted > review.done ? `, ${review.done} of ${review.wanted} reviews` : ""}`;
@@ -71,6 +73,13 @@ export function attention(change: GetChangeResponse, run: string): ReactNode[] {
         {review.result === "blocked" && "The agent had its last try. The reviewer is an agent too, and can be wrong. "}
         {review.result === "none" && "That is no pass. "}
         {review.inSpiteOf && `If you approve: ${accepting(review.inSpiteOf)}`}
+      </p>,
+    );
+  if (review?.advice)
+    add(
+      "A risky change that no reviewer has looked at",
+      <p>
+        <Text>{review.advice}</Text>
       </p>,
     );
   if (changedTests && changedTests.tests.length > 0)
@@ -142,7 +151,7 @@ export function attention(change: GetChangeResponse, run: string): ReactNode[] {
         {gate.outcome !== "warned" && <> has the result <Text>{gateName(gate.outcome)}</Text></>}
       </>,
       <Block>{gate.summary}</Block>,
-      answer ? <Answer answer={answer} /> : gate.outcome === "warned" && <p className="note">It did not stop the change, and leaves it to you.</p>,
+      answer && review?.result !== "not_due" ? <Answer answer={answer} /> : gate.outcome === "warned" && <p className="note">It did not stop the change, and leaves it to you.{review?.result === "not_due" && " No reviewer has judged it."}</p>,
     );
   }
   return found;
@@ -247,7 +256,7 @@ export function Reviewer({ change }: { change: GetChangeResponse }) {
   return (
     <Fold id="reviewer" title="The reviewer" result={reviewed(review)} open={rest.length > 0}>
       {!review || !["passed", "blocked"].includes(review.result) ? (
-        <p>No reviewer has looked at this change. That is no pass.</p>
+        <p>{review?.result === "not_due" ? "No reviewer has looked at this change, and by its review policy none had to." : "No reviewer has looked at this change. That is no pass."}</p>
       ) : (
         <>
           <p className="note">An agent that did not make the change. Nobody has checked its words.</p>
@@ -268,6 +277,11 @@ export function Reviewer({ change }: { change: GetChangeResponse }) {
             </p>
           )}
         </>
+      )}
+      {review?.policy && (
+        <p className="note">
+          Review policy: <Text>{reviewText(review.policy)}</Text>
+        </p>
       )}
     </Fold>
   );

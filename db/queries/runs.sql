@@ -19,13 +19,13 @@ UPDATE work_items SET state = 'in_progress', taken_by = actor_id('tada', NULL, N
 
 -- name: CreateRun :exec
 -- With the limits of now, which the run then keeps.
-INSERT INTO runs (id, work_item_id, title, body, backlog, started_by, settings, mode, reads_elsewhere, work_type, cost_limit_microeuro, step_limit, try_seconds, quiet_seconds)
-SELECT @id, @work_item_id, @title, @body, @backlog, @started_by, @settings, sqlc.narg(mode), @reads_elsewhere, sqlc.narg(work_type), c.run_cost_microeuro, c.step_limit, c.try_seconds, c.quiet_seconds
+INSERT INTO runs (id, work_item_id, title, body, backlog, started_by, settings, mode, reads_elsewhere, work_type, review_policy, review_from, cost_limit_microeuro, step_limit, try_seconds, quiet_seconds)
+SELECT @id, @work_item_id, @title, @body, @backlog, @started_by, @settings, sqlc.narg(mode), @reads_elsewhere, sqlc.narg(work_type), sqlc.narg(review_policy), sqlc.narg(review_from), c.run_cost_microeuro, c.step_limit, c.try_seconds, c.quiet_seconds
 FROM run_controls c;
 
 -- name: GetRun :one
 SELECT r.status, r.title, r.body, r.backlog, r.base_commit, r.settings, r.end_reason, r.created_at, r.ended_at, r.staging_commit, r.staging_tree,
-       r.step_limit, r.try_seconds, r.quiet_seconds, r.deadline, r.pull_packages, coalesce(r.mode, '')::text AS mode, r.without_approval, coalesce(r.work_type, '')::text AS work_type, r.reads_elsewhere,
+       r.step_limit, r.try_seconds, r.quiet_seconds, r.deadline, r.pull_packages, coalesce(r.mode, '')::text AS mode, coalesce(r.review_policy, '')::text AS review_policy, coalesce(r.review_from, '')::text AS review_from, r.without_approval, coalesce(r.work_type, '')::text AS work_type, r.reads_elsewhere,
        r.work_item_id, w.state AS work_item_state, w.number AS item_number, w.version AS item_version, w.source_url, p.staging_name, p.product_name, p.data_level,
        (SELECT coalesce(sum(c.cost_microeuro), 0)::bigint FROM model_calls c JOIN steps s ON s.id = c.step_id WHERE s.run_id = r.id) AS cost_microeuro
 FROM runs r

@@ -23,7 +23,7 @@ A run that you start uses the general pipeline `work`. With `--type` you confirm
 | `test_addition` | Tests, and nothing else |
 | `refactoring` | Better code that does the same |
 
-The type decides which checks count, so choose it with care. After the checks, a reviewer of another model family looks for faults. One that blocks sends the agent back to work.
+The type decides which checks count, so choose it with care. After the checks, a reviewer of another model family can look for faults, [if the review policy asks for it](#choose-who-reviews-the-change). A fault that blocks sends the agent back to work.
 
 **`work` uses a real model only in a repository where an administrator [has allowed it](../admin/repositories.md#a-real-model-in-the-general-pipeline).** `tada repositories` shows where. Elsewhere it runs only with a script or a recording in place of a model (`--mode fake` or `replay`), and such a change never goes to GitHub. There, fix a real bug with the older pipeline, which needs no type and has no reviewer:
 
@@ -49,7 +49,7 @@ One run usually goes like this:
 
 1. **An agent works** on the item in a sandbox.
 2. **[Gates](../architecture/pipeline.md#gates-of-phase-1) check its commit.** If one fails, the agent gets the result and tries again, three tries in all. After the last one, a person can [accept some of the checks](decide.md#accept-a-check-that-failed). A file that no agent may change ends the run at once.
-3. **In the pipeline `work`, a [reviewer](#which-pipeline) looks at it.** If it leaves nothing usable twice, or a finding still blocks after the third try, the change goes on, and a person can [approve it in spite of that](decide.md#accept-what-the-reviewer-says).
+3. **In the pipeline `work`, a [reviewer](#which-pipeline) looks at it,** if [the review policy](#choose-who-reviews-the-change) asks for that. If it leaves nothing usable twice, or a finding still blocks after the third try, the change goes on, and a person can [approve it in spite of that](decide.md#accept-what-the-reviewer-says).
 4. **The change stays on a branch of its own,** and waits for the [decision](decide.md).
 
 **After the gates, the mode says what happens.** In `auto` and `plan`, tada opens the pull request by itself where the owner [allowed that for the repository](../admin/unattended.md). Otherwise, and in `manual`, the change waits for your approval.
@@ -64,7 +64,7 @@ Each released item, and each run that changes code, has a mode:
 | `plan` | **Waits** | **Waits** | Ends the run | Goes on, where the owner allowed it |
 | `manual` | **Waits** | **Waits** | **Waits** | **Waits** |
 
-- **The mode changes no check.** The gates and the reviewer are the same in all three, and a person always merges on GitHub.
+- **The mode changes no check.** The gates are the same in all three, the [review](#choose-who-reviews-the-change) is a choice of its own, and a person always merges on GitHub.
 - **You choose it at the [release](backlog.md#release-items-to-tada),** or when you start a run yourself: `tada start --work-mode plan <id of the item>`. If you choose none, the default of the repository counts. That is `auto`, until an administrator changes it with `tada item settings --default-mode`.
 - **Where the owner has not allowed work without an approval,** all three modes work too. The change then waits for your approval at the end.
 - **If something needs a person,** such as a gate that failed, the change waits in every mode.
@@ -78,6 +78,29 @@ On the page of the item or of its run, also while the run works. It counts from 
 - **To `auto` while a run waits for your yes to its plan:** the run goes on at once. The page says so before you confirm.
 - **A question still needs its answer,** and a finished change that waits for your approval still needs that.
 - **Towards more stops** there is also a command, which your assistant may use too: `tada item mode manual MR-12`. Fewer stops are only for a person, on the page.
+
+## Choose who reviews the change
+
+The gates look at every change. Whether tada's reviewer, a model of another family, looks at it too is the **review policy**. It finds faults that no test shows, costs money, and lets another provider see the code.
+
+| Policy | tada's reviewer looks |
+| --- | --- |
+| `never` | Not at all. This is the default of a new repository |
+| `high_risk` | If the [risk tier](decide.md#look-at-it) of the change is high. tada measures that, and no agent has a say |
+| `always` | At each change |
+| `by_hand`, only for one item | Not at all. The change waits for you in every mode, and you go through it, for example [with your own assistant](../assistants.md#ask-it-about-runs-plans-and-changes) |
+
+**What you choose for an item wins,** in both directions. Otherwise the [rules and the default of the repository](../admin/repositories.md#choose-when-the-reviewer-works) count, as they were when you released the item. The item, its run, the plan that waits for your yes and the change all say which policy counts and why.
+
+| When | How |
+| --- | --- |
+| Before the work | On the page of the item, at its [release](backlog.md#release-items-to-tada), or with `tada run --review always` for one run |
+| With the plan | Next to the plan, on *Waiting for me*. Change it before you say yes |
+| While tada works | On the page of the item or the run. It counts until the gates have passed. After that, tada says that it is too late |
+
+- **Your assistant can only make it stricter,** and so can the command: `tada item review always MR-12`.
+- **A review that nobody can do is refused at once,** and never left out: if the pipeline is `bugfix`, if no model is set for the reviewer, or if the data level of the repository does not allow that model.
+- **Without a review, a change waits for a person in every mode** if it alters a test that existed, or if a gate warned.
 
 ## Answer a run
 

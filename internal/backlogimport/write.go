@@ -24,7 +24,7 @@ func Write(ctx context.Context, q *db.Queries, repository uuid.UUID, p Plan) err
 		return fmt.Errorf("the backlog of the repository: %w", err)
 	}
 	if p.Prefix != "" && p.Prefix != settings.ItemPrefix {
-		if err := q.UpdateBacklog(ctx, db.UpdateBacklogParams{RepositoryID: id, ItemPrefix: p.Prefix, DoneDefaults: settings.DoneDefaults, DefaultMode: settings.DefaultMode}); err != nil {
+		if err := q.UpdateBacklog(ctx, db.UpdateBacklogParams{RepositoryID: id, ItemPrefix: p.Prefix, DoneDefaults: settings.DoneDefaults, DefaultMode: settings.DefaultMode, ReviewPolicy: settings.ReviewPolicy, ReviewRules: settings.ReviewRules}); err != nil {
 			return err
 		}
 	}

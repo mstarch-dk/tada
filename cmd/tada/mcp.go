@@ -595,6 +595,25 @@ var mcpTools = []mcpTool{
 		},
 	},
 	{
+		name: "ask_for_review", title: "Ask for a review by tada",
+		about: "Let tada's reviewer, another model, look at the change of an item, before tada works on it or while it works. It can only make the review policy stricter: your person takes that back on the page of the item. It costs money and can send the code to another provider, so do it only if your person asked for it. For a change that waits for a decision it is too late: go through that one yourself.",
+		arguments: []mcpArgument{numberArgument,
+			field((*tadav1.ChangeReviewRequest)(nil), false, "policy", "always, or high_risk: only if tada finds the risk tier of the change high")},
+		required: []string{"number", "policy"},
+		call: func(c mcpCall) (proto.Message, error) {
+			r := &tadav1.ChangeReviewRequest{}
+			if err := c.into(r, false); err != nil {
+				return nil, err
+			}
+			item, err := c.item()
+			if err != nil {
+				return nil, err
+			}
+			r.Repository, r.Number, r.Version, r.OnlyStricter = c.repository, item.Number, item.Version, true
+			return unpack(tadav1connect.NewReleaseServiceClient(http.DefaultClient, apiURL(), c.session).ChangeReview(c, connect.NewRequest(r)))
+		},
+	},
+	{
 		name: "add_note", title: "Add a note, a comment or a question",
 		about: "Add to an item, without changing what is there. A note says what was found and decided, and why: the next reader has only these.",
 		arguments: []mcpArgument{numberArgument,

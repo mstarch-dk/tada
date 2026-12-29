@@ -53,6 +53,9 @@ export function BacklogPage({ api, repository, query, roles }: { api: Api; repos
               Release items
             </Link>
           )}
+          <Link to={backlogAddress(repository, "reviews")} button>
+            Reviews
+          </Link>
           {mayChange(roles) && (
             <Link to={backlogAddress(repository, "new")} button>
               New item

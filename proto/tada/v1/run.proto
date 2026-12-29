@@ -3,6 +3,7 @@ syntax = "proto3";
 package tada.v1;
 
 import "google/protobuf/timestamp.proto";
+import "tada/v1/backlog.proto";
 
 // RunService takes work items and leads them to a change in staging.
 service RunService {
@@ -80,6 +81,9 @@ message StartRunRequest {
   // Where the run waits for a person: auto, plan or manual (ADR-0040). Empty: the
   // default of the repository. A run that only plans has none.
   string mode = 7;
+  // The review policy for this run: never, high_risk, always or by_hand. Empty: that
+  // of the item or its repository. A run that only plans has none.
+  string review = 8;
   reserved 4, 6;
 }
 
@@ -163,6 +167,8 @@ message GetRunResponse {
   bool can_pause = 23;
   // Whether TakeOverRun can.
   bool can_take_over = 24;
+  // Empty: a run from before the policies, or one that makes no change of code.
+  ReviewPolicy review = 25;
   reserved 17;
 }
 

@@ -388,7 +388,7 @@
     <text class="name" x="36" y="25">Independent reviewer</text>
     <text class="small" x="12" y="46">an agent of another model family</text>
     <text class="small" x="12" y="62">looks for faults before a person</text>
-    <text class="small" x="12" y="78">approves</text>
+    <text class="small" x="12" y="78">approves, if the policy says so</text>
   </g>
   <rect x="1625" y="1200" width="35" height="18" rx="9" fill="#33415a"/><text class="mid chip" x="1642" y="1213">T18</text>
   <text class="small end strong" x="1660" y="1268">phase 2</text>

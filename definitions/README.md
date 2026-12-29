@@ -32,7 +32,8 @@ tiers:
 
 - **A rule has either `when` or `paths`.** `when` is CEL over what tada measures: `files`, `tests`, `docs`, `code`, `lines`, `packages`, `steering` (files that can change what the gates run, such as a `Makefile`) and `altered_tests`. `paths` are patterns like those of the protected paths.
 - **The highest tier that matches counts.** If none matches, or a rule cannot be worked out, the tier is `high`.
-- **`another_review` names the tiers that get a second review.** It only adds. No field takes a gate, the reviewer or an approval away, and tada refuses a field that it does not know.
+- **`optional: true` on the step of a reviewer** lets the [review policy](../docs/guide/runs.md#choose-who-reviews-the-change) of an item leave it out. Only a step whose agent leaves nothing but `review-findings` can have it. Without the field, the reviewer looks at every change. So the signature of the owner covers that a review can be missing.
+- **`another_review` names the tiers that get a second review.** It only adds. No field of a tier takes a gate, the reviewer or an approval away, and tada refuses a field that it does not know.
 - **Both pipelines have the same rules.** Change them together; `make test` compares them.
 - **The numbers and names are starting values,** and the names fit no repository exactly. Watch which changes get which tier, and correct them.
 - **An older version of the definitions has no rules.** Then every change is `high`, and none gets a second review.

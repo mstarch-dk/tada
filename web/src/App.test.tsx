@@ -252,6 +252,15 @@ test("a run from before the risk tiers shows none", async () => {
   expect(container.textContent).not.toContain("Risk tier");
 });
 
+test("a change that needed no review says so, and a risky one comes with advice", async () => {
+  const review = { result: "not_due", policy: { policy: "never", from: "label <img src=x>" }, advice: "Go through it with your own assistant", warnings: [{ gate: "changed_lines" }] };
+  const { container } = open(`/runs/${id}`, { change: { ...change, review, gates: [{ gate: "changed_lines", outcome: "warned", summary: "Too many" }] } });
+  await screen.findByRole("heading", { name: "A risky change that no reviewer has looked at" });
+  const text = container.textContent!;
+  for (const part of ["by its review policy none had to", "never (by the rule for the label <img src=x>)", "Go through it with your own assistant", "No reviewer has judged it", "no reviewer has looked, and none had to"]) expect(text).toContain(part);
+  for (const part of ["nothing blocks", "gave no answer", "an approval accepts that"]) expect(text).not.toContain(part);
+});
+
 test("a missing review never looks like a pass", async () => {
   const { container } = open(`/runs/${id}`, { change: { ...change, review: { result: "none", inSpiteOf: "reviewer:missing" } } });
   await screen.findByText("Approve this tree");

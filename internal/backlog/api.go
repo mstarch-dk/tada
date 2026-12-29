@@ -322,7 +322,10 @@ func (a API) GetBacklogSettings(ctx context.Context, req *connect.Request[tadav1
 		return answer[tadav1.GetBacklogSettingsResponse](nil, err)
 	}
 	s, err := a.Backlog.Settings(ctx, actor, repository)
-	return answer(&tadav1.GetBacklogSettingsResponse{Settings: &tadav1.BacklogSettings{Prefix: s.Prefix, DoneDefaults: s.DoneDefaults, DefaultMode: s.DefaultMode, Version: s.Version}}, err)
+	return answer(&tadav1.GetBacklogSettingsResponse{Settings: &tadav1.BacklogSettings{Prefix: s.Prefix, DoneDefaults: s.DoneDefaults, DefaultMode: s.DefaultMode, Version: s.Version, ReviewPolicy: s.ReviewPolicy,
+		ReviewRules: each(s.ReviewRules, func(r ReviewRule) *tadav1.ReviewRule {
+			return &tadav1.ReviewRule{Type: r.Type, Label: r.Label, Policy: r.Policy}
+		})}}, err)
 }
 
 // ChangeBacklogSettings implements tadav1connect.BacklogServiceHandler.
@@ -330,7 +333,10 @@ func (a API) ChangeBacklogSettings(ctx context.Context, req *connect.Request[tad
 	actor, repository, err := a.in(ctx, req.Msg.Repository)
 	if err == nil {
 		s := req.Msg.Settings
-		err = a.Backlog.ChangeSettings(ctx, actor, repository, Settings{Prefix: s.GetPrefix(), DoneDefaults: s.GetDoneDefaults(), DefaultMode: s.GetDefaultMode(), Version: s.GetVersion()})
+		err = a.Backlog.ChangeSettings(ctx, actor, repository, Settings{Prefix: s.GetPrefix(), DoneDefaults: s.GetDoneDefaults(), DefaultMode: s.GetDefaultMode(), Version: s.GetVersion(), ReviewPolicy: s.GetReviewPolicy(),
+			ReviewRules: each(s.GetReviewRules(), func(r *tadav1.ReviewRule) ReviewRule {
+				return ReviewRule{Type: r.Type, Label: r.Label, Policy: r.Policy}
+			})})
 	}
 	return answer(&tadav1.ChangeBacklogSettingsResponse{}, err)
 }
@@ -384,7 +390,7 @@ func itemMessage(i Item) *tadav1.BacklogItem {
 		DueDate: i.Due, ForPerson: i.ForPerson, Public: i.Public, Labels: i.Labels, Assignees: i.Assignees, Milestone: i.Milestone, Parent: i.Parent, Children: i.Children,
 		Blocked: i.Blocked, Ready: i.Ready, OpenBlockers: i.Blockers, FinishedBlockers: i.Finished, OpenRequests: i.WaitsFor,
 		AcceptanceCriteriaCount: i.Criteria, AcceptanceCriteriaMet: i.CriteriaMet, OpenQuestionCount: i.OpenQuestions,
-		TakenBy: i.TakenBy, TakenAt: at(i.TakenAt), Released: i.Released, ReleaseType: i.ReleaseType, ReleaseMode: i.ReleaseMode, Startable: i.Startable,
+		TakenBy: i.TakenBy, TakenAt: at(i.TakenAt), Released: i.Released, ReleaseType: i.ReleaseType, ReleaseMode: i.ReleaseMode, ReviewPolicy: i.ReviewPolicy, Review: reviewMessage(i.Review), Startable: i.Startable,
 		DeclineReason: i.DeclineReason, CreatedAt: at(i.CreatedAt), UpdatedAt: at(i.UpdatedAt),
 	}
 }

@@ -14,7 +14,7 @@ tada models set implementer claude-sonnet-5-5
 
 - **A change counts from the next run on.** Runs that exist keep their models, also those that wait.
 - **An operator can choose another model for one run:** `--model <model>` for the role that does the main work, or `--model <role>=<model>`. The flag can stand more than once.
-- **Items that begin by themselves use the same settings.** The page of the release says so if no run could begin with them. With the pipeline `work`, the role `reviewer` needs a model of another family than `implementer`.
+- **Items that begin by themselves use the same settings.** The page of the release says so if no run could begin with them. With the pipeline `work`, the role `reviewer` needs a model of another family than `implementer`, if [a review can be due](repositories.md#choose-when-the-reviewer-works).
 - **The audit log records each change** as `model.changed`, with the person, the time and the model before.
 
 **A start is refused before it costs anything** if:
@@ -22,6 +22,8 @@ tada models set implementer claude-sonnet-5-5
 - a role has no model
 - the [data level](repositories.md#6-decide-who-may-see-its-code) of the repository does not allow a provider
 - two agents that must be independent, such as a reviewer and the implementer, have models of one family
+
+A reviewer that no policy asks for is no obstacle: the run begins without one.
 
 ## See which models did good work
 

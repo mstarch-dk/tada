@@ -212,7 +212,10 @@ type StartRunRequest struct {
 	WorkType string `protobuf:"bytes,5,opt,name=work_type,json=workType,proto3" json:"work_type,omitempty"`
 	// Where the run waits for a person: auto, plan or manual (ADR-0040). Empty: the
 	// default of the repository. A run that only plans has none.
-	Mode          string `protobuf:"bytes,7,opt,name=mode,proto3" json:"mode,omitempty"`
+	Mode string `protobuf:"bytes,7,opt,name=mode,proto3" json:"mode,omitempty"`
+	// The review policy for this run: never, high_risk, always or by_hand. Empty: that
+	// of the item or its repository. A run that only plans has none.
+	Review        string `protobuf:"bytes,8,opt,name=review,proto3" json:"review,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -278,6 +281,13 @@ func (x *StartRunRequest) GetWorkType() string {
 func (x *StartRunRequest) GetMode() string {
 	if x != nil {
 		return x.Mode
+	}
+	return ""
+}
+
+func (x *StartRunRequest) GetReview() string {
+	if x != nil {
+		return x.Review
 	}
 	return ""
 }
@@ -552,7 +562,9 @@ type GetRunResponse struct {
 	// Whether PauseRun can do something now.
 	CanPause bool `protobuf:"varint,23,opt,name=can_pause,json=canPause,proto3" json:"can_pause,omitempty"`
 	// Whether TakeOverRun can.
-	CanTakeOver   bool `protobuf:"varint,24,opt,name=can_take_over,json=canTakeOver,proto3" json:"can_take_over,omitempty"`
+	CanTakeOver bool `protobuf:"varint,24,opt,name=can_take_over,json=canTakeOver,proto3" json:"can_take_over,omitempty"`
+	// Empty: a run from before the policies, or one that makes no change of code.
+	Review        *ReviewPolicy `protobuf:"bytes,25,opt,name=review,proto3" json:"review,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -746,6 +758,13 @@ func (x *GetRunResponse) GetCanTakeOver() bool {
 		return x.CanTakeOver
 	}
 	return false
+}
+
+func (x *GetRunResponse) GetReview() *ReviewPolicy {
+	if x != nil {
+		return x.Review
+	}
+	return nil
 }
 
 type RunPause struct {
@@ -2516,7 +2535,7 @@ var File_tada_v1_run_proto protoreflect.FileDescriptor
 
 const file_tada_v1_run_proto_rawDesc = "" +
 	"\n" +
-	"\x11tada/v1/run.proto\x12\atada.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\x80\x01\n" +
+	"\x11tada/v1/run.proto\x12\atada.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x15tada/v1/backlog.proto\"\x80\x01\n" +
 	"\x15CreateWorkItemRequest\x12\x1e\n" +
 	"\n" +
 	"repository\x18\x01 \x01(\tR\n" +
@@ -2536,14 +2555,15 @@ const file_tada_v1_run_proto_rawDesc = "" +
 	"characters\x18\x01 \x01(\x05R\n" +
 	"characters\x12\x1f\n" +
 	"\vcode_points\x18\x02 \x03(\tR\n" +
-	"codePoints\"\xbc\x01\n" +
+	"codePoints\"\xd4\x01\n" +
 	"\x0fStartRunRequest\x12 \n" +
 	"\fwork_item_id\x18\x01 \x01(\tR\n" +
 	"workItemId\x120\n" +
 	"\bsettings\x18\x02 \x01(\v2\x14.tada.v1.RunSettingsR\bsettings\x12\x18\n" +
 	"\arequest\x18\x03 \x01(\tR\arequest\x12\x1b\n" +
 	"\twork_type\x18\x05 \x01(\tR\bworkType\x12\x12\n" +
-	"\x04mode\x18\a \x01(\tR\x04modeJ\x04\b\x04\x10\x05J\x04\b\x06\x10\a\"\xc7\x04\n" +
+	"\x04mode\x18\a \x01(\tR\x04mode\x12\x16\n" +
+	"\x06review\x18\b \x01(\tR\x06reviewJ\x04\b\x04\x10\x05J\x04\b\x06\x10\a\"\xc7\x04\n" +
 	"\vRunSettings\x12\x1a\n" +
 	"\bexecutor\x18\x01 \x01(\tR\bexecutor\x12\x14\n" +
 	"\x05model\x18\x02 \x01(\tR\x05model\x12!\n" +
@@ -2573,7 +2593,7 @@ const file_tada_v1_run_proto_rawDesc = "" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"&\n" +
 	"\rGetRunRequest\x12\x15\n" +
-	"\x06run_id\x18\x01 \x01(\tR\x05runId\"\xb5\x06\n" +
+	"\x06run_id\x18\x01 \x01(\tR\x05runId\"\xe4\x06\n" +
 	"\x0eGetRunResponse\x12 \n" +
 	"\fwork_item_id\x18\x01 \x01(\tR\n" +
 	"workItemId\x12&\n" +
@@ -2602,7 +2622,8 @@ const file_tada_v1_run_proto_rawDesc = "" +
 	"\x05pause\x18\x15 \x01(\v2\x11.tada.v1.RunPauseR\x05pause\x12;\n" +
 	"\rinterventions\x18\x16 \x03(\v2\x15.tada.v1.InterventionR\rinterventions\x12\x1b\n" +
 	"\tcan_pause\x18\x17 \x01(\bR\bcanPause\x12\"\n" +
-	"\rcan_take_over\x18\x18 \x01(\bR\vcanTakeOverJ\x04\b\x11\x10\x12\"\x8b\x01\n" +
+	"\rcan_take_over\x18\x18 \x01(\bR\vcanTakeOver\x12-\n" +
+	"\x06review\x18\x19 \x01(\v2\x15.tada.v1.ReviewPolicyR\x06reviewJ\x04\b\x11\x10\x12\"\x8b\x01\n" +
 	"\bRunPause\x12\x19\n" +
 	"\basked_by\x18\x01 \x01(\tR\aaskedBy\x12\x16\n" +
 	"\x06reason\x18\x02 \x01(\tR\x06reason\x120\n" +
@@ -2810,7 +2831,8 @@ var file_tada_v1_run_proto_goTypes = []any{
 	nil,                            // 36: tada.v1.RunSettings.FakeScriptsEntry
 	nil,                            // 37: tada.v1.StartRunResponse.ModelsEntry
 	nil,                            // 38: tada.v1.AnswerRunRequest.AnswersEntry
-	(*timestamppb.Timestamp)(nil),  // 39: google.protobuf.Timestamp
+	(*ReviewPolicy)(nil),           // 39: tada.v1.ReviewPolicy
+	(*timestamppb.Timestamp)(nil),  // 40: google.protobuf.Timestamp
 }
 var file_tada_v1_run_proto_depIdxs = []int32{
 	2,  // 0: tada.v1.CreateWorkItemResponse.hidden_text:type_name -> tada.v1.HiddenText
@@ -2824,51 +2846,52 @@ var file_tada_v1_run_proto_depIdxs = []int32{
 	10, // 8: tada.v1.GetRunResponse.wait:type_name -> tada.v1.RunWait
 	8,  // 9: tada.v1.GetRunResponse.pause:type_name -> tada.v1.RunPause
 	9,  // 10: tada.v1.GetRunResponse.interventions:type_name -> tada.v1.Intervention
-	39, // 11: tada.v1.RunPause.since:type_name -> google.protobuf.Timestamp
-	39, // 12: tada.v1.Intervention.at:type_name -> google.protobuf.Timestamp
-	39, // 13: tada.v1.RunWait.since:type_name -> google.protobuf.Timestamp
-	11, // 14: tada.v1.RunWait.plan:type_name -> tada.v1.AgentPlan
-	14, // 15: tada.v1.RunWait.questions:type_name -> tada.v1.RunQuestion
-	8,  // 16: tada.v1.RunWait.pause:type_name -> tada.v1.RunPause
-	12, // 17: tada.v1.AgentPlan.criteria:type_name -> tada.v1.PlannedCriterion
-	13, // 18: tada.v1.AgentPlan.changed_tests:type_name -> tada.v1.PlannedTest
-	13, // 19: tada.v1.PlannedCriterion.tests:type_name -> tada.v1.PlannedTest
-	39, // 20: tada.v1.Step.started_at:type_name -> google.protobuf.Timestamp
-	39, // 21: tada.v1.Step.ended_at:type_name -> google.protobuf.Timestamp
-	16, // 22: tada.v1.Step.agent:type_name -> tada.v1.Agent
-	17, // 23: tada.v1.Step.gates:type_name -> tada.v1.StepGate
-	2,  // 24: tada.v1.SendMessageResponse.hidden_text:type_name -> tada.v1.HiddenText
-	38, // 25: tada.v1.AnswerRunRequest.answers:type_name -> tada.v1.AnswerRunRequest.AnswersEntry
-	2,  // 26: tada.v1.AnswerRunResponse.hidden_text:type_name -> tada.v1.HiddenText
-	2,  // 27: tada.v1.ResumeRunResponse.hidden_text:type_name -> tada.v1.HiddenText
-	2,  // 28: tada.v1.HandBackRunResponse.hidden_text:type_name -> tada.v1.HiddenText
-	0,  // 29: tada.v1.RunService.CreateWorkItem:input_type -> tada.v1.CreateWorkItemRequest
-	3,  // 30: tada.v1.RunService.StartRun:input_type -> tada.v1.StartRunRequest
-	6,  // 31: tada.v1.RunService.GetRun:input_type -> tada.v1.GetRunRequest
-	18, // 32: tada.v1.RunService.SendMessage:input_type -> tada.v1.SendMessageRequest
-	20, // 33: tada.v1.RunService.InterruptRun:input_type -> tada.v1.InterruptRunRequest
-	22, // 34: tada.v1.RunService.AnswerRun:input_type -> tada.v1.AnswerRunRequest
-	24, // 35: tada.v1.RunService.PauseRun:input_type -> tada.v1.PauseRunRequest
-	26, // 36: tada.v1.RunService.ResumeRun:input_type -> tada.v1.ResumeRunRequest
-	28, // 37: tada.v1.RunService.TakeOverRun:input_type -> tada.v1.TakeOverRunRequest
-	30, // 38: tada.v1.RunService.GetTakeover:input_type -> tada.v1.GetTakeoverRequest
-	32, // 39: tada.v1.RunService.HandBackRun:input_type -> tada.v1.HandBackRunRequest
-	1,  // 40: tada.v1.RunService.CreateWorkItem:output_type -> tada.v1.CreateWorkItemResponse
-	5,  // 41: tada.v1.RunService.StartRun:output_type -> tada.v1.StartRunResponse
-	7,  // 42: tada.v1.RunService.GetRun:output_type -> tada.v1.GetRunResponse
-	19, // 43: tada.v1.RunService.SendMessage:output_type -> tada.v1.SendMessageResponse
-	21, // 44: tada.v1.RunService.InterruptRun:output_type -> tada.v1.InterruptRunResponse
-	23, // 45: tada.v1.RunService.AnswerRun:output_type -> tada.v1.AnswerRunResponse
-	25, // 46: tada.v1.RunService.PauseRun:output_type -> tada.v1.PauseRunResponse
-	27, // 47: tada.v1.RunService.ResumeRun:output_type -> tada.v1.ResumeRunResponse
-	29, // 48: tada.v1.RunService.TakeOverRun:output_type -> tada.v1.TakeOverRunResponse
-	31, // 49: tada.v1.RunService.GetTakeover:output_type -> tada.v1.GetTakeoverResponse
-	33, // 50: tada.v1.RunService.HandBackRun:output_type -> tada.v1.HandBackRunResponse
-	40, // [40:51] is the sub-list for method output_type
-	29, // [29:40] is the sub-list for method input_type
-	29, // [29:29] is the sub-list for extension type_name
-	29, // [29:29] is the sub-list for extension extendee
-	0,  // [0:29] is the sub-list for field type_name
+	39, // 11: tada.v1.GetRunResponse.review:type_name -> tada.v1.ReviewPolicy
+	40, // 12: tada.v1.RunPause.since:type_name -> google.protobuf.Timestamp
+	40, // 13: tada.v1.Intervention.at:type_name -> google.protobuf.Timestamp
+	40, // 14: tada.v1.RunWait.since:type_name -> google.protobuf.Timestamp
+	11, // 15: tada.v1.RunWait.plan:type_name -> tada.v1.AgentPlan
+	14, // 16: tada.v1.RunWait.questions:type_name -> tada.v1.RunQuestion
+	8,  // 17: tada.v1.RunWait.pause:type_name -> tada.v1.RunPause
+	12, // 18: tada.v1.AgentPlan.criteria:type_name -> tada.v1.PlannedCriterion
+	13, // 19: tada.v1.AgentPlan.changed_tests:type_name -> tada.v1.PlannedTest
+	13, // 20: tada.v1.PlannedCriterion.tests:type_name -> tada.v1.PlannedTest
+	40, // 21: tada.v1.Step.started_at:type_name -> google.protobuf.Timestamp
+	40, // 22: tada.v1.Step.ended_at:type_name -> google.protobuf.Timestamp
+	16, // 23: tada.v1.Step.agent:type_name -> tada.v1.Agent
+	17, // 24: tada.v1.Step.gates:type_name -> tada.v1.StepGate
+	2,  // 25: tada.v1.SendMessageResponse.hidden_text:type_name -> tada.v1.HiddenText
+	38, // 26: tada.v1.AnswerRunRequest.answers:type_name -> tada.v1.AnswerRunRequest.AnswersEntry
+	2,  // 27: tada.v1.AnswerRunResponse.hidden_text:type_name -> tada.v1.HiddenText
+	2,  // 28: tada.v1.ResumeRunResponse.hidden_text:type_name -> tada.v1.HiddenText
+	2,  // 29: tada.v1.HandBackRunResponse.hidden_text:type_name -> tada.v1.HiddenText
+	0,  // 30: tada.v1.RunService.CreateWorkItem:input_type -> tada.v1.CreateWorkItemRequest
+	3,  // 31: tada.v1.RunService.StartRun:input_type -> tada.v1.StartRunRequest
+	6,  // 32: tada.v1.RunService.GetRun:input_type -> tada.v1.GetRunRequest
+	18, // 33: tada.v1.RunService.SendMessage:input_type -> tada.v1.SendMessageRequest
+	20, // 34: tada.v1.RunService.InterruptRun:input_type -> tada.v1.InterruptRunRequest
+	22, // 35: tada.v1.RunService.AnswerRun:input_type -> tada.v1.AnswerRunRequest
+	24, // 36: tada.v1.RunService.PauseRun:input_type -> tada.v1.PauseRunRequest
+	26, // 37: tada.v1.RunService.ResumeRun:input_type -> tada.v1.ResumeRunRequest
+	28, // 38: tada.v1.RunService.TakeOverRun:input_type -> tada.v1.TakeOverRunRequest
+	30, // 39: tada.v1.RunService.GetTakeover:input_type -> tada.v1.GetTakeoverRequest
+	32, // 40: tada.v1.RunService.HandBackRun:input_type -> tada.v1.HandBackRunRequest
+	1,  // 41: tada.v1.RunService.CreateWorkItem:output_type -> tada.v1.CreateWorkItemResponse
+	5,  // 42: tada.v1.RunService.StartRun:output_type -> tada.v1.StartRunResponse
+	7,  // 43: tada.v1.RunService.GetRun:output_type -> tada.v1.GetRunResponse
+	19, // 44: tada.v1.RunService.SendMessage:output_type -> tada.v1.SendMessageResponse
+	21, // 45: tada.v1.RunService.InterruptRun:output_type -> tada.v1.InterruptRunResponse
+	23, // 46: tada.v1.RunService.AnswerRun:output_type -> tada.v1.AnswerRunResponse
+	25, // 47: tada.v1.RunService.PauseRun:output_type -> tada.v1.PauseRunResponse
+	27, // 48: tada.v1.RunService.ResumeRun:output_type -> tada.v1.ResumeRunResponse
+	29, // 49: tada.v1.RunService.TakeOverRun:output_type -> tada.v1.TakeOverRunResponse
+	31, // 50: tada.v1.RunService.GetTakeover:output_type -> tada.v1.GetTakeoverResponse
+	33, // 51: tada.v1.RunService.HandBackRun:output_type -> tada.v1.HandBackRunResponse
+	41, // [41:52] is the sub-list for method output_type
+	30, // [30:41] is the sub-list for method input_type
+	30, // [30:30] is the sub-list for extension type_name
+	30, // [30:30] is the sub-list for extension extendee
+	0,  // [0:30] is the sub-list for field type_name
 }
 
 func init() { file_tada_v1_run_proto_init() }
@@ -2876,6 +2899,7 @@ func file_tada_v1_run_proto_init() {
 	if File_tada_v1_run_proto != nil {
 		return
 	}
+	file_tada_v1_backlog_proto_init()
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{

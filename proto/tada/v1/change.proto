@@ -3,6 +3,7 @@ syntax = "proto3";
 package tada.v1;
 
 import "google/protobuf/timestamp.proto";
+import "tada/v1/backlog.proto";
 
 // ChangeService is for the person who decides whether a change in staging goes
 // to the product.
@@ -103,7 +104,8 @@ message WithoutApproval {
 // Review is the opinion of an agent that did not make the change. Nobody has
 // checked it.
 message Review {
-  // passed, blocked or none. none: no reviewer has looked. That is never a pass.
+  // passed, blocked, none or not_due. none: no reviewer has looked, although one had
+  // to. That is never a pass. not_due: by the review policy, no reviewer had to look.
   string result = 1;
   // The tree that the reviewer looked at.
   string tree = 2;
@@ -120,6 +122,10 @@ message Review {
   // How many reviewers had to look, and how many did. 0: a run from before this.
   int32 wanted = 8;
   int32 done = 9;
+  // Empty: a run from before the policies.
+  ReviewPolicy policy = 10;
+  // Why somebody should think about a review of a change that had none, or empty.
+  string advice = 11;
 }
 
 // ReviewFinding is a fault that the reviewer sees.

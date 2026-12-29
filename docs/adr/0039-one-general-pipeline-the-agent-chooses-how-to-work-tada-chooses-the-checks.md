@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-12-22
-- **Changed:** 2026-12-28, TASK-21.35
+- **Changed:** 2026-12-29, TASK-21.38
 - **Not built:** the comparison with `bugfix` (21.28 [Comparison of the pipelines]). That the pull request says first if the plan names another type than the item
 - **Deciders:** Martin Starch
 
@@ -27,9 +27,10 @@ flowchart LR
   agent -- "question, split,<br/>not needed" --> person["Stays in the backlog,<br/>next item"]
   select --> gates{"Gates"}
   gates -- "failed" --> agent
-  gates -- "passed" --> review{"Reviewer"}
+  gates -- "passed, review due" --> review{"Reviewer"}
   review -- "blocks" --> agent
   review -- "no finding<br/>that blocks" --> approve["Pull request,<br/>person merges"]
+  gates -- "passed" --> approve
 ```
 
 ### What the agent decides
@@ -50,22 +51,26 @@ flowchart LR
 | Check | Applies |
 | --- | --- |
 | `changed_files`, `secrets`, `dependencies`, `build`, `lint`, `tests`, `existing_tests`, `test_integrity` | Always |
-| Independent reviewer, with the item, the criteria and the plan | Always, after the gates |
+| Independent reviewer, with the item, the criteria and the plan | If the policy asks for it, after the gates |
 | `reproduction` | Bug fix |
 | `unchanged_tests` | Refactoring |
-| `criteria`, `changed_lines` (small feature), `only_tests` (test addition) | They warn. The reviewer has to answer each warning |
+| `criteria`, `changed_lines` (small feature), `only_tests` (test addition) | They warn. The reviewer answers each warning, and without a review a person does |
 
 [ADR-0034](0034-a-gate-is-a-check-in-code-and-a-pass-rule-in-cel.md) says what each gate wants.
 
 1. **The type comes from a person** and sets the minimum. An item without one gets every gate.
 2. **tada asks each `when` twice: without the plan, and with it.** One yes is enough, so no plan can take a gate away. Several types add up.
-3. **The code has a minimum that no definition can loosen:** the gates in the first row except `test_integrity`, the reviewer, and `reproduction` for a bug fix. If one of them was not part of the run, nobody can approve the change. What a person can accept when one of them fails is in [ADR-0046](0046-what-a-person-can-approve.md).
-4. **An existing test may change if the item demands it.** The plan names the test and the criterion, the reviewer judges whether the item really demands it, and the approver sees it first ([ADR-0045](0045-a-gate-on-the-tests-themselves-with-one-exception-from-the-plan.md)). A refactoring has no such exception. This is the only place where the word of an agent loosens a check, and the reason why the reviewer is required.
+3. **The code has a minimum that no definition can loosen:** the gates in the first row except `test_integrity`, a review that is due, and `reproduction` for a bug fix. If one of them was not part of the run, nobody can approve the change. What a person can accept when one of them fails is in [ADR-0046](0046-what-a-person-can-approve.md).
+4. **An existing test may change if the item demands it.** The plan names the test and the criterion. The approver sees it first ([ADR-0045](0045-a-gate-on-the-tests-themselves-with-one-exception-from-the-plan.md)), and the reviewer judges it if there is one. **Without a review that passed, such a change waits for a person in every mode.** A refactoring has no such exception. This is the only place where the word of an agent loosens a check.
 5. **A finding of the reviewer that blocks counts as a failed try.**
 6. **The pull request says which checks did not apply.**
-7. **Each change has a risk tier:** documentation or tests only, low, medium or high. tada works it out from rules in the definition and from what it measured in the change, never from the word of an agent. What it cannot measure is high. A tier can ask for a second review by the same reviewer in a new sandbox. It never takes a check away, and never adds a stop for a person.
+7. **Each change has a risk tier:** documentation or tests only, low, medium or high. tada works it out from rules in the definition and from what it measured in the change, never from the word of an agent. What it cannot measure is high. A tier can ask for a review, if the policy says so, and for a second one after the first, by the same reviewer in a new sandbox. It never takes a check away, and never adds a stop for a person.
 
 Where a run waits for a person is not a part of the pipeline. It depends on the mode of the item ([ADR-0040](0040-tada-works-unattended-a-person-releases-the-work-and-merges-on-github.md)).
+
+### When a reviewer looks
+
+**A review policy decides, and a person can overrule it for each item.** The values are `never`, `high_risk` and `always`. For one item, a person can also choose `by_hand`: no reviewer of tada works, and the change waits for a person in every mode. The choice on the item comes first, then the rules of the repository for a type of work or a label, of which the strictest counts, then its default. A person can change it before, during and after the work. An assistant can only make it stricter. An agent of tada has no say, and is not told. A stable product can have each change reviewed, and an experiment none.
 
 ### Introduction
 
@@ -82,7 +87,7 @@ More than one pipeline stays possible where the steps themselves differ, such as
 - **A high tier costs a second review,** within the same limits for the run. Both reviews come from one model, so they can miss the same fault.
 - **Much depends on the model,** so the comparison has to be repeated for each model that is used.
 - **Much depends on the criteria.** Bad ones give a well-tested wrong feature.
-- **The same agent writes the tests and the code.** The reviewer is the check against a shared misunderstanding.
+- **The same agent writes the tests and the code.** Without a review, the person who approves or merges is the only check against a shared misunderstanding.
 - **A test can be named for a criterion that it does not show.** tada checks that it exists and passed, and the reviewer whether it fits.
 
 ## Alternatives considered

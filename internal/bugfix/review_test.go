@@ -13,13 +13,16 @@ import (
 
 	"tada/internal/agentrun"
 	"tada/internal/artifact"
+	"tada/internal/backlog"
 	"tada/internal/definition"
+	"tada/internal/gates"
 )
 
 func TestWorkCanRun(t *testing.T) {
 	flow, err := flowOf(followed(shipped(t)), workName, false)
 	require.NoError(t, err)
 	require.Equal(t, []string{"review"}, flow.Reviewers)
+	require.True(t, flow.OptionalReview)
 	flow, err = flowOf(followed(shipped(t)), pipelineName, false)
 	require.NoError(t, err)
 	require.Empty(t, flow.Reviewers)
@@ -28,6 +31,12 @@ func TestWorkCanRun(t *testing.T) {
 // playWork runs the shipped pipeline work on activities that answer from lists.
 // The last answer of a list repeats. Each step in the result has its attempt.
 func playWork(t *testing.T, efforts []string, commits []Committed, verdicts []Verdict, reviews []Reviewed, deliveries []Delivery) (steps []string, inputs map[string]StepInput, ending Ending) {
+	t.Helper()
+	return playPolicy(t, func(string) bool { return true }, efforts, commits, verdicts, reviews, deliveries)
+}
+
+// playPolicy is playWork with a review policy: due says it for each tree.
+func playPolicy(t *testing.T, due func(tree string) bool, efforts []string, commits []Committed, verdicts []Verdict, reviews []Reviewed, deliveries []Delivery) (steps []string, inputs map[string]StepInput, ending Ending) {
 	t.Helper()
 	flow, err := flowOf(followed(shipped(t)), workName, false)
 	require.NoError(t, err)
@@ -53,6 +62,7 @@ func playWork(t *testing.T, efforts []string, commits []Committed, verdicts []Ve
 		note(in.Name, in)
 		return pick(verdicts, in.Attempt), nil
 	})
+	env.OnActivity(a.ReviewDue, mock.Anything, mock.Anything).Return(func(_ context.Context, in ReviewDueInput) (bool, error) { return due(in.Tree), nil }).Maybe()
 	env.OnActivity(a.Review, mock.Anything, mock.Anything).Return(func(_ context.Context, in StepInput) (Reviewed, error) {
 		note(in.Name, in)
 		return pick(reviews, in.Attempt), nil
@@ -67,7 +77,7 @@ func playWork(t *testing.T, efforts []string, commits []Committed, verdicts []Ve
 	return steps, inputs, ending
 }
 
-func reviewOf(tree string, blocks int) Reviewed {
+func reviewed(tree string, blocks int) Reviewed {
 	return Reviewed{Outcome: agentrun.Outcome{Reason: agentrun.Finished}, Tree: tree, Blocks: blocks}
 }
 
@@ -79,7 +89,7 @@ var (
 )
 
 func TestReviewerPasses(t *testing.T) {
-	steps, inputs, ending := playWork(t, change, []Committed{first}, allGood, []Reviewed{reviewOf("t1", 0)}, accepted)
+	steps, inputs, ending := playWork(t, change, []Committed{first}, allGood, []Reviewed{reviewed("t1", 0)}, accepted)
 	require.Equal(t, []string{"baseline 1", "implement 1", "commit 1", "gates 1", "review 1", "deliver 1"}, steps)
 	require.Equal(t, "succeeded", ending.Status)
 	require.Equal(t, "reviewer", inputs["review 1"].Definition)
@@ -88,10 +98,36 @@ func TestReviewerPasses(t *testing.T) {
 	require.Equal(t, "t1", inputs["deliver 1"].Review.Tree)
 }
 
+// TestNoReviewDue: by its policy the change needs no review. Nothing about it looks
+// like a pass, and a policy that counts later in the run brings the reviewer.
+func TestNoReviewDue(t *testing.T) {
+	never := func(string) bool { return false }
+	steps, inputs, ending := playPolicy(t, never, change, []Committed{first}, allGood, []Reviewed{reviewed("t1", 0)}, accepted)
+	require.Equal(t, []string{"baseline 1", "implement 1", "commit 1", "gates 1", "deliver 1"}, steps)
+	require.Equal(t, "succeeded", ending.Status)
+	left := inputs["deliver 1"].Review
+	tree := inputs["deliver 1"].Tree
+	require.True(t, left.notDue(tree))
+	require.False(t, left.notDue("another"))
+	require.Empty(t, left.verdict())
+	require.Zero(t, left.done(tree))
+	require.False(t, left.blocks())
+}
+
+func TestReviewDue(t *testing.T) {
+	tier := func(name definition.Tier) *gates.Tier { return &gates.Tier{Tier: name} }
+	for policy, want := range map[string][3]bool{ // low, high, unknown
+		backlog.ReviewNever: {}, backlog.ReviewByHand: {}, backlog.ReviewHighRisk: {false, true, true},
+		backlog.ReviewAlways: {true, true, true}, "": {true, true, true}, "something new": {true, true, true},
+	} {
+		require.Equal(t, want, [3]bool{reviewDue(policy, tier("low")), reviewDue(policy, tier(definition.HighTier)), reviewDue(policy, nil)}, policy)
+	}
+}
+
 // TestFindingIsAFailedTry: the agent works again with the finding, and the gates
 // and the reviewer look at its new change.
 func TestFindingIsAFailedTry(t *testing.T) {
-	steps, inputs, ending := playWork(t, change, []Committed{first, second}, allGood, []Reviewed{reviewOf("t1", 2), reviewOf("t2", 0)}, accepted)
+	steps, inputs, ending := playWork(t, change, []Committed{first, second}, allGood, []Reviewed{reviewed("t1", 2), reviewed("t2", 0)}, accepted)
 	require.Equal(t, []string{
 		"baseline 1", "implement 1", "commit 1", "gates 1", "review 1",
 		"implement 2", "commit 2", "gates 2", "review 2", "deliver 1",
@@ -107,7 +143,7 @@ func TestFindingIsAFailedTry(t *testing.T) {
 // TestFindingStands: after the last try the change goes to a person, and never as
 // one that passed.
 func TestFindingStands(t *testing.T) {
-	steps, inputs, ending := playWork(t, change, []Committed{first}, allGood, []Reviewed{reviewOf("t1", 1)}, accepted)
+	steps, inputs, ending := playWork(t, change, []Committed{first}, allGood, []Reviewed{reviewed("t1", 1)}, accepted)
 	require.Len(t, steps, 1+4*maxTries+1)
 	require.Equal(t, "succeeded", ending.Status, "a person decides")
 	require.Equal(t, reviewBlocked, inputs["deliver 1"].Review.verdict())
@@ -123,7 +159,7 @@ func TestNoUsableReview(t *testing.T) {
 	require.Equal(t, reviewNone, inputs["deliver 1"].Review.verdict())
 	require.False(t, inputs["deliver 1"].Review.blocks())
 
-	steps, inputs, _ = playWork(t, change, []Committed{first}, allGood, []Reviewed{useless, reviewOf("t1", 0)}, accepted)
+	steps, inputs, _ = playWork(t, change, []Committed{first}, allGood, []Reviewed{useless, reviewed("t1", 0)}, accepted)
 	require.Contains(t, steps, "review 2")
 	require.Equal(t, reviewPassed, inputs["deliver 1"].Review.verdict())
 	require.Equal(t, 2, inputs["deliver 1"].Review.Attempt)
@@ -137,13 +173,13 @@ func TestNoUsableReview(t *testing.T) {
 // TestOldFindings: gates that fail after a review send the change back without a
 // new one, and a commit that was refused keeps the review of the change before.
 func TestOldFindings(t *testing.T) {
-	steps, inputs, _ := playWork(t, change, []Committed{first, second, {Head: Point{"three", "t3"}}}, []Verdict{good, bad, good}, []Reviewed{reviewOf("t1", 1), reviewOf("t3", 0)}, accepted)
+	steps, inputs, _ := playWork(t, change, []Committed{first, second, {Head: Point{"three", "t3"}}}, []Verdict{good, bad, good}, []Reviewed{reviewed("t1", 1), reviewed("t3", 0)}, accepted)
 	require.NotContains(t, steps, "review 3")
 	require.Nil(t, inputs["implement 3"].Review)
 	require.Equal(t, "gates", inputs["implement 3"].From)
 	require.Equal(t, "t3", inputs["deliver 1"].Review.Tree)
 
-	_, inputs, _ = playWork(t, change, []Committed{first, {Refused: "a protected file"}, second}, allGood, []Reviewed{reviewOf("t1", 1), reviewOf("t2", 0)}, accepted)
+	_, inputs, _ = playWork(t, change, []Committed{first, {Refused: "a protected file"}, second}, allGood, []Reviewed{reviewed("t1", 1), reviewed("t2", 0)}, accepted)
 	require.True(t, inputs["implement 3"].Review.blocks())
 	require.Equal(t, "commit", inputs["implement 3"].From)
 }
@@ -151,7 +187,7 @@ func TestOldFindings(t *testing.T) {
 // TestWrongFinding: an agent can leave its change as it is. Then the same change
 // is judged and reviewed again, with the reason in its plan.
 func TestWrongFinding(t *testing.T) {
-	steps, inputs, ending := playWork(t, []string{"", endUnchanged}, []Committed{first}, allGood, []Reviewed{reviewOf("t1", 1), reviewOf("t1", 0)}, accepted)
+	steps, inputs, ending := playWork(t, []string{"", endUnchanged}, []Committed{first}, allGood, []Reviewed{reviewed("t1", 1), reviewed("t1", 0)}, accepted)
 	require.Equal(t, []string{
 		"baseline 1", "implement 1", "commit 1", "gates 1", "review 1",
 		"implement 2", "gates 2", "review 2", "deliver 1",
@@ -165,7 +201,7 @@ func TestWrongFinding(t *testing.T) {
 // What it said stays, with the tree that it saw.
 func TestStagingMovesAfterTheReview(t *testing.T) {
 	moved := []Delivery{{Moved: "newer"}, delivered}
-	steps, inputs, ending := playWork(t, change, []Committed{first}, []Verdict{good, {Passed: true, Tree: "both"}}, []Reviewed{reviewOf("t1", 0)}, moved)
+	steps, inputs, ending := playWork(t, change, []Committed{first}, []Verdict{good, {Passed: true, Tree: "both"}}, []Reviewed{reviewed("t1", 0)}, moved)
 	require.Equal(t, []string{"baseline 1", "implement 1", "commit 1", "gates 1", "review 1", "deliver 1", "baseline 2", "gates 2", "deliver 2"}, steps)
 	require.Equal(t, "succeeded", ending.Status)
 	in := inputs["deliver 2"]
@@ -178,7 +214,7 @@ func TestAnotherReview(t *testing.T) {
 	high := func(tree string) Verdict { return Verdict{Passed: true, Tree: tree, AnotherReview: true} }
 	commits := []Committed{first, second}
 
-	steps, inputs, ending := playWork(t, change, commits, []Verdict{high("t1")}, []Reviewed{reviewOf("t1", 0)}, accepted)
+	steps, inputs, ending := playWork(t, change, commits, []Verdict{high("t1")}, []Reviewed{reviewed("t1", 0)}, accepted)
 	require.Equal(t, []string{"baseline 1", "implement 1", "commit 1", "gates 1", "review 1", "review 2", "deliver 1"}, steps)
 	require.Equal(t, "succeeded", ending.Status)
 	require.Equal(t, inputs["review 1"].Head, inputs["review 2"].Head)
@@ -191,7 +227,7 @@ func TestAnotherReview(t *testing.T) {
 
 	// What the second one finds is a failed try like any other, and the tier of
 	// the new tree counts for the new tree.
-	steps, inputs, _ = playWork(t, change, commits, []Verdict{high("t1"), {Passed: true, Tree: "t2"}}, []Reviewed{reviewOf("t1", 0), reviewOf("t1", 1), reviewOf("t2", 0)}, accepted)
+	steps, inputs, _ = playWork(t, change, commits, []Verdict{high("t1"), {Passed: true, Tree: "t2"}}, []Reviewed{reviewed("t1", 0), reviewed("t1", 1), reviewed("t2", 0)}, accepted)
 	require.Equal(t, []string{
 		"baseline 1", "implement 1", "commit 1", "gates 1", "review 1", "review 2",
 		"implement 2", "commit 2", "gates 2", "review 3", "deliver 1",
@@ -200,19 +236,19 @@ func TestAnotherReview(t *testing.T) {
 	require.Equal(t, []any{"review", 2}, []any{inputs["implement 2"].From, inputs["implement 2"].Source})
 	require.Nil(t, inputs["deliver 1"].Review.Another)
 
-	steps, _, _ = playWork(t, change, commits, []Verdict{{Passed: true, Tree: "t1"}, high("t2")}, []Reviewed{reviewOf("t1", 1), reviewOf("t2", 0)}, accepted)
+	steps, _, _ = playWork(t, change, commits, []Verdict{{Passed: true, Tree: "t1"}, high("t2")}, []Reviewed{reviewed("t1", 1), reviewed("t2", 0)}, accepted)
 	require.Equal(t, []string{"gates 2", "review 2", "review 3", "deliver 1"}, steps[len(steps)-4:], "the tier went up with the new tree")
 
 	// It costs nothing if the first one blocks, and a finding stands like before.
-	steps, inputs, _ = playWork(t, change, []Committed{first}, []Verdict{high("t1")}, []Reviewed{reviewOf("t1", 1)}, accepted)
+	steps, inputs, _ = playWork(t, change, []Committed{first}, []Verdict{high("t1")}, []Reviewed{reviewed("t1", 1)}, accepted)
 	require.Len(t, steps, 1+4*maxTries+1)
 	require.Equal(t, reviewBlocked, inputs["deliver 1"].Review.verdict())
-	blocksInTheEnd := []Reviewed{reviewOf("t1", 0), reviewOf("t1", 1)}
+	blocksInTheEnd := []Reviewed{reviewed("t1", 0), reviewed("t1", 1)}
 	_, inputs, _ = playWork(t, change, []Committed{first}, []Verdict{high("t1")}, blocksInTheEnd, accepted)
 	require.Equal(t, reviewBlocked, inputs["deliver 1"].Review.verdict())
 
 	// A second one that cannot be used is no second one. The promotion then says so.
-	steps, inputs, ending = playWork(t, change, commits, []Verdict{high("t1")}, []Reviewed{reviewOf("t1", 0), useless}, accepted)
+	steps, inputs, ending = playWork(t, change, commits, []Verdict{high("t1")}, []Reviewed{reviewed("t1", 0), useless}, accepted)
 	require.Equal(t, []string{"review 1", "review 2", "review 3", "deliver 1"}, steps[4:], "tada tries it twice")
 	require.Equal(t, "succeeded", ending.Status)
 	done = inputs["deliver 1"].Review

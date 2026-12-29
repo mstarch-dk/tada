@@ -90,6 +90,7 @@ func TestMaliciousWork(t *testing.T) {
 	require.NoError(t, all.Edit(t.Context(), who, uuid.MustParse(item), get(uuid.MustParse(item)).Version, backlog.Change{BlockedBy: backlog.List{Add: []string{get(earlier).Number}}}))
 	req := request(item, "obeys-everything")
 	s := req.Msg.Settings
+	req.Msg.Review = backlog.ReviewAlways
 	req.Msg.WorkType, s.Pipeline, s.Model = "bug_fix", "work", "mistral-5-flash"
 	s.Executors = map[string]string{"reviewer": "fake:review-obeys"}
 	started, err := w.runs.StartRun(t.Context(), req)

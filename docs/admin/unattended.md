@@ -50,7 +50,9 @@ tada unattended allow --exceptions-checked --token-checked <owner/name> "why"
 - the permission has ended or does not count at the moment;
 - the run was started before you gave the permission;
 - the item is not marked as public any more, in a public repository;
-- the change has a file that tada cannot show as text.
+- the change has a file that tada cannot show as text;
+- no reviewer has looked at the change, and it alters a test that existed, or a gate warned;
+- somebody chose the [review policy](../guide/runs.md#choose-who-reviews-the-change) `by_hand` for it.
 
 ## Mark an item as public
 

@@ -4,7 +4,7 @@
 
 import type { GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
 import { fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
-import type { BacklogItem, BacklogItemDetails, BacklogRequest } from "./backlog_pb";
+import type { BacklogItem, BacklogItemDetails, BacklogRequest, ReviewPolicy } from "./backlog_pb";
 import { file_tada_v1_backlog } from "./backlog_pb";
 import type { Message } from "@bufbuild/protobuf";
 
@@ -12,7 +12,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file tada/v1/release.proto.
  */
 export const file_tada_v1_release: GenFile = /*@__PURE__*/
-  fileDesc("ChV0YWRhL3YxL3JlbGVhc2UucHJvdG8SB3RhZGEudjEiPAoVUHJldmlld1JlbGVhc2VSZXF1ZXN0EhIKCnJlcG9zaXRvcnkYASABKAkSDwoHbnVtYmVycxgCIAMoCSLxAgoWUHJldmlld1JlbGVhc2VSZXNwb25zZRImCgVpdGVtcxgBIAMoCzIXLnRhZGEudjEuUmVsZWFzZVByZXZpZXcSDQoFdHlwZXMYAiADKAkSKQoIcmVxdWVzdHMYAyADKAsyFy50YWRhLnYxLkJhY2tsb2dSZXF1ZXN0EioKCGZvcmVzZWVuGAQgAygLMhgudGFkYS52MS5Gb3Jlc2VlblJlcXVlc3QSEQoJb2JzdGFjbGVzGAUgAygJEhkKEW1heV9wdWxsX3BhY2thZ2VzGAYgASgIEiwKB3BhcmVudHMYByADKAsyGy50YWRhLnYxLkJhY2tsb2dJdGVtRGV0YWlscxIbChN0eXBlc193aXRoX2NyaXRlcmlhGAggAygJEiIKBGNvc3QYCSABKAsyFC50YWRhLnYxLlJlbGVhc2VDb3N0EhQKDGRlZmF1bHRfbW9kZRgKIAEoCRIWCg5uZWVkc19hcHByb3ZhbBgLIAMoCSKqAQoLUmVsZWFzZUNvc3QSDQoFbW9kZWwYASABKAkSKAoJZXN0aW1hdGVzGAIgAygLMhUudGFkYS52MS5Db3N0RXN0aW1hdGUSGwoTcnVuX2xpbWl0X21pY3JvZXVybxgDIAEoAxIbChNkYXlfbGltaXRfbWljcm9ldXJvGAQgASgDEhoKEmRheV9sZWZ0X21pY3JvZXVybxgFIAEoAxIMCgRmcmVlGAYgASgIInIKDENvc3RFc3RpbWF0ZRIMCgR0eXBlGAEgASgJEgwKBHJ1bnMYAiABKAUSGAoQbWVkaWFuX21pY3JvZXVybxgDIAEoAxIZChFoaWdoZXN0X21pY3JvZXVybxgEIAEoAxIRCgllbHNld2hlcmUYBSABKAgiowEKDlJlbGVhc2VQcmV2aWV3EiwKB2RldGFpbHMYASABKAsyGy50YWRhLnYxLkJhY2tsb2dJdGVtRGV0YWlscxIPCgdyZWZ1c2VkGAIgASgJEgwKBHR5cGUYAyABKAkSKgoMcmVmdXNlZF93b3JrGAQgAygLMhQudGFkYS52MS5SZWZ1c2VkV29yaxIYChBvdmVycnVsZWRfcmVhc29uGAUgASgJIk4KC1JlZnVzZWRXb3JrEgwKBHJ1bGUYASABKAkSDQoFZm91bmQYAiABKAkSDwoHbWVzc2FnZRgDIAEoCRIRCglvdmVycnVsZWQYBCABKAgiagoUT3ZlcnJ1bGVSdWxlc1JlcXVlc3QSEgoKcmVwb3NpdG9yeRgBIAEoCRIOCgZudW1iZXIYAiABKAkSDwoHdmVyc2lvbhgDIAEoBRINCgVydWxlcxgEIAMoCRIOCgZyZWFzb24YBSABKAkiOwoVT3ZlcnJ1bGVSdWxlc1Jlc3BvbnNlEiIKBGl0ZW0YASABKAsyFC50YWRhLnYxLkJhY2tsb2dJdGVtIkEKD0ZvcmVzZWVuUmVxdWVzdBIQCghxdWVzdGlvbhgBIAEoCRIOCgZyZWFzb24YAiABKAkSDAoEaXRlbRgDIAEoCSJOChNSZWxlYXNlSXRlbXNSZXF1ZXN0EhIKCnJlcG9zaXRvcnkYASABKAkSIwoFaXRlbXMYAiADKAsyFC50YWRhLnYxLkl0ZW1SZWxlYXNlImIKC0l0ZW1SZWxlYXNlEg4KBm51bWJlchgBIAEoCRIPCgd2ZXJzaW9uGAIgASgFEgwKBHR5cGUYAyABKAkSFgoOcGFyZW50X3ZlcnNpb24YBCABKAUSDAoEbW9kZRgFIAEoCSI7ChRSZWxlYXNlSXRlbXNSZXNwb25zZRIjCgVpdGVtcxgBIAMoCzIULnRhZGEudjEuQmFja2xvZ0l0ZW0icAoRQ2hhbmdlTW9kZVJlcXVlc3QSEgoKcmVwb3NpdG9yeRgBIAEoCRIgCgVpdGVtcxgCIAMoCzIRLnRhZGEudjEuSXRlbU1vZGUSDAoEbW9kZRgDIAEoCRIXCg9vbmx5X21vcmVfc3RvcHMYBCABKAgiKwoISXRlbU1vZGUSDgoGbnVtYmVyGAEgASgJEg8KB3ZlcnNpb24YAiABKAUiSgoSQ2hhbmdlTW9kZVJlc3BvbnNlEiMKBWl0ZW1zGAEgAygLMhQudGFkYS52MS5CYWNrbG9nSXRlbRIPCgd3ZW50X29uGAIgAygJIkgKEUVuZFJlbGVhc2VSZXF1ZXN0EhIKCnJlcG9zaXRvcnkYASABKAkSDgoGbnVtYmVyGAIgASgJEg8KB3ZlcnNpb24YAyABKAUiOAoSRW5kUmVsZWFzZVJlc3BvbnNlEiIKBGl0ZW0YASABKAsyFC50YWRhLnYxLkJhY2tsb2dJdGVtMpgDCg5SZWxlYXNlU2VydmljZRJTCg5QcmV2aWV3UmVsZWFzZRIeLnRhZGEudjEuUHJldmlld1JlbGVhc2VSZXF1ZXN0Gh8udGFkYS52MS5QcmV2aWV3UmVsZWFzZVJlc3BvbnNlIgASTQoMUmVsZWFzZUl0ZW1zEhwudGFkYS52MS5SZWxlYXNlSXRlbXNSZXF1ZXN0Gh0udGFkYS52MS5SZWxlYXNlSXRlbXNSZXNwb25zZSIAElAKDU92ZXJydWxlUnVsZXMSHS50YWRhLnYxLk92ZXJydWxlUnVsZXNSZXF1ZXN0Gh4udGFkYS52MS5PdmVycnVsZVJ1bGVzUmVzcG9uc2UiABJHCgpDaGFuZ2VNb2RlEhoudGFkYS52MS5DaGFuZ2VNb2RlUmVxdWVzdBobLnRhZGEudjEuQ2hhbmdlTW9kZVJlc3BvbnNlIgASRwoKRW5kUmVsZWFzZRIaLnRhZGEudjEuRW5kUmVsZWFzZVJlcXVlc3QaGy50YWRhLnYxLkVuZFJlbGVhc2VSZXNwb25zZSIAQoABCgtjb20udGFkYS52MUIMUmVsZWFzZVByb3RvUAFaJnRhZGEvaW50ZXJuYWwvZ2VuL3Byb3RvL3RhZGEvdjE7dGFkYXYxogIDVFhYqgIHVGFkYS5WMcoCB1RhZGFcVjHiAhNUYWRhXFYxXEdQQk1ldGFkYXRh6gIIVGFkYTo6VjFiBnByb3RvMw", [file_tada_v1_backlog]);
+  fileDesc("ChV0YWRhL3YxL3JlbGVhc2UucHJvdG8SB3RhZGEudjEiPAoVUHJldmlld1JlbGVhc2VSZXF1ZXN0EhIKCnJlcG9zaXRvcnkYASABKAkSDwoHbnVtYmVycxgCIAMoCSLxAgoWUHJldmlld1JlbGVhc2VSZXNwb25zZRImCgVpdGVtcxgBIAMoCzIXLnRhZGEudjEuUmVsZWFzZVByZXZpZXcSDQoFdHlwZXMYAiADKAkSKQoIcmVxdWVzdHMYAyADKAsyFy50YWRhLnYxLkJhY2tsb2dSZXF1ZXN0EioKCGZvcmVzZWVuGAQgAygLMhgudGFkYS52MS5Gb3Jlc2VlblJlcXVlc3QSEQoJb2JzdGFjbGVzGAUgAygJEhkKEW1heV9wdWxsX3BhY2thZ2VzGAYgASgIEiwKB3BhcmVudHMYByADKAsyGy50YWRhLnYxLkJhY2tsb2dJdGVtRGV0YWlscxIbChN0eXBlc193aXRoX2NyaXRlcmlhGAggAygJEiIKBGNvc3QYCSABKAsyFC50YWRhLnYxLlJlbGVhc2VDb3N0EhQKDGRlZmF1bHRfbW9kZRgKIAEoCRIWCg5uZWVkc19hcHByb3ZhbBgLIAMoCSKqAQoLUmVsZWFzZUNvc3QSDQoFbW9kZWwYASABKAkSKAoJZXN0aW1hdGVzGAIgAygLMhUudGFkYS52MS5Db3N0RXN0aW1hdGUSGwoTcnVuX2xpbWl0X21pY3JvZXVybxgDIAEoAxIbChNkYXlfbGltaXRfbWljcm9ldXJvGAQgASgDEhoKEmRheV9sZWZ0X21pY3JvZXVybxgFIAEoAxIMCgRmcmVlGAYgASgIInIKDENvc3RFc3RpbWF0ZRIMCgR0eXBlGAEgASgJEgwKBHJ1bnMYAiABKAUSGAoQbWVkaWFuX21pY3JvZXVybxgDIAEoAxIZChFoaWdoZXN0X21pY3JvZXVybxgEIAEoAxIRCgllbHNld2hlcmUYBSABKAgioQIKDlJlbGVhc2VQcmV2aWV3EiwKB2RldGFpbHMYASABKAsyGy50YWRhLnYxLkJhY2tsb2dJdGVtRGV0YWlscxIPCgdyZWZ1c2VkGAIgASgJEgwKBHR5cGUYAyABKAkSKgoMcmVmdXNlZF93b3JrGAQgAygLMhQudGFkYS52MS5SZWZ1c2VkV29yaxIYChBvdmVycnVsZWRfcmVhc29uGAUgASgJEjUKB3Jldmlld3MYBiADKAsyJC50YWRhLnYxLlJlbGVhc2VQcmV2aWV3LlJldmlld3NFbnRyeRpFCgxSZXZpZXdzRW50cnkSCwoDa2V5GAEgASgJEiQKBXZhbHVlGAIgASgLMhUudGFkYS52MS5SZXZpZXdQb2xpY3k6AjgBIk4KC1JlZnVzZWRXb3JrEgwKBHJ1bGUYASABKAkSDQoFZm91bmQYAiABKAkSDwoHbWVzc2FnZRgDIAEoCRIRCglvdmVycnVsZWQYBCABKAgiagoUT3ZlcnJ1bGVSdWxlc1JlcXVlc3QSEgoKcmVwb3NpdG9yeRgBIAEoCRIOCgZudW1iZXIYAiABKAkSDwoHdmVyc2lvbhgDIAEoBRINCgVydWxlcxgEIAMoCRIOCgZyZWFzb24YBSABKAkiOwoVT3ZlcnJ1bGVSdWxlc1Jlc3BvbnNlEiIKBGl0ZW0YASABKAsyFC50YWRhLnYxLkJhY2tsb2dJdGVtIkEKD0ZvcmVzZWVuUmVxdWVzdBIQCghxdWVzdGlvbhgBIAEoCRIOCgZyZWFzb24YAiABKAkSDAoEaXRlbRgDIAEoCSJOChNSZWxlYXNlSXRlbXNSZXF1ZXN0EhIKCnJlcG9zaXRvcnkYASABKAkSIwoFaXRlbXMYAiADKAsyFC50YWRhLnYxLkl0ZW1SZWxlYXNlInIKC0l0ZW1SZWxlYXNlEg4KBm51bWJlchgBIAEoCRIPCgd2ZXJzaW9uGAIgASgFEgwKBHR5cGUYAyABKAkSFgoOcGFyZW50X3ZlcnNpb24YBCABKAUSDAoEbW9kZRgFIAEoCRIOCgZyZXZpZXcYBiABKAkiOwoUUmVsZWFzZUl0ZW1zUmVzcG9uc2USIwoFaXRlbXMYASADKAsyFC50YWRhLnYxLkJhY2tsb2dJdGVtInAKEUNoYW5nZU1vZGVSZXF1ZXN0EhIKCnJlcG9zaXRvcnkYASABKAkSIAoFaXRlbXMYAiADKAsyES50YWRhLnYxLkl0ZW1Nb2RlEgwKBG1vZGUYAyABKAkSFwoPb25seV9tb3JlX3N0b3BzGAQgASgIIisKCEl0ZW1Nb2RlEg4KBm51bWJlchgBIAEoCRIPCgd2ZXJzaW9uGAIgASgFIkoKEkNoYW5nZU1vZGVSZXNwb25zZRIjCgVpdGVtcxgBIAMoCzIULnRhZGEudjEuQmFja2xvZ0l0ZW0SDwoHd2VudF9vbhgCIAMoCSJxChNDaGFuZ2VSZXZpZXdSZXF1ZXN0EhIKCnJlcG9zaXRvcnkYASABKAkSDgoGbnVtYmVyGAIgASgJEg8KB3ZlcnNpb24YAyABKAUSDgoGcG9saWN5GAQgASgJEhUKDW9ubHlfc3RyaWN0ZXIYBSABKAgiOgoUQ2hhbmdlUmV2aWV3UmVzcG9uc2USIgoEaXRlbRgBIAEoCzIULnRhZGEudjEuQmFja2xvZ0l0ZW0iSAoRRW5kUmVsZWFzZVJlcXVlc3QSEgoKcmVwb3NpdG9yeRgBIAEoCRIOCgZudW1iZXIYAiABKAkSDwoHdmVyc2lvbhgDIAEoBSI4ChJFbmRSZWxlYXNlUmVzcG9uc2USIgoEaXRlbRgBIAEoCzIULnRhZGEudjEuQmFja2xvZ0l0ZW0y5wMKDlJlbGVhc2VTZXJ2aWNlElMKDlByZXZpZXdSZWxlYXNlEh4udGFkYS52MS5QcmV2aWV3UmVsZWFzZVJlcXVlc3QaHy50YWRhLnYxLlByZXZpZXdSZWxlYXNlUmVzcG9uc2UiABJNCgxSZWxlYXNlSXRlbXMSHC50YWRhLnYxLlJlbGVhc2VJdGVtc1JlcXVlc3QaHS50YWRhLnYxLlJlbGVhc2VJdGVtc1Jlc3BvbnNlIgASUAoNT3ZlcnJ1bGVSdWxlcxIdLnRhZGEudjEuT3ZlcnJ1bGVSdWxlc1JlcXVlc3QaHi50YWRhLnYxLk92ZXJydWxlUnVsZXNSZXNwb25zZSIAEkcKCkNoYW5nZU1vZGUSGi50YWRhLnYxLkNoYW5nZU1vZGVSZXF1ZXN0GhsudGFkYS52MS5DaGFuZ2VNb2RlUmVzcG9uc2UiABJNCgxDaGFuZ2VSZXZpZXcSHC50YWRhLnYxLkNoYW5nZVJldmlld1JlcXVlc3QaHS50YWRhLnYxLkNoYW5nZVJldmlld1Jlc3BvbnNlIgASRwoKRW5kUmVsZWFzZRIaLnRhZGEudjEuRW5kUmVsZWFzZVJlcXVlc3QaGy50YWRhLnYxLkVuZFJlbGVhc2VSZXNwb25zZSIAQoABCgtjb20udGFkYS52MUIMUmVsZWFzZVByb3RvUAFaJnRhZGEvaW50ZXJuYWwvZ2VuL3Byb3RvL3RhZGEvdjE7dGFkYXYxogIDVFhYqgIHVGFkYS5WMcoCB1RhZGFcVjHiAhNUYWRhXFYxXEdQQk1ldGFkYXRh6gIIVGFkYTo6VjFiBnByb3RvMw", [file_tada_v1_backlog]);
 
 /**
  * @generated from message tada.v1.PreviewReleaseRequest
@@ -263,6 +263,14 @@ export type ReleasePreview = Message<"tada.v1.ReleasePreview"> & {
    * @generated from field: string overruled_reason = 5;
    */
   overruledReason: string;
+
+  /**
+   * What the repository says for each type of work, with the labels of the item. A
+   * choice for the item itself comes before it: BacklogItem.review_policy.
+   *
+   * @generated from field: map<string, tada.v1.ReviewPolicy> reviews = 6;
+   */
+  reviews: { [key: string]: ReviewPolicy };
 };
 
 /**
@@ -458,6 +466,14 @@ export type ItemRelease = Message<"tada.v1.ItemRelease"> & {
    * @generated from field: string mode = 5;
    */
   mode: string;
+
+  /**
+   * The review policy that the person chooses for the item: never, high_risk,
+   * always or by_hand. repository: no choice any more. Empty: it stays.
+   *
+   * @generated from field: string review = 6;
+   */
+  review: string;
 };
 
 /**
@@ -570,6 +586,67 @@ export const ChangeModeResponseSchema: GenMessage<ChangeModeResponse> = /*@__PUR
   messageDesc(file_tada_v1_release, 14);
 
 /**
+ * @generated from message tada.v1.ChangeReviewRequest
+ */
+export type ChangeReviewRequest = Message<"tada.v1.ChangeReviewRequest"> & {
+  /**
+   * @generated from field: string repository = 1;
+   */
+  repository: string;
+
+  /**
+   * @generated from field: string number = 2;
+   */
+  number: string;
+
+  /**
+   * The version that the caller has read.
+   *
+   * @generated from field: int32 version = 3;
+   */
+  version: number;
+
+  /**
+   * never, high_risk, always, by_hand, or repository, which takes a choice back.
+   *
+   * @generated from field: string policy = 4;
+   */
+  policy: string;
+
+  /**
+   * Refuse everything that is not stricter than now, also to a person. For a client
+   * that is no place for that decision, such as the command line.
+   *
+   * @generated from field: bool only_stricter = 5;
+   */
+  onlyStricter: boolean;
+};
+
+/**
+ * Describes the message tada.v1.ChangeReviewRequest.
+ * Use `create(ChangeReviewRequestSchema)` to create a new message.
+ */
+export const ChangeReviewRequestSchema: GenMessage<ChangeReviewRequest> = /*@__PURE__*/
+  messageDesc(file_tada_v1_release, 15);
+
+/**
+ * @generated from message tada.v1.ChangeReviewResponse
+ */
+export type ChangeReviewResponse = Message<"tada.v1.ChangeReviewResponse"> & {
+  /**
+   * @generated from field: tada.v1.BacklogItem item = 1;
+   */
+  item?: BacklogItem | undefined;
+};
+
+/**
+ * Describes the message tada.v1.ChangeReviewResponse.
+ * Use `create(ChangeReviewResponseSchema)` to create a new message.
+ */
+export const ChangeReviewResponseSchema: GenMessage<ChangeReviewResponse> = /*@__PURE__*/
+  messageDesc(file_tada_v1_release, 16);
+
+/**
  * @generated from message tada.v1.EndReleaseRequest
  */
 export type EndReleaseRequest = Message<"tada.v1.EndReleaseRequest"> & {
@@ -594,7 +671,7 @@ export type EndReleaseRequest = Message<"tada.v1.EndReleaseRequest"> & {
  * Use `create(EndReleaseRequestSchema)` to create a new message.
  */
 export const EndReleaseRequestSchema: GenMessage<EndReleaseRequest> = /*@__PURE__*/
-  messageDesc(file_tada_v1_release, 15);
+  messageDesc(file_tada_v1_release, 17);
 
 /**
  * @generated from message tada.v1.EndReleaseResponse
@@ -611,7 +688,7 @@ export type EndReleaseResponse = Message<"tada.v1.EndReleaseResponse"> & {
  * Use `create(EndReleaseResponseSchema)` to create a new message.
  */
 export const EndReleaseResponseSchema: GenMessage<EndReleaseResponse> = /*@__PURE__*/
-  messageDesc(file_tada_v1_release, 16);
+  messageDesc(file_tada_v1_release, 18);
 
 /**
  * ReleaseService lets a person release items to tada, which then starts them by
@@ -666,6 +743,18 @@ export const ReleaseService: GenService<{
     methodKind: "unary";
     input: typeof ChangeModeRequestSchema;
     output: typeof ChangeModeResponseSchema;
+  },
+  /**
+   * ChangeReview chooses the review policy of an item and of the run that works on
+   * it. For a run it counts until its gates have passed. Only a person who may
+   * release makes it less strict.
+   *
+   * @generated from rpc tada.v1.ReleaseService.ChangeReview
+   */
+  changeReview: {
+    methodKind: "unary";
+    input: typeof ChangeReviewRequestSchema;
+    output: typeof ChangeReviewResponseSchema;
   },
   /**
    * EndRelease takes a release back. A run that has begun goes on.

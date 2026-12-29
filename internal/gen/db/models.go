@@ -111,6 +111,10 @@ type Backlog struct {
 	Version      int32
 	// The mode of a release or a run for which nobody chooses one
 	DefaultMode string
+	// When tada's reviewer looks at a change, if neither the item nor a rule says something else
+	ReviewPolicy string
+	// Policies for a type of work or a label: [{"type" or "label", "policy"}]. The strictest that matches counts
+	ReviewRules []byte
 }
 
 // Every change of a field in the backlog: who, when, before and after. Triggers write it, and services can only add to it
@@ -742,6 +746,12 @@ type Run struct {
 	TooHard bool
 	// The risk tier of the change, the rules of the definition that set it and what they read, for exactly the tree that it names. No text of an agent. NULL: a run from before this. Nothing that chooses or judges a gate reads it
 	Tier []byte
+	// Read when the gates have passed, so a change counts until then. NULL: a run from before, which needs a review if its pipeline has a reviewer, or one that only plans
+	ReviewPolicy pgtype.Text
+	// What decided the policy: item, run, type <type>, label <label> or repository
+	ReviewFrom pgtype.Text
+	// The gates passed and no review was due, so the run ends without one and a stricter policy comes too late
+	ReviewSkippedAt pgtype.Timestamptz
 }
 
 type RunClass struct {
@@ -1024,4 +1034,9 @@ type WorkItem struct {
 	// A person said that everybody may read what is in the item
 	Public    bool
 	RuleWrong []byte
+	// What somebody chose for this item. It wins over the repository. NULL: nobody chose
+	ReviewPolicy pgtype.Text
+	// What the repository said at the last release, so that a label that changes later takes no review away. Only read while the item is released
+	ReleaseReview     pgtype.Text
+	ReleaseReviewFrom pgtype.Text
 }

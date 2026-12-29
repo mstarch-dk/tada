@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-12-24
-- **Changed:** 2026-12-28, TASK-34.2
+- **Changed:** 2026-12-29, TASK-21.38
 - **Deciders:** Martin Starch
 
 ## Context
@@ -27,7 +27,7 @@ It holds in `test_integrity`, `existing_tests` and `tests`, and one function dec
 - **The plan names one test in one file, with a criterion that the item has.** Type and criteria come from the backlog and not from the plan.
 - **There is none** without a usable plan, a confirmed type and criteria, or if the item *or the plan* says that it is a refactoring.
 - **An outdated test can be removed this way** if it is really gone from the code. One that is skipped, moved or renamed still fails.
-- **Whoever decides sees these tests first,** with the criterion and the reason of the agent. tada says that nobody has checked whether the criterion asks for it.
+- **Whoever decides sees these tests first,** with the criterion and the reason of the agent. tada says whether a reviewer has looked at it.
 
 ### A rename in the product
 

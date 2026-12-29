@@ -9,6 +9,7 @@ import { Evidence } from "./evidence";
 import type { GetChangeResponse } from "./gen/tada/v1/change_pb";
 import type { GetRunResponse, Step } from "./gen/tada/v1/run_pb";
 import { ModeControl } from "./mode";
+import { ReviewControl, reviewText } from "./review";
 import { Interventions, ResumeRun, Steer } from "./steer";
 import { Block, Source, Text } from "./text";
 import { Badge, duration, euro, Fold, ItemLink, Jump, Problem, Section, Time } from "./ui";
@@ -50,6 +51,15 @@ export function RunPage({ api, id, roles }: { api: Api; id: string; roles: strin
               <ModeControl api={api} repository={run.repository} number={run.item} version={run.itemVersion} mode={run.mode} plan={run.wait?.kind === "plan"} roles={roles} busy={loading} onChanged={reload} />
             ) : (
               <Text>{run.mode}</Text>
+            )}
+          </Fact>
+        )}
+        {run.review && (
+          <Fact name="Review">
+            {["queued", "running", "waiting"].includes(run.status) ? (
+              <ReviewControl api={api} repository={run.repository} number={run.item} version={run.itemVersion} review={run.review} roles={roles} busy={loading} onChanged={reload} />
+            ) : (
+              <Text>{reviewText(run.review)}</Text>
             )}
           </Fact>
         )}

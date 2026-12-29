@@ -2,9 +2,9 @@
 #
 # The general pipeline (ADR-0039). A person starts it by hand and confirms the
 # type of work. The gates say themselves which type of work they are for. The
-# promotion asks for those that applied and for the reviewer. Some gates and the
-# reviewer cannot be left out here: tada then refuses the change
-# (internal/promotion/required.go). The budget can lower the limits
+# promotion asks for those that applied, and for the reviewer if the review policy
+# wants one. Some gates and the reviewer cannot be left out here: tada then refuses
+# the change (internal/promotion/required.go). The budget can lower the limits
 # in run_controls, and never raise them (ADR-0041).
 language: 1
 kind: pipeline
@@ -58,6 +58,7 @@ steps:
       - id: review
         kind: agent
         agent: reviewer
+        optional: true # the review policy decides (ADR-0039)
   - id: approve
     kind: human_approval
     shows: [work-item, plan, diff, gate-results, review-findings]
@@ -87,6 +88,7 @@ steps:
           - id: review-again
             kind: agent
             agent: reviewer
+            optional: true
       - id: approve-again
         kind: human_approval
         shows: [work-item, plan, diff, gate-results, review-findings]

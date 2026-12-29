@@ -111,11 +111,27 @@ Run it only after the proof has passed. **Tried with `tada-rehearsal` on 2026-12
 - [ ] **Agents can read the backlog:** [approve the tools](../../internal/backlogtools/README.md#a-new-environment). This counts for all repositories, so it is needed only once.
 - [ ] **How long data is kept, and who may read transcripts:** [change the period or the role](../runbooks/recorded-data.md#change-a-period-or-the-role), if the default of 30 days does not fit.
 - [ ] **Which models work on it:** [the models of the roles](models.md), if those for all repositories do not fit its data level.
+- [ ] **When a reviewer looks at changes:** [the review policies](#choose-when-the-reviewer-works).
 - [ ] **What a run may cost:** [the limits](../runbooks/stop-runs.md#change-a-limit).
 - [ ] **Whether released items begin by themselves:** [switch it on](../runbooks/stop-runs.md#let-tada-start-released-items). Leave it off until the first runs went well. The same command chooses the pipeline, and with it the types of work that people can release.
 - [ ] **Whether it may work without an approval in tada:** [the permission](unattended.md).
 - [ ] **How old a new version of a package must be:** 7 days, or [another number for this repository](../../internal/gates/README.md#the-age-of-a-version). It is part of tada, like the environment of step 7.
 - [ ] **The numbers of its items:** `tada item settings --prefix <letters> --repo <owner/name>`.
+
+### Choose when the reviewer works
+
+On the page *Reviews* of the backlog, or with a command. It needs the role `admin`. A new repository has the default `never` and no rules. [What each policy means](../guide/runs.md#choose-who-reviews-the-change).
+
+```bash
+tada item settings --repo <owner/name> --review always --review-rule test_addition=never --review-rule label:payment=always
+```
+
+- **The default counts if no rule matches.** Choose `always` or `high_risk` for a stable product, and `never` for an experiment.
+- **A rule is for a type of work or a label.** If several match, the strictest counts, also if the default is stricter than all of them. `--review-rule` replaces all rules that are there, and `--clear-review-rules` removes them.
+- **It counts for what is released or started from then on.** A released item and a run keep theirs.
+- **The reviewer needs a model** of another family than the implementer, which [the data level](#6-decide-who-may-see-its-code) allows: `tada models set reviewer <model> <owner/name>`. With `never`, it needs none.
+- **It works only in the pipeline `work`.** If released items use `bugfix`, a release with another policy than `never` or `by_hand` is refused.
+- **An operator can choose another policy for an item,** also a weaker one. The audit log has each change of an item as `work_item.review_changed`.
 
 ## 9. Try it
 

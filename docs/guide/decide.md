@@ -32,11 +32,12 @@ The page of the run begins with one sentence that says what the run needs, and w
 | --- | --- |
 | **The gate … failed** | The agent had three tries and one of four checks still fails. It says what it found and what a yes accepts. Is the check wrong about this change? [How to accept it](#accept-a-check-that-failed) |
 | **The reviewer has findings that block**, **no reviewer has looked**, or **the second review is missing** | A finding still stands after three tries, or a review could not be used. [What a yes means](#accept-what-the-reviewer-says) |
+| **A risky change that no reviewer has looked at** | Its review policy asked for none, and its risk tier is high. Go through it with [your own assistant](../assistants.md#ask-it-about-runs-plans-and-changes) first |
 | **This change alters tests of the product** | The agent changed a test that existed, and said which acceptance criterion asks for it. tada checked that the criterion exists, not that it fits. Read the criterion: does it really ask for this? If not, reject. A test marked *deleted* is gone: what did it show, and does that still matter? |
 | **No test shows … acceptance criteria** | Follow each one by hand through the difference, or reject |
 | **This page does not show the content of … files** | [Look at them with another program](#when-you-cannot-approve) |
 | **Versions of packages that are newer than this repository wants** | tada takes only versions that are some days old. This is the exception: the version repairs a known vulnerability of the one that you have, and no older version does. Is the repair urgent enough not to wait? |
-| **Warning of the gate …** | A gate found something that it leaves to you, such as a change that is larger than usual. It is no error. Is there a good reason for it in this task? The answer of the reviewer stands with it. *Not checked* means that it gave none |
+| **Warning of the gate …** | A gate found something that it leaves to you, such as a change that is larger than usual. It is no error. Is there a good reason for it in this task? The answer of the reviewer stands with it. *Not checked* means that it gave none. Without a review, nobody has judged it |
 
 **What changed**
 
@@ -52,7 +53,7 @@ The page of the run begins with one sentence that says what the run needs, and w
 
 | Part | Ask yourself |
 | --- | --- |
-| **The reviewer** | Only in the pipeline `work`. A second agent of another model family looked for faults. Read its findings, also those that do not block. It can be wrong in both directions. A change with the tier *high* gets a second review of the same kind: the page then shows what both found, and where they differ, the one that doubts counts |
+| **The reviewer** | Only in the pipeline `work`. *By its review policy none had to* means that only the gates have judged the change before you: [who decides that](runs.md#choose-who-reviews-the-change). Otherwise a second agent of another model family looked for faults. Read its findings, also those that do not block. It can be wrong in both directions. A change with the tier *high* gets a second review of the same kind: the page then shows what both found, and where they differ, the one that doubts counts |
 | **Gates** | Each has a result and its evidence. An earlier try that failed is still there: was it repaired, or worked around? Gates that did not apply are there too, only in the pipeline `work`: a refactoring needs no failing test, for example. Each has the reason. Is the type of work right? |
 | **Not checked** | What tada says that it cannot know. This is your part |
 
@@ -113,13 +114,14 @@ The reviewer is an agent and can be wrong, or no review could be used. You can a
 | Name | What happened | A yes accepts |
 | --- | --- | --- |
 | `reviewer:blocked` | A finding that blocks still stands after the last try | The change goes to the product with this finding |
-| `reviewer:missing` | No reviewer has looked at this change | Only the checks and you have judged it. Read it with more care |
+| `reviewer:missing` | A review was due, and no reviewer has looked at this change | Only the checks and you have judged it. Read it with more care |
 | `reviewer:second` | One reviewer passed it. Its risk tier asks for two, and the second review could not be used | One independent look is enough for you |
 
 ```bash
 tada approve --in-spite-of reviewer:blocked <run id> <tree> "The case that it names cannot happen: the caller refuses it"
 ```
 
+- **A change for which no review was due needs no reason.** The page and the pull request say that nobody reviewed it.
 - **Name everything that did not pass** in one list, with a comma: `lint,reviewer:blocked`. The page does it for you.
 - **The pull request says that there was a finding, and what it says.** Your reason is there too, so write nothing in it that readers of the repository may not know.
 

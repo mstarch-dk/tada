@@ -62,7 +62,7 @@ orchestrator-worker auto-start <owner/name in staging> on "your name, and why"
 | Argument | |
 | --- | --- |
 | `on` | Released items begin by themselves |
-| `pipeline=` | `bugfix` (the default), for bug fixes only, or `work`, for [all four types](../guide/runs.md#which-pipeline) and with a reviewer |
+| `pipeline=` | `bugfix` (the default), for bug fixes only, or `work`, for [all four types](../guide/runs.md#which-pipeline), and with a reviewer where the [review policy](../admin/repositories.md#choose-when-the-reviewer-works) asks for one |
 | `mode=` | `live` (the default) or `record`. The data level of the repository must allow it |
 | `off` instead of `on` | No released item begins any more. Runs that work go on, and items stay released |
 
@@ -71,7 +71,7 @@ The models are those that are [set for each role](../admin/models.md). The audit
 **Before you choose `pipeline=work`:**
 
 - It takes a real model only where an administrator [has allowed it](../admin/repositories.md#a-real-model-in-the-general-pipeline). The command refuses the rest. If the decision is taken back later, no released item begins any more, and the release page says why.
-- Set a [model for the reviewer](../admin/models.md) of another family than that of the implementer.
+- Set a [model for the reviewer](../admin/models.md) of another family than that of the implementer, if a review can be due.
 - It decides which types of work people can release in this repository. **If you go back to `bugfix`,** the releases of all other types end. The command names these items, and a person has to decide about them again.
 
 If a released item does not begin, its page says what blocks it, the release page says what holds up everything, and the log of `orchestrator-worker` has the problem if a start failed.

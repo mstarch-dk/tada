@@ -12,21 +12,33 @@ import (
 )
 
 const getActiveRunOfItem = `-- name: GetActiveRunOfItem :one
-SELECT r.id, r.status, coalesce(r.mode, '')::text AS mode FROM runs r
+SELECT r.id, r.status, coalesce(r.mode, '')::text AS mode, coalesce(r.review_policy, '')::text AS review_policy, (r.review_skipped_at IS NOT NULL)::boolean AS review_skipped, r.settings, r.work_type FROM runs r
 WHERE r.work_item_id = $1 AND r.status IN ('queued', 'running', 'waiting') ORDER BY r.id DESC LIMIT 1 FOR UPDATE
 `
 
 type GetActiveRunOfItemRow struct {
-	ID     pgtype.UUID
-	Status string
-	Mode   string
+	ID            pgtype.UUID
+	Status        string
+	Mode          string
+	ReviewPolicy  string
+	ReviewSkipped bool
+	Settings      []byte
+	WorkType      pgtype.Text
 }
 
 // The run whose mode can still change something. An item has at most one.
 func (q *Queries) GetActiveRunOfItem(ctx context.Context, workItemID pgtype.UUID) (GetActiveRunOfItemRow, error) {
 	row := q.db.QueryRow(ctx, getActiveRunOfItem, workItemID)
 	var i GetActiveRunOfItemRow
-	err := row.Scan(&i.ID, &i.Status, &i.Mode)
+	err := row.Scan(
+		&i.ID,
+		&i.Status,
+		&i.Mode,
+		&i.ReviewPolicy,
+		&i.ReviewSkipped,
+		&i.Settings,
+		&i.WorkType,
+	)
 	return i, err
 }
 
@@ -39,6 +51,17 @@ func (q *Queries) GetDefaultMode(ctx context.Context, repositoryID pgtype.UUID) 
 	var default_mode string
 	err := row.Scan(&default_mode)
 	return default_mode, err
+}
+
+const getDefaultReview = `-- name: GetDefaultReview :one
+SELECT review_policy FROM backlogs WHERE repository_id = $1
+`
+
+func (q *Queries) GetDefaultReview(ctx context.Context, repositoryID pgtype.UUID) (string, error) {
+	row := q.db.QueryRow(ctx, getDefaultReview, repositoryID)
+	var review_policy string
+	err := row.Scan(&review_policy)
+	return review_policy, err
 }
 
 const getReleaser = `-- name: GetReleaser :one
@@ -63,6 +86,39 @@ func (q *Queries) GetReleaser(ctx context.Context, id pgtype.UUID) (GetReleaserR
 		&i.Login,
 		&i.Mode,
 		&i.Roles,
+	)
+	return i, err
+}
+
+const getReviewSettings = `-- name: GetReviewSettings :one
+SELECT w.labels, coalesce(w.review_policy, '')::text AS chosen, (w.released_at IS NOT NULL)::boolean AS released,
+       coalesce(w.release_review, '')::text AS release_review, coalesce(w.release_review_from, '')::text AS release_review_from,
+       b.review_policy, b.review_rules
+FROM work_items w JOIN backlogs b ON b.repository_id = w.repository_id WHERE w.id = $1
+`
+
+type GetReviewSettingsRow struct {
+	Labels            []string
+	Chosen            string
+	Released          bool
+	ReleaseReview     string
+	ReleaseReviewFrom string
+	ReviewPolicy      string
+	ReviewRules       []byte
+}
+
+// Everything that decides about the review of an item.
+func (q *Queries) GetReviewSettings(ctx context.Context, id pgtype.UUID) (GetReviewSettingsRow, error) {
+	row := q.db.QueryRow(ctx, getReviewSettings, id)
+	var i GetReviewSettingsRow
+	err := row.Scan(
+		&i.Labels,
+		&i.Chosen,
+		&i.Released,
+		&i.ReleaseReview,
+		&i.ReleaseReviewFrom,
+		&i.ReviewPolicy,
+		&i.ReviewRules,
 	)
 	return i, err
 }
@@ -188,7 +244,7 @@ func (q *Queries) ListOpenRequestsOfItem(ctx context.Context, itemID pgtype.UUID
 }
 
 const listReleasedChildren = `-- name: ListReleasedChildren :many
-SELECT id, repository_id, type, state, title, body, source_url, created_by, created_at, updated_at, number, version, parent_id, milestone_id, for_person, labels, priority, rank, due_date, plan, notes, final_summary, "references", documentation, decisions, changed_files, decline_reason, taken_by, taken_at, released_at, released_by, release_type, release_mode, planned, public, rule_wrong FROM work_items WHERE parent_id = $1 AND released_at IS NOT NULL ORDER BY id FOR UPDATE
+SELECT id, repository_id, type, state, title, body, source_url, created_by, created_at, updated_at, number, version, parent_id, milestone_id, for_person, labels, priority, rank, due_date, plan, notes, final_summary, "references", documentation, decisions, changed_files, decline_reason, taken_by, taken_at, released_at, released_by, release_type, release_mode, planned, public, rule_wrong, review_policy, release_review, release_review_from FROM work_items WHERE parent_id = $1 AND released_at IS NOT NULL ORDER BY id FOR UPDATE
 `
 
 func (q *Queries) ListReleasedChildren(ctx context.Context, parentID pgtype.UUID) ([]WorkItem, error) {
@@ -237,6 +293,9 @@ func (q *Queries) ListReleasedChildren(ctx context.Context, parentID pgtype.UUID
 			&i.Planned,
 			&i.Public,
 			&i.RuleWrong,
+			&i.ReviewPolicy,
+			&i.ReleaseReview,
+			&i.ReleaseReviewFrom,
 		); err != nil {
 			return nil, err
 		}
@@ -249,7 +308,7 @@ func (q *Queries) ListReleasedChildren(ctx context.Context, parentID pgtype.UUID
 }
 
 const listReleasedOfOtherTypes = `-- name: ListReleasedOfOtherTypes :many
-SELECT id, repository_id, type, state, title, body, source_url, created_by, created_at, updated_at, number, version, parent_id, milestone_id, for_person, labels, priority, rank, due_date, plan, notes, final_summary, "references", documentation, decisions, changed_files, decline_reason, taken_by, taken_at, released_at, released_by, release_type, release_mode, planned, public, rule_wrong FROM work_items WHERE repository_id = $1 AND released_at IS NOT NULL AND release_type <> ALL ($2::text[]) ORDER BY id FOR UPDATE
+SELECT id, repository_id, type, state, title, body, source_url, created_by, created_at, updated_at, number, version, parent_id, milestone_id, for_person, labels, priority, rank, due_date, plan, notes, final_summary, "references", documentation, decisions, changed_files, decline_reason, taken_by, taken_at, released_at, released_by, release_type, release_mode, planned, public, rule_wrong, review_policy, release_review, release_review_from FROM work_items WHERE repository_id = $1 AND released_at IS NOT NULL AND release_type <> ALL ($2::text[]) ORDER BY id FOR UPDATE
 `
 
 type ListReleasedOfOtherTypesParams struct {
@@ -303,6 +362,9 @@ func (q *Queries) ListReleasedOfOtherTypes(ctx context.Context, arg ListReleased
 			&i.Planned,
 			&i.Public,
 			&i.RuleWrong,
+			&i.ReviewPolicy,
+			&i.ReleaseReview,
+			&i.ReleaseReviewFrom,
 		); err != nil {
 			return nil, err
 		}
@@ -370,6 +432,18 @@ func (q *Queries) ListStartableItems(ctx context.Context, skip []pgtype.UUID) ([
 	return items, nil
 }
 
+const lockReviewOfRun = `-- name: LockReviewOfRun :one
+SELECT coalesce(review_policy, '')::text FROM runs WHERE id = $1 FOR UPDATE
+`
+
+// Nobody changes the policy while a run decides whether a review is due.
+func (q *Queries) LockReviewOfRun(ctx context.Context, id pgtype.UUID) (string, error) {
+	row := q.db.QueryRow(ctx, lockReviewOfRun, id)
+	var column_1 string
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const setModeOfRelease = `-- name: SetModeOfRelease :exec
 UPDATE work_items SET release_mode = $1::text WHERE id = $2
 `
@@ -395,6 +469,65 @@ type SetModeOfRunParams struct {
 
 func (q *Queries) SetModeOfRun(ctx context.Context, arg SetModeOfRunParams) error {
 	_, err := q.db.Exec(ctx, setModeOfRun, arg.Mode, arg.ID)
+	return err
+}
+
+const setReviewOfItem = `-- name: SetReviewOfItem :exec
+UPDATE work_items SET review_policy = nullif($1::text, '') WHERE id = $2
+`
+
+type SetReviewOfItemParams struct {
+	Policy string
+	ID     pgtype.UUID
+}
+
+// What somebody chose for the item. Empty: nobody does any more.
+func (q *Queries) SetReviewOfItem(ctx context.Context, arg SetReviewOfItemParams) error {
+	_, err := q.db.Exec(ctx, setReviewOfItem, arg.Policy, arg.ID)
+	return err
+}
+
+const setReviewOfRelease = `-- name: SetReviewOfRelease :exec
+UPDATE work_items SET release_review = $1::text, release_review_from = $2::text WHERE id = $3
+`
+
+type SetReviewOfReleaseParams struct {
+	Policy    string
+	DecidedBy string
+	ID        pgtype.UUID
+}
+
+func (q *Queries) SetReviewOfRelease(ctx context.Context, arg SetReviewOfReleaseParams) error {
+	_, err := q.db.Exec(ctx, setReviewOfRelease, arg.Policy, arg.DecidedBy, arg.ID)
+	return err
+}
+
+const setReviewOfRun = `-- name: SetReviewOfRun :exec
+UPDATE runs SET review_policy = $1::text, review_from = $2::text WHERE id = $3
+`
+
+type SetReviewOfRunParams struct {
+	Policy    string
+	DecidedBy string
+	ID        pgtype.UUID
+}
+
+func (q *Queries) SetReviewOfRun(ctx context.Context, arg SetReviewOfRunParams) error {
+	_, err := q.db.Exec(ctx, setReviewOfRun, arg.Policy, arg.DecidedBy, arg.ID)
+	return err
+}
+
+const setReviewSkipped = `-- name: SetReviewSkipped :exec
+UPDATE runs SET review_skipped_at = CASE WHEN $1::boolean THEN now() END WHERE id = $2
+`
+
+type SetReviewSkippedParams struct {
+	Skipped bool
+	ID      pgtype.UUID
+}
+
+func (q *Queries) SetReviewSkipped(ctx context.Context, arg SetReviewSkippedParams) error {
+	_, err := q.db.Exec(ctx, setReviewSkipped, arg.Skipped, arg.ID)
 	return err
 }
 

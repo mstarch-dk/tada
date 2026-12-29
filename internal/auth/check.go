@@ -98,6 +98,7 @@ var rules = map[string]Action{
 	tadav1connect.ReleaseServiceReleaseItemsProcedure:   ReleaseItem,
 	tadav1connect.ReleaseServiceOverruleRulesProcedure:  ReleaseItem,   // who releases also says that a rule is wrong
 	tadav1connect.ReleaseServiceChangeModeProcedure:     ChangeBacklog, // and ReleaseItem for fewer stops, in internal/backlog
+	tadav1connect.ReleaseServiceChangeReviewProcedure:   ChangeBacklog, // and ReleaseItem to make it less strict, in internal/backlog
 	tadav1connect.ReleaseServiceEndReleaseProcedure:     ChangeBacklog,
 
 	tadav1connect.PlanServiceGetPlanProcedure:     See,

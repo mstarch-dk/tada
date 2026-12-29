@@ -23,6 +23,7 @@ func TestNotesOf(t *testing.T) {
 		}},
 	}
 	review := artifact.ReviewFindings{
+		Tree:       "t",
 		Findings:   []artifact.Finding{{Severity: "high", Blocks: true, Title: "t", Explanation: "e", File: "a.go", Line: 3}, {Severity: "low", Title: "u", Explanation: "f"}},
 		Warnings:   []artifact.WarningReview{{Gate: "size", Explanation: "too much"}, {Gate: "lines", Acceptable: true}},
 		NotChecked: []string{"speed"},

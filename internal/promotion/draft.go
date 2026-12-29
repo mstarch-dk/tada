@@ -99,6 +99,9 @@ func unfinished(required *Requirements, review string, results []db.ListResultsF
 	if len(required.NotRun) > 0 {
 		lines = append(lines, "These gates did not run, because one before them failed: `"+strings.Join(required.NotRun, "`, `")+"`.")
 	}
+	if required.NotDue { // no part of what is missing
+		return lines
+	}
 	switch review {
 	case reviewPassed:
 		if required.lacksReview() {
@@ -115,6 +118,9 @@ func unfinished(required *Requirements, review string, results []db.ListResultsF
 	return lines
 }
 
-func unacceptedText(names []string) string {
+func unacceptedText(names []string, notDue bool) string {
+	if notDue {
+		return "these gates warned, and no reviewer has judged that: " + strings.Join(names, ", ")
+	}
 	return "the reviewer did not accept the warnings of these gates: " + strings.Join(names, ", ")
 }

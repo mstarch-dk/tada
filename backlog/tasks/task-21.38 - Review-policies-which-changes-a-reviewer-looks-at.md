@@ -5,9 +5,9 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-29T16:39:35Z'
-updated_date: '2026-12-29T18:01:01Z'
+updated_date: '2026-12-29T19:39:36Z'
 field_updated_at:
-  content: '2026-12-29T18:01:01.931Z'
+  content: '2026-12-29T19:39:36.086Z'
 labels: []
 dependencies: []
 parent_task_id: TASK-21
@@ -17,6 +17,10 @@ ordinal: 160000
 workflow_history:
   - at: '2026-12-29T16:39:35Z'
     status: In Progress
+  - at: '2026-12-29T18:04:08Z'
+    checked: {ac: [1]}
+  - at: '2026-12-29T19:39:36Z'
+    checked: {ac: [2, 3, 4, 5, 6, 7]}
 ---
 
 ## Description
@@ -27,13 +31,13 @@ The owner decided on 2026-12-29 (TASK-21.24): Mistral may do real runs on market
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 The owner has accepted the new texts of ADR-0037, 0039, 0040, 0043, 0045 and 0046
-- [ ] #2 A repository has a default review policy, and rules for a type of work and for a label, on the pages and on the command line
-- [ ] #3 A person can overrule the policy for one task, in both directions: before the work, with the plan and while it works; an assistant can only make it stricter
-- [ ] #4 The plan and the change say which policy counts and where it comes from, and the page, the command line, MCP and the pull request say when nobody reviewed a change
-- [ ] #5 A run whose policy is never needs no model for the reviewer, and works at the data level eu
-- [ ] #6 Without a review that passed, a change of an existing test or an open warning waits for a person in every mode
-- [ ] #7 A review that was due and is missing is never shown as passed, and only a signed definition can make the review optional
+- [x] #1 The owner has accepted the new texts of ADR-0037, 0039, 0040, 0043, 0045 and 0046
+- [x] #2 A repository has a default review policy, and rules for a type of work and for a label, on the pages and on the command line
+- [x] #3 A person can overrule the policy for one task, in both directions: before the work, with the plan and while it works; an assistant can only make it stricter
+- [x] #4 The plan and the change say which policy counts and where it comes from, and the page, the command line, MCP and the pull request say when nobody reviewed a change
+- [x] #5 A run whose policy is never needs no model for the reviewer, and works at the data level eu
+- [x] #6 Without a review that passed, a change of an existing test or an open warning waits for a person in every mode
+- [x] #7 A review that was due and is missing is never shown as passed, and only a signed definition can make the review optional
 <!-- AC:END -->
 
 ## Implementation Plan
@@ -116,6 +120,12 @@ On a task, a person can also choose **`by_hand`**: tada's reviewer does not work
 **ADR-0046** (what a person can approve): row "The reviewer blocks, or a review that was due is missing". New sentence: "A change for which no review was due needs no reason. The page and the pull request say that nobody reviewed it."
 <!-- SECTION:PLAN:END -->
 
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Built in PR 213. The full check found that migration 63 gave the worker a right it does not use; taken out. TestNotReviewed added: by_hand, an altered test or a warning stops the way without an approval. The owner also accepted a sentence about by_hand in ADR-0039. The task is Done when the PR is merged. For real use the owner must still sign version 3 of the definitions.
+<!-- SECTION:NOTES:END -->
+
 ## Questions & answers
 
 <!-- SECTION:QUESTIONS:BEGIN -->
@@ -134,4 +144,8 @@ Answered 2026-12-29T18:01:00Z by @mstarch-dk
 Asked 2026-12-29T18:01:01Z by @claude
 
 > Do you accept the second plan and its texts of the ADRs? New in it, besides the policies: where you allow a repository to work without an approval, a change without a review can become a pull request by itself, unless it changes an existing test or a gate warned. Your merge on GitHub is then the first look at it.
+
+Answered 2026-12-29T18:04:07Z by @mstarch-dk
+
+> Yes, accepted by the owner on 2026-12-29 ("Accept, build it").
 <!-- SECTION:QUESTIONS:END -->

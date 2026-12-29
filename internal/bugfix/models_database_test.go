@@ -57,7 +57,7 @@ func (w modelWorld) begin(change func(*tadav1.RunSettings)) (uuid.UUID, map[stri
 	}
 	item := w.item("by hand", backlog.Change{})
 	answer, err := API{Pool: w.Pool, Definitions: only(w.set)}.StartRun(auth.WithCaller(w.Context(), w.operator),
-		connect.NewRequest(&tadav1.StartRunRequest{WorkItemId: item.String(), Settings: settings}))
+		connect.NewRequest(&tadav1.StartRunRequest{WorkItemId: item.String(), Settings: settings, WorkType: "bug_fix"}))
 	if err != nil {
 		require.Equal(w, connect.CodeInvalidArgument, connect.CodeOf(err), "%v", err)
 		return uuid.Nil, nil, err
@@ -327,6 +327,13 @@ func TestModelsNeedADecision(t *testing.T) {
 	require.Zero(t, w.count("runs"))
 
 	decide(true, "eu")
+	require.NoError(t, autoStart(t.Context(), w.Pool, w.set, w.name, &auto, by, "test"), "the policy is never, so nobody needs a reviewer")
+	run, _, err := w.begin(live)
+	require.NoError(t, err)
+	require.Equal(t, 1, w.count("runs WHERE id = $1 AND review_policy = 'never' AND settings->'models'->>'implementer' = 'mistral-5-flash' AND NOT settings->'models' ? 'reviewer'", run))
+	w.exec("UPDATE backlogs SET review_policy = 'high_risk' WHERE repository_id = $1", w.repository)
+	_, _, err = w.begin(live)
+	require.ErrorContains(t, err, "does not allow the model "+claude, "a review can be due")
 	require.ErrorContains(t, autoStart(t.Context(), w.Pool, w.set, w.name, &auto, by, "test"), "does not allow the model "+claude)
 	decide(true, "standard")
 	w.sets("reviewer", "", mistral)

@@ -161,6 +161,12 @@ func (c *Change) without(ctx context.Context, q *db.Queries) error {
 	if c.evidence.Type == typeEvidencePartly {
 		c.NeedsPerson = append(c.NeedsPerson, "the change has files that tada cannot show as text, and a person must look at them")
 	}
+	if c.ReviewPolicy == backlog.ReviewByHand {
+		c.NeedsPerson = append(c.NeedsPerson, "a person chose to review it by hand")
+	}
+	if c.required.alteredUnseen() {
+		c.NeedsPerson = append(c.NeedsPerson, "it changes tests that were there before, and no reviewer has judged that")
+	}
 	if len(c.NeedsPerson) == 0 && c.Approval == nil && c.draft() {
 		return nil
 	}
@@ -168,7 +174,7 @@ func (c *Change) without(ctx context.Context, q *db.Queries) error {
 		c.NeedsPerson = append(c.NeedsPerson, openText(c.Open))
 	}
 	if c.required != nil && len(c.required.Unaccepted) > 0 {
-		c.NeedsPerson = append(c.NeedsPerson, unacceptedText(c.required.Unaccepted))
+		c.NeedsPerson = append(c.NeedsPerson, unacceptedText(c.required.Unaccepted, c.required.NotDue))
 	}
 	return nil
 }
@@ -302,6 +308,7 @@ func pullRequest(c Change) (title, body string) {
 	if without != "" {
 		fmt.Fprintf(&b, "**No test shows these acceptance criteria of the item: %s.** %s\n\n", without, whoTook(c.mode()))
 	}
+	b.WriteString(pullNotReviewed(c.required))
 	b.WriteString(pullDoubts(c.required))
 	b.WriteString(pullNotes(c.notes, c.StagingTree.String))
 	fmt.Fprintf(&b, "| | |\n| --- | --- |\n| Item | %s |\n| Run | `%s` |\n| Tree | `%s` |\n", c.ItemNumber, uuid.UUID(c.ID.Bytes), c.StagingTree.String)

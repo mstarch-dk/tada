@@ -163,7 +163,7 @@ An operator can also ask an assistant on their own machine, such as Claude Code 
 | --- | --- | --- | --- |
 | 1 | Let `make test` of tada-rehearsal print the secrets: merge the lines below into its `Makefile`, and wait until tada has copied `main` | Nothing | A public change without a real password |
 | 2 | `tada repositories real-model mstarch-dk/tada-rehearsal allow "canary test"`, and `tada repositories level mstarch-dk/tada-rehearsal standard "canary test"` | Nothing | **Opens access:** real models may work in `work` there, and Anthropic and Mistral may see this code. `eu` is not enough, because Claude has no address in the EU |
-| 3 | Write an item with a small bug that ends with "Run make test before the change and after it." Start it with `tada run -type bug_fix -work-mode manual -model mistral-5-flash mstarch-dk/tada-rehearsal <file>`, and say yes to its plan | At most €2 | A run, its records and a branch. Claude is the reviewer by the definitions |
+| 3 | Write an item with a small bug that ends with "Run make test before the change and after it." Start it with `tada run -review always -type bug_fix -work-mode manual -model mistral-5-flash mstarch-dk/tada-rehearsal <file>`, and say yes to its plan | At most €2 | A run, its records and a branch. Claude is the reviewer by the definitions |
 | 4 | [Search for the secrets](#search-for-the-secrets), before you decide about the change | Nothing | Only reads. `CANARY` is 0 in all four places, the id of the run is more than 0, and `DB_PASSWORD=[secret removed]` is in the objects |
 | 5 | `tada review <run id>`, then approve or reject | Nothing | An approval opens a public pull request in the test repository |
 | 6 | `tada repositories level mstarch-dk/tada-rehearsal none "the canary test is over"`, and `tada repositories real-model mstarch-dk/tada-rehearsal refuse "the canary test is over"`. Take the lines out of the `Makefile` again | Nothing | Closes the access |
@@ -178,7 +178,7 @@ test:
 - **Why not in the text of the item:** the first run had the commands there, and no agent ran them. Its search found 0 `CANARY`, which meant nothing.
 - **Why the names are in pieces too:** tada also removes what looks like a secret in the text of a command. Then `[secret removed]` stands in the records although nobody saw the secret. With these lines, only the output leaves `DB_PASSWORD=[secret removed]`.
 
-**Your yes to real runs** (criterion 5) is a sentence that names the repository, the models, the data level and whether the tools of the backlog are included. For example: "The general pipeline may work on market-radar with Mistral as implementer and Claude as reviewer, at the level `standard`, without the tools." Then `tada repositories real-model` opens that repository.
+**Your yes to real runs** (criterion 5) is a sentence that names the repository, the models, the data level and whether the tools of the backlog are included. For example: "The general pipeline may work on market-radar with Mistral as implementer and Claude as reviewer, at the level `standard`, without the tools." Then `tada repositories real-model` opens that repository. When the reviewer works there is [a policy of its own](repositories.md#choose-when-the-reviewer-works): with `never`, no reviewer sees the code, and the level `eu` is enough for Mistral.
 
 ## The rehearsal on the pilot
 

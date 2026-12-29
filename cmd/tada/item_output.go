@@ -170,6 +170,11 @@ func printDetails(to io.Writer, d *tadav1.BacklogItemDetails) {
 	if i.Released {
 		field("Released", i.ReleaseType+", mode "+i.ReleaseMode)
 	}
+	if i.Review != nil {
+		field("Review", reviewText(i.Review))
+	} else if i.ReviewPolicy != "" {
+		field("Review", i.ReviewPolicy+", chosen for this item")
+	}
 	if i.ForPerson {
 		field("For a person", "yes, so tada does not begin it")
 	}
@@ -326,5 +331,25 @@ func printRequests(to io.Writer, all []*tadav1.BacklogRequest) {
 	}
 	if len(all) == 0 {
 		line("No request.")
+	}
+}
+
+// reviewText says which review policy counts, and why.
+func reviewText(r *tadav1.ReviewPolicy) string {
+	switch r.From {
+	case "item":
+		return r.Policy + ", chosen for this item"
+	case "run":
+		return r.Policy + ", chosen for this run"
+	case "repository":
+		return r.Policy + ", as in the whole repository"
+	}
+	return r.Policy + ", by the rule for the " + strings.Replace(r.From, "type ", "type of work ", 1)
+}
+
+// printPolicy prints nothing for a run from before the policies, or one that only plans.
+func printPolicy(line func(string, ...any), indented string, r *tadav1.ReviewPolicy) {
+	if r != nil {
+		line("%sReview policy: %s", indented, oneLine(reviewText(r)))
 	}
 }

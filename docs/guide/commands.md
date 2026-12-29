@@ -56,7 +56,8 @@ TADA_CONFIRM_SECRET=<code> tada item create "Example of a key" -d -
 | `tada item rule-wrong <number> <reason>` | Says that a [rule is wrong](backlog.md#work-that-tada-does-not-do) which holds an item back as work that tada does not do. It shows what the rules found. Not for assistants | operator |
 | `tada item delete --yes <number>` | Removes an item and its history for good | admin |
 | `tada item mode <plan or manual> <number>...` | Lets tada wait for a person more often at released items, [also while it works on them](runs.md#change-the-mode). Fewer stops: on the page of the item | operator |
-| `tada item settings` | Shows the prefix of new numbers, the default definition of done and the default mode. Changing them needs admin | viewer |
+| `tada item review <high_risk or always> <number>` | Lets tada's reviewer look at the change of an item [more often than now](runs.md#choose-who-reviews-the-change). Less often, or by hand: on the page of the item | operator |
+| `tada item settings` | Shows the prefix of new numbers, the default definition of done, the default mode and the [review policies](../admin/repositories.md#choose-when-the-reviewer-works). Changing them needs admin | viewer |
 | `tada item <owner/name> <file>` | Stores a bug from a file. Its first line is the title | operator |
 
 Commands that read have `--json` for programs.

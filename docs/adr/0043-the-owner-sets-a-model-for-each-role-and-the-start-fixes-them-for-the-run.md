@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-12-23
-- **Changed:** 2026-12-28, TASK-34.2
+- **Changed:** 2026-12-29, TASK-21.38
 - **Deciders:** Martin Starch
 
 ## Context
@@ -16,7 +16,7 @@ Nobody who starts a run has a reason to think about models ([story 15](../user-s
 1. **The first of these that exists counts:** what the operator chose for this run, the setting for the repository, the setting for all repositories, `model.primary` of the definition. If there is none, the start is refused and names the role.
 2. **The choice is made once, when the run is created,** by a person or by itself. It is in `runs.settings`, so a later change of a setting touches neither a run under way nor one that waits.
 3. **All checks come before the run exists,** so before anything costs money: the model is known, the data level of the repository allows its provider, and no two agents have models of one family where a definition forbids it. The worker checks again when the run begins.
-4. **The start checks the rule about families,** because it knows the real models. The validator refuses only two of one family that a definition names itself. A `reviewer` stays independent of the `implementer`, whether its definition says so or not. A model of an unknown family is not independent of any other.
+4. **The start checks the rule about families** for the agents that the run can use, and asking for a review later checks it again. It knows the real models. The validator refuses only two of one family that a definition names itself. A `reviewer` stays independent of the `implementer`, whether its definition says so or not. A model of an unknown family is not independent of any other.
 5. **An operator can choose other models for one run:** `--model <model>` for the main role, which is the `implementer`, or the first agent of a pipeline without one, and `--model <role>=<model>` for any role. The checks of point 3 hold for them too.
 6. **A change is an entry in the audit log,** `model.changed`, with the person, the time, and the model before. Only an administrator can make it. An assistant can read the settings and not change them.
 7. **Items that tada starts by itself use the same settings.** The release page says so when no run could begin with them.

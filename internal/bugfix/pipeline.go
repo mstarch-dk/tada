@@ -70,6 +70,8 @@ type Progress struct {
 	Ended string `json:",omitempty"`
 	// Reviewers are those of Flow.
 	Reviewers []string `json:",omitempty"`
+	// OptionalReview is that of Flow.
+	OptionalReview bool `json:",omitempty"`
 	// Skip: a person has just handed the work back, so the next agent has nothing
 	// to do, and the gates judge it.
 	Skip bool `json:",omitempty"`
@@ -90,6 +92,9 @@ type Flow struct {
 	definition.Pipeline
 	// Reviewers are the steps whose agent judges the change and leaves none.
 	Reviewers []string `json:",omitempty"`
+	// OptionalReview: the review policy decides whether the reviewer works. False in
+	// one from before TASK-21.38.
+	OptionalReview bool `json:",omitempty"`
 	// Version of the definitions, which the run follows to its end. 0 in one from
 	// before TASK-21.34.
 	Version int `json:",omitempty"`
@@ -181,7 +186,7 @@ func (r *pipelineRun) begin() error {
 	if err := workflow.ExecuteActivity(r.short, a.Definition, r.Next.Run).Get(r.short, &flow); err != nil {
 		return err
 	}
-	r.Pipeline, r.Reviewers = flow.Pipeline, flow.Reviewers
+	r.Pipeline, r.Reviewers, r.OptionalReview = flow.Pipeline, flow.Reviewers, flow.OptionalReview
 	if err := workflow.ExecuteActivity(r.short, a.Start, r.Next.Run, flow.Version).Get(r.short, &r.Next.Plan); err != nil {
 		return err
 	}
@@ -537,6 +542,7 @@ func flowOf(followed platformconfig.Loaded, name string, followup bool) (Flow, e
 	for _, step := range flat(flow.Steps) {
 		if step.Kind == definition.AgentStep && reviews(followed.Set.Agents[step.Agent]) {
 			flow.Reviewers = append(flow.Reviewers, step.ID)
+			flow.OptionalReview = step.Optional // supportedReview: there is only one
 		}
 	}
 	return flow, nil

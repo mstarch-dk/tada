@@ -1699,9 +1699,14 @@ func TestHistory(t *testing.T) {
 	for name, agents := range map[string][2]string{
 		"review-passes": {"fixes-after-a-review", "review-passes"}, "review-blocks-once": {"fixes-after-a-review", "review-blocks-once"},
 		"review-stands": {"keeps-its-change", "review-blocks"}, "review-missing": {"fixes-after-a-review", "review-writes-nothing"}, "review-twice": {"adds-a-sensitive-file", "review-passes"},
+		"review-not-due": {"fixes-after-a-review", "review-passes"},
 	} {
 		w.reset(t)
-		run := w.startWork(t, agents[0], agents[1], "bug_fix")
+		policy := backlog.ReviewAlways
+		if name == "review-not-due" {
+			policy = backlog.ReviewNever
+		}
+		run := w.startPolicy(t, agents[0], agents[1], "bug_fix", policy)
 		w.end(t, run)
 		version := cmp.Or(os.Getenv("HISTORY_VERSION"), "v5") + "-" + name
 		w.history(t, bugfix.WorkflowID(run), filepath.Join(dir, version+".json"))

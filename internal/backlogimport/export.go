@@ -151,6 +151,9 @@ func (u unmapper) task() Task {
 	if i.Released {
 		u.miss("released", i.ReleaseType+", "+i.ReleaseMode, "Backlog.md has no release, and an import never brings one")
 	}
+	if i.ReviewPolicy != "" {
+		u.miss("review policy", i.ReviewPolicy, "Backlog.md has no field for it")
+	}
 	if i.Source != "" {
 		u.miss("source", i.Source, "Backlog.md has no field for it")
 	}
