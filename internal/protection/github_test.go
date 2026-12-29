@@ -120,7 +120,8 @@ func TestGitHub(t *testing.T) {
 		}, false},
 		{`the check "web"`, func() {
 			p := rule(0, "required_status_checks")["parameters"].(object)
-			p["required_status_checks"] = p["required_status_checks"].([]any)[:4]
+			checks := p["required_status_checks"].([]any)
+			p["required_status_checks"] = checks[:len(checks)-1]
 		}, false},
 		{"the ruleset \"tada: pull requests\" is missing", func() { s.sets[2]["name"] = "other" }, false},
 		{"the ruleset \"tada: only people push tags\" is missing", func() { s.sets[3]["name"] = "other" }, false},
