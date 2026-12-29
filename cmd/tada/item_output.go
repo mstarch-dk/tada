@@ -346,3 +346,10 @@ func reviewText(r *tadav1.ReviewPolicy) string {
 	}
 	return r.Policy + ", by the rule for the " + strings.Replace(r.From, "type ", "type of work ", 1)
 }
+
+// printPolicy prints nothing for a run from before the policies, or one that only plans.
+func printPolicy(line func(string, ...any), indented string, r *tadav1.ReviewPolicy) {
+	if r != nil {
+		line("%sReview policy: %s", indented, oneLine(reviewText(r)))
+	}
+}

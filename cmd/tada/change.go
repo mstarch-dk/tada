@@ -312,9 +312,7 @@ func printReview(line func(string, ...any), r *tadav1.Review) {
 	default:
 		line("  NO REVIEWER HAS LOOKED at this change. That is no pass.")
 	}
-	if r.Policy != nil {
-		line("  Review policy: %s", oneLine(reviewText(r.Policy)))
-	}
+	printPolicy(line, "  ", r.Policy)
 	if r.Advice != "" {
 		line("  %s", oneLine(r.Advice))
 	}
