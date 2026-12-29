@@ -18,6 +18,8 @@ Histories of real runs, with which `TestReplay` checks that a changed workflow s
 | `v5-review-stands.json` | The agent did not accept the finding, which stood after the last try |
 | `v5-review-missing.json` | No usable review; `v5-review-missing-review.json` is its workflow `ReviewStep` |
 | `v6-review-twice.json` | The tier of the change asked for a second review, and both reviewers had no finding |
+| `v7-*.json` | The same as version 5 and 6, with `ReviewDue` before the reviewer (`Flow.OptionalReview`) |
+| `v7-review-not-due.json` | The review policy asked for no review |
 | `row-passes.json` | The workflow `RowGates`: a state of the prepared row passed. Record it with `RUN=TestRowHistory` |
 
 Those of version 1 are from the workflow `BugFix`, which new runs no longer use.
@@ -25,7 +27,7 @@ Those of version 1 are from the workflow `BugFix`, which new runs no longer use.
 Keep the old files. After a change of the order, add new ones with the next number:
 
 ```bash
-make bugfix-test RUN=TestHistory HISTORIES=$PWD/internal/bugfix/testdata HISTORY_VERSION=v6
+make bugfix-test RUN=TestHistory HISTORIES=$PWD/internal/bugfix/testdata HISTORY_VERSION=v7
 ```
 
 ## Texts of the implementer
