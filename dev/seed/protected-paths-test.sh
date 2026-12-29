@@ -4,6 +4,7 @@
 #   staging: on a run branch of a seeded fixture, with the token of tada-agent
 #   product: pull requests by tada-bot, in a temporary repository
 # It removes what it makes, so it can be repeated.
+# SEED_TADA_PATHS=1 tries the longer list of tada's own repository.
 # STAGING_ONLY=1 leaves out the product, for a Forgejo elsewhere.
 # Usage: dev/seed/protected-paths-test.sh   (normally run as: make dev-protected-paths)
 set -euo pipefail
@@ -140,7 +141,7 @@ while IFS= read -r pattern; do
     /*) name=${name#/} && printf '%s\n' "$name" "$name/file" ;;
     *) printf '%s\n' "$name" "$name/file" "sub/$name" "sub/$name/file" ;;
   esac
-done < <(grep -v -e '^#' -e '^$' "$ROOT/definitions/protected-paths/common.txt") >"$work/paths"
+done < <(protected_lists | grep -v -e '^#' -e '^$') >"$work/paths"
 
 # push_paths <n> : every PUSHERS-th path, from a clone of its own
 push_paths() {

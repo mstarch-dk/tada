@@ -78,13 +78,13 @@ func TestForgejo(t *testing.T) {
 	require.NoError(t, bot.call(ctx, http.MethodPost, path+"/branches", object{"new_branch_name": branch, "old_ref_name": "main"}, nil))
 	do(http.MethodPost, rules, object{
 		"rule_name": branch, "enable_push": true, "enable_push_whitelist": true, "push_whitelist_usernames": []string{user},
-		"enable_merge_whitelist": true, "protected_file_patterns": protectedpaths.Forgejo(),
+		"enable_merge_whitelist": true, "protected_file_patterns": protectedpaths.Forgejo("go-stockroom"),
 	})
 	differs()
 	own := rules + "/" + url.PathEscape(branch)
 	do(http.MethodPatch, own, object{"protected_file_patterns": ".github/**"})
 	differs("the protected files of " + branch)
-	do(http.MethodPatch, own, object{"protected_file_patterns": protectedpaths.Forgejo(), "push_whitelist_usernames": []string{user, "tada-agent"}})
+	do(http.MethodPatch, own, object{"protected_file_patterns": protectedpaths.Forgejo("go-stockroom"), "push_whitelist_usernames": []string{user, "tada-agent"}})
 	differs("others than a run can write to " + branch)
 	do(http.MethodDelete, own, nil)
 

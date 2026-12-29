@@ -16,7 +16,7 @@ What tada (Think, Architect, Develop, Assure) may do, and how it is judged. The 
 
 `products/` says for each product on GitHub what its branch rules need to know: owner and required checks. [internal/protection](../internal/protection/README.md) makes the rules.
 
-`protected-paths/` lists the files that no agent may change: `common.txt` in every repository, `tada.txt` also in this one. After a change, run `make codeowners`, which writes `.github/CODEOWNERS`; `make test` fails when that was forgotten. See [ADR-0016](../docs/adr/0016-protected-paths-and-dogfooding-rules.md).
+`protected-paths/` lists the files that no agent may change: `common.txt` in every repository, `tada.txt` also in this one, on Forgejo and on GitHub. After a change, run `make codeowners`, which writes `.github/CODEOWNERS`; `make test` fails when that was forgotten. See [ADR-0016](../docs/adr/0016-protected-paths-and-dogfooding-rules.md).
 
 ## Risk tiers
 

@@ -43,7 +43,6 @@ func (w world) kept(step uuid.UUID) *ClosingNote {
 func TestClosingNote(t *testing.T) {
 	w := newWorld(t)
 	approver := w.admin
-	approver.caller.Fresh = true
 	host := w.item("Host", Change{})
 	run, reader := w.run(host), w.run(w.item("other work", Change{}))
 	step := w.step(run, 1)
@@ -129,7 +128,6 @@ func TestClosingNoteOutlivesItsRun(t *testing.T) {
 	w := newWorld(t)
 	host := w.item("Host", Change{})
 	approver := w.admin
-	approver.caller.Fresh = true
 	for _, approved := range []bool{true, false} {
 		run := w.run(host)
 		step := w.step(run, 1)

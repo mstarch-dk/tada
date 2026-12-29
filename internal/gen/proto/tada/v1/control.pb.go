@@ -1450,6 +1450,306 @@ func (*ResumeResponse) Descriptor() ([]byte, []int) {
 	return file_tada_v1_control_proto_rawDescGZIP(), []int{18}
 }
 
+type GetLimitsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetLimitsRequest) Reset() {
+	*x = GetLimitsRequest{}
+	mi := &file_tada_v1_control_proto_msgTypes[19]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetLimitsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetLimitsRequest) ProtoMessage() {}
+
+func (x *GetLimitsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_tada_v1_control_proto_msgTypes[19]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetLimitsRequest.ProtoReflect.Descriptor instead.
+func (*GetLimitsRequest) Descriptor() ([]byte, []int) {
+	return file_tada_v1_control_proto_rawDescGZIP(), []int{19}
+}
+
+type GetLimitsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Limits        []*Limit               `protobuf:"bytes,1,rep,name=limits,proto3" json:"limits,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetLimitsResponse) Reset() {
+	*x = GetLimitsResponse{}
+	mi := &file_tada_v1_control_proto_msgTypes[20]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetLimitsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetLimitsResponse) ProtoMessage() {}
+
+func (x *GetLimitsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_tada_v1_control_proto_msgTypes[20]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetLimitsResponse.ProtoReflect.Descriptor instead.
+func (*GetLimitsResponse) Descriptor() ([]byte, []int) {
+	return file_tada_v1_control_proto_rawDescGZIP(), []int{20}
+}
+
+func (x *GetLimitsResponse) GetLimits() []*Limit {
+	if x != nil {
+		return x.Limits
+	}
+	return nil
+}
+
+type Limit struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// As the command on the server calls it, such as day-cost.
+	Name string `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	// What it limits, with its unit.
+	About string  `protobuf:"bytes,2,opt,name=about,proto3" json:"about,omitempty"`
+	Value float64 `protobuf:"fixed64,3,opt,name=value,proto3" json:"value,omitempty"`
+	// The highest value that SetLimits accepts. Not set: SetLimits cannot change it.
+	Ceiling       *float64 `protobuf:"fixed64,4,opt,name=ceiling,proto3,oneof" json:"ceiling,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Limit) Reset() {
+	*x = Limit{}
+	mi := &file_tada_v1_control_proto_msgTypes[21]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Limit) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Limit) ProtoMessage() {}
+
+func (x *Limit) ProtoReflect() protoreflect.Message {
+	mi := &file_tada_v1_control_proto_msgTypes[21]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Limit.ProtoReflect.Descriptor instead.
+func (*Limit) Descriptor() ([]byte, []int) {
+	return file_tada_v1_control_proto_rawDescGZIP(), []int{21}
+}
+
+func (x *Limit) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *Limit) GetAbout() string {
+	if x != nil {
+		return x.About
+	}
+	return ""
+}
+
+func (x *Limit) GetValue() float64 {
+	if x != nil {
+		return x.Value
+	}
+	return 0
+}
+
+func (x *Limit) GetCeiling() float64 {
+	if x != nil && x.Ceiling != nil {
+		return *x.Ceiling
+	}
+	return 0
+}
+
+type SetLimitsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Changes       []*LimitChange         `protobuf:"bytes,1,rep,name=changes,proto3" json:"changes,omitempty"`
+	Reason        string                 `protobuf:"bytes,2,opt,name=reason,proto3" json:"reason,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SetLimitsRequest) Reset() {
+	*x = SetLimitsRequest{}
+	mi := &file_tada_v1_control_proto_msgTypes[22]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetLimitsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetLimitsRequest) ProtoMessage() {}
+
+func (x *SetLimitsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_tada_v1_control_proto_msgTypes[22]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetLimitsRequest.ProtoReflect.Descriptor instead.
+func (*SetLimitsRequest) Descriptor() ([]byte, []int) {
+	return file_tada_v1_control_proto_rawDescGZIP(), []int{22}
+}
+
+func (x *SetLimitsRequest) GetChanges() []*LimitChange {
+	if x != nil {
+		return x.Changes
+	}
+	return nil
+}
+
+func (x *SetLimitsRequest) GetReason() string {
+	if x != nil {
+		return x.Reason
+	}
+	return ""
+}
+
+type LimitChange struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Name  string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	Value float64                `protobuf:"fixed64,2,opt,name=value,proto3" json:"value,omitempty"`
+	// The value that the person saw. Another one now refuses the change.
+	Before        float64 `protobuf:"fixed64,3,opt,name=before,proto3" json:"before,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *LimitChange) Reset() {
+	*x = LimitChange{}
+	mi := &file_tada_v1_control_proto_msgTypes[23]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *LimitChange) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*LimitChange) ProtoMessage() {}
+
+func (x *LimitChange) ProtoReflect() protoreflect.Message {
+	mi := &file_tada_v1_control_proto_msgTypes[23]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use LimitChange.ProtoReflect.Descriptor instead.
+func (*LimitChange) Descriptor() ([]byte, []int) {
+	return file_tada_v1_control_proto_rawDescGZIP(), []int{23}
+}
+
+func (x *LimitChange) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *LimitChange) GetValue() float64 {
+	if x != nil {
+		return x.Value
+	}
+	return 0
+}
+
+func (x *LimitChange) GetBefore() float64 {
+	if x != nil {
+		return x.Before
+	}
+	return 0
+}
+
+type SetLimitsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SetLimitsResponse) Reset() {
+	*x = SetLimitsResponse{}
+	mi := &file_tada_v1_control_proto_msgTypes[24]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetLimitsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetLimitsResponse) ProtoMessage() {}
+
+func (x *SetLimitsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_tada_v1_control_proto_msgTypes[24]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetLimitsResponse.ProtoReflect.Descriptor instead.
+func (*SetLimitsResponse) Descriptor() ([]byte, []int) {
+	return file_tada_v1_control_proto_rawDescGZIP(), []int{24}
+}
+
 var File_tada_v1_control_proto protoreflect.FileDescriptor
 
 const file_tada_v1_control_proto_rawDesc = "" +
@@ -1595,13 +1895,33 @@ const file_tada_v1_control_proto_rawDesc = "" +
 	"everything\x12\x16\n" +
 	"\x06reason\x18\x03 \x01(\tR\x06reasonB\b\n" +
 	"\x06target\"\x10\n" +
-	"\x0eResumeResponse2\xf4\x02\n" +
+	"\x0eResumeResponse\"\x12\n" +
+	"\x10GetLimitsRequest\";\n" +
+	"\x11GetLimitsResponse\x12&\n" +
+	"\x06limits\x18\x01 \x03(\v2\x0e.tada.v1.LimitR\x06limits\"r\n" +
+	"\x05Limit\x12\x12\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\x12\x14\n" +
+	"\x05about\x18\x02 \x01(\tR\x05about\x12\x14\n" +
+	"\x05value\x18\x03 \x01(\x01R\x05value\x12\x1d\n" +
+	"\aceiling\x18\x04 \x01(\x01H\x00R\aceiling\x88\x01\x01B\n" +
+	"\n" +
+	"\b_ceiling\"Z\n" +
+	"\x10SetLimitsRequest\x12.\n" +
+	"\achanges\x18\x01 \x03(\v2\x14.tada.v1.LimitChangeR\achanges\x12\x16\n" +
+	"\x06reason\x18\x02 \x01(\tR\x06reason\"O\n" +
+	"\vLimitChange\x12\x12\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\x12\x14\n" +
+	"\x05value\x18\x02 \x01(\x01R\x05value\x12\x16\n" +
+	"\x06before\x18\x03 \x01(\x01R\x06before\"\x13\n" +
+	"\x11SetLimitsResponse2\x80\x04\n" +
 	"\x0eControlService\x12D\n" +
 	"\tGetStatus\x12\x19.tada.v1.GetStatusRequest\x1a\x1a.tada.v1.GetStatusResponse\"\x00\x125\n" +
 	"\x04Stop\x12\x14.tada.v1.StopRequest\x1a\x15.tada.v1.StopResponse\"\x00\x12;\n" +
 	"\x06Resume\x12\x16.tada.v1.ResumeRequest\x1a\x17.tada.v1.ResumeResponse\"\x00\x12V\n" +
 	"\x0fAllowUnattended\x12\x1f.tada.v1.AllowUnattendedRequest\x1a .tada.v1.AllowUnattendedResponse\"\x00\x12P\n" +
-	"\rEndUnattended\x12\x1d.tada.v1.EndUnattendedRequest\x1a\x1e.tada.v1.EndUnattendedResponse\"\x00B\x80\x01\n" +
+	"\rEndUnattended\x12\x1d.tada.v1.EndUnattendedRequest\x1a\x1e.tada.v1.EndUnattendedResponse\"\x00\x12D\n" +
+	"\tGetLimits\x12\x19.tada.v1.GetLimitsRequest\x1a\x1a.tada.v1.GetLimitsResponse\"\x00\x12D\n" +
+	"\tSetLimits\x12\x19.tada.v1.SetLimitsRequest\x1a\x1a.tada.v1.SetLimitsResponse\"\x00B\x80\x01\n" +
 	"\vcom.tada.v1B\fControlProtoP\x01Z&tada/internal/gen/proto/tada/v1;tadav1\xa2\x02\x03TXX\xaa\x02\aTada.V1\xca\x02\aTada\\V1\xe2\x02\x13Tada\\V1\\GPBMetadata\xea\x02\bTada::V1b\x06proto3"
 
 var (
@@ -1617,7 +1937,7 @@ func file_tada_v1_control_proto_rawDescGZIP() []byte {
 }
 
 var file_tada_v1_control_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_tada_v1_control_proto_msgTypes = make([]protoimpl.MessageInfo, 19)
+var file_tada_v1_control_proto_msgTypes = make([]protoimpl.MessageInfo, 25)
 var file_tada_v1_control_proto_goTypes = []any{
 	(EndedRun_Result)(0),            // 0: tada.v1.EndedRun.Result
 	(*Everything)(nil),              // 1: tada.v1.Everything
@@ -1639,7 +1959,13 @@ var file_tada_v1_control_proto_goTypes = []any{
 	(*StopResponse)(nil),            // 17: tada.v1.StopResponse
 	(*ResumeRequest)(nil),           // 18: tada.v1.ResumeRequest
 	(*ResumeResponse)(nil),          // 19: tada.v1.ResumeResponse
-	(*timestamppb.Timestamp)(nil),   // 20: google.protobuf.Timestamp
+	(*GetLimitsRequest)(nil),        // 20: tada.v1.GetLimitsRequest
+	(*GetLimitsResponse)(nil),       // 21: tada.v1.GetLimitsResponse
+	(*Limit)(nil),                   // 22: tada.v1.Limit
+	(*SetLimitsRequest)(nil),        // 23: tada.v1.SetLimitsRequest
+	(*LimitChange)(nil),             // 24: tada.v1.LimitChange
+	(*SetLimitsResponse)(nil),       // 25: tada.v1.SetLimitsResponse
+	(*timestamppb.Timestamp)(nil),   // 26: google.protobuf.Timestamp
 }
 var file_tada_v1_control_proto_depIdxs = []int32{
 	13, // 0: tada.v1.GetStatusResponse.pauses:type_name -> tada.v1.Pause
@@ -1651,29 +1977,35 @@ var file_tada_v1_control_proto_depIdxs = []int32{
 	5,  // 6: tada.v1.GetStatusResponse.row:type_name -> tada.v1.RowPlace
 	4,  // 7: tada.v1.GetStatusResponse.ended:type_name -> tada.v1.EndedRun
 	0,  // 8: tada.v1.EndedRun.result:type_name -> tada.v1.EndedRun.Result
-	20, // 9: tada.v1.EndedRun.ended_at:type_name -> google.protobuf.Timestamp
-	20, // 10: tada.v1.Unattended.allowed_at:type_name -> google.protobuf.Timestamp
+	26, // 9: tada.v1.EndedRun.ended_at:type_name -> google.protobuf.Timestamp
+	26, // 10: tada.v1.Unattended.allowed_at:type_name -> google.protobuf.Timestamp
 	7,  // 11: tada.v1.AllowUnattendedResponse.unattended:type_name -> tada.v1.Unattended
-	20, // 12: tada.v1.AskingRun.since:type_name -> google.protobuf.Timestamp
-	20, // 13: tada.v1.Pause.since:type_name -> google.protobuf.Timestamp
-	20, // 14: tada.v1.ActiveRun.since:type_name -> google.protobuf.Timestamp
+	26, // 12: tada.v1.AskingRun.since:type_name -> google.protobuf.Timestamp
+	26, // 13: tada.v1.Pause.since:type_name -> google.protobuf.Timestamp
+	26, // 14: tada.v1.ActiveRun.since:type_name -> google.protobuf.Timestamp
 	1,  // 15: tada.v1.StopRequest.everything:type_name -> tada.v1.Everything
 	1,  // 16: tada.v1.ResumeRequest.everything:type_name -> tada.v1.Everything
-	2,  // 17: tada.v1.ControlService.GetStatus:input_type -> tada.v1.GetStatusRequest
-	16, // 18: tada.v1.ControlService.Stop:input_type -> tada.v1.StopRequest
-	18, // 19: tada.v1.ControlService.Resume:input_type -> tada.v1.ResumeRequest
-	8,  // 20: tada.v1.ControlService.AllowUnattended:input_type -> tada.v1.AllowUnattendedRequest
-	10, // 21: tada.v1.ControlService.EndUnattended:input_type -> tada.v1.EndUnattendedRequest
-	3,  // 22: tada.v1.ControlService.GetStatus:output_type -> tada.v1.GetStatusResponse
-	17, // 23: tada.v1.ControlService.Stop:output_type -> tada.v1.StopResponse
-	19, // 24: tada.v1.ControlService.Resume:output_type -> tada.v1.ResumeResponse
-	9,  // 25: tada.v1.ControlService.AllowUnattended:output_type -> tada.v1.AllowUnattendedResponse
-	11, // 26: tada.v1.ControlService.EndUnattended:output_type -> tada.v1.EndUnattendedResponse
-	22, // [22:27] is the sub-list for method output_type
-	17, // [17:22] is the sub-list for method input_type
-	17, // [17:17] is the sub-list for extension type_name
-	17, // [17:17] is the sub-list for extension extendee
-	0,  // [0:17] is the sub-list for field type_name
+	22, // 17: tada.v1.GetLimitsResponse.limits:type_name -> tada.v1.Limit
+	24, // 18: tada.v1.SetLimitsRequest.changes:type_name -> tada.v1.LimitChange
+	2,  // 19: tada.v1.ControlService.GetStatus:input_type -> tada.v1.GetStatusRequest
+	16, // 20: tada.v1.ControlService.Stop:input_type -> tada.v1.StopRequest
+	18, // 21: tada.v1.ControlService.Resume:input_type -> tada.v1.ResumeRequest
+	8,  // 22: tada.v1.ControlService.AllowUnattended:input_type -> tada.v1.AllowUnattendedRequest
+	10, // 23: tada.v1.ControlService.EndUnattended:input_type -> tada.v1.EndUnattendedRequest
+	20, // 24: tada.v1.ControlService.GetLimits:input_type -> tada.v1.GetLimitsRequest
+	23, // 25: tada.v1.ControlService.SetLimits:input_type -> tada.v1.SetLimitsRequest
+	3,  // 26: tada.v1.ControlService.GetStatus:output_type -> tada.v1.GetStatusResponse
+	17, // 27: tada.v1.ControlService.Stop:output_type -> tada.v1.StopResponse
+	19, // 28: tada.v1.ControlService.Resume:output_type -> tada.v1.ResumeResponse
+	9,  // 29: tada.v1.ControlService.AllowUnattended:output_type -> tada.v1.AllowUnattendedResponse
+	11, // 30: tada.v1.ControlService.EndUnattended:output_type -> tada.v1.EndUnattendedResponse
+	21, // 31: tada.v1.ControlService.GetLimits:output_type -> tada.v1.GetLimitsResponse
+	25, // 32: tada.v1.ControlService.SetLimits:output_type -> tada.v1.SetLimitsResponse
+	26, // [26:33] is the sub-list for method output_type
+	19, // [19:26] is the sub-list for method input_type
+	19, // [19:19] is the sub-list for extension type_name
+	19, // [19:19] is the sub-list for extension extendee
+	0,  // [0:19] is the sub-list for field type_name
 }
 
 func init() { file_tada_v1_control_proto_init() }
@@ -1690,13 +2022,14 @@ func file_tada_v1_control_proto_init() {
 		(*ResumeRequest_Repository)(nil),
 		(*ResumeRequest_Everything)(nil),
 	}
+	file_tada_v1_control_proto_msgTypes[21].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_tada_v1_control_proto_rawDesc), len(file_tada_v1_control_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   19,
+			NumMessages:   25,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

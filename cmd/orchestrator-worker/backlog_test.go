@@ -143,7 +143,7 @@ func (w *world) tools(t *testing.T, admin auth.Caller) string {
 // admin is an administrator with an account of its own.
 func (w *world) admin(t *testing.T) auth.Caller {
 	t.Helper()
-	person := auth.Caller{ID: uuid.New(), Login: "backlog-" + uuid.NewString()[:8], Roles: []auth.Role{auth.Admin}, Fresh: true}
+	person := auth.Caller{ID: uuid.New(), Login: "backlog-" + uuid.NewString()[:8], Roles: []auth.Role{auth.Admin}}
 	_, err := w.fixtures.Exec(t.Context(), "INSERT INTO people (id, issuer, subject, login) VALUES ($1, 'test', $1::uuid::text, $2)", person.ID, person.Login)
 	require.NoError(t, err)
 	// tada looks its roles up again when it starts what it released.

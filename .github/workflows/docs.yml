@@ -1,6 +1,8 @@
-# Publishes the documentation on https://mstarch-dk.github.io/tada/. A pull
-# request that changes how the site is made only builds it. If the build fails,
-# the published site stays as it is.
+# Publishes the documentation on https://mstarch-dk.github.io/tada/. If the
+# build fails, the published site stays as it is.
+#
+# Only main starts it, because it has rights that code of an agent must not get.
+# docs-build.yml builds the site for a pull request.
 name: Docs
 
 on:
@@ -14,11 +16,6 @@ on:
       - 'dev/diagrams-check.sh'
       - 'go.mod'
       - '.github/workflows/docs.yml'
-  pull_request:
-    paths:
-      - 'dev/docs/**'
-      - 'dev/diagrams-check.sh'
-      - '.github/workflows/docs.yml'
   workflow_dispatch:
 
 permissions:
@@ -26,7 +23,7 @@ permissions:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }} # never stop a publishing half-way
+  cancel-in-progress: false # never stop a publishing half-way
 
 jobs:
   build:
@@ -45,7 +42,7 @@ jobs:
           path: dist/docs
 
   publish:
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main'
     needs: build
     runs-on: ubuntu-24.04
     timeout-minutes: 10

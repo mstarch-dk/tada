@@ -66,6 +66,8 @@ var rules = map[string]Action{
 
 	tadav1connect.ControlServiceAllowUnattendedProcedure: AllowUnattended,
 	tadav1connect.ControlServiceEndUnattendedProcedure:   StopRun, // back to more stops
+	tadav1connect.ControlServiceGetLimitsProcedure:       See,
+	tadav1connect.ControlServiceSetLimitsProcedure:       ChangeBudgets,
 
 	// The word of a person decides whose fault it was, so no assistant says it.
 	tadav1connect.FailureServiceGetFailuresProcedure:         See,

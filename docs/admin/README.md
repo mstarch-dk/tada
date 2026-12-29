@@ -2,7 +2,7 @@
 
 For everybody who runs tada (Think, Architect, Develop, Assure) for others. There are two kinds of rights, and one person can have both:
 
-- **The role `admin` in tada** gives people roles, resumes after a pause, approves tools, and sets the models.
+- **The role `admin` in tada** gives people roles, resumes after a pause, approves tools, sets the models, and changes four limits up to a ceiling.
 - **A server administrator** has access to the machines, the secrets and the database.
 
 ## Understand
@@ -52,7 +52,7 @@ For everybody who runs tada (Think, Architect, Develop, Assure) for others. Ther
 4. [Certificates for Temporal](../runbooks/change-temporal-certificates.md#renew-them)
 5. [Definitions of agents, pipelines and gates](../runbooks/platform-config.md): release a version, or change the key
 6. [How long data is kept, and who may read it](../runbooks/recorded-data.md#change-a-period-or-the-role)
-7. [A limit](../runbooks/stop-runs.md#change-a-limit); [all limits](../limits/README.md) says which one counts
+7. [A limit](../runbooks/stop-runs.md#change-a-limit), four of them on the page **Limits**; [all limits](../limits/README.md) says which one counts
 
 ## When something is wrong
 

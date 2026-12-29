@@ -1,6 +1,6 @@
 # Decide about a change
 
-For approvers: how to look at a change of tada (Think, Architect, Develop, Assure), approve or reject it, and what happens then. You need the role `approver` and a login of the last hour.
+For approvers: how to look at a change of tada (Think, Architect, Develop, Assure), approve or reject it, and what happens then. You need the role `approver`.
 
 **Passed gates do not mean that a change is right.** In a trial, 3 of 12 patches of an agent gave wrong results although all tests passed. You decide whether this is what was wanted.
 
@@ -119,7 +119,7 @@ A draft counts as one of the ten open changes. If the change is not safe to show
 
 | Reason | What to do |
 | --- | --- |
-| Your login is older than 1 hour | Log in again |
+| Your session has ended | Log in again |
 | Files that the difference does not show: they are not text, or the difference is longer than 1 MB | Save each one with `tada file <run id> <number> <new file>` and look at it with a program that you trust with files of strangers. To approve, confirm them on the page, or with `tada approve --unseen <number>` |
 | Acceptance criteria that no test shows | Look whether the change meets them. If it does, confirm them on the page, or with `tada approve --not-shown <number>`. If it needs a test, reject and say which one |
 | The tree is another one by now | Load the page again and look at the new one |

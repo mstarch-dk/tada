@@ -206,10 +206,10 @@ func TestSessionsEnd(t *testing.T) {
 		name, change string
 		alive        bool
 	}{
-		{"11:59 after the login, in use", "logged_in_at = now() - interval '11:59', last_used_at = now()", true},
-		{"12 hours after the login, in use", "logged_in_at = now() - interval '12:00', last_used_at = now()", false},
-		{"59 minutes without use", "last_used_at = now() - interval '59 minutes'", true},
-		{"1 hour without use", "last_used_at = now() - interval '1 hour'", false},
+		{"almost 30 days after the login, in use", "logged_in_at = now() - interval '719:59', last_used_at = now()", true},
+		{"30 days after the login, in use", "logged_in_at = now() - interval '720:00', last_used_at = now()", false},
+		{"almost 7 days without use", "last_used_at = now() - interval '167:59'", true},
+		{"7 days without use", "last_used_at = now() - interval '168:00'", false},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			w.exec("DELETE FROM sessions")
@@ -223,7 +223,7 @@ func TestSessionsEnd(t *testing.T) {
 	}
 
 	t.Run("the next login removes ended sessions", func(t *testing.T) {
-		w.exec("UPDATE sessions SET last_used_at = now() - interval '2 hours'")
+		w.exec("UPDATE sessions SET last_used_at = now() - interval '8 days'")
 		w.login(Viewer)
 		var count int
 		require.NoError(t, w.pool.QueryRow(t.Context(), "SELECT count(*) FROM sessions").Scan(&count))
@@ -232,7 +232,7 @@ func TestSessionsEnd(t *testing.T) {
 	t.Run("a request counts as use", func(t *testing.T) {
 		token := w.login(Viewer)
 		for range 3 {
-			w.exec("UPDATE sessions SET last_used_at = last_used_at - interval '50 minutes'")
+			w.exec("UPDATE sessions SET last_used_at = last_used_at - interval '6 days'")
 			require.True(t, alive(token))
 		}
 	})
@@ -338,12 +338,10 @@ func TestApprovals(t *testing.T) {
 	})
 	t.Run("the age of the login", func(t *testing.T) {
 		token := w.login(Approver)
-		w.exec("UPDATE sessions SET logged_in_at = now() - interval '59 minutes'")
+		// Any login is enough whose session has not ended. TestSessionsEnd says when it has.
+		w.exec("UPDATE sessions SET logged_in_at = now() - interval '29 days', last_used_at = now() - interval '6 days'")
 		_, err := approve(w.caller(token), run(operator, operator, ""))
 		require.NoError(t, err)
-		w.exec("UPDATE sessions SET logged_in_at = now() - interval '1 hour'")
-		_, err = approve(w.caller(token), run(operator, operator, ""))
-		requireCode(t, connect.CodeUnauthenticated, err)
 	})
 	t.Run("steered, and nobody else could approve", func(t *testing.T) {
 		onlyOneMayApprove()
@@ -396,6 +394,7 @@ func TestBrowserWithDevLogin(t *testing.T) {
 	require.Equal(t, "/runs/1", resp.Header.Get("Location"))
 	require.Contains(t, resp.Header.Get("Set-Cookie"), "HttpOnly")
 	require.Contains(t, resp.Header.Get("Set-Cookie"), "SameSite=Strict")
+	require.Contains(t, resp.Header.Get("Set-Cookie"), "Max-Age=2592000;", "30 days, as long as a session can last")
 	who, err := sessions.GetCaller(t.Context(), connect.NewRequest(&tadav1.GetCallerRequest{}))
 	require.NoError(t, err)
 	require.Equal(t, "dev-approver", who.Msg.Person.Login)

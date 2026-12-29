@@ -22,7 +22,7 @@ import (
 func TestUnattended(t *testing.T) {
 	w := newWorld(t)
 	api := API{Pool: w.pool}
-	ctx := auth.WithCaller(t.Context(), auth.Caller{ID: owner, Login: "owner", Roles: []auth.Role{auth.Admin}, Fresh: true})
+	ctx := auth.WithCaller(t.Context(), auth.Caller{ID: owner, Login: "owner", Roles: []auth.Role{auth.Admin}})
 	repository := func(name string) uuid.UUID {
 		id := uuid.New()
 		w.exec("INSERT INTO repositories (id, staging_name, product_name) VALUES ($1, $2::text, $2::text)", id, name)

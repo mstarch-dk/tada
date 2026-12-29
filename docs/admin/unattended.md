@@ -26,7 +26,7 @@ tada looks at GitHub every five minutes, also in repositories without the permis
 
 ## Allow it
 
-You need the role `admin` and a login of the last hour. Look at the two places on GitHub, then:
+You need the role `admin`. Look at the two places on GitHub, then:
 
 ```bash
 tada unattended allow --exceptions-checked --token-checked <owner/name> "why"
@@ -40,7 +40,7 @@ tada unattended allow --exceptions-checked --token-checked <owner/name> "why"
 - **The gates ask for as much as before.** A run without a real model never gets there.
 - **What needs attention stands first** on the pull request, also [texts of agents](../guide/decide.md#what-stands-first-on-the-pull-request). In a public repository everybody can read these.
 - **A change that tada could not finish becomes a draft,** if it is safe to show: the gates `changed_files`, `secrets` and `dependencies` passed for exactly this change. [What to do with it](../guide/decide.md#a-draft-on-github). Otherwise nothing of it gets to GitHub. A private repository without a paid plan has no drafts on GitHub, so there such a change goes to a person too.
-- **At most ten pull requests are open,** drafts included, and they stand in the [prepared row](../architecture/promotion.md#the-prepared-row) in their order.
+- **At most ten pull requests are open,** unless an administrator sets [another limit](../runbooks/stop-runs.md#change-a-limit), drafts included, and they stand in the [prepared row](../architecture/promotion.md#the-prepared-row) in their order.
 - **Comments start work too.** What somebody who may push there [writes on the pull request](../guide/decide.md#ask-for-a-change), or a check that fails, makes tada change it again without an approval, at most five times. So the right to push at GitHub is also the right to steer tada there: look who has it.
 - **The closing note of the agent stays out of sight of later agents,** because nobody has read it.
 - **To end a change in tada,** reject it as always. tada closes its pull request.

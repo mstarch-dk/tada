@@ -269,8 +269,9 @@ func (q *Queries) GetOrigin(ctx context.Context, id pgtype.UUID) (GetOriginRow, 
 const getPlaces = `-- name: GetPlaces :one
 SELECT (p.side_by_side_at IS NOT NULL)::boolean AS side_by_side, (SELECT count(*) FROM open_changes c WHERE c.repository_id = p.id) AS open_changes,
        (SELECT count(*) FROM promotions m WHERE m.repository_id = p.id AND m.status IN ('opening', 'open')) AS promotions,
-       ARRAY(SELECT c.item_number FROM open_changes c WHERE c.repository_id = p.id AND NOT c.works ORDER BY c.run_id LIMIT 20)::text[] AS waiting
-FROM repositories p WHERE p.id = $1
+       ARRAY(SELECT c.item_number FROM open_changes c WHERE c.repository_id = p.id AND NOT c.works ORDER BY c.run_id LIMIT 20)::text[] AS waiting,
+       l.open_changes AS most_open
+FROM repositories p, run_controls l WHERE p.id = $1
 `
 
 type GetPlacesRow struct {
@@ -278,6 +279,7 @@ type GetPlacesRow struct {
 	OpenChanges int64
 	Promotions  int64
 	Waiting     []string
+	MostOpen    int32
 }
 
 // How many changes of a repository are open or can still get there.
@@ -289,6 +291,7 @@ func (q *Queries) GetPlaces(ctx context.Context, id pgtype.UUID) (GetPlacesRow, 
 		&i.OpenChanges,
 		&i.Promotions,
 		&i.Waiting,
+		&i.MostOpen,
 	)
 	return i, err
 }

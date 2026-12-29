@@ -147,11 +147,17 @@ seed_repo() {
   done
 }
 
-# The files in definitions/protected-paths/common.txt as Forgejo wants them:
+# protected_lists : the lists that count. SEED_TADA_PATHS=1 adds the one for
+# tada's own repository.
+protected_lists() {
+  cat "$ROOT/definitions/protected-paths/common.txt" ${SEED_TADA_PATHS:+"$ROOT/definitions/protected-paths/tada.txt"}
+}
+
+# The files of the protected lists as Forgejo wants them:
 # separated by semicolons, where * stops at a dot or a slash and ** does not,
 # and **/name does not match a name in the root.
 protected_patterns() {
-  sed -e 's/ *$//' -e '/^#/d' -e '/^$/d' -e 's/\*/**/g' "$ROOT/definitions/protected-paths/common.txt" |
+  protected_lists | sed -e 's/ *$//' -e '/^#/d' -e '/^$/d' -e 's/\*/**/g' |
     while IFS= read -r pattern; do
       case $pattern in
         /*) printf '%s;%s/**\n' "${pattern#/}" "${pattern#/}" ;;

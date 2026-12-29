@@ -16,7 +16,7 @@ GitHub Actions runs [.github/workflows/ci.yml](../.github/workflows/ci.yml) on e
 [.github/workflows/docs.yml](../.github/workflows/docs.yml) runs `make docs-site` and publishes the result on <https://mstarch-dk.github.io/tada/>.
 
 - **It publishes** after a push to `main` that changes a Markdown file outside `backlog/`, a file in `docs/`, or the tool that makes the site. To start it by hand: `gh workflow run docs.yml`.
-- **It only builds** for a pull request that changes the tool or the workflow.
+- **A pull request that changes the tool or a workflow** only builds the site, with [docs-build.yml](../.github/workflows/docs-build.yml). The two are apart, because publishing needs rights that the code of an agent must not get.
 - **It fails** when a link leads to a file that does not exist, or a diagram cannot be drawn. The published site then stays as it was.
 
 ## Before you push

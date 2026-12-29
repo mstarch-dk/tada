@@ -44,7 +44,7 @@ func TestRoles(t *testing.T) {
 		"unknown role":        {[]Role{"owner"}, nil},
 	} {
 		t.Run(name, func(t *testing.T) {
-			caller := Caller{Roles: test.roles, Fresh: true}
+			caller := Caller{Roles: test.roles}
 			for action := range needs {
 				err := caller.May(action)
 				if slices.Contains(test.may, action) {
@@ -55,18 +55,7 @@ func TestRoles(t *testing.T) {
 			}
 		})
 	}
-	require.Error(t, Caller{Roles: []Role{Admin}, Fresh: true}.May("launch"), "an action without a role")
-}
-
-func TestOnlyAnApprovalNeedsAFreshLogin(t *testing.T) {
-	for action := range needs {
-		err := Caller{Roles: []Role{Admin}}.May(action)
-		if action == Approve || action == ApproveTool || action == AllowUnattended {
-			require.Equal(t, connect.CodeUnauthenticated, connect.CodeOf(err))
-		} else {
-			require.NoError(t, err, action)
-		}
-	}
+	require.Error(t, Caller{Roles: []Role{Admin}}.May("launch"), "an action without a role")
 }
 
 // TestRulesAreComplete finds an RPC without a rule, and a rule without an RPC.

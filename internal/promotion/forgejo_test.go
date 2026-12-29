@@ -45,7 +45,6 @@ import (
 	"tada/internal/gen/proto/tada/v1/tadav1connect"
 	"tada/internal/gitclone"
 	"tada/internal/pg"
-	"tada/internal/runcontrol"
 	"tada/internal/runcreds"
 )
 
@@ -1369,14 +1368,15 @@ func TestTenAtMost(t *testing.T) {
 	t.Parallel()
 	w := newWorld(t)
 	var changes []change
-	for i := range runcontrol.MaxOpenChanges + 1 {
+	const mostOpen = 10 // the limit in the database
+	for i := range mostOpen + 1 {
 		c := w.deliver(t, realModel, files{fmt.Sprintf("%d.txt", i): "x\n"})
 		w.approve(t, c)
 		changes = append(changes, c)
 	}
-	last := changes[runcontrol.MaxOpenChanges]
+	last := changes[mostOpen]
 	w.round(t)
-	require.Len(t, w.pulls(t), runcontrol.MaxOpenChanges)
+	require.Len(t, w.pulls(t), mostOpen)
 	w.requireStates(t, last, "", "in_progress")
 	w.reject(t, changes[0])
 	w.round(t)

@@ -138,6 +138,6 @@ It is the library `libfaketime`, which shifts the answers of the C library. **It
 - `rounds` in the specification says how many. Two or more are needed to see flaky tests.
 - **The tests of market-radar are heavy, up to 15 minutes for one round, so they run once.** Do not raise its `rounds` or repeat its report; the fixtures are there to test tada itself.
 - `TADA_ROUND` has the number of the round. The fixtures use it for their seeded flaky test.
-- **Secrets of CI** are those that a workflow names, and those that GitHub lists for the repository, its organisation and its environments. Only names are read. Without an answer from GitHub there is no report. `id-token: write` counts as a secret, because other services accept it as a login.
+- **Secrets of CI** are those that a workflow names, and those that GitHub lists for the repository, its organisation and its environments. Only names are read. Without an answer from GitHub there is no report. `id-token: write` counts as a secret, because other services accept it as a login. **A workflow that no branch and no pull request of tada can start does not block,** such as one that only a push to `main` starts. The report names what it has. A secret that GitHub lists always blocks.
 - **Secrets in the history** are found by gitleaks. Exceptions that the repository makes for itself do not count.
 - Not covered: secrets on runners of one's own, and those for Dependabot and Codespaces.
