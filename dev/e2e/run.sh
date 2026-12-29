@@ -60,4 +60,5 @@ if [[ -n $SANDBOX_NETWORK ]]; then
   intervals yes
 fi
 
-"$GO" test -tags e2e -count 1 -v ./dev/e2e "$@"
+# Other suites run beside this one, and it then needs more than the 10 minutes of go test.
+"$GO" test -tags e2e -count 1 -timeout 15m -v ./dev/e2e "$@"
