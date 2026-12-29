@@ -4,6 +4,9 @@ title: The review of an operator's own assistant, stored in tada
 status: To Do
 assignee: []
 created_date: '2026-12-28T16:58:06Z'
+updated_date: '2026-12-29T16:37:27Z'
+field_updated_at:
+  content: '2026-12-29T16:37:27.575Z'
 labels: []
 dependencies: []
 references:
@@ -35,3 +38,9 @@ The owner wants an operator to be able to have a change reviewed by hand, throug
 - [ ] #4 Findings are cleaned of secrets and shown as text of strangers, as those of the reviewer
 - [ ] #5 An assistant can still approve, release and start nothing, and the threat model covers the new way in
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+2026-12-29, the owner decided in TASK-21.24: the review in the general pipeline should be opt-in, applied through MCP and through the operator's own agent when desired, and not by Claude for every run. This widens the task: today the reviewer is a fixed part of the pipeline work (ADR-0037, ADR-0039, internal/promotion/required.go). Open for the owner: the new text of the ADRs, what replaces the reviewer where an existing test changes (ADR-0039, point 4, and ADR-0045), whether a pull request without an approval may go without a review, and whether a review that somebody asked for can block.
+<!-- SECTION:NOTES:END -->

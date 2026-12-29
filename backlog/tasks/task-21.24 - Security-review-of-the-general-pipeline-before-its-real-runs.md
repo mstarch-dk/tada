@@ -5,11 +5,11 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-22T07:39:43Z'
-updated_date: '2026-12-29T15:51:44Z'
+updated_date: '2026-12-29T16:37:25Z'
 field_updated_at:
   status: '2026-12-28T15:28:04.592Z'
   assignee: '2026-12-28T15:28:04.592Z'
-  content: '2026-12-29T15:51:44.154Z'
+  content: '2026-12-29T16:37:25.647Z'
 labels:
   - phase-2
   - security
@@ -113,6 +113,12 @@ Second run, 01a2c27a-6af0-7965-bb38-db96cadad64c (0.09 EUR): make test of tada-r
 | logs | 0 | 65 | 0 |
 
 The three marks are in the transcripts of both implement steps. Not shown on the pilot: a secret that the reviewer sees, because its transcript has no mark; TestWork in dev-e2e shows that part, and passed on dd28ce2a. Open: close the access to tada-rehearsal, take the lines out of its Makefile, correct the document, and criterion 5.
+
+2026-12-29, criterion 5, the decision of the owner in their words: "mistral may do real runs on market-radar. they should not be reviewed every time by claude. rather, review should be an opt-in feature to be applied via MCP controls and via operator agent when so desired".
+
+Asked was a yes to: Mistral as implementer and Claude as reviewer, level standard, without the tools of the backlog, only items that the owner releases, and an approval for every change. The answer does not mention the last three; they stay as asked until the owner says otherwise.
+
+It cannot be applied yet: the pipeline work always has the reviewer, and internal/promotion/required.go refuses a change without one (ADR-0037, and points 3 and 4 of the decision in ADR-0039). So the criterion stays open, and a real model stays refused in work on market-radar. Until that is changed, Mistral can fix bugs there with the pipeline bugfix, which has no reviewer and is approved in TASK-12.17.
 <!-- SECTION:NOTES:END -->
 
 ## Questions & answers
