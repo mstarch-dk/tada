@@ -5,6 +5,9 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-29T18:17:19Z'
+updated_date: '2026-12-29T18:42:53Z'
+field_updated_at:
+  content: '2026-12-29T18:42:53.038Z'
 labels: []
 milestone: m-2
 dependencies: []
@@ -15,6 +18,8 @@ ordinal: 163000
 workflow_history:
   - at: '2026-12-29T18:17:20Z'
     status: In Progress
+  - at: '2026-12-29T18:42:53Z'
+    checked: {ac: [1, 2, 3, 4]}
 ---
 
 ## Description
@@ -25,10 +30,10 @@ The texts are Markdown, and the pages show them in a pre element. ADR-0035 wante
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Lists, tables, code, bold and line breaks of the reviewer, the effect, the closing note, the pull request and the plan of an agent look like that
-- [ ] #2 HTML stays text, no image loads, no address in such a text is a link, and hidden characters stay visible
-- [ ] #3 A text of which the parser would lose a word is shown as it is written, and each formatted text can be shown so
-- [ ] #4 ADR-0035, threat T12 and web/README.md describe it
+- [x] #1 Lists, tables, code, bold and line breaks of the reviewer, the effect, the closing note, the pull request and the plan of an agent look like that
+- [x] #2 HTML stays text, no image loads, no address in such a text is a link, and hidden characters stay visible
+- [x] #3 A text of which the parser would lose a word is shown as it is written, and each formatted text can be shown so
+- [x] #4 ADR-0035, threat T12 and web/README.md describe it
 <!-- AC:END -->
 
 ## Implementation Plan
