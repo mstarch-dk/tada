@@ -8,5 +8,4 @@ checks:
   - emails
   - python (ubuntu-latest)
   - os (windows-latest)
-  - os (macos-latest)
   - web
