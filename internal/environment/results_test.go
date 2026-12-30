@@ -12,7 +12,7 @@ func TestParseResults(t *testing.T) {
 		content string
 		want    Outcomes // nil: an error
 	}{
-		"go": {GoJSON, `go: downloading x
+		"go": {"go", `go: downloading x
 {"Action":"run","Package":"a/b","Test":"TestX"}
 {"Action":"output","Package":"a/b","Test":"TestX","Output":"{"}
 {"Action":"pass","Package":"a/b","Test":"TestX"}
@@ -20,11 +20,11 @@ func TestParseResults(t *testing.T) {
 {"Action":"fail","Package":"a/b","Test":"TestY/sub"}
 {"Action":"fail","Package":"a/b"}
 {"Action":"skip","Package":"a/empty"}`, Outcomes{"a/b.TestX": Passed, "a/b.TestS": Skipped, "a/b.TestY/sub": Failed}},
-		"go, does not compile": {GoJSON, `{"Action":"pass","Package":"a/b","Test":"TestX"}
+		"go, does not compile": {"go", `{"Action":"pass","Package":"a/b","Test":"TestX"}
 {"Action":"fail","Package":"a"}`, Outcomes{"a/b.TestX": Passed, "a": Failed}},
-		"go, ended in the middle": {GoJSON, `{"Action":"run","Package":"a","Test":"TestX"}`, Outcomes{"a.TestX": Failed}},
-		"go, cut off":             {GoJSON, `{"Action":"pass","Pack`, nil},
-		"go, empty":               {GoJSON, ``, nil},
+		"go, ended in the middle": {"go", `{"Action":"run","Package":"a","Test":"TestX"}`, Outcomes{"a.TestX": Failed}},
+		"go, cut off":             {"go", `{"Action":"pass","Pack`, nil},
+		"go, empty":               {"go", ``, nil},
 		"junit": {JUnit, `<?xml version="1.0"?><testsuites><testsuite name="s"><testsuite name="inner">
 <testcase classname="c" name="ok"/><testcase name="plain"/>
 <testcase classname="c" name="bad"><failure>x</failure></testcase>

@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"path"
 	"regexp"
 	"slices"
@@ -18,6 +19,7 @@ import (
 
 	"tada/definitions/environments"
 	"tada/images"
+	"tada/internal/language/languages"
 	"tada/internal/sandbox"
 )
 
@@ -163,8 +165,8 @@ func (s Specification) check() error {
 		if !strings.Contains(tests.Run, "$RESULTS") {
 			return fmt.Errorf("tests %q must write to $RESULTS", tests.Run)
 		}
-		if tests.Results != GoJSON && tests.Results != JUnit {
-			return fmt.Errorf("tests %q: results must be %s or %s", tests.Run, GoJSON, JUnit)
+		if known := readers(languages.All); known[tests.Results] == nil {
+			return fmt.Errorf("tests %q: results must be one of %s", tests.Run, slices.Sorted(maps.Keys(known)))
 		}
 	}
 	for _, service := range s.Services {

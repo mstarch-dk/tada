@@ -5,8 +5,10 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"sync"
 
 	protectedpaths "tada/definitions/protected-paths"
+	"tada/internal/language/languages"
 )
 
 // What tada can foresee about an item, before a run finds it out: the text names
@@ -17,8 +19,28 @@ import (
 // pathLike finds words that can be a file. A sentence can end after one.
 var pathLike = regexp.MustCompile(`[\w.@/-]*[\w@-]`)
 
-// registries that the package mirror does not fetch from (ADR-0021).
-var registries = regexp.MustCompile(`(?i)\b(ghcr\.io|quay\.io|docker\.io|gcr\.io|mcr\.microsoft\.com|npm\.pkg\.github\.com|jsr\.io|crates\.io|rubygems\.org|repo\.maven\.apache\.org|repo1\.maven\.org|nuget\.org|packagist\.org|conda\.anaconda\.org)\b`)
+// images has registries of images. The package mirror fetches from none of them
+// (ADR-0021), nor from the registries of packages that the providers of the
+// languages name.
+var images = []string{"ghcr.io", "quay.io", "docker.io", "gcr.io", "mcr.microsoft.com"}
+
+var registries = sync.OnceValue(func() *regexp.Regexp {
+	hosts := append(slices.Clone(images), languages.All.Hosts()...)
+	for i, host := range hosts {
+		hosts[i] = regexp.QuoteMeta(host)
+	}
+	return regexp.MustCompile(`(?i)\b(` + strings.Join(hosts, "|") + `)\b`)
+})
+
+// mirrored names the registries that it does fetch from, for people.
+func mirrored() string {
+	var names []string
+	for _, registry := range languages.All.Registries() {
+		names = append(names, registry.Title)
+	}
+	last := len(names) - 1
+	return strings.Join(names[:last], ", ") + " and " + names[last]
+}
 
 // mostForeseen for one item. More only hides what matters.
 const mostForeseen = 5
@@ -43,10 +65,10 @@ func foresee(product, number, title, body string, criteria []Criterion) (found [
 				"The file is on the list of protected paths (ADR-0016), and a run that changes one is refused. A yes does not open it. If it must change, answer no, and let a person do that part.")
 		}
 	}
-	for _, registry := range registries.FindAllString(all, -1) {
+	for _, registry := range registries().FindAllString(all, -1) {
 		registry = strings.ToLower(registry)
 		ask(fmt.Sprintf("%s names %s, from which no run can fetch anything. Can the work be done without it?", number, registry),
-			"The package mirror fetches only from the registries of Go, npm and Python (ADR-0021). A yes does not add another one: that needs a pull request to tada.")
+			"The package mirror fetches only from the registries of "+mirrored()+" (ADR-0021). A yes does not add another one: that needs a pull request to tada.")
 	}
 	return found
 }

@@ -1,7 +1,7 @@
 // Package packages finds the packages that a change adds or changes, from the
-// files in which Go, npm, pnpm, uv, Poetry and pip name them. It reads text and
-// runs nothing, so it needs no sandbox. What it cannot read, it names: the gate
-// "dependencies" must not take silence for "nothing new".
+// files in which package managers name them. The providers of the languages read
+// these. It runs nothing, so it needs no sandbox. What nobody can read, it names:
+// the gate "dependencies" must not take silence for "nothing new".
 package packages
 
 import (
@@ -12,24 +12,12 @@ import (
 	"path"
 	"slices"
 	"strings"
-)
 
-// The registries, by the names that deps.dev has for them.
-const (
-	Go   = "go"
-	NPM  = "npm"
-	PyPI = "pypi"
+	"tada/internal/language"
 )
 
 // Package is one version of a package.
-type Package struct {
-	System  string
-	Name    string
-	Version string
-	// Source is empty for the public registry of the system. Otherwise it says
-	// where the package comes from, such as a git address.
-	Source string
-}
+type Package = language.Package
 
 // Change is a package that main does not have in this version from this source.
 type Change struct {
@@ -54,91 +42,20 @@ type Found struct {
 	Unclear []string
 }
 
-// ask is a line of a manifest, such as package.json.
-type ask struct {
-	system, name string
-	spec         string // as written
-	exact        string // the version, if the line fixes one
-	source       string // as in Package
-	own          bool   // no lock file covers it
-}
-
-// content of a file.
-type content struct {
-	packages []Package // of a lock file, or of go.mod
-	direct   []string  // names in go.mod that are not only indirect
-	local    []string  // names of packages that are in the repository
-	asks     []ask
-	unclear  []string
-	module   string   // of go.mod
-	uses     []string // directories of go.work
-}
-
-type reader func(path string, text []byte) (content, error)
-
-// kind of a file, by its name.
-type kind struct {
-	read reader // nil: nothing here reads it
-	// lock is the system whose versions the file fixes for the manifests in its
-	// directory and below.
-	lock string
-	// of is the ecosystem of a file that nothing here reads, if it is in unread.
-	of string
-}
-
-// kinds are the files of Go, Node and Python. unread has the others.
-var kinds = map[string]kind{
-	"go.mod":              {read: goMod},
-	"go.work":             {read: goWork},
-	"package.json":        {read: packageJSON},
-	"package-lock.json":   {read: packageLock, lock: NPM},
-	"npm-shrinkwrap.json": {read: packageLock, lock: NPM},
-	"pnpm-lock.yaml":      {read: pnpmLock, lock: NPM},
-	"pyproject.toml":      {read: pyproject},
-	"uv.lock":             {read: uvLock, lock: PyPI},
-	"poetry.lock":         {read: poetryLock, lock: PyPI},
-
-	"yarn.lock": {lock: NPM}, "bun.lock": {lock: NPM}, "bun.lockb": {lock: NPM},
-	"pdm.lock": {lock: PyPI}, "Pipfile.lock": {lock: PyPI}, "pylock.toml": {lock: PyPI},
-	"deno.lock": {}, "Pipfile": {}, "environment.yml": {}, "environment.yaml": {}, "conda-lock.yml": {},
-}
-
-func kindOf(name string) (kind, bool) {
-	base := path.Base(name)
-	if k, ok := kinds[base]; ok {
-		return k, true
-	}
-	if isRequirements(name) {
-		return kind{read: requirements}, true
-	}
-	if strings.HasPrefix(base, "pylock.") && strings.HasSuffix(base, ".toml") {
-		return kinds["pylock.toml"], true
-	}
-	if e := unreadOf(name); e != nil {
-		return kind{of: e.name}, true
-	}
-	return kind{}, false
-}
-
-// Is says whether a file names packages.
-func Is(name string) bool {
-	_, ok := kindOf(name)
-	return ok
-}
-
 // side is the repository before or after a change.
 type side struct {
+	all      language.Set
 	texts    map[string][]byte
-	contents map[string]content
+	contents map[string]language.Content
 	failed   map[string]error
-	packages map[Package][]string // with their files
-	asks     map[ask]string       // with one of their files
+	packages map[Package][]string    // with their files
+	asks     map[language.Ask]string // with one of their files
 }
 
 // Compare finds what a change does. Each argument has the content of every file
-// for which Is is true.
-func Compare(before, after map[string][]byte) Found {
-	old, now := newSide(before), newSide(after)
+// that names packages for one of the languages.
+func Compare(all language.Set, before, after map[string][]byte) Found {
+	old, now := newSide(all, before), newSide(all, after)
 	var found Found
 	for _, name := range slices.Sorted(maps.Keys(after)) {
 		if err := now.failed[name]; err != nil && !same(before, after, name) {
@@ -158,11 +75,11 @@ func Compare(before, after map[string][]byte) Found {
 	}
 	direct := map[Package]bool{}
 	for a := range now.asks {
-		direct[Package{System: a.system, Name: a.name}] = true
+		direct[Package{System: a.System, Name: a.Name}] = true
 	}
-	for _, c := range now.contents {
-		for _, name := range c.direct {
-			direct[Package{System: Go, Name: name}] = true
+	for file, c := range now.contents {
+		for _, name := range c.Direct {
+			direct[Package{System: now.systemOf(file), Name: name}] = true
 		}
 	}
 	for p, files := range now.packages {
@@ -194,11 +111,11 @@ func Compare(before, after map[string][]byte) Found {
 	for name, c := range now.contents {
 		var known []string
 		if text, ok := before[name]; ok {
-			k, _ := kindOf(name)
-			was, _ := k.read(name, text)
-			known = was.unclear
+			_, file, _ := all.NamesPackages(name)
+			was, _ := file.Read(name, text)
+			known = was.Unclear
 		}
-		for _, text := range c.unclear {
+		for _, text := range c.Unclear {
 			if !slices.Contains(known, text) {
 				unclear[name+": "+text] = true
 			}
@@ -209,24 +126,24 @@ func Compare(before, after map[string][]byte) Found {
 			continue
 		}
 		if text := now.missing(a, name, before); text != "" {
-			unclear[name+": "+a.name+" "+a.spec+" "+text] = true
+			unclear[name+": "+a.Name+" "+a.Spec+" "+text] = true
 		}
 	}
 	// Without its lock file, an unchanged manifest can get any version.
 	left := slices.Sorted(maps.Keys(after))
 	for name := range before {
-		k, _ := kindOf(name)
 		if _, stays := after[name]; stays {
 			continue
 		}
-		if manifest := unfixed(name, left); manifest != "" {
+		if manifest := unfixed(all, name, left); manifest != "" {
 			unclear[name+" was deleted, so nothing fixes the versions of "+manifest] = true
 		}
-		if k.lock == "" {
+		if _, file, _ := all.NamesPackages(name); !file.Lock {
 			continue
 		}
+		system := now.systemOf(name)
 		for a, manifest := range now.asks {
-			if a.system == k.lock && !a.own && now.lockOf(manifest, k.lock) == "" && path.Dir(manifest) == path.Dir(name) {
+			if a.System == system && !a.Own && now.lockOf(manifest, system) == "" && path.Dir(manifest) == path.Dir(name) {
 				unclear[name+" was deleted, so nothing fixes the versions of "+manifest] = true
 			}
 		}
@@ -240,18 +157,26 @@ func same(before, after map[string][]byte, name string) bool {
 	return ok && string(old) == string(after[name])
 }
 
-func newSide(texts map[string][]byte) *side {
-	s := &side{texts: texts, contents: map[string]content{}, failed: map[string]error{}, packages: map[Package][]string{}, asks: map[ask]string{}}
+// systemOf returns the registry of a file that a provider reads.
+func (s *side) systemOf(name string) string {
+	if p, _, known := s.all.NamesPackages(name); known {
+		return p.Packages.System
+	}
+	return ""
+}
+
+func newSide(all language.Set, texts map[string][]byte) *side {
+	s := &side{all: all, texts: texts, contents: map[string]language.Content{}, failed: map[string]error{}, packages: map[Package][]string{}, asks: map[language.Ask]string{}}
 	for name, text := range texts {
-		k, _ := kindOf(name)
-		if k.read == nil {
+		provider, file, known := all.NamesPackages(name)
+		if file.Read == nil {
 			s.failed[name] = errors.New("tada cannot read this kind of file")
-			if k.of != "" {
-				s.failed[name] = fmt.Errorf("tada cannot read the packages of %s", k.of)
+			if !known && provider != nil {
+				s.failed[name] = fmt.Errorf("tada cannot read the packages of %s", provider.Name)
 			}
 			continue
 		}
-		c, err := k.read(name, text)
+		c, err := file.Read(name, text)
 		if err != nil {
 			s.failed[name] = err
 			continue
@@ -260,18 +185,18 @@ func newSide(texts map[string][]byte) *side {
 	}
 	modules := s.workspace()
 	for name, c := range s.contents {
-		for _, p := range c.packages {
-			if p.System != Go || !modules[p.Name] {
+		for _, p := range c.Packages {
+			if !modules[Package{System: p.System, Name: p.Name}] {
 				s.packages[p] = append(s.packages[p], name)
 			}
 		}
-		for _, a := range c.asks {
+		for _, a := range c.Asks {
 			if other, ok := s.asks[a]; !ok || name < other {
 				s.asks[a] = name
 			}
 			// Where no lock file says more, the line itself has the version.
-			if (a.exact != "" || a.source != "") && (a.own || s.lockOf(name, a.system) == "") {
-				p := Package{System: a.system, Name: a.name, Version: a.exact, Source: a.source}
+			if (a.Exact != "" || a.Source != "") && (a.Own || s.lockOf(name, a.System) == "") {
+				p := Package{System: a.System, Name: a.Name, Version: a.Exact, Source: a.Source}
 				s.packages[p] = append(s.packages[p], name)
 			}
 		}
@@ -279,13 +204,13 @@ func newSide(texts map[string][]byte) *side {
 	return s
 }
 
-// workspace has the Go modules that a go.work takes from the repository.
-func (s *side) workspace() map[string]bool {
-	modules := map[string]bool{}
+// workspace has the packages that a build takes from the repository.
+func (s *side) workspace() map[Package]bool {
+	modules := map[Package]bool{}
 	for name, c := range s.contents {
-		for _, directory := range c.uses {
-			if module := s.contents[path.Join(path.Dir(name), directory, "go.mod")].module; module != "" {
-				modules[module] = true
+		for _, file := range c.Uses {
+			if module := s.contents[path.Join(path.Dir(name), file)].Itself; module != "" {
+				modules[Package{System: s.systemOf(name), Name: module}] = true
 			}
 		}
 	}
@@ -294,9 +219,13 @@ func (s *side) workspace() map[string]bool {
 
 // lockOf returns the nearest lock file for a manifest, or nothing.
 func (s *side) lockOf(manifest, system string) string {
+	registry := s.all.Registry(system)
+	if registry == nil {
+		return ""
+	}
 	for directory := path.Dir(manifest); ; directory = path.Dir(directory) {
-		for _, name := range slices.Sorted(maps.Keys(kinds)) {
-			if kinds[name].lock != system {
+		for _, name := range slices.Sorted(maps.Keys(registry.Files)) {
+			if !registry.Files[name].Lock {
 				continue
 			}
 			lock := path.Join(directory, name)
@@ -311,13 +240,13 @@ func (s *side) lockOf(manifest, system string) string {
 }
 
 // missing says why the version of a new line is not known, or nothing.
-func (s *side) missing(a ask, manifest string, before map[string][]byte) string {
+func (s *side) missing(a language.Ask, manifest string, before map[string][]byte) string {
 	lock := ""
-	if !a.own {
-		lock = s.lockOf(manifest, a.system)
+	if !a.Own {
+		lock = s.lockOf(manifest, a.System)
 	}
 	if lock == "" {
-		if a.exact == "" && a.source == "" {
+		if a.Exact == "" && a.Source == "" {
 			return "does not fix a version"
 		}
 		return ""
@@ -326,10 +255,26 @@ func (s *side) missing(a ask, manifest string, before map[string][]byte) string 
 		return "" // it is already named
 	}
 	c := s.contents[lock]
-	listed := slices.Contains(c.local, a.name) || slices.ContainsFunc(c.packages, func(p Package) bool { return p.Name == a.name })
+	listed := slices.Contains(c.Local, a.Name) || slices.ContainsFunc(c.Packages, func(p Package) bool { return p.Name == a.Name })
 	// Each of these lock files repeats the lines of the manifests.
 	if !listed || same(before, s.texts, lock) {
 		return "is not in " + lock + ", which was not brought up to date"
+	}
+	return ""
+}
+
+// unfixed returns a file that stays after the change and that a deleted one, which
+// nothing reads, fixed the versions for, or nothing.
+func unfixed(all language.Set, deleted string, after []string) string {
+	p, _, known := all.NamesPackages(deleted)
+	if p == nil || known || !p.Unread.IsFix(deleted) {
+		return ""
+	}
+	for _, name := range after {
+		below := path.Dir(deleted) == "." || strings.HasPrefix(name, path.Dir(deleted)+"/")
+		if below && p.Unread.IsName(name) {
+			return name
+		}
 	}
 	return ""
 }

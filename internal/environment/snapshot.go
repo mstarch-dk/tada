@@ -15,6 +15,8 @@ import (
 	"time"
 
 	packagemirror "tada/deploy/package-mirror"
+	"tada/internal/language"
+	"tada/internal/language/languages"
 	"tada/internal/sandbox"
 )
 
@@ -58,21 +60,18 @@ func (s Snapshot) SHA256() string { return s.Image[strings.LastIndex(s.Image, ":
 
 // Sandbox describes a sandbox with this environment, which Prepare must then
 // make ready. The caller can add services, variables and another command.
-// Without pull, package managers are told not to look for the mirror.
+// Without pull, the providers of the languages keep their tools from the network.
 func (s Snapshot) Sandbox(lifetime time.Duration, pull bool) sandbox.Spec {
-	// The caches are named, because an agent has another home directory. These
-	// are the places that the tools choose by themselves with this one.
-	env := map[string]string{
-		"HOME": home, "GOPATH": home + "/go", "GOCACHE": home + "/.cache/go-build", "GOLANGCI_LINT_CACHE": home + "/.cache/golangci-lint",
-		"UV_CACHE_DIR": home + "/.cache/uv", "npm_config_cache": home + "/.npm", "npm_config_store_dir": home + "/.local/share/pnpm/store",
-	}
+	env := map[string]string{"HOME": home}
 	for line := range strings.Lines(packagemirror.ClientEnv) {
 		if name, value, ok := strings.Cut(strings.TrimSpace(line), "="); ok && !strings.HasPrefix(name, "#") {
 			env[name] = value
 		}
 	}
-	if !pull {
-		maps.Copy(env, map[string]string{"GOPROXY": "off", "UV_OFFLINE": "1", "npm_config_offline": "true"})
+	for _, provider := range languages.All {
+		if provider.Sandbox != nil {
+			maps.Copy(env, provider.Sandbox(language.Place{Home: home, Mirror: pull}).Env)
+		}
 	}
 	maps.Copy(env, s.Specification.Env)
 

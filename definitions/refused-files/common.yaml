@@ -49,18 +49,5 @@ R4: # judged by eye
     - "*.less"
     - "*.styl"
 
-# Imports of cryptographic packages. Plain hashes are not here, because they
-# mostly find or compare files.
-R5:
-  lines:
-    - ^\s*(import\s+)?([\w.]+\s+)?"(crypto/(aes|cipher|des|dsa|ecdh|ecdsa|ed25519|elliptic|hkdf|hmac|mlkem|pbkdf2|rand|rc4|rsa|tls|x509)|golang\.org/x/(crypto|oauth2))[/"]
-    - ^\s*(import|from)\s+(cryptography|nacl|bcrypt|argon2|passlib|jwt|jose|authlib|itsdangerous|hmac|secrets|ssl|Crypto(dome)?)\b
-    - (from|require\(|import\(?)\s*["'](node:)?(crypto|bcrypt(js)?|argon2|jsonwebtoken|jose|passport|libsodium[\w-]*)["']
-    # C#, F# and Visual Basic. Plain hashes count here, because they share a
-    # namespace with the rest. Microsoft.AspNetCore.Authorization does not: nearly
-    # every page and endpoint of a web application names it.
-    - \busing\s+(static\s+)?(\w+\s*=\s*)?(global::)?(System\.Security\.Cryptography|System\.IdentityModel|Microsoft\.IdentityModel|Microsoft\.Identity|Microsoft\.AspNetCore\.(Authentication|Identity|DataProtection|Cryptography)|Org\.BouncyCastle|BCrypt|Konscious\.Security|Isopoh\.Cryptography|NSec|Sodium|JWT|Jose|IdentityModel|IdentityServer4|Duende|OpenIddict|Fido2NetLib|OtpNet|ITfoxtec\.Identity|Sustainsys\.Saml2)(\.\w+)*\s*;
-    - ^\s*(open|Imports)\s+(\w+\s*=\s*)?(System\.Security\.Cryptography|System\.IdentityModel|Microsoft\.IdentityModel|Microsoft\.Identity|Microsoft\.AspNetCore\.(Authentication|Identity|DataProtection|Cryptography)|Org\.BouncyCastle|BCrypt|Konscious\.Security|Isopoh\.Cryptography|NSec|Sodium|JWT|Jose|IdentityModel|IdentityServer4|Duende|OpenIddict|Fido2NetLib|OtpNet|ITfoxtec\.Identity|Sustainsys\.Saml2)(\.\w+)*\s*$
-    # C# needs no import for a full name, and an import can be in a project file.
-    - \b(System\.Security\.Cryptography|Org\.BouncyCastle|Microsoft\.AspNetCore\.(Identity|DataProtection))(\.\w+)+\s*\(
-    - <Using\s[^>]*\bInclude\s*=\s*["']([^"']*;\s*)?(System\.Security\.Cryptography|System\.IdentityModel|Microsoft\.IdentityModel|Microsoft\.Identity|Microsoft\.AspNetCore\.(Authentication|Identity|DataProtection|Cryptography)|Org\.BouncyCastle|BCrypt|Konscious\.Security|Isopoh\.Cryptography|NSec|Sodium|JWT|Jose|IdentityModel|IdentityServer4|Duende|OpenIddict|Fido2NetLib|OtpNet|ITfoxtec\.Identity|Sustainsys\.Saml2)[\w.]*["']
+# R5, security-sensitive code, has nothing here: what cryptography looks like differs
+# by language, so the providers in internal/language know it for every repository.

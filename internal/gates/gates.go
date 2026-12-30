@@ -26,6 +26,8 @@ import (
 	"tada/internal/environment"
 	"tada/internal/gates/packages"
 	"tada/internal/gates/rule"
+	"tada/internal/language"
+	"tada/internal/language/languages"
 	"tada/internal/redact"
 	"tada/internal/sandbox"
 	"tada/internal/untrusted"
@@ -356,6 +358,8 @@ type Runner struct {
 	// Packages knows licences and vulnerabilities. Without it, a change with a
 	// new package is an error.
 	Packages packages.Registry
+	// Languages are the providers that the gates ask. Nil: all of them.
+	Languages language.Set
 }
 
 var (
@@ -474,6 +478,7 @@ type job struct {
 	baseline   Baseline
 	quarantine quarantine
 	packages   packages.Registry
+	languages  language.Set
 	now        time.Time // for the age of packages
 	results    []Result  // of the gates so far
 	tests      *compared // by compareTests
@@ -492,8 +497,17 @@ func (j *job) of(check Gate) Result {
 func (j *job) isTest(path string) bool { return matches(j.spec.TestFiles, path) }
 func (j *job) isCode(path string) bool { return !j.isTest(path) }
 
+// namesPackages says whether a file names packages, whether or not something reads it.
+func (j *job) namesPackages(path string) bool {
+	p, _, _ := j.languages.NamesPackages(path)
+	return p != nil
+}
+
 func (r *Runner) open(ctx context.Context, change Change) (*job, error) {
-	j := &job{sandboxes: r.Sandboxes, change: change, spec: change.Snapshot.Specification}
+	j := &job{sandboxes: r.Sandboxes, change: change, spec: change.Snapshot.Specification, languages: r.Languages}
+	if j.languages == nil {
+		j.languages = languages.All
+	}
 	var err error
 	if j.before, err = change.Repository.tree(ctx, change.Base); err != nil {
 		return nil, err
@@ -691,7 +705,7 @@ func (j *job) goesOn(r Result) bool { return r.Outcome.Good() || j.change.Last &
 
 // installing returns the commands that get changed dependencies.
 func (j *job) installing() []string {
-	if j.change.Pull && slices.ContainsFunc(changes(j.before.files, j.after.files), func(path string) bool { return matches(steering, path) }) {
+	if j.change.Pull && slices.ContainsFunc(changes(j.before.files, j.after.files), j.steers) {
 		return j.spec.Install
 	}
 	return nil

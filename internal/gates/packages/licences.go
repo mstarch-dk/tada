@@ -10,6 +10,8 @@ import (
 	"strings"
 
 	"gopkg.in/yaml.v3"
+
+	"tada/internal/language"
 )
 
 // Licences are those that a new package may have.
@@ -20,8 +22,12 @@ type Licences struct {
 
 // LicencesFor reads the list for every repository, and that of one of them, by
 // the name of its environment.
-func LicencesFor(lists fs.FS, repository string) (Licences, error) {
+func LicencesFor(languages language.Set, lists fs.FS, repository string) (Licences, error) {
 	all := Licences{packages: map[string]string{}}
+	var systems []string
+	for _, registry := range languages.Registries() {
+		systems = append(systems, registry.System)
+	}
 	for _, name := range []string{"common", repository} {
 		data, err := fs.ReadFile(lists, name+".yaml")
 		if errors.Is(err, fs.ErrNotExist) && name != "common" {
@@ -47,8 +53,8 @@ func LicencesFor(lists fs.FS, repository string) (Licences, error) {
 		all.allowed = append(all.allowed, file.Allowed...)
 		for key, licence := range file.Packages {
 			system, _, ok := strings.Cut(key, "/")
-			if !ok || !slices.Contains([]string{Go, NPM, PyPI}, system) || licence == "" {
-				return Licences{}, fmt.Errorf("licences of %s: %q: want go/, npm/ or pypi/ with a name, and a licence", name, key)
+			if !ok || !slices.Contains(systems, system) || licence == "" {
+				return Licences{}, fmt.Errorf("licences of %s: %q: want one of %s, then / and a name, and a licence", name, key, strings.Join(systems, ", "))
 			}
 			all.packages[key] = licence
 		}

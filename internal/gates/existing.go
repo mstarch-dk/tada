@@ -2,10 +2,6 @@ package gates
 
 import (
 	"context"
-	"path"
-	"strings"
-
-	"golang.org/x/mod/modfile"
 
 	"tada/internal/gates/integrity"
 	"tada/internal/gates/rule"
@@ -59,80 +55,47 @@ func (j *job) testsOfMain(ctx context.Context) (mainTests, error) {
 	for name, content := range left.Files {
 		put(name, content)
 	}
-	module, err := j.modules(ctx, j.before.files)
+	read, err := j.forNames(ctx, j.before.files)
 	if err != nil {
 		return mainTests{}, err
 	}
 	names := func(tests []integrity.Change) map[string]bool {
 		found := map[string]bool{}
 		for _, t := range tests {
-			for _, name := range reported(t.File, t.Name, module) {
+			for _, name := range j.languages.Reported(t.File, t.Name, read) {
 				found[name] = true
 			}
 		}
 		return found
 	}
 	out, in := names(left.Out), names(left.In)
-	all.leftOut = func(name string) bool { return has(out, name) && !has(in, name) }
+	all.leftOut = func(name string) bool { return j.has(out, name) && !j.has(in, name) }
 	for _, t := range left.Out {
 		all.out = append(all.out, changedTest(t, allowed))
 	}
 	return all, nil
 }
 
-// modules returns the path of the Go module of a directory, or nothing.
-func (j *job) modules(ctx context.Context, all files) (func(directory string) string, error) {
+// forNames returns what reads the files that decide how a test is named in the
+// results. It returns nothing for other files.
+func (j *job) forNames(ctx context.Context, all files) (func(file string) []byte, error) {
 	contents := map[string][]byte{} // by object
-	found := all.filter(func(name string) bool { return path.Base(name) == "go.mod" })
+	found := all.filter(j.languages.NeededForNames)
 	if err := j.change.Repository.contents(ctx, contents, found); err != nil {
 		return nil, err
 	}
-	return func(directory string) string {
-		return modfile.ModulePath(contents[found[path.Join(directory, "go.mod")].object])
-	}, nil
+	return func(file string) []byte { return contents[found[file].object] }, nil
 }
 
-// has says whether a name in a report is one of the tests, or a part of one: a
-// subtest of Go, or a test of pytest with its parameters.
-func has(tests map[string]bool, name string) bool {
+// has says whether a name in a report is one of the tests, or a case of one.
+func (j *job) has(tests map[string]bool, name string) bool {
 	if tests[name] {
 		return true
 	}
 	for i, r := range name {
-		if (r == '/' || r == '[') && tests[name[:i]] {
+		if j.languages.BeginsCase(r) && tests[name[:i]] {
 			return true
 		}
 	}
 	return false
-}
-
-// reported returns the names that a test can have in the results of a command.
-// module returns the path of the Go module of a directory, or nothing.
-func reported(file, name string, module func(directory string) string) []string {
-	if name == "" { // data
-		return nil
-	}
-	if strings.HasSuffix(file, ".go") {
-		for root := path.Dir(file); ; root = path.Dir(root) {
-			if of := module(root); of != "" {
-				inside := strings.TrimPrefix(path.Dir(file), root+"/")
-				if inside == root {
-					inside = ""
-				}
-				return []string{path.Join(of, inside) + "." + name}
-			}
-			if root == "." || root == "/" {
-				return nil
-			}
-		}
-	}
-	// pytest names the module from the directory where it begins, which can be one
-	// below that of the repository.
-	parts := strings.Split(strings.TrimSuffix(file, path.Ext(file)), "/")
-	test := strings.ReplaceAll(name, "::", ".")
-	var all []string
-	for i := range parts {
-		all = append(all, strings.Join(parts[i:], ".")+"."+test)
-	}
-	return all
 }

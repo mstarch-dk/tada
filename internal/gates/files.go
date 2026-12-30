@@ -13,15 +13,20 @@ import (
 	refusedfiles "tada/definitions/refused-files"
 	"tada/internal/changelimits"
 	"tada/internal/gates/rule"
+	"tada/internal/language"
 )
 
 // refusals returns what is refused in a repository, by the name of its
 // environment.
-func refusals(repository string) (map[string]refusedfiles.Kind, error) {
+func refusals(repository string, languages language.Set) (map[string]refusedfiles.Kind, error) {
 	all, err := refusedfiles.For(repository)
 	if err != nil {
 		return nil, err
 	}
+	// What cryptography looks like differs by language, so the providers know it.
+	cryptography := all["R5"]
+	cryptography.Expressions = slices.Concat(cryptography.Expressions, languages.Cryptography())
+	all["R5"] = cryptography
 	all["R6"] = refusedfiles.Kind{Paths: protectedpaths.For(repository)}
 	return all, nil
 }
@@ -30,27 +35,15 @@ func matches(patterns []string, path string) bool {
 	return slices.ContainsFunc(patterns, func(pattern string) bool { return protectedpaths.Match(pattern, path) })
 }
 
-// steering can change what the commands of the gates do, but supported work
-// also changes them. So they do not stop a change, but the approver must look.
-var steering = []string{
-	"Makefile", "GNUmakefile", "*.mk", "go.mod", "go.sum", "go.work", "vendor",
-	"package.json", "package-lock.json", "pnpm-lock.yaml", "pnpm-workspace.yaml", "yarn.lock", "tsconfig*.json", "vite.config.*",
-	"pyproject.toml", "uv.lock", "setup.cfg", "setup.py", "requirements*.txt", ".importlinter", "*.pth", "sitecustomize.py",
+// steering of every repository. The providers of the languages have the rest.
+var steering = []string{"Makefile", "GNUmakefile", "*.mk"}
 
-	// MSBuild: each of them can run a command during a build, and MSBuild loads
-	// some by their name alone. A solution says which projects are built and tested.
-	"*.*proj", "*.*proj.user", "*.props", "*.targets", "*.tasks", "*.projitems", "*.sln", "*.slnx", "*.slnf",
-	// Settings of .NET with names that other projects use for something else, such
-	// as translations in global.json. So they are not on the list of protected paths,
-	// except for global.json in the root.
-	"global.json", "testconfig.json", "runtimeconfig.template.json",
+// steers says whether a file can change what the commands of the gates do, while
+// supported work also changes it. It does not stop a change, but the approver must
+// look.
+func (j *job) steers(path string) bool {
+	return matches(steering, path) || matches(j.languages.Steering(), path)
 }
-
-// installed is where package managers put dependencies. A program finds the
-// nearest one, so a directory next to the code wins over the trusted one. A
-// restore of .NET leaves files in obj that say where the packages are, and MSBuild
-// loads them by itself.
-var installed = []string{"node_modules", ".venv", "venv", "site-packages", "project.assets.json", "*.nuget.g.props", "*.nuget.g.targets"}
 
 // sizes of the changed files as they are now.
 func sizes(changed []string, after files) map[string]int64 {
@@ -65,7 +58,7 @@ func sizes(changed []string, after files) map[string]int64 {
 // of the repository, so it needs no sandbox.
 func (j *job) changedFiles(ctx context.Context) (Result, error) {
 	repository, before, after := j.change.Repository, j.before.files, j.after.files
-	refused, err := refusals(j.spec.Name)
+	refused, err := refusals(j.spec.Name, j.languages)
 	if err != nil {
 		return Result{}, err
 	}
@@ -77,7 +70,7 @@ func (j *job) changedFiles(ctx context.Context) (Result, error) {
 		err = j.judge(ChangedFiles, &result, rule.Files{Changed: changed, OverLimits: problems}, problems, "")
 		return result, err
 	}
-	hits := map[string][]string{}
+	hits, installed := map[string][]string{}, j.languages.Installed()
 	var links, replaced, steers, large []string
 	for _, path := range result.Files {
 		old, now := before[path], after[path]
@@ -87,7 +80,7 @@ func (j *job) changedFiles(ctx context.Context) (Result, error) {
 		if matches(installed, path) || matchesDirectory(j.spec.Keep, path) {
 			replaced = append(replaced, path)
 		}
-		if matches(steering, path) {
+		if j.steers(path) {
 			steers = append(steers, path)
 		}
 		var lines []string

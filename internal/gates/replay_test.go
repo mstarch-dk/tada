@@ -14,6 +14,7 @@ import (
 
 	"tada/internal/environment"
 	"tada/internal/gates/rule"
+	"tada/internal/language/languages"
 )
 
 // TestReplayTestIntegrity counts the patches of an evaluation suite that the
@@ -52,7 +53,7 @@ func TestReplayTestIntegrity(t *testing.T) {
 
 		plan, err := Phase1()
 		require.NoError(t, err)
-		j := &job{change: Change{Repository: Repository(git("rev-parse", "--absolute-git-dir"))}, plan: plan, spec: spec}
+		j := &job{change: Change{Repository: Repository(git("rev-parse", "--absolute-git-dir"))}, plan: plan, spec: spec, languages: languages.All}
 		j.before, err = j.change.Repository.tree(t.Context(), about.Commit)
 		require.NoError(t, err)
 		j.after, err = j.change.Repository.tree(t.Context(), commit)

@@ -23,6 +23,7 @@ For everybody who changes tada (Think, Architect, Develop, Assure) itself. Rules
 4. [Threat model](threat-model.md): what each barrier is for
 5. [Limits](limits/README.md): add a new limit there
 6. [Decisions](adr/README.md): all ADRs, and how to add one
+7. [Add a language](languages.md): what tada knows about each, and what a provider can do
 
 ## Packages
 

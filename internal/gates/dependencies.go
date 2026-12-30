@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"regexp"
 	"slices"
 	"strings"
 	"sync"
@@ -14,6 +13,7 @@ import (
 	packageage "tada/definitions/package-age"
 	"tada/internal/gates/packages"
 	"tada/internal/gates/rule"
+	"tada/internal/language"
 )
 
 // lookups is how many packages are looked up at the same time.
@@ -25,7 +25,7 @@ func (j *job) dependencies(ctx context.Context) (Result, error) {
 	result := Result{NotChecked: []string{
 		"Whether a new package is needed, and whether it is the one that its name promises.",
 		"Vulnerabilities that nobody has published yet, and those of packages that main has already.",
-		"Packages that only code or a script names, such as setup.py or a line #:package in a C# file, and changes in a copy of a package, such as in vendor.",
+		"Packages that only code or a script names" + suchAs("", j.languages.Elsewhere()) + ", and changes in a copy of a package" + suchAs("in ", j.languages.Copies()) + ".",
 	}}
 	before, err := j.named(ctx, j.before.files)
 	if err != nil {
@@ -35,8 +35,8 @@ func (j *job) dependencies(ctx context.Context) (Result, error) {
 	if err != nil {
 		return Result{}, err
 	}
-	changes := packages.Compare(before, after)
-	allowed, err := packages.LicencesFor(licences.Files, j.spec.Name)
+	changes := packages.Compare(j.languages, before, after)
+	allowed, err := packages.LicencesFor(j.languages, licences.Files, j.spec.Name)
 	if err != nil {
 		return Result{}, err
 	}
@@ -77,9 +77,9 @@ func (j *job) dependencies(ctx context.Context) (Result, error) {
 		}
 		return "unknown"
 	})
-	// One day more, because uv takes the whole of the day that it is told.
+	// One day more, because a package manager can take the whole of the day that it is told.
 	oldEnough := j.now.AddDate(0, 0, -days-1).UTC().Format(time.DateOnly)
-	problem(fmt.Sprintf("These versions are too new. This repository takes only versions that are at least %d days old, because a malicious one is often found within days. Take one from %s or before, also of the packages that only other packages need, or leave this update for later. \"npm install --before=%s\" chooses such versions, and so does \"uv lock --exclude-newer %s\". After that one, run \"uv lock\" too: it keeps the versions and takes the date out of the lock file", days, oldEnough, oldEnough, oldEnough), func(d rule.Dependency) string {
+	problem(fmt.Sprintf("These versions are too new. This repository takes only versions that are at least %d days old, because a malicious one is often found within days. Take one from %s or before, also of the packages that only other packages need, or leave this update for later%s", days, oldEnough, older(j.languages, oldEnough)), func(d rule.Dependency) string {
 		if !d.Known || !tooNew(d, days) || len(d.Fixes) > 0 {
 			return ""
 		}
@@ -117,6 +117,38 @@ func (j *job) dependencies(ctx context.Context) (Result, error) {
 	}
 	err = j.judge(Dependencies, &result, found, problems, good)
 	return result, err
+}
+
+// suchAs names examples, if there are any.
+func suchAs(where string, examples []string) string {
+	if len(examples) == 0 {
+		return ""
+	}
+	return ", such as " + where + strings.Join(examples, " or ")
+}
+
+// older says how package managers choose versions from a day or before.
+func older(languages language.Set, day string) string {
+	var text strings.Builder
+	var after []string
+	for _, registry := range languages.Registries() {
+		if registry.Older == nil {
+			continue
+		}
+		command, then := registry.Older(day)
+		if text.Len() == 0 {
+			text.WriteString(". \"" + command + "\" chooses such versions")
+		} else {
+			text.WriteString(", and so does \"" + command + "\"")
+		}
+		if then != "" {
+			after = append(after, then)
+		}
+	}
+	for _, then := range after {
+		text.WriteString(". " + then)
+	}
+	return text.String()
 }
 
 const (
@@ -166,7 +198,7 @@ func describe(d rule.Dependency) string {
 func (j *job) named(ctx context.Context, all files) (map[string][]byte, error) {
 	texts := map[string][]byte{}
 	for name, f := range all {
-		if !packages.Is(name) || f.mode == link || f.mode == submodule {
+		if !j.namesPackages(name) || f.mode == link || f.mode == submodule {
 			continue
 		}
 		text, ok, err := j.change.Repository.text(ctx, f)
@@ -304,11 +336,12 @@ func (j *job) repairs(ctx context.Context, change packages.Change, info packages
 		return nil, "", err
 	}
 	limit := j.now.Add(-time.Duration(days) * 24 * time.Hour)
+	preview := previewOf(j.languages.Registry(change.System))
 	releases = slices.DeleteFunc(slices.Clone(releases), func(r packages.Release) bool {
 		return r.Published.IsZero() || r.Published.After(limit) || !r.Published.After(since) || r.Deprecated || !slices.Contains(majors, major(r.Version))
 	})
 	slices.SortStableFunc(releases, func(a, b packages.Release) int {
-		if before := preview(change.System, a.Version); before != preview(change.System, b.Version) {
+		if before := preview(a.Version); before != preview(b.Version) {
 			if before {
 				return 1
 			}
@@ -339,7 +372,7 @@ func (j *job) repairs(ctx context.Context, change packages.Change, info packages
 
 // major is the first number of a version.
 func major(version string) string {
-	if _, rest, ok := strings.Cut(version, "!"); ok { // the epoch of Python
+	if _, rest, ok := strings.Cut(version, "!"); ok { // an epoch, which some registries have
 		version = rest
 	}
 	version = strings.TrimPrefix(version, "v")
@@ -349,13 +382,13 @@ func major(version string) string {
 	return version
 }
 
-var pythonPreview = regexp.MustCompile(`(?i)[0-9][._-]?(a|b|c|rc|alpha|beta|pre|preview|dev)[._-]?[0-9]*`)
-
-// preview says that a version is one before a release.
-func preview(system, version string) bool {
-	if system == packages.PyPI {
-		return pythonPreview.MatchString(version)
+// previewOf returns what says that a version is one before a release.
+func previewOf(registry *language.Packages) func(version string) bool {
+	if registry != nil && registry.Preview != nil {
+		return registry.Preview
 	}
-	version, _, _ = strings.Cut(version, "+")
-	return strings.Contains(version, "-")
+	return func(version string) bool {
+		version, _, _ = strings.Cut(version, "+")
+		return strings.Contains(version, "-")
+	}
 }

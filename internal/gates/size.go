@@ -11,14 +11,6 @@ import (
 	"tada/internal/gates/rule"
 )
 
-// lockFiles are written by package managers.
-var lockFiles = []string{
-	"go.sum", "go.work.sum", "package-lock.json", "npm-shrinkwrap.json", "pnpm-lock.yaml", "yarn.lock", "bun.lock", "bun.lockb", "deno.lock",
-	"uv.lock", "poetry.lock", "pdm.lock", "Pipfile.lock", "pylock.toml", "conda-lock.yml", "Cargo.lock", "Gemfile.lock", "composer.lock", "mix.lock",
-	"pubspec.lock", "gradle.lockfile", "packages.lock.json", "Package.resolved",
-	"paket.lock", "gems.locked", "Podfile.lock", "Cartfile.resolved", "rebar.lock", "conan.lock", "stack.yaml.lock",
-}
-
 // generated is how generators mark what they write, near the start of a file.
 var generated = regexp.MustCompile(`(?im)^\W*(code generated\b.*do not edit|@generated\b|this file (is|was) (auto-?)?generated\b)`)
 
@@ -50,8 +42,9 @@ func (j *job) changedLines(ctx context.Context) (Result, error) {
 // countable splits files into those whose lines count for the size of a change,
 // and tests, lock files and generated code.
 func (j *job) countable(ctx context.Context, names []string) (counted, not []string, err error) {
+	written := j.languages.Written()
 	for _, name := range names {
-		left := j.isTest(name) || slices.Contains(lockFiles, path.Base(name))
+		left := j.isTest(name) || slices.Contains(written, path.Base(name))
 		if !left {
 			if left, err = j.isGenerated(ctx, name); err != nil {
 				return nil, nil, err

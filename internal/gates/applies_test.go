@@ -13,6 +13,7 @@ import (
 	"tada/internal/environment"
 	"tada/internal/gates/integrity"
 	"tada/internal/gates/rule"
+	"tada/internal/language/languages"
 )
 
 // always apply, whatever the work is.
@@ -405,9 +406,10 @@ func TestUnchangedTests(t *testing.T) {
 }
 
 func TestReported(t *testing.T) {
-	module := func(directory string) string {
-		return map[string]string{".": "example.com/x", "tools/gen": "example.com/gen"}[directory]
+	read := func(file string) []byte {
+		return []byte(map[string]string{"go.mod": "module example.com/x\n", "tools/gen/go.mod": "module example.com/gen\n"}[file])
 	}
+	j := &job{languages: languages.All}
 	for name, test := range map[string]struct {
 		file, name string
 		want       []string
@@ -420,12 +422,12 @@ func TestReported(t *testing.T) {
 		"python":          {"api/tests/test_a.py", "TestX::test_a", []string{"api.tests.test_a.TestX.test_a", "tests.test_a.TestX.test_a", "test_a.TestX.test_a"}},
 		"data":            {"a.json", "", nil},
 	} {
-		require.Equal(t, test.want, reported(test.file, test.name, module), name)
+		require.Equal(t, test.want, j.languages.Reported(test.file, test.name, read), name)
 	}
-	require.Nil(t, reported("a_test.go", "TestA", func(string) string { return "" }))
+	require.Nil(t, j.languages.Reported("a_test.go", "TestA", func(string) []byte { return nil }))
 	tests := map[string]bool{"t.test_a": true}
 	for name, want := range map[string]bool{"t.test_a": true, "t.test_a[1-x/y]": true, "t.test_ab": false, "t.test_a.b": false, "x.t.test_a": false} {
-		require.Equal(t, want, has(tests, name), name)
+		require.Equal(t, want, j.has(tests, name), name)
 	}
 }
 

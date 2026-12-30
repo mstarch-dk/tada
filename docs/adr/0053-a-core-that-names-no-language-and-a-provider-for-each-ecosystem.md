@@ -26,7 +26,7 @@ tada (Think, Architect, Develop, Assure) works on any kind of project. To judge 
 5. **What tada refuses or protects is decided in `definitions`.** A provider says how that looks in its language. The protected paths stay one file, because the rules on the git hosts are made from it. A test fails if a provider names a file that is missing there.
 6. **A test keeps the core clean.** It takes its words from the providers, so a new one makes it stricter by itself.
 
-The page for developers says how to add a language.
+[The page for developers](../languages.md) says how to add a language.
 
 ## Consequences
 

@@ -90,7 +90,7 @@ err = environment.Prepare(ctx, provider, id, snapshot)
 - **An error means that the sandbox failed,** a result with an exit code that the command did. Output and outcomes come from untrusted code (threat T18).
 - **`Put` unpacks more files over the checkout,** such as tests that must be those of the trusted commit.
 - **`Install` is needed only when a change adds a package.** Without the right to pull it then fails.
-- **Keep the variables of `Sandbox`,** also those about the mirror: without them uv does not find what it has in its cache.
+- **Keep the variables of `Sandbox`,** also those about the mirror: without them uv does not find what it has in its cache. The [providers of the languages](../../docs/languages.md) set the caches, and keep the tools from the network when nothing may be fetched.
 - **`Latest` ignores snapshots of older commits,** such as for an evaluation. Open those by their image.
 - **The checkout belongs in `/workspace/repo`.** After `Prepare` it already has the dependencies, so use `git init` and `fetch` there instead of `git clone`. With `git clean -ffd` they stay only if `.gitignore` names them, so the directories under `keep` must be there.
 - **`Prepare` can be called again;** it then changes nothing.
@@ -105,7 +105,7 @@ Copy a [specification](../../definitions/environments/market-radar.yaml) and cha
 - **The file is in tada and not in the repository,** because a run could change it there.
 - **No secrets** in `env`: the code can read them.
 - **Only public repositories on GitHub work today.** A private one needs a credential for the clone.
-- **Tests must write Go's JSON or JUnit** to `$RESULTS`, so that each test is known by name.
+- **Tests must write JUnit or a format of a [provider](../../docs/languages.md),** such as Go's JSON, to `$RESULTS`. So each test is known by name.
 
 ### The date
 

@@ -234,7 +234,7 @@ func (r Report) Markdown() string {
 	line("")
 	line("## Tests")
 	line("")
-	skipped := r.tests(func(rounds []Outcome) bool { return Outcomes{"": rounds[0]}.count(Skipped) == 1 })
+	skipped := r.tests(func(rounds []Outcome) bool { return rounds[0] == Skipped })
 	line("%d tests, of which %d were skipped in the first round.", len(r.Tests), len(skipped))
 	line("")
 	r.list(line, "Fail in every round", r.Failing(), true)

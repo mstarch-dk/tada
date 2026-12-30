@@ -9,12 +9,11 @@ import (
 	"strconv"
 	"strings"
 
-	"golang.org/x/mod/modfile"
-
 	"tada/internal/artifact"
 	"tada/internal/environment"
 	"tada/internal/gates/integrity"
 	"tada/internal/gates/rule"
+	"tada/internal/language"
 )
 
 // criteria looks for the tests that the plan of the agent names for each
@@ -88,9 +87,10 @@ func claimed(plan *artifact.Plan) (claims []artifact.PlanCriterion, why string) 
 // ranTests are the tests of a change, as far as a plan names them. A plan can
 // name very many, so everything is looked up and nothing searched.
 type ranTests struct {
-	isThere func(file string) bool
-	module  func(directory string) string
-	names   map[string][]string // of the tests in each file that was read
+	isThere   func(file string) bool
+	languages language.Set
+	read      func(file string) []byte // those that decide how tests are named
+	names     map[string][]string      // of the tests in each file that was read
 	// results of a test and of its cases, by the name in the report.
 	results map[string]map[environment.Outcome]bool
 	onMain  map[string]bool
@@ -107,9 +107,8 @@ func (j *job) namedTests(ctx context.Context, claims []artifact.PlanCriterion) (
 			named[ref.File], near[path.Base(ref.File)], near[path.Dir(ref.File)+"/"] = true, true, true
 		}
 	}
-	isModule := func(name string) bool { return path.Base(name) == "go.mod" }
 	wanted := j.after.files.filter(func(name string) bool {
-		if named[name] || isModule(name) {
+		if named[name] || j.languages.NeededForNames(name) {
 			return true
 		}
 		return (near[path.Base(name)] || near[path.Dir(name)+"/"]) && integrity.Reads(name, j.isTest)
@@ -121,11 +120,10 @@ func (j *job) namedTests(ctx context.Context, claims []artifact.PlanCriterion) (
 		}
 	}
 	found := ranTests{
-		isThere: func(file string) bool { _, there := j.after.files[file]; return there },
-		module: func(directory string) string {
-			return modfile.ModulePath(contents[wanted[path.Join(directory, "go.mod")].object])
-		},
-		names: map[string][]string{}, results: map[string]map[environment.Outcome]bool{}, onMain: map[string]bool{}, files: map[string]int{},
+		isThere:   func(file string) bool { _, there := j.after.files[file]; return there },
+		languages: j.languages,
+		read:      func(file string) []byte { return contents[wanted[file].object] },
+		names:     map[string][]string{}, results: map[string]map[environment.Outcome]bool{}, onMain: map[string]bool{}, files: map[string]int{},
 	}
 	ran := j.of(Tests)
 	for i, command := range ran.Commands {
@@ -134,7 +132,7 @@ func (j *job) namedTests(ctx context.Context, claims []artifact.PlanCriterion) (
 			added[name] = true
 		}
 		for name, outcome := range command.Outcomes {
-			for _, id := range wholes(name) {
+			for _, id := range j.wholes(name) {
 				if found.results[id] == nil {
 					found.results[id] = map[environment.Outcome]bool{}
 				}
@@ -162,13 +160,13 @@ func (j *job) namedTests(ctx context.Context, claims []artifact.PlanCriterion) (
 
 // wholes are the names of everything that a result is a part of, itself
 // included: TestX/a/b is a part of TestX/a and of TestX.
-func wholes(name string) []string {
+func (j *job) wholes(name string) []string {
 	all := []string{name}
 	if len(name) > 4000 { // no name that a plan can have
 		return all
 	}
 	for i, r := range name {
-		if r == '/' || r == '[' {
+		if j.languages.BeginsCase(r) {
 			all = append(all, name[:i])
 		}
 	}
@@ -179,7 +177,7 @@ func wholes(name string) []string {
 func (r ranTests) find(ref artifact.TestRef) rule.NamedTest {
 	test := rule.NamedTest{File: ref.File, Name: ref.Name, Result: rule.TestUnclear}
 	names, read := r.names[ref.File]
-	whole, one := caseOf(ref.File, ref.Name)
+	whole, one := r.caseOf(ref.File, ref.Name)
 	at := slices.IndexFunc(names, func(name string) bool { return sameTest(ref.File, whole, name) })
 	switch {
 	case !r.isThere(ref.File):
@@ -219,7 +217,7 @@ func (r ranTests) find(ref artifact.TestRef) rule.NamedTest {
 // reportedAs returns the name of a test in the reports, or nothing. Of several
 // that it could have, the longest that is there is its own.
 func (r ranTests) reportedAs(file, name string) string {
-	for _, id := range reported(file, name, r.module) {
+	for _, id := range r.languages.Reported(file, name, r.read) {
 		if len(r.results[id]) > 0 {
 			return id
 		}
@@ -228,17 +226,17 @@ func (r ranTests) reportedAs(file, name string) string {
 }
 
 // caseOf splits a name into that of the test and that of one case in it, such as
-// TestX/empty in Go, or test_x[1] in pytest.
-func caseOf(file, name string) (test, one string) {
+// TestX/empty or test_x[1]. The language of the file says how it begins.
+func (r ranTests) caseOf(file, name string) (test, one string) {
 	name = strings.TrimPrefix(name, file+"::")
-	mark := "["
-	if strings.HasSuffix(file, ".go") {
-		mark = "/"
+	tests := r.languages.TestsOf(file)
+	if tests == nil {
+		return name, ""
 	}
-	if at := strings.Index(name, mark); at > 0 {
+	if at := strings.IndexRune(name, tests.Case); at > 0 {
 		one = name[at:]
-		if mark == "/" { // as Go writes it
-			one = strings.ReplaceAll(one, " ", "_")
+		if tests.CaseIn != nil {
+			one = tests.CaseIn(one)
 		}
 		return name[:at], one
 	}

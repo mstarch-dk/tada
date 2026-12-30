@@ -30,8 +30,9 @@
 /cmd/env-builder
 /internal/environment
 
-# The gates, and the check of the definitions
+# The gates, what they know about each language, and the check of the definitions
 /internal/gates
+/internal/language
 /internal/definition
 
 # What a change must show before it can be approved and promoted, and the reviewer

@@ -5,7 +5,6 @@ import (
 	"slices"
 	"strings"
 
-	"tada/internal/gates/packages"
 	"tada/internal/gates/rule"
 )
 
@@ -82,7 +81,7 @@ func (j *job) paths() rule.Paths {
 		} else {
 			found.Code++
 		}
-		if packages.Is(name) {
+		if j.namesPackages(name) {
 			found.Packages++
 		}
 	}
