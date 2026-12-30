@@ -75,7 +75,7 @@ flowchart TB
   agentgw["agentgateway"]
   forgejo[("forgejo")]
   mirror["package-mirror"]
-  registries["Package registries<br/>Go, npm, PyPI,<br/>and deps.dev"]
+  registries["Package registries<br/>Go, npm, PyPI,<br/>NuGet and deps.dev"]
   llm["Model providers"]
   mcpgw["mcp-gateway"]
   backlogtools["backlog-tools"]
