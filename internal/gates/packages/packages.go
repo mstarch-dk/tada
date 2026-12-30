@@ -121,23 +121,8 @@ func Compare(all language.Set, before, after map[string][]byte) Found {
 			}
 		}
 	}
-	for _, registry := range all.Registries() {
-		if registry.Together == nil {
-			continue
-		}
-		known := map[string]bool{}
-		for _, texts := range registry.Together(old.of(registry)) {
-			for _, text := range texts {
-				known[text] = true
-			}
-		}
-		for name, texts := range registry.Together(now.of(registry)) {
-			for _, text := range texts {
-				if !known[text] {
-					unclear[name+": "+text] = true
-				}
-			}
-		}
+	for _, text := range together(old, now) {
+		unclear[text] = true
 	}
 	for a, name := range now.asks {
 		if _, ok := old.asks[a]; ok {
@@ -173,6 +158,30 @@ func Compare(all language.Set, before, after map[string][]byte) Found {
 func same(before, after map[string][]byte, name string) bool {
 	old, ok := before[name]
 	return ok && string(old) == string(after[name])
+}
+
+// together returns what is unclear when all files of a provider are read, and was
+// not so before, in any file.
+func together(old, now *side) (unclear []string) {
+	for _, registry := range now.all.Registries() {
+		if registry.Together == nil {
+			continue
+		}
+		known := map[string]bool{}
+		for _, texts := range registry.Together(old.of(registry)) {
+			for _, text := range texts {
+				known[text] = true
+			}
+		}
+		for name, texts := range registry.Together(now.of(registry)) {
+			for _, text := range texts {
+				if !known[text] {
+					unclear = append(unclear, name+": "+text)
+				}
+			}
+		}
+	}
+	return unclear
 }
 
 // of returns the files that belong to a registry.

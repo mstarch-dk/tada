@@ -186,7 +186,6 @@ func (r repository) lockOf(project string) (string, lock, bool) {
 
 // project compares what a project asks for with its lock file.
 func (r repository) project(file string, s scope, shared map[string]map[string]bool, say func(file, text string)) {
-	pinned := slices.ContainsFunc(s.values("CentralPackageTransitivePinningEnabled"), func(v string) bool { return strings.EqualFold(v, "true") })
 	lockName, l, ok := r.lockOf(file)
 	missing := func(name string, versions []string) {
 		text := strings.TrimSpace(name + " " + strings.Join(versions, " or "))
@@ -233,7 +232,13 @@ func (r repository) project(file string, s scope, shared map[string]map[string]b
 			}
 		}
 	}
-	// A central version also counts for packages that only other packages need.
+	r.central(s, l, ok, missing)
+}
+
+// central compares the central versions with a lock file, if there is one. They also
+// count for packages that only other packages need.
+func (repository) central(s scope, l lock, ok bool, missing func(name string, versions []string)) {
+	pinned := slices.ContainsFunc(s.values("CentralPackageTransitivePinningEnabled"), func(v string) bool { return strings.EqualFold(v, "true") })
 	for _, line := range s.all(central) {
 		for _, name := range s.expand(line.name) {
 			versions := s.versions(name, s.all(central))

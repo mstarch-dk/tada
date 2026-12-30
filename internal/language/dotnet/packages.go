@@ -437,7 +437,9 @@ func together(files map[string][]byte) map[string][]string {
 				}
 				for _, one := range scope.expand(ask.name) {
 					text := one + scope.says(ask)
-					shared[name][text] = shared[name][text]
+					if !shared[name][text] {
+						shared[name][text] = false // named, and not found yet
+					}
 				}
 			}
 			continue
