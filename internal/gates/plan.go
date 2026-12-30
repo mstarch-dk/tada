@@ -203,6 +203,10 @@ func (j *job) judge(check Gate, result *Result, found any, problems []string, go
 		return fmt.Errorf("gate %s: %w", gate.name, err)
 	}
 	result.Gate, result.Check, result.Rule = gate.name, check, gate.rule.String()
+	result.TimedOut = result.TimedOut && !passes
+	if slices.Contains(j.change.TimedOut, string(gate.name)) {
+		result.NotChecked = append(result.NotChecked, "Why the tests of this gate reached their time limit before. tada repeated the gates on the same change for that reason only. If the tests hang only sometimes, the change can be the cause.")
+	}
 	if result.Judged, err = json.Marshal(found); err != nil {
 		return err
 	}

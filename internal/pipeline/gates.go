@@ -50,6 +50,8 @@ type Change struct {
 	Tiers *definition.Tiers
 	// Last: the agent gets no other try. Only for Judge.
 	Last bool
+	// TimedOut is that of the last verdict about this change. Only for Judge.
+	TimedOut []string
 }
 
 // Verdict of all gates about one tree.
@@ -66,6 +68,9 @@ type Verdict struct {
 	Open []string `json:",omitempty"`
 	// Summary is for people. It can have text from untrusted code in it.
 	Summary string
+	// TimedOut are the gates that failed, if all of them did only because their tests
+	// reached the time limit. Then nothing speaks for or against the change.
+	TimedOut []string `json:",omitempty"`
 	// AnotherReview: the tier of this tree asks for a second review.
 	AnotherReview bool `json:",omitempty"`
 }

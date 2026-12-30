@@ -58,11 +58,17 @@ func (o Outcomes) count(outcome Outcome) (n int) {
 // ParseResults reads what a test command wrote to $RESULTS. No test at all is
 // an error.
 func ParseResults(format Format, content []byte) (Outcomes, error) {
-	outcomes := Outcomes{}
-	var err error
+	outcomes, _, err := readResults(format, content)
+	return outcomes, err
+}
+
+// readResults also returns the tests that began and did not end. In the outcomes they
+// have failed.
+func readResults(format Format, content []byte) (outcomes Outcomes, unfinished []string, err error) {
+	outcomes = Outcomes{}
 	switch format {
 	case GoJSON:
-		err = outcomes.readGo(content)
+		unfinished, err = outcomes.readGo(content)
 	case JUnit:
 		err = outcomes.readJUnit(content)
 	default:
@@ -72,12 +78,12 @@ func ParseResults(format Format, content []byte) (Outcomes, error) {
 		err = errors.New("no tests")
 	}
 	if err != nil {
-		return nil, fmt.Errorf("results of the tests: %w", err)
+		return nil, nil, fmt.Errorf("results of the tests: %w", err)
 	}
-	return outcomes, nil
+	return outcomes, unfinished, nil
 }
 
-func (o Outcomes) readGo(content []byte) error {
+func (o Outcomes) readGo(content []byte) (unfinished []string, err error) {
 	lines := bufio.NewScanner(bytes.NewReader(content))
 	lines.Buffer(nil, len(content)+1)
 	started, broken := map[string]bool{}, map[string]bool{}
@@ -88,7 +94,7 @@ func (o Outcomes) readGo(content []byte) error {
 		}
 		var event struct{ Action, Package, Test string }
 		if err := json.Unmarshal(lines.Bytes(), &event); err != nil {
-			return err
+			return nil, err
 		}
 		name := event.Package
 		if event.Test != "" {
@@ -112,6 +118,9 @@ func (o Outcomes) readGo(content []byte) error {
 		}
 	}
 	for name := range started { // ended in the middle, for example with os.Exit
+		if o[name] != Failed { // or an earlier test with this name failed
+			unfinished = append(unfinished, name)
+		}
 		o.add(name, Failed)
 	}
 	// A package that fails without a failed test, such as one that does not
@@ -123,7 +132,7 @@ func (o Outcomes) readGo(content []byte) error {
 			o.add(name, Failed)
 		}
 	}
-	return lines.Err()
+	return unfinished, lines.Err()
 }
 
 func (o Outcomes) readJUnit(content []byte) error {

@@ -50,7 +50,7 @@ func (r *pipelineRun) takeBack(ctx workflow.Context, resumed Resumed) (waits boo
 			return false, err
 		}
 		if refused = committed.Refused; refused == "" {
-			r.Next.Head, r.Next.Handed, r.Next.Review = committed.Head, true, nil
+			r.Next.Head, r.Next.Handed, r.Next.Review, r.Next.TimedOut = committed.Head, true, nil, nil
 		}
 	}
 	if refused != "" {

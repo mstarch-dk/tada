@@ -116,6 +116,8 @@ type Result struct {
 	Duration time.Duration
 	// Output is the end of what it printed. It is chosen by untrusted code.
 	Output string
+	// Unfinished are the tests that began and did not end, if the report says so.
+	Unfinished []string
 }
 
 // Run runs a line for bash in the checkout, such as those of the
@@ -166,7 +168,7 @@ func (e *Environment) Test(ctx context.Context, tests Tests) (Result, Outcomes, 
 	var outcomes Outcomes
 	problem := errors.New("the results of the tests are missing or too large")
 	if ok {
-		outcomes, problem = ParseResults(tests.Results, content)
+		outcomes, result.Unfinished, problem = readResults(tests.Results, content)
 	}
 	if problem != nil {
 		result.Output += "\n" + problem.Error()

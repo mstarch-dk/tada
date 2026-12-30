@@ -5,6 +5,9 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-30T14:22:57Z'
+updated_date: '2026-12-30T14:23:39Z'
+field_updated_at:
+  content: '2026-12-30T14:23:39.887Z'
 labels:
   - phase-2
 milestone: m-2
@@ -59,3 +62,17 @@ Not in this task: the prepared row (RowGates), build and lint at their time limi
 Proposed text of ADR-0034, How they judge, point 3 (now: After a failure the agent tries again, with the output. After the third try, a person takes over. A protected path or refused work goes to a person at once.):
 After a failure the agent tries again, with the output. After the third try, a person takes over. A protected path or refused work goes to a person at once. Tests that only reached their time limit gave no verdict: tada repeats the gates once in a run by itself, and again when the agent finds nothing to repair, which uses up a try. A test that failed is never repeated on the same change.
 <!-- SECTION:PLAN:END -->
+
+## Questions & answers
+
+<!-- SECTION:QUESTIONS:BEGIN -->
+### Q1
+
+Asked 2026-12-30T14:23:38Z by @claude
+
+> Is the plan accepted, with the new text of ADR-0034, How they judge, point 3?
+
+Answered 2026-12-30T14:23:39Z by @mstarch
+
+> Yes, both. The owner said on 2026-12-30: Accept both.
+<!-- SECTION:QUESTIONS:END -->
