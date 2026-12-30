@@ -4,6 +4,9 @@ import (
 	"bytes"
 	"maps"
 	"slices"
+
+	"tada/internal/language"
+	"tada/internal/language/code"
 )
 
 // Left is what stays of the tests from before a change without some of them.
@@ -18,16 +21,16 @@ type Left struct {
 // leaves every other test, also one that allowed names and that did not change. A
 // file with data of tests becomes the one of the change. The arguments are those
 // of Compare.
-func LeaveOut(before, after map[string][]byte, isTest func(string) bool, allowed func(Change) bool) Left {
+func LeaveOut(all language.Set, before, after map[string][]byte, isTest func(string) bool, allowed func(Change) bool) Left {
 	left := Left{Files: map[string][]byte{}}
-	for _, l := range languages {
-		found := compareLanguage(l, before, after, isTest, &Result{})
-		out := map[*unit]bool{}
+	for _, l := range all.Readers() {
+		found := compareLanguage(all, l, before, after, isTest, &Result{})
+		out := map[*code.Unit]bool{}
 		files := map[string]bool{}
 		all := true
 		for u, change := range found.tests {
 			if allowed(change) {
-				out[u], files[u.file] = true, true
+				out[u], files[u.File] = true, true
 			} else {
 				all = false
 			}
@@ -36,30 +39,30 @@ func LeaveOut(before, after map[string][]byte, isTest func(string) bool, allowed
 			// Nothing that stays uses these, and they can need what the product does
 			// not have any more.
 			for u := range found.helpers {
-				out[u], files[u.file] = true, true
+				out[u], files[u.File] = true, true
 			}
 		}
-		units := map[string][]*unit{}
+		units := map[string][]*code.Unit{}
 		for _, u := range found.units {
-			units[u.file] = append(units[u.file], u)
-			if !u.test {
+			units[u.File] = append(units[u.File], u)
+			if !u.Test {
 				continue
 			}
 			if out[u] {
 				left.Out = append(left.Out, found.tests[u])
 			} else {
-				left.In = append(left.In, Change{File: u.file, Name: u.name})
+				left.In = append(left.In, Change{File: u.File, Name: u.Name})
 			}
 		}
 		for name := range files {
-			if content := l.without(before[name], units[name], out); !bytes.Equal(content, before[name]) {
+			if content := l.Without(before[name], units[name], out); !bytes.Equal(content, before[name]) {
 				left.Files[name] = content
 			}
 		}
 	}
 	for _, name := range slices.Sorted(maps.Keys(before)) {
 		now, there := after[name]
-		if there && bytes.Equal(before[name], now) || !Concerns(name, isTest) || readerOf(name, isTest) != nil || settingOf(name) != nil || !data.MatchString(name) {
+		if there && bytes.Equal(before[name], now) || !Concerns(all, name, isTest) || readerOf(all, name, isTest) != nil || settingOf(all, name) != nil || !data.MatchString(name) {
 			continue
 		}
 		change := Change{File: name, How: Changed}

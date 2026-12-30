@@ -1,4 +1,4 @@
-package integrity
+package python
 
 import (
 	"maps"
@@ -6,9 +6,11 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+
+	"tada/internal/language/code"
 )
 
-func (python) namesIn(content []byte) map[string]bool {
+func (reader) NamesIn(content []byte) map[string]bool {
 	all := map[string]bool{}
 	lines, err := pythonLines(content)
 	if err != nil {
@@ -18,7 +20,7 @@ func (python) namesIn(content []byte) map[string]bool {
 		return all
 	}
 	eachLine(lines, func(l *line) {
-		wordsOf(statement{tokens: l.tokens}, all)
+		code.WordsOf(code.Statement{Tokens: l.tokens}, all)
 		for _, token := range l.tokens {
 			if text := strings.TrimLeft(token, "rRbBfFtT"); text != token && (strings.HasPrefix(text, `"`) || strings.HasPrefix(text, "'")) { // it can have code in it
 				for _, word := range words.FindAllString(text, -1) {
@@ -39,15 +41,15 @@ func eachLine(lines []*line, do func(*line)) {
 	}
 }
 
-func (python) declares(name string, content []byte) ([]declared, error) {
+func (reader) Declares(name string, content []byte) ([]code.Declared, error) {
 	lines, err := pythonLines(content)
 	if err != nil {
 		return nil, err
 	}
-	var all []declared
+	var all []code.Declared
 	add := func(kind, in, called string) {
-		if isWord(called) {
-			all = append(all, declared{thing: thing{name, in, called}, kind: kind})
+		if code.IsWord(called) {
+			all = append(all, code.Declared{Thing: code.Thing{Where: name, In: in, Name: called}, Kind: kind})
 		}
 	}
 	for _, l := range lines {
@@ -67,10 +69,10 @@ func (python) declares(name string, content []byte) ([]declared, error) {
 }
 
 // membersOf returns what a class declares, also what its methods give to self.
-func membersOf(file string, class *line) (all []declared) {
+func membersOf(file string, class *line) (all []code.Declared) {
 	add := func(kind, called string) {
-		if isWord(called) {
-			all = append(all, declared{thing: thing{file, nameOf(class), called}, kind: kind})
+		if code.IsWord(called) {
+			all = append(all, code.Declared{Thing: code.Thing{Where: file, In: nameOf(class), Name: called}, Kind: kind})
 		}
 	}
 	for _, member := range class.children {
@@ -93,7 +95,7 @@ func membersOf(file string, class *line) (all []declared) {
 
 // fields are the names that a line of a class makes, also without a value.
 func fields(tokens []string) []string {
-	if len(tokens) > 2 && tokens[1] == ":" && isWord(tokens[0]) && !keywords[tokens[0]] {
+	if len(tokens) > 2 && tokens[1] == ":" && code.IsWord(tokens[0]) && !keywords[tokens[0]] {
 		return tokens[:1]
 	}
 	return targets(tokens)
@@ -175,7 +177,7 @@ func (s *pyScope) read(lines []*line, sure bool) { //nolint:gocognit // a case f
 		}
 		if at := slices.Index(l.tokens, "="); at > 0 && len(targets(l.tokens)) == 0 && !slices.ContainsFunc(l.tokens[:at], func(t string) bool { return t == "(" || t == "." }) {
 			for _, name := range l.tokens[:at] { // such as a, *b = c or a = b = c
-				if isWord(name) {
+				if code.IsWord(name) {
 					s.mean(name, pyMeaning{})
 				}
 			}
@@ -189,7 +191,7 @@ func (s *pyScope) read(lines []*line, sure bool) { //nolint:gocognit // a case f
 					if name == ":" || name == "with" {
 						break
 					}
-					if isWord(name) {
+					if code.IsWord(name) {
 						s.mean(name, pyMeaning{})
 					}
 				}
@@ -198,13 +200,13 @@ func (s *pyScope) read(lines []*line, sure bool) { //nolint:gocognit // a case f
 					if name == "in" || name == ":" {
 						break
 					}
-					if isWord(name) {
+					if code.IsWord(name) {
 						s.mean(name, pyMeaning{})
 					}
 				}
 			case token == "global" || token == "nonlocal" || token == "del" || token == "case":
 				for _, name := range l.tokens[i+1:] {
-					if isWord(name) {
+					if code.IsWord(name) {
 						s.mean(name, pyMeaning{})
 					}
 				}
@@ -280,10 +282,10 @@ type pyProgram struct {
 // maxLookups ends the search for the meaning of one name.
 const maxLookups = 1000
 
-// uses follows the names of the tests by the rules of the language, without
+// Uses follows the names of the tests by the rules of the language, without
 // running anything. Python can do more than that, so a place that needs more is
 // left out. The comparison then says that the test changed.
-func (python) uses(product, tests map[string][]byte, wanted map[string]bool) []use {
+func (reader) Uses(product, tests map[string][]byte, wanted map[string]bool) []code.Use {
 	p := &pyProgram{product: map[string]*pySource{}, tests: map[string]*pySource{}, known: map[string]pyValue{}}
 	roots := map[string]bool{".": true, "src": true}
 	for name := range product {
@@ -294,7 +296,7 @@ func (python) uses(product, tests map[string][]byte, wanted map[string]bool) []u
 	p.roots = slices.Sorted(maps.Keys(roots))
 	load := func(from map[string][]byte, to map[string]*pySource) {
 		for name, content := range from {
-			if !(python{}).source(name) {
+			if !(reader{}).Source(name) {
 				continue
 			}
 			if lines, err := pythonLines(content); err == nil {
@@ -306,7 +308,7 @@ func (python) uses(product, tests map[string][]byte, wanted map[string]bool) []u
 	}
 	load(product, p.product)
 	load(tests, p.tests)
-	var all []use
+	var all []code.Use
 	for _, name := range slices.Sorted(maps.Keys(p.tests)) {
 		s := p.tests[name]
 		v := pyVisitor{pyProgram: p, wanted: wanted, all: &all}
@@ -318,7 +320,7 @@ func (python) uses(product, tests map[string][]byte, wanted map[string]bool) []u
 type pyVisitor struct {
 	*pyProgram
 	wanted map[string]bool
-	all    *[]use
+	all    *[]code.Use
 }
 
 // visit looks at the lines of a scope, and at those of functions in it.
@@ -354,9 +356,9 @@ func function(s *pySource, l, class *line) *pyScope {
 		return scope
 	}
 	for i, part := range parts(l.tokens[from+1:end], ",") {
-		if len(part) == 0 || !isWord(part[0]) {
+		if len(part) == 0 || !code.IsWord(part[0]) {
 			for _, token := range part {
-				if isWord(token) {
+				if code.IsWord(token) {
 					scope.mean(token, pyMeaning{})
 				}
 			}
@@ -385,7 +387,7 @@ func (v pyVisitor) line(l *line, scope *pyScope) {
 			continue
 		}
 		v.steps = 0
-		var found *thing
+		var found *code.Thing
 		first := l.tokens[0]
 		switch {
 		case first == "from":
@@ -417,14 +419,14 @@ func (v pyVisitor) line(l *line, scope *pyScope) {
 			}
 		}
 		if found != nil {
-			*v.all = append(*v.all, use{*found, scope.source.name, l.at[i]})
+			*v.all = append(*v.all, code.Use{Thing: *found, File: scope.source.name, At: l.at[i]})
 		}
 	}
 }
 
-func (p *pyProgram) isValue(t thing) bool {
-	c := p.classOf(t.where, t.in)
-	return c != nil && slices.ContainsFunc(c.children, func(member *line) bool { return slices.Contains(fields(member.tokens), t.name) })
+func (p *pyProgram) isValue(t code.Thing) bool {
+	c := p.classOf(t.Where, t.In)
+	return c != nil && slices.ContainsFunc(c.children, func(member *line) bool { return slices.Contains(fields(member.tokens), t.Name) })
 }
 
 // meaning looks up a name, and says in which scope it was found. A name that has
@@ -463,11 +465,11 @@ func startOf(tokens []string, end int) int {
 					break
 				}
 			}
-			if at--; at < 0 || !isWord(tokens[at]) {
+			if at--; at < 0 || !code.IsWord(tokens[at]) {
 				return -1
 			}
 		}
-		if !isWord(tokens[at]) || keywords[tokens[at]] {
+		if !code.IsWord(tokens[at]) || keywords[tokens[at]] {
 			return -1
 		}
 		if at == 0 || tokens[at-1] != "." {
@@ -497,7 +499,7 @@ func openerOf(tokens []string, at int) int {
 
 // value follows a row of names, calls and dots.
 func (p *pyProgram) value(tokens []string, scope *pyScope) pyValue {
-	if p.steps++; p.steps > maxLookups || len(tokens) == 0 || !isWord(tokens[0]) || scope == nil {
+	if p.steps++; p.steps > maxLookups || len(tokens) == 0 || !code.IsWord(tokens[0]) || scope == nil {
 		return pyValue{}
 	}
 	at := 1
@@ -711,9 +713,9 @@ func (p *pyProgram) attribute(of pyValue, name string) pyValue {
 		}
 		return pyValue{}
 	}
-	s := p.product[t.where]
-	if t.in != "" {
-		if c := p.classOf(t.where, t.in); c != nil && !p.isValue(*t) && of.kind != pyModule {
+	s := p.product[t.Where]
+	if t.In != "" {
+		if c := p.classOf(t.Where, t.In); c != nil && !p.isValue(*t) && of.kind != pyModule {
 			// A property is no function, so nobody knows what a call of it is.
 			decorated := false
 			for _, member := range c.children {
@@ -722,7 +724,7 @@ func (p *pyProgram) attribute(of pyValue, name string) pyValue {
 					continue
 				}
 				if definition(member) == "def" && nameOf(member) == name && !decorated {
-					return pyValue{kind: pyFunction, file: t.where, class: t.in, name: name}
+					return pyValue{kind: pyFunction, file: t.Where, class: t.In, name: name}
 				}
 				decorated = false
 			}
@@ -739,7 +741,7 @@ func (p *pyProgram) attribute(of pyValue, name string) pyValue {
 
 // member returns the thing that a name means in a module, a class or an instance
 // of the product.
-func (p *pyProgram) member(of pyValue, name string) *thing {
+func (p *pyProgram) member(of pyValue, name string) *code.Thing {
 	if p.steps++; p.steps > maxLookups {
 		return nil
 	}
@@ -751,15 +753,15 @@ func (p *pyProgram) member(of pyValue, name string) *thing {
 		case m.member != "": // from another module of the product, perhaps with another name
 			return p.member(p.module(in.source.name, m.module, m.level), m.member)
 		case m.module == "" && (m.defined != nil || len(m.value) > 0):
-			return &thing{of.file, "", name}
+			return &code.Thing{Where: of.file, In: "", Name: name}
 		}
 	case pyClass, pyInstance:
 		c := p.classOf(of.file, of.class)
 		if c == nil {
 			return nil
 		}
-		if slices.ContainsFunc(membersOf(of.file, c), func(d declared) bool { return d.name == name }) {
-			return &thing{of.file, of.class, name}
+		if slices.ContainsFunc(membersOf(of.file, c), func(d code.Declared) bool { return d.Name == name }) {
+			return &code.Thing{Where: of.file, In: of.class, Name: name}
 		}
 		// Then the classes above it, in their order. One from outside can have the
 		// name too.
@@ -852,25 +854,25 @@ func (p *pyProgram) testModule(from, name string, level int) *pySource {
 	return nil
 }
 
-// without puts "pass" in the place of the units. An import keeps its other names.
-func (python) without(content []byte, units []*unit, out map[*unit]bool) []byte {
-	kept := map[span][]string{}
+// Without puts "pass" in the place of the units. An import keeps its other names.
+func (reader) Without(content []byte, units []*code.Unit, out map[*code.Unit]bool) []byte {
+	kept := map[code.Span][]string{}
 	for _, u := range units {
-		if u.imported && !out[u] {
-			kept[u.at] = append(kept[u.at], strings.Join(u.text.tokens, " "))
+		if u.Imported && !out[u] {
+			kept[u.At] = append(kept[u.At], strings.Join(u.Text.Tokens, " "))
 		}
 	}
-	var cut []replacement
+	var cut []code.Replacement
 	for _, u := range units {
 		if out[u] {
 			text := "pass"
-			if len(kept[u.at]) > 0 {
-				text = strings.Join(kept[u.at], "; ")
+			if len(kept[u.At]) > 0 {
+				text = strings.Join(kept[u.At], "; ")
 			}
-			cut = append(cut, replacement{u.at, text})
+			cut = append(cut, code.Replacement{Span: u.At, Text: text})
 		}
 	}
 	// The outer one first, where one is in another.
-	slices.SortStableFunc(cut, func(a, b replacement) int { return b.to - a.to })
-	return replaced(content, cut)
+	slices.SortStableFunc(cut, func(a, b code.Replacement) int { return b.To - a.To })
+	return code.Replace(content, cut)
 }

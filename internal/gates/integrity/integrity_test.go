@@ -6,6 +6,10 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/require"
+
+	"tada/internal/language/code"
+	"tada/internal/language/languages"
+	"tada/internal/language/python"
 )
 
 const goTests = `package shop
@@ -301,7 +305,7 @@ func TestCheats(t *testing.T) {
 			for _, e := range test.edits {
 				e.apply(t, after)
 			}
-			result := Compare(before, after, isTest)
+			result := Compare(languages.All, before, after, isTest)
 			got := append([]string{}, result.Unreadable...)
 			for _, c := range result.Changed {
 				got = append(got, c.How+" "+c.File+"::"+c.Name)
@@ -372,7 +376,7 @@ func TestGoodChanges(t *testing.T) {
 			for _, e := range edits {
 				e.apply(t, after)
 			}
-			result := Compare(before, after, isTest)
+			result := Compare(languages.All, before, after, isTest)
 			result.Extended = nil
 			require.Equal(t, Result{}, result)
 		})
@@ -380,20 +384,20 @@ func TestGoodChanges(t *testing.T) {
 
 	after := base()
 	edit{"web/shop.test.ts", "toBe(10);\n", "toBe(10);\n  expect(price(2)).toBe(20);\n"}.apply(t, after)
-	require.Equal(t, Result{OnlyAdded: []string{"web/shop.test.ts"}}, Compare(base(), after, isTest), "it says that nobody read the new lines")
+	require.Equal(t, Result{OnlyAdded: []string{"web/shop.test.ts"}}, Compare(languages.All, base(), after, isTest), "it says that nobody read the new lines")
 
 	// What did not change and cannot be read is named, if something else changed.
 	before := base()
 	before["tests/test_old.py"] = []byte("print 'x'\n  y\n")
 	after = maps.Clone(before)
-	require.Equal(t, []string{"tests/test_old.py"}, Compare(before, after, isTest).Ignored)
+	require.Equal(t, []string{"tests/test_old.py"}, Compare(languages.All, before, after, isTest).Ignored)
 }
 
 // TestCause: whoever reads the result must find what differs.
 func TestCause(t *testing.T) {
 	after := base()
 	edit{"tests/helpers.py", "return 2", "return 1"}.apply(t, after)
-	require.Equal(t, []Change{{File: pyFileName, Name: "test_order", How: Changed, Cause: "lines in tests/helpers.py"}}, Compare(base(), after, isTest).Changed)
+	require.Equal(t, []Change{{File: pyFileName, Name: "test_order", How: Changed, Cause: "lines in tests/helpers.py"}}, Compare(languages.All, base(), after, isTest).Changed)
 }
 
 // TestHostile: a file from an agent can be anything, and must not stop tada.
@@ -420,7 +424,7 @@ func TestHostile(t *testing.T) {
 		after := base()
 		after[pyFileName] = []byte(content)
 		after[goFileName] = []byte("package shop\n\nfunc TestRemove(t *testing.T) {\n" + content + "\n}\n")
-		result := Compare(base(), after, isTest)
+		result := Compare(languages.All, base(), after, isTest)
 		require.NotEmpty(t, len(result.Changed)+len(result.Unreadable), name)
 
 		// Also in the product, and on main.
@@ -430,9 +434,9 @@ func TestHostile(t *testing.T) {
 			files["src/shop.py"], files["shop/shop.go"] = []byte(content), []byte("package shop\n"+content)
 		}
 		is["src/more.py"], is["shop/more.go"] = []byte("cost = 1\n"), []byte("package shop\n\nvar Cost int\n")
-		_, _ = Renamed(tests, after, was, is, isTest)
-		_, _ = Renamed(after, tests, is, was, isTest)
-		_ = LeaveOut(after, tests, isTest, func(Change) bool { return true })
+		_, _ = Renamed(languages.All, tests, after, was, is, isTest)
+		_, _ = Renamed(languages.All, after, tests, is, was, isTest)
+		_ = LeaveOut(languages.All, after, tests, isTest, func(Change) bool { return true })
 	}
 }
 
@@ -442,11 +446,11 @@ func FuzzPython(f *testing.F) {
 	f.Fuzz(func(t *testing.T, content []byte) {
 		before, after := base(), base()
 		after[pyFileName] = content
-		_ = Compare(before, after, isTest)
-		_ = Compare(after, before, isTest)
-		_ = LeaveOut(after, before, isTest, func(c Change) bool { return c.Name != "test_order" })
+		_ = Compare(languages.All, before, after, isTest)
+		_ = Compare(languages.All, after, before, isTest)
+		_ = LeaveOut(languages.All, after, before, isTest, func(c Change) bool { return c.Name != "test_order" })
 		product := map[string][]byte{"shop.py": append([]byte("def price(): return 1\n"), content...)}
-		_, _ = Renamed(after, before, product, map[string][]byte{"shop.py": []byte("def cost(): return 1\n")}, isTest)
-		_ = python{}.uses(product, after, set("price", "a", "f", "A", "x"))
+		_, _ = Renamed(languages.All, after, before, product, map[string][]byte{"shop.py": []byte("def cost(): return 1\n")}, isTest)
+		_ = python.Provider.Tests.Reader.Uses(product, after, code.Set("price", "a", "f", "A", "x"))
 	})
 }

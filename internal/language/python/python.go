@@ -20,7 +20,8 @@ var Provider = &language.Provider{
 	Words:   []string{".py", "python", "pypi", "pip", "pipenv", "poetry", "uv", "conda", "pytest", "unittest", "mypy", "ruff"},
 	Sandbox: setup,
 	Tests: &language.Tests{
-		Source:   func(file string) bool { return strings.HasSuffix(file, ".py") },
+		Source:   reader{}.Source,
+		Reader:   reader{},
 		Reported: func(file, name string, _ func(string) []byte) []string { return language.Dotted(file, name) },
 		Case:     '[',
 	},

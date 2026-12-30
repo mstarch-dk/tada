@@ -15,6 +15,8 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+
+	"tada/internal/language/code"
 )
 
 // Provider is what tada knows about one ecosystem. Patterns are those of
@@ -109,6 +111,9 @@ func (o Outcomes) Add(name string, outcome Outcome) {
 type Tests struct {
 	// Source says whether a file is in this language.
 	Source func(file string) bool
+	// Reader tells the tests in a file apart, and finds what they use. Nil: nothing
+	// does, so a changed test needs a person, and none can show a criterion.
+	Reader code.Reader
 	// Needs are files that Reported reads, by their paths. Nil: none.
 	Needs func(file string) bool
 	// Reported returns the names that a test can have in the results, the longest
@@ -175,6 +180,16 @@ func (s Set) Reports() (found []*Report) {
 	for _, p := range s {
 		if p.Report != nil {
 			found = append(found, p.Report)
+		}
+	}
+	return found
+}
+
+// Readers of the tests, of all providers that have one.
+func (s Set) Readers() (found []code.Reader) {
+	for _, p := range s {
+		if p.Tests != nil && p.Tests.Reader != nil {
+			found = append(found, p.Tests.Reader)
 		}
 	}
 	return found

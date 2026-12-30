@@ -148,7 +148,7 @@ A plan can name one case of a test, such as `TestX/empty` or `test_x[1]`. A numb
 
 **The gate only warns.** Who has to accept a criterion without a test depends on the mode, and [internal/promotion](../promotion/README.md#criteria-without-a-test) decides it.
 
-**To add a language,** implement `language` in [integrity.go](integrity/integrity.go) for the names in a file, and `Tests` in [its provider](../../docs/languages.md) for how a report writes them.
+`Tests` in the [provider of a language](../../docs/languages.md) finds the names in a file, and knows how a report writes them.
 
 ## Tests that exist
 
@@ -169,7 +169,7 @@ Everything else counts as a changed test. If something that tests use changes, s
 | Test data, such as JSON, CSV, snapshots and all of `testdata/` | A changed file counts as a whole |
 | Tests in another language | Only new lines pass, and "not checked" names the file. **Anything else fails, and no plan can allow it** |
 
-The readers for Go and Python are in [integrity](integrity/integrity.go). All else that tada knows about a language is in [its provider](../../docs/languages.md).
+The [providers](../../docs/languages.md) of Go and Python have the readers, and `TestCheats` and `TestRenameCheats` the ways to cheat in each.
 
 ### The one exception
 

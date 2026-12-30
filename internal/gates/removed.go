@@ -21,7 +21,7 @@ func (j *job) removedTests(ctx context.Context) (removed []rule.ChangedTest, gon
 	if err != nil {
 		return nil, nil, err
 	}
-	found := integrity.Removed(c.before, c.after, j.isTest)
+	found := integrity.Removed(j.languages, c.before, c.after, j.isTest)
 	there := found.There
 	for _, t := range found.Gone {
 		if entry := changedTest(t, allowed); entry.Allowed {

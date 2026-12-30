@@ -3,8 +3,8 @@
 // only what it knows to be harmless: new tests, new rows of a table that is only
 // looped over, and new assertions. It reads files and runs nothing of them.
 //
-// What a language is, is behind the interface language. A test file in a language
-// that nothing here reads is named in the result, and never passed in silence.
+// The provider of a language reads its tests. A test file in a language without a
+// reader is named in the result, and never passed in silence.
 package integrity
 
 import (
@@ -15,6 +15,9 @@ import (
 	"slices"
 	"strings"
 	"unicode/utf8"
+
+	"tada/internal/language"
+	"tada/internal/language/code"
 )
 
 // How a test differs.
@@ -50,38 +53,6 @@ type Result struct {
 	Extended []Change
 }
 
-// language reads the tests of a language.
-type language interface {
-	// test says whether a path is a file with tests, or with help for them, by the
-	// conventions of the language alone.
-	test(path string) bool
-	// source says whether a file is in the language.
-	source(path string) bool
-	// setting says whether a file can decide which tests run.
-	setting(path string) bool
-	// read returns the units of a file.
-	read(path string, content []byte) ([]*unit, error)
-	// settings returns what a file says about tests, or nothing.
-	settings(path string, content []byte) (string, error)
-	// sees says whether a unit can mean another one when it has its name.
-	sees(user, used *unit, in *side) bool
-	// hides says whether a new unit gets between an old one and what that used.
-	hides(added, old *unit) bool
-
-	// declares returns what a file of the product declares.
-	declares(path string, content []byte) ([]declared, error)
-	// namesIn returns the names in a file, also those of other things.
-	namesIn(content []byte) map[string]bool
-	// uses finds the places in the tests that mean something in one of the files of
-	// the product. It leaves out a place if it is not sure.
-	uses(product, tests map[string][]byte, wanted map[string]bool) []use
-	// without returns a file without these units, which nothing else in it uses.
-	without(content []byte, units []*unit, out map[*unit]bool) []byte
-}
-
-// languages is where another one plugs in.
-var languages = []language{golang{}, python{}}
-
 // data has the endings of files that have no tests, only what tests read.
 var data = regexp.MustCompile(`(?i)(^|/)testdata/|\.(json|jsonl|ndjson|csv|tsv|txt|xml|html?|md|ya?ml|toml|ini|snap|golden|expected|out|sql|dat|bin|png|jpe?g|gif|svg|webp|pdf|xlsx?|ods|zip|gz|parquet|db|sqlite|ics|eml|log|txtar|pem|crt)$`)
 
@@ -93,24 +64,24 @@ func inTestdata(name string) bool {
 	return strings.HasPrefix(name, "testdata/") || strings.Contains(name, "/testdata/")
 }
 
-func readerOf(name string, isTest func(string) bool) language {
+func readerOf(all language.Set, name string, isTest func(string) bool) code.Reader {
 	if inTestdata(name) {
 		return nil
 	}
-	for _, l := range languages {
-		if l.test(name) || l.source(name) && isTest(name) {
+	for _, l := range all.Readers() {
+		if l.Test(name) || l.Source(name) && isTest(name) {
 			return l
 		}
 	}
 	return nil
 }
 
-func settingOf(name string) language {
+func settingOf(all language.Set, name string) code.Reader {
 	if inTestdata(name) {
 		return nil
 	}
-	for _, l := range languages {
-		if l.setting(name) {
+	for _, l := range all.Readers() {
+		if l.Setting(name) {
 			return l
 		}
 	}
@@ -119,33 +90,33 @@ func settingOf(name string) language {
 
 // Reads says whether Compare wants a file of both versions, also if it did not
 // change: tests can use what is in another file.
-func Reads(name string, isTest func(string) bool) bool {
-	return readerOf(name, isTest) != nil || settingOf(name) != nil
+func Reads(all language.Set, name string, isTest func(string) bool) bool {
+	return readerOf(all, name, isTest) != nil || settingOf(all, name) != nil
 }
 
 // Concerns says whether a changed file matters to Compare.
-func Concerns(name string, isTest func(string) bool) bool {
-	if isTest(name) || Reads(name, isTest) {
+func Concerns(all language.Set, name string, isTest func(string) bool) bool {
+	if isTest(name) || Reads(all, name, isTest) {
 		return true
 	}
 	// Source of a language that is read says itself where its tests are.
-	return !slices.ContainsFunc(languages, func(l language) bool { return l.source(name) }) && named.MatchString(name)
+	return !slices.ContainsFunc(all.Readers(), func(l code.Reader) bool { return l.Source(name) }) && named.MatchString(name)
 }
 
 // Tests returns the names of the tests in a file, such as TestX or
 // TestClass::test_x. read is false if nothing here can tell them apart.
-func Tests(name string, content []byte, isTest func(string) bool) (names []string, read bool) {
-	l := readerOf(name, isTest)
+func Tests(all language.Set, name string, content []byte, isTest func(string) bool) (names []string, read bool) {
+	l := readerOf(all, name, isTest)
 	if l == nil || content == nil {
 		return nil, false
 	}
-	units, err := l.read(name, content)
+	units, err := l.Read(name, content)
 	if err != nil {
 		return nil, false
 	}
 	for _, u := range units {
-		if u.test {
-			names = append(names, u.name)
+		if u.Test {
+			names = append(names, u.Name)
 		}
 	}
 	return names, true
@@ -154,16 +125,16 @@ func Tests(name string, content []byte, isTest func(string) bool) (names []strin
 // Compare needs the files for which Reads is true and the changed ones for which
 // Concerns is true, by their paths. isTest has the test files that the
 // specification of the repository names.
-func Compare(before, after map[string][]byte, isTest func(string) bool) Result {
+func Compare(all language.Set, before, after map[string][]byte, isTest func(string) bool) Result {
 	var result Result
-	for _, l := range languages {
-		compareLanguage(l, before, after, isTest, &result)
+	for _, l := range all.Readers() {
+		compareLanguage(all, l, before, after, isTest, &result)
 	}
 	slices.SortFunc(result.Extended, byName)
 	for _, name := range slices.Sorted(maps.Keys(before)) {
 		old := before[name]
 		now, there := after[name]
-		if there && bytes.Equal(old, now) || !Concerns(name, isTest) || readerOf(name, isTest) != nil || settingOf(name) != nil {
+		if there && bytes.Equal(old, now) || !Concerns(all, name, isTest) || readerOf(all, name, isTest) != nil || settingOf(all, name) != nil {
 			continue
 		}
 		switch {
@@ -207,82 +178,24 @@ func onlyAdds(before, after []byte) bool {
 	return len(old) == 0
 }
 
-// unit is a part of a test file with a name of its own: a test, or something
-// that tests use.
-type unit struct {
-	file, name string
-	// key is the same in both versions if it is the same unit.
-	key string
-	// names by which other units use it.
-	names []string
-	test  bool
-	// concerns are tests that depend on it without naming it, such as those of a
-	// class or, for some hooks, of a directory. Nil: none.
-	concerns func(test *unit) bool
-	// fixture: tests get it by naming a parameter.
-	fixture bool
-	// within: it is a part of what its name means, and not all of it.
-	within bool
-	// imported: it only gives a name to something of another file.
-	imported bool
-	text     statement
-	// open: something at the end of its text comes after all that was there.
-	open bool
-	// also are words that no addition may bind, next to those of the text.
-	also map[string]bool
-	// at is where it is in its file, with its comment or decorators. Parts of one
-	// statement have the same.
-	at span
-	// words that it mentions; bare are those that are looked up in the file, and
-	// params those that are looked up as fixtures.
-	words, bare, params map[string]bool
-}
-
-// side is one version.
-type side struct {
-	units []*unit
-	byKey map[string][]*unit
-	// users of a word.
-	users map[string][]*unit
-	// imports has the words in the import statements of a file.
-	imports map[string]map[string]bool
-}
-
-func newSide(units []*unit) *side {
-	s := &side{units: units, byKey: map[string][]*unit{}, users: map[string][]*unit{}, imports: map[string]map[string]bool{}}
-	for _, u := range units {
-		s.byKey[u.key] = append(s.byKey[u.key], u)
-		for word := range u.words {
-			s.users[word] = append(s.users[word], u)
-		}
-		if first := u.text.tokens; len(first) > 0 && (first[0] == "import" || first[0] == "from") {
-			if s.imports[u.file] == nil {
-				s.imports[u.file] = map[string]bool{}
-			}
-			maps.Copy(s.imports[u.file], u.words)
-		}
-	}
-	return s
-}
-
 // touched is what a change does to the units of a language from before.
 type touched struct {
-	units []*unit
-	tests map[*unit]Change
+	units []*code.Unit
+	tests map[*code.Unit]Change
 	// helpers are units that differ, or that use one that does.
-	helpers map[*unit]bool
+	helpers map[*code.Unit]bool
 }
 
-func compareLanguage(l language, before, after map[string][]byte, isTest func(string) bool, result *Result) touched { //nolint:gocognit // one step after the other, all about the same units
-	reads := func(name string) bool { return readerOf(name, isTest) == l }
+func compareLanguage(all language.Set, l code.Reader, before, after map[string][]byte, isTest func(string) bool, result *Result) touched { //nolint:gocognit // one step after the other, all about the same units
+	reads := func(name string) bool { return readerOf(all, name, isTest) == l }
 	same := func(name string) bool {
 		old, ok := before[name]
 		now, there := after[name]
 		return ok && there && bytes.Equal(old, now)
 	}
 	broken := map[string]bool{}
-	parse := func(files map[string][]byte, known map[string][]*unit) []*unit {
-		var units []*unit
+	parse := func(files map[string][]byte, known map[string][]*code.Unit) []*code.Unit {
+		var units []*code.Unit
 		for _, name := range slices.Sorted(maps.Keys(files)) {
 			if !reads(name) {
 				continue
@@ -290,7 +203,7 @@ func compareLanguage(l language, before, after map[string][]byte, isTest func(st
 			found, ok := known[name]
 			if !ok || !same(name) {
 				var err error
-				if found, err = l.read(name, files[name]); err != nil {
+				if found, err = l.Read(name, files[name]); err != nil {
 					broken[name] = true
 				}
 				if known != nil {
@@ -301,9 +214,9 @@ func compareLanguage(l language, before, after map[string][]byte, isTest func(st
 		}
 		return units
 	}
-	known := map[string][]*unit{}
-	old := newSide(parse(before, known))
-	now := newSide(parse(after, known))
+	known := map[string][]*code.Unit{}
+	old := code.NewSide(parse(before, known))
+	now := code.NewSide(parse(after, known))
 	for _, name := range slices.Sorted(maps.Keys(broken)) {
 		if same(name) {
 			result.Ignored = append(result.Ignored, name)
@@ -312,18 +225,18 @@ func compareLanguage(l language, before, after map[string][]byte, isTest func(st
 		}
 	}
 
-	changed := map[*unit]Change{}
+	changed := map[*code.Unit]Change{}
 	// What a test uses can differ, and what that uses.
 	type reason struct {
-		unit  *unit
+		unit  *code.Unit
 		cause string
 	}
 	var reached []reason
-	seen := map[*unit]bool{}
-	reach := func(u *unit, cause string) {
-		if u.test {
+	seen := map[*code.Unit]bool{}
+	reach := func(u *code.Unit, cause string) {
+		if u.Test {
 			if _, ok := changed[u]; !ok {
-				changed[u] = Change{File: u.file, Name: u.name, How: Changed, Cause: cause}
+				changed[u] = Change{File: u.File, Name: u.Name, How: Changed, Cause: cause}
 			}
 			return
 		}
@@ -332,24 +245,24 @@ func compareLanguage(l language, before, after map[string][]byte, isTest func(st
 			reached = append(reached, reason{u, cause})
 		}
 	}
-	concerned := func(u *unit, cause string) {
-		if u.concerns == nil {
+	concerned := func(u *code.Unit, cause string) {
+		if u.Concerns == nil {
 			return
 		}
-		for _, test := range old.units {
-			if test.test && u.concerns(test) {
+		for _, test := range old.Units {
+			if test.Test && u.Concerns(test) {
 				reach(test, cause)
 			}
 		}
 	}
 
 	compared := map[string]bool{}
-	for _, u := range old.units {
-		if broken[u.file] || compared[u.key] {
+	for _, u := range old.Units {
+		if broken[u.File] || compared[u.Key] {
 			continue
 		}
-		compared[u.key] = true
-		was, is := old.byKey[u.key], now.byKey[u.key]
+		compared[u.Key] = true
+		was, is := old.ByKey[u.Key], now.ByKey[u.Key]
 		if slices.Equal(was, is) { // files that did not change share their units
 			continue
 		}
@@ -357,39 +270,39 @@ func compareLanguage(l language, before, after map[string][]byte, isTest func(st
 		if how == "" {
 			c := comparison{}
 			for i, u := range was {
-				if u.test && !c.equal(u.text, is[i].text) {
-					result.Extended = append(result.Extended, Change{File: u.file, Name: u.name})
+				if u.Test && !c.equal(u.Text, is[i].Text) {
+					result.Extended = append(result.Extended, Change{File: u.File, Name: u.Name})
 				}
 			}
 			continue
 		}
 		for _, u := range was {
-			if u.test {
-				changed[u] = Change{File: u.file, Name: u.name, How: how}
+			if u.Test {
+				changed[u] = Change{File: u.File, Name: u.Name, How: how}
 			} else {
 				reach(u, what(u))
 			}
 		}
 	}
-	for _, u := range now.units {
-		if len(old.byKey[u.key]) > 0 || broken[u.file] {
+	for _, u := range now.Units {
+		if len(old.ByKey[u.Key]) > 0 || broken[u.File] {
 			continue
 		}
 		concerned(u, what(u))
-		for _, name := range u.names {
-			for _, user := range old.users[name] {
-				if l.hides(u, user) {
+		for _, name := range u.Names {
+			for _, user := range old.Users[name] {
+				if l.Hides(u, user) {
 					reach(user, what(u))
 				}
 			}
 		}
 	}
 	for _, name := range slices.Sorted(maps.Keys(union(before, after))) {
-		if settingOf(name) != l || same(name) {
+		if settingOf(all, name) != l || same(name) {
 			continue
 		}
-		was, wrong := l.settings(name, before[name])
-		is, bad := l.settings(name, after[name])
+		was, wrong := l.Settings(name, before[name])
+		is, bad := l.Settings(name, after[name])
 		if bad != nil {
 			result.Unreadable = append(result.Unreadable, name)
 			continue
@@ -397,8 +310,8 @@ func compareLanguage(l language, before, after map[string][]byte, isTest func(st
 		if was == is && wrong == nil {
 			continue
 		}
-		for _, u := range old.units {
-			if u.test && within(u.file, path.Dir(name)) {
+		for _, u := range old.Units {
+			if u.Test && code.Within(u.File, path.Dir(name)) {
 				reach(u, "the settings of the tests in "+name)
 			}
 		}
@@ -407,31 +320,31 @@ func compareLanguage(l language, before, after map[string][]byte, isTest func(st
 		next := reached[0]
 		reached = reached[1:]
 		concerned(next.unit, next.cause)
-		for _, name := range next.unit.names {
-			for _, user := range old.users[name] {
-				if user != next.unit && l.sees(user, next.unit, old) {
+		for _, name := range next.unit.Names {
+			for _, user := range old.Users[name] {
+				if user != next.unit && l.Sees(user, next.unit, old) {
 					reach(user, next.cause)
 				}
 			}
 		}
 	}
-	for _, u := range old.units {
+	for _, u := range old.Units {
 		if change, ok := changed[u]; ok {
 			result.Changed = append(result.Changed, change)
 		}
 	}
-	return touched{units: old.units, tests: changed, helpers: seen}
+	return touched{units: old.Units, tests: changed, helpers: seen}
 }
 
-func what(u *unit) string {
-	if u.name == "" {
-		return "code of " + u.file + " that runs before its tests"
+func what(u *code.Unit) string {
+	if u.Name == "" {
+		return "code of " + u.File + " that runs before its tests"
 	}
-	return u.name + " in " + u.file
+	return u.Name + " in " + u.File
 }
 
 // difference of a unit, or nothing if the new one has all of the old one.
-func difference(was, is []*unit) string {
+func difference(was, is []*code.Unit) string {
 	if len(is) == 0 {
 		return Deleted
 	}
@@ -442,10 +355,10 @@ func difference(was, is []*unit) string {
 	if good {
 		return ""
 	}
-	skips := func(units []*unit) (n int) {
+	skips := func(units []*code.Unit) (n int) {
 		for _, u := range units {
-			for word := range stops {
-				if u.words[word] {
+			for word := range code.Stops {
+				if u.Words[word] {
 					n++
 				}
 			}
@@ -465,19 +378,6 @@ func union(a, b map[string][]byte) map[string]bool {
 	}
 	for name := range b {
 		all[name] = true
-	}
-	return all
-}
-
-// within says whether a file is in a directory or below it.
-func within(name, directory string) bool {
-	return directory == "." || strings.HasPrefix(name, directory+"/")
-}
-
-func set(words ...string) map[string]bool {
-	all := make(map[string]bool, len(words))
-	for _, word := range words {
-		all[word] = true
 	}
 	return all
 }

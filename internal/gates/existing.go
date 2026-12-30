@@ -45,7 +45,7 @@ func (j *job) testsOfMain(ctx context.Context) (mainTests, error) {
 	if len(allowed) == 0 {
 		return all, nil
 	}
-	left := integrity.LeaveOut(c.before, c.after, j.isTest, func(t integrity.Change) bool {
+	left := integrity.LeaveOut(j.languages, c.before, c.after, j.isTest, func(t integrity.Change) bool {
 		_, ok := allows(allowed, t.File, t.Name)
 		return ok
 	})

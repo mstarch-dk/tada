@@ -1,4 +1,4 @@
-package integrity
+package python
 
 import (
 	"bytes"
@@ -11,32 +11,31 @@ import (
 	"unicode/utf8"
 
 	"golang.org/x/text/unicode/norm"
+
+	"tada/internal/language/code"
 )
 
 // line of Python with everything that belongs to it, and what is indented below.
 type line struct {
 	tokens   []string
-	at       []span // of each token
+	at       []code.Span // of each token
 	children []*line
 }
-
-// span is a part of a file, in bytes.
-type span struct{ from, to int }
 
 func (l *line) end() int {
 	if n := len(l.children); n > 0 {
 		return l.children[n-1].end()
 	}
-	return l.at[len(l.at)-1].to
+	return l.at[len(l.at)-1].To
 }
 
 var (
 	coding    = regexp.MustCompile(`^[ \t\f]*#.*?coding[:=][ \t]*([-\w.]+)`)
 	number    = regexp.MustCompile(`^(?:0[xXoObB][0-9a-fA-F_]+|(?:[0-9][0-9_]*)?\.?[0-9_]*(?:[eE][+-]?[0-9_]+)?[jJ]?)`)
 	operators = []string{"**=", "//=", ">>=", "<<=", "...", "**", "//", ">>", "<<", "<=", ">=", "==", "!=", "->", "+=", "-=", "*=", "/=", "%=", "&=", "|=", "^=", "@=", ":="}
-	keywords  = set("False", "None", "True", "and", "as", "assert", "async", "await", "break", "class", "continue", "def", "del", "elif", "else", "except", "finally",
+	keywords  = code.Set("False", "None", "True", "and", "as", "assert", "async", "await", "break", "class", "continue", "def", "del", "elif", "else", "except", "finally",
 		"for", "from", "global", "if", "import", "in", "is", "lambda", "nonlocal", "not", "or", "pass", "raise", "return", "try", "while", "with", "yield", "match", "case")
-	compounds = set("if", "elif", "else", "while", "for", "try", "except", "finally", "with", "def", "class", "async")
+	compounds = code.Set("if", "elif", "else", "while", "for", "try", "except", "finally", "with", "def", "class", "async")
 )
 
 // maxDepth of blocks and of brackets. Python itself ends at 100 and 200.
@@ -47,11 +46,11 @@ const maxDepth = 200
 type indented struct {
 	wide, narrow int
 	tokens       []string
-	at           []span
+	at           []code.Span
 }
 
 func (l *indented) add(token string, from, to int) {
-	l.tokens, l.at = append(l.tokens, token), append(l.at, span{from, to})
+	l.tokens, l.at = append(l.tokens, token), append(l.at, code.Span{From: from, To: to})
 }
 
 // pythonLines reads a file as Python does, without its meaning. An error says
@@ -225,7 +224,7 @@ func (r *pythonReader) line() error { //nolint:gocognit // a case for each kind 
 				if len(open) > maxDepth {
 					return errors.New("it has too many brackets in each other")
 				}
-				open = append(open, opened{bracket: token, follows: last == ")" || last == "]" || last == "}" || isWord(last) && !keywords[last]})
+				open = append(open, opened{bracket: token, follows: last == ")" || last == "]" || last == "}" || code.IsWord(last) && !keywords[last]})
 			case ",":
 				if len(open) > 0 {
 					open[len(open)-1].commas++
@@ -389,7 +388,7 @@ func blocksOf(lines []indented, at *int, depth int) ([]*line, error) {
 }
 
 // simple splits a line such as "a; b" or "if x: a; b".
-func simple(tokens []string, at []span) []*line {
+func simple(tokens []string, at []code.Span) []*line {
 	if compounds[tokens[0]] {
 		if colon := headEnd(tokens); colon >= 0 {
 			made := &line{tokens: tokens[:colon+1], at: at[:colon+1]}
@@ -402,7 +401,7 @@ func simple(tokens []string, at []span) []*line {
 	return split(tokens, at)
 }
 
-func split(tokens []string, at []span) []*line {
+func split(tokens []string, at []code.Span) []*line {
 	var all []*line
 	from := 0
 	for _, part := range parts(tokens, ";") {

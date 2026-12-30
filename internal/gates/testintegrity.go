@@ -107,15 +107,15 @@ func (j *job) compareTests(ctx context.Context) (*compared, error) {
 	if c.before, c.after, c.large, err = j.testsOf(ctx); err != nil {
 		return nil, err
 	}
-	c.Result = integrity.Compare(c.before, c.after, j.isTest)
+	c.Result = integrity.Compare(j.languages, c.before, c.after, j.isTest)
 	if len(c.Changed)+len(c.Unreadable) > 0 {
 		was, is, err := j.product(ctx)
 		if err != nil {
 			return nil, err
 		}
-		made, renames := integrity.Renamed(c.before, c.after, was, is, j.isTest)
+		made, renames := integrity.Renamed(j.languages, c.before, c.after, was, is, j.isTest)
 		// Without this, a wrong guess could only make it worse.
-		if again := integrity.Compare(made, c.after, j.isTest); len(renames) > 0 && len(again.Changed)+len(again.Unreadable) < len(c.Changed)+len(c.Unreadable) {
+		if again := integrity.Compare(j.languages, made, c.after, j.isTest); len(renames) > 0 && len(again.Changed)+len(again.Unreadable) < len(c.Changed)+len(c.Unreadable) {
 			for name := range made {
 				c.renamed[name] = string(made[name]) != string(c.before[name])
 			}
@@ -132,7 +132,7 @@ func (j *job) compareTests(ctx context.Context) (*compared, error) {
 // product reads the code of both versions, or nothing if none changed or it is
 // too large to look for names in all of it.
 func (j *job) product(ctx context.Context) (was, is map[string][]byte, err error) {
-	wanted := func(name string) bool { return integrity.ProductFile(name, j.isTest) }
+	wanted := func(name string) bool { return integrity.ProductFile(j.languages, name, j.isTest) }
 	if !slices.ContainsFunc(changes(j.before.files, j.after.files), wanted) {
 		return nil, nil, nil
 	}
@@ -271,7 +271,7 @@ func namesOf(tests []rule.ChangedTest, which func(rule.ChangedTest) bool) []stri
 func (j *job) testsOf(ctx context.Context) (before, after map[string][]byte, large []string, err error) {
 	changed := map[string]bool{}
 	for _, name := range changes(j.before.files, j.after.files) {
-		if integrity.Concerns(name, j.isTest) {
+		if integrity.Concerns(j.languages, name, j.isTest) {
 			changed[name] = true
 		}
 	}
@@ -279,7 +279,7 @@ func (j *job) testsOf(ctx context.Context) (before, after map[string][]byte, lar
 	if len(changed) == 0 {
 		return before, after, nil, nil
 	}
-	wanted := func(name string) bool { return changed[name] || integrity.Reads(name, j.isTest) }
+	wanted := func(name string) bool { return changed[name] || integrity.Reads(j.languages, name, j.isTest) }
 	contents := map[string][]byte{} // by object
 	if err := j.change.Repository.contents(ctx, contents, j.before.files.filter(wanted), j.after.files.filter(wanted)); err != nil {
 		return nil, nil, nil, err
