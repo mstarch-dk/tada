@@ -4,6 +4,10 @@
 # A check that another one starts comes through here again, so it has a record
 # of its own. CI records nothing.
 
+# Without it, Go compiles every package again for each worktree, because the
+# folder counts in the key of its cache.
+export GOFLAGS := $(strip $(filter-out -trimpath,$(GOFLAGS)) -trimpath)
+
 TIMED := check e2e-full \
 	test generate-check lint helm-lint supply-chain-due limits-check secrets diagrams-check \
 	web-test gateway-test mcp-test auth-test runcontrol-test failures-test planning-test scoreboard-test backlog-test migrations-test audit-test recorded-data-test overview-test \
