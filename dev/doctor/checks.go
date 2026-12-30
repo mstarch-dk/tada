@@ -8,6 +8,8 @@ import (
 	"strconv"
 	"strings"
 	"syscall"
+
+	"tada/dev/disk/clean"
 )
 
 type level int
@@ -33,7 +35,7 @@ type result struct {
 // "8GB" reports a little under 8 GiB after the kernel takes its share, and
 // that must still pass.
 const (
-	gb         = 1_000_000_000
+	gb         = clean.GB
 	coreMemory = 8 * gb
 	fullMemory = 12 * gb // core with obs or kind
 )
@@ -43,8 +45,8 @@ const (
 const (
 	minCPUs  = 2
 	goodCPUs = 4
-	minDisk  = 20 * gb
-	goodDisk = 50 * gb
+	minDisk  = clean.Least
+	goodDisk = clean.Low
 )
 
 // system is everything the checks need from the machine, so that tests can
@@ -54,11 +56,11 @@ type system struct {
 	run       func(name string, args ...string) (string, error)
 	bind      func(port int) error
 	diskFree  func(path string) (uint64, error)
+	timer     func() string // what is wrong with the timer of the clean-up
 }
 
 func (s system) isWSL2() bool {
-	r := strings.ToLower(s.osRelease)
-	return strings.Contains(r, "microsoft") && !strings.HasSuffix(strings.TrimSpace(r), "-microsoft") // WSL1 ends in -Microsoft
+	return clean.OnWSL2(s.osRelease)
 }
 
 // diagnose runs every check. The second value is extra advice to print after
@@ -219,6 +221,13 @@ func checkDisk(s system, dockerRoot string) []result {
 		if free, err := s.diskFree("/mnt/c"); err == nil {
 			results = append(results, diskResult("free disk on Windows", "C:", free, nil))
 		}
+		timer := result{name: "disk clean-up"}
+		if problem := s.timer(); problem != "" {
+			timer.level, timer.detail, timer.fix = warn, "the hourly timer: "+problem, "the disk file of WSL2 grows until the Windows drive is full; run make disk-timer"
+		} else {
+			timer.detail = "every hour"
+		}
+		results = append(results, timer)
 	}
 	return results
 }
@@ -230,7 +239,7 @@ func diskResult(name, path string, free uint64, err error) result {
 	r := result{name: name, detail: fmt.Sprintf("%d GB (%s)", free/gb, path)}
 	switch {
 	case free < minDisk:
-		r.level, r.fix = fail, fmt.Sprintf("the core profile needs %d GB; free some space, for example with: docker system prune", minDisk/gb)
+		r.level, r.fix = fail, fmt.Sprintf("the core profile needs %d GB; free some space, for example with: make disk-clean", minDisk/gb)
 	case free < goodDisk:
 		r.level, r.fix = warn, fmt.Sprintf("enough for the core profile; the obs and kind profiles need %d GB", goodDisk/gb)
 	}

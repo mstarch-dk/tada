@@ -19,6 +19,7 @@ type machine struct {
 	outputs   map[string]string // by command name, or "docker <subcommand>"
 	busy      map[int]error
 	disk      map[string]uint64
+	timer     string
 }
 
 func healthy() machine {
@@ -61,6 +62,7 @@ func (m machine) system() system {
 			}
 			return free, nil
 		},
+		timer: func() string { return m.timer },
 	}
 }
 
@@ -108,6 +110,9 @@ func TestDiagnose(t *testing.T) {
 			m.osRelease = wsl2
 			m.disk["/mnt/c"] = 5 * gb
 		}, false, []string{"FAIL  free disk on Windows"}, nil},
+		{"no clean-up on WSL2", func(m *machine) { m.osRelease, m.timer = wsl2, "not installed or stopped" }, true,
+			[]string{"WARN  disk clean-up", "make disk-timer"}, nil},
+		{"no clean-up elsewhere", func(m *machine) { m.timer = "not installed or stopped" }, true, nil, []string{"disk clean-up"}},
 		{"docker root not visible", func(m *machine) { m.disk = map[string]uint64{".": 30 * gb} }, true,
 			[]string{"WARN  free disk", "30 GB (.)"}, nil},
 		{"core port in use", func(m *machine) { m.busy = map[int]error{5432: inUse} }, false,

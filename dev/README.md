@@ -8,6 +8,7 @@ Local development environment (plan v3 section 15):
 - `parts/`: runs the tests of a slow suite in parts at the same time; see [Suites in parts](#suites-in-parts).
 - `checktimes/`: records how long each check took, and shows the totals with `make check-times`. `GNUmakefile` in the root sends every check through it; add a new check to `TIMED` there. See [Time of the checks](#time-of-the-checks).
 - `docs/`: the tool behind `make docs-site`, which writes the documentation as a site, also for <https://mstarch-dk.github.io/tada/>, and the tests that every link leads somewhere and that every page can be reached from [docs/README.md](../docs/README.md).
+- `disk/`: the program behind `make disk-clean` and `make disk-timer`, which keeps the build caches small; `checktimes` uses it before a check. See [docs/dev-setup.md](../docs/dev-setup.md#keep-the-disk-from-filling-up).
 - `doctor/`: the check behind `make doctor`. `ports.go` is the list of host ports the stack uses; take the port for a new service from there.
 - `e2e/`: the end-to-end test behind `make dev-e2e` and `make kind-e2e`; see [docs/dev-setup.md](../docs/dev-setup.md#end-to-end-test).
 - `kind/`: the local Kubernetes cluster with Cilium, behind `make kind-up`, `make kind-stop`, `make kind-down`, `make kind-test`, `make kind-policies`, `make kind-sandbox-test`, `make kind-snapshots`, `make kind-deps`, `make kind-app` and `make kind-dev`; see [docs/dev-setup.md](../docs/dev-setup.md#run-the-kubernetes-cluster).

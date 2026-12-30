@@ -12,7 +12,7 @@ MIGRATE_DATABASE_URL ?= postgres://tada_migrator:tada-migrator@localhost:5432/ta
 
 include tools.mk
 
-.PHONY: bugfix-test kill-test dev-snapshot help check check-plan check-times e2e-full doctor dev-up dev-obs-up dev-obs-smoke dev-down dev-reset dev-seed dev-seed-check dev-protected-paths dev-logs dev-sample dev-app-up dev-auth-up github-login-test app-up-locked dev-e2e dev-e2e-locked kind-up kind-down kind-stop kind-test kind-policies kind-sandbox-test kind-gvisor-test kind-snapshots kind-deps kind-deps-check kind-app kind-e2e kind-e2e-locked kind-dev kind-dev-down tools web-build web-test web-dev generate generate-check lint lint-proto helm-lint sbom scan scan-test updates supply-chain supply-chain-due secrets build test diagrams-check docs-site limits limits-check fixtures-check baseline-test mirror-test sandbox-test environment environment-test gates-test migrations-test gateway-test mcp-test auth-test runcontrol-test failures-test scoreboard-test backlog-test audit-test recorded-data-test overview-test artifacts-test release-check agentrun-test promotion-test definitions-test protection-test protection-check github-contract-test github-product-test credentials-test pilot-test pilot-tool backlog-map codeowners vet fmt tidy adr clean \
+.PHONY: bugfix-test kill-test dev-snapshot help check check-plan check-times e2e-full doctor disk-clean disk-timer dev-up dev-obs-up dev-obs-smoke dev-down dev-reset dev-seed dev-seed-check dev-protected-paths dev-logs dev-sample dev-app-up dev-auth-up github-login-test app-up-locked dev-e2e dev-e2e-locked kind-up kind-down kind-stop kind-test kind-policies kind-sandbox-test kind-gvisor-test kind-snapshots kind-deps kind-deps-check kind-app kind-e2e kind-e2e-locked kind-dev kind-dev-down tools web-build web-test web-dev generate generate-check lint lint-proto helm-lint sbom scan scan-test updates supply-chain supply-chain-due secrets build test diagrams-check docs-site limits limits-check fixtures-check baseline-test mirror-test sandbox-test environment environment-test gates-test migrations-test gateway-test mcp-test auth-test runcontrol-test failures-test scoreboard-test backlog-test audit-test recorded-data-test overview-test artifacts-test release-check agentrun-test promotion-test definitions-test protection-test protection-check github-contract-test github-product-test credentials-test pilot-test pilot-tool backlog-map codeowners vet fmt tidy adr clean \
 	migrate-up migrate-down migrate-status migrate-new
 
 help: ## List the documented targets
@@ -21,6 +21,12 @@ help: ## List the documented targets
 
 doctor: ## Check that this machine can run the local stack
 	@$(GO) run ./dev/doctor
+
+disk-clean: ## Bring the build caches of Go and Docker under their limits and delete old images of tada; DRY=1 only shows what would go
+	@DRY="$(DRY)" $(GO) run ./dev/disk clean
+
+disk-timer: ## Do disk-clean every hour on this machine, with a systemd timer of your user; REMOVE=1 takes it away
+	@REMOVE="$(REMOVE)" $(GO) run ./dev/disk timer
 
 # dev-up starts the core profile; the other targets act on every profile, so
 # they also cover optional services that were started by hand.

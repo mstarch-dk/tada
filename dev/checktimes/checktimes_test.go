@@ -165,6 +165,7 @@ other:
 				cmd.Env = append(cmd.Env, one)
 			}
 		}
+		cmd.Env = append(cmd.Env, "TADA_DISK_CHECK=no") // a test does not clean up the machine
 		out, err := cmd.CombinedOutput()
 		return string(out), err
 	}
