@@ -1,9 +1,15 @@
 ---
 id: TASK-63.2
 title: 'Providers: a file that tada cannot read never passes in silence'
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@claude'
 created_date: '2026-12-29T19:46:18Z'
+updated_date: '2026-12-30T11:00:17Z'
+field_updated_at:
+  status: '2026-12-30T11:00:17.736Z'
+  assignee: '2026-12-30T11:00:17.736Z'
+  content: '2026-12-30T11:00:17.736Z'
 labels:
   - languages
   - gates
@@ -20,6 +26,9 @@ ordinal: 167000
 workflow_history:
   - at: '2026-12-29T19:46:19Z'
     status: To Do
+  - at: '2026-12-30T11:00:17Z'
+    from: To Do
+    status: In Progress
 ---
 
 ## Description
@@ -40,3 +49,16 @@ New protected paths need make codeowners, and the rules on Forgejo and the CODEO
 - [ ] #4 R5 finds the common libraries for cryptography and login in C#
 - [ ] #5 Each of these has a seeded cheat that a test stops
 <!-- AC:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+1. internal/gates/packages: a table of name patterns for files without a reader, by ecosystem (.NET, Rust, PHP, Ruby, Java, Swift, Dart, Elixir, and a few more whose names are clear). They match without regard to case. The exact names that Go, Node and Python use stay as they are. A deleted file of these also fails, if files of the same ecosystem stay at or below its directory: without its lock file, an unchanged manifest can get any version.
+2. definitions/protected-paths/common.txt: protect what only holds settings: nuget.config in its three spellings (CODEOWNERS tells upper and lower case apart), *.runsettings, *.testconfig.json, xunit.runner.json, .editorconfig, *.globalconfig, *.ruleset, stylecop.json, Directory.Build.rsp, MSBuild.rsp, and global.json in the root.
+3. internal/gates/files.go: name to the approver MSBuild files (*.*proj, *.props, *.targets, *.projitems, *.sln, *.slnx, *.slnf and so on), and the settings whose names other projects use too: global.json below the root (a common name for translations) and testconfig.json. Installed: what a restore leaves in obj, because MSBuild loads it by itself. size.go: the lock files of these ecosystems.
+4. definitions/refused-files/common.yaml, R5: C#, F# and Visual Basic imports of cryptography and login, also a full name without an import.
+5. Seeded cheats in TestDependencies, TestCompare and TestChangedFiles, and the same files of Go, Node and Python as before.
+6. make codeowners. Docs: internal/gates/README.md, docs/architecture/pipeline.md, the research, CHANGELOG if it fits.
+7. Draft PR at the first commit, make check once, then ready.
+No new version of the signed definitions: these lists are compiled into tada.
+<!-- SECTION:PLAN:END -->

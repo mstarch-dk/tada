@@ -55,6 +55,10 @@ mise.toml
 pip.conf
 uv.toml
 .cargo
+# CODEOWNERS tells upper and lower case apart, and NuGet takes all three.
+nuget.config
+NuGet.config
+NuGet.Config
 
 # Configuration of tests, linters and scanners
 pytest.ini
@@ -78,6 +82,26 @@ ruff.toml
 .gitleaks.toml
 .gitleaksignore
 .semgrepignore
+
+# The same for .NET. MSBuild files are not here, because supported work changes
+# them: the approver gets their names, like that of a Makefile.
+# Which tests run, and how: a filter there leaves tests out without a word
+*.runsettings
+*.testconfig.json
+xunit.runner.json
+*.xunit.runner.json
+# Which findings of the compiler and the analyzers count. .editorconfig can switch
+# each of them off, and formatters of other languages read it too
+.editorconfig
+*.globalconfig
+*.ruleset
+stylecop.json
+# Which SDK builds, and which program runs the tests. Only in the root: elsewhere
+# it is a common name for translations, and the approver gets its name
+/global.json
+# Arguments that MSBuild adds to every command by itself
+Directory.Build.rsp
+MSBuild.rsp
 
 # Git settings that change what a diff or a checkout shows
 .gitattributes

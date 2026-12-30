@@ -16,6 +16,7 @@ var lockFiles = []string{
 	"go.sum", "go.work.sum", "package-lock.json", "npm-shrinkwrap.json", "pnpm-lock.yaml", "yarn.lock", "bun.lock", "bun.lockb", "deno.lock",
 	"uv.lock", "poetry.lock", "pdm.lock", "Pipfile.lock", "pylock.toml", "conda-lock.yml", "Cargo.lock", "Gemfile.lock", "composer.lock", "mix.lock",
 	"pubspec.lock", "gradle.lockfile", "packages.lock.json", "Package.resolved",
+	"paket.lock", "gems.locked", "Podfile.lock", "Cartfile.resolved", "rebar.lock", "conan.lock", "stack.yaml.lock",
 }
 
 // generated is how generators mark what they write, near the start of a file.

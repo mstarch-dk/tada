@@ -59,6 +59,8 @@ Decided by the owner on 2026-12-29:
 
 ## Where tada is silent
 
+**Closed on 2026-12-30 by 63.2 [Files that tada cannot read].** The table is what was found on 2026-12-29. What happens now is in [the gates](../../internal/gates/README.md#packages).
+
 ADR-0044 says that what tada cannot read, it does not pass. That holds only for the names in its list:
 
 | Changed file | What happens today |

@@ -197,6 +197,17 @@ func TestDependencies(t *testing.T) {
 		"python vulnerability":   {change: map[string]string{"requirements.txt": "holes==1.0\n"}, says: "pypi holes 1.0 (PYSEC-1)", fails: true},
 		"python licence":         {change: map[string]string{"requirements.txt": "copyleft==1.0\n"}, says: "pypi copyleft 1.0 (unknown)", fails: true},
 		"another language":       {change: map[string]string{"Cargo.lock": "x"}, says: "cannot read the packages in these changed files: Cargo.lock", fails: true},
+		// A new package in a language that tada cannot read.
+		".NET project":  {change: map[string]string{"src/a/a.csproj": `<Project Sdk="Microsoft.NET.Sdk"><ItemGroup><PackageReference Include="Evil" Version="1.0.0" /></ItemGroup></Project>`}, says: "files: src/a/a.csproj", fails: true},
+		".NET versions": {change: map[string]string{"Directory.Packages.props": `<Project><ItemGroup><PackageVersion Include="Evil" Version="1.0.0" /></ItemGroup></Project>`}, says: "files: Directory.Packages.props", fails: true},
+		".NET tool":     {change: map[string]string{".config/dotnet-tools.json": `{"tools": {"evil": {"version": "1.0.0"}}}`}, says: "files: .config/dotnet-tools.json", fails: true},
+		"Rust":          {change: map[string]string{"Cargo.toml": "[dependencies]\nevil = \"1\"\n"}, says: "files: Cargo.toml", fails: true},
+		"PHP":           {change: map[string]string{"composer.json": `{"require": {"evil/evil": "1.0.0"}}`}, says: "files: composer.json", fails: true},
+		"Ruby":          {change: map[string]string{"a.gemspec": "s.add_dependency 'evil'\n"}, says: "files: a.gemspec", fails: true},
+		"Java":          {change: map[string]string{"settings.gradle.kts": "plugins { id(\"evil\") version \"1\" }\n"}, says: "files: settings.gradle.kts", fails: true},
+		"Swift":         {change: map[string]string{"Package.swift": ".package(url: \"https://evil.example/x\", from: \"1.0.0\")\n"}, says: "files: Package.swift", fails: true},
+		"Dart":          {change: map[string]string{"pubspec.yaml": "dependencies:\n  evil: 1.0.0\n"}, says: "files: pubspec.yaml", fails: true},
+		"Elixir":        {change: map[string]string{"mix.exs": "{:evil, \"1.0.0\"}\n"}, says: "files: mix.exs", fails: true},
 	} {
 		t.Run(name, func(t *testing.T) {
 			w := newWorld(t)
