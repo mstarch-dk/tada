@@ -5,11 +5,11 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-29T07:54:54Z'
-updated_date: '2026-12-30T09:08:18Z'
+updated_date: '2026-12-30T09:22:55Z'
 field_updated_at:
   status: '2026-12-30T09:03:44.813Z'
   assignee: '2026-12-30T09:03:44.813Z'
-  content: '2026-12-30T09:08:18.262Z'
+  content: '2026-12-30T09:22:55.363Z'
 labels:
   - pilot
 milestone: m-2
@@ -34,6 +34,8 @@ workflow_history:
   - at: '2026-12-30T09:03:44Z'
     from: To Do
     status: In Progress
+  - at: '2026-12-30T09:22:55Z'
+    checked: {ac: [1, 2, 3, 4]}
 ---
 
 ## Description
@@ -44,10 +46,10 @@ Found in the first real run, 12.21 [First real bug fix by tada]. The pages load 
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 While a run is active, its page shows a new step, a wait and the end within a minute, without a reload
-- [ ] #2 Waiting for me shows a new entry in the same way
-- [ ] #3 A text that a person is writing stays, and a change that is shown for approval is never exchanged without the person noticing
-- [ ] #4 A page in a hidden tab asks the server for nothing
+- [x] #1 While a run is active, its page shows a new step, a wait and the end within a minute, without a reload
+- [x] #2 Waiting for me shows a new entry in the same way
+- [x] #3 A text that a person is writing stays, and a change that is shown for approval is never exchanged without the person noticing
+- [x] #4 A page in a hidden tab asks the server for nothing
 <!-- AC:END -->
 
 ## Implementation Plan
@@ -67,4 +69,6 @@ Found in the first real run, 12.21 [First real bug fix by tada]. The pages load 
 
 <!-- SECTION:NOTES:BEGIN -->
 useLive (web/src/live.tsx) looks every 30 seconds while the run goes on and the tab is visible. After the end the page never changes by itself. Forms call useHold. api does not count a request with Tada-Unattended as use of the session. ADR-0035 point 6 needs a new text: proposed in the pull request, waits for the owner.
+
+make check passed on d5c1065. Also watched in a headless Chromium on the local stack, with a scripted run in the mode plan and no reload: the wait and its entry on Waiting for me appeared within 30 s, and so did the next step after the yes, and the end of a run. Open: the owner's yes to the new text of ADR-0035, point 6.
 <!-- SECTION:NOTES:END -->
