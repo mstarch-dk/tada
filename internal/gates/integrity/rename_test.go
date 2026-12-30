@@ -7,6 +7,10 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/require"
+
+	"tada/internal/language/golang"
+	"tada/internal/language/languages"
+	"tada/internal/language/python"
 )
 
 const goProduct = `package shop
@@ -124,8 +128,8 @@ func renames(t *testing.T, change func(tests, product map[string][]byte)) (Resul
 	before, was := renameBase()
 	after, is := maps.Clone(before), maps.Clone(was)
 	change(after, is)
-	made, found := Renamed(before, after, was, is, isTest)
-	result := Compare(made, after, isTest)
+	made, found := Renamed(languages.All, before, after, was, is, isTest)
+	result := Compare(languages.All, made, after, isTest)
 	result.Extended = nil
 	return result, found
 }
@@ -316,8 +320,8 @@ func TestRenameOfAssertion(t *testing.T) {
 		"Log{}.Errorf(\"x\")\n\tt.Logf(\"x\")": false,
 	} {
 		after := map[string][]byte{"a/a_test.go": []byte(strings.Replace(string(tests["a/a_test.go"]), "Log{}.Errorf(\"x\")\n\tt.Errorf(\"x\")", now, 1))}
-		made, _ := Renamed(tests, after, product, is, isTest)
-		require.Equal(t, good, len(Compare(made, after, isTest).Changed) == 0, now)
+		made, _ := Renamed(languages.All, tests, after, product, is, isTest)
+		require.Equal(t, good, len(Compare(languages.All, made, after, isTest).Changed) == 0, now)
 	}
 }
 
@@ -332,7 +336,7 @@ func TestLeaveOut(t *testing.T) {
 		for _, e := range edits {
 			e.apply(t, after)
 		}
-		return LeaveOut(files, after, isTest, names(allowed...))
+		return LeaveOut(languages.All, files, after, isTest, names(allowed...))
 	}
 	outOf := func(l Left) (all []string) {
 		for _, c := range l.Out {
@@ -349,7 +353,7 @@ func TestLeaveOut(t *testing.T) {
 	require.NotContains(t, content, "TestTooMany")
 	require.Contains(t, content, "{2, 20}", "the others are those of main")
 	require.Contains(t, content, "_ \"errors\"", "or it would not build")
-	_, err := golang{}.read(shopTest, left.Files[shopTest])
+	_, err := golang.Provider.Tests.Reader.Read(shopTest, left.Files[shopTest])
 	require.NoError(t, err)
 	require.Len(t, left.Files, 1)
 
@@ -370,7 +374,7 @@ func TestLeaveOut(t *testing.T) {
 	require.NotContains(t, content, "test_size")
 	require.NotContains(t, content, "[(1, 10), (2, 20)])\ndef")
 	require.Contains(t, content, "    pass\n\n    def test_empty")
-	_, err = python{}.read(pyTest, left.Files[pyTest])
+	_, err = python.Provider.Tests.Reader.Read(pyTest, left.Files[pyTest])
 	require.NoError(t, err)
 
 	// Data is that of the change.
@@ -440,8 +444,8 @@ def guess():
 		everywhere(is, "rows", "lines", "lib/app.py")
 		everywhere(after, "rows", "lines", "lib/tests/test_a.py")
 		tests := func(name string) bool { return strings.Contains(name, "tests/") }
-		made, _ := Renamed(before, after, was, is, tests)
-		require.Equal(t, test.good, len(Compare(made, after, tests).Changed) == 0, name)
+		made, _ := Renamed(languages.All, before, after, was, is, tests)
+		require.Equal(t, test.good, len(Compare(languages.All, made, after, tests).Changed) == 0, name)
 	}
 
 	// The name of a field, also in a call.
@@ -450,9 +454,9 @@ def guess():
 	is, after := maps.Clone(was), maps.Clone(before)
 	everywhere(is, "total", "amount", "app.py")
 	everywhere(after, "Order(total=1).total", "Order(amount=1).amount", "tests/test_a.py")
-	made, _ := Renamed(before, after, was, is, isTest)
-	require.Empty(t, Compare(made, after, isTest).Changed)
+	made, _ := Renamed(languages.All, before, after, was, is, isTest)
+	require.Empty(t, Compare(languages.All, made, after, isTest).Changed)
 	everywhere(after, "dict(total", "dict(amount", "tests/test_a.py")
-	made, _ = Renamed(before, after, was, is, isTest)
-	require.Len(t, Compare(made, after, isTest).Changed, 1)
+	made, _ = Renamed(languages.All, before, after, was, is, isTest)
+	require.Len(t, Compare(languages.All, made, after, isTest).Changed, 1)
 }

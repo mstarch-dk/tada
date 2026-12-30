@@ -4,7 +4,7 @@ tada (Think, Architect, Develop, Assure) works on any kind of project. All that 
 
 | Provider | Today |
 | --- | --- |
-| [Go](../internal/language/golang/golang.go), [Python](../internal/language/python/python.go) | Reads packages, and knows how a test is named in a report |
+| [Go](../internal/language/golang/golang.go), [Python](../internal/language/python/python.go) | Reads packages and tests, and knows how a test is named in a report |
 | [Node](../internal/language/node/node.go) | Reads packages |
 | [.NET, Rust, Java and others](../internal/language/unread/unread.go) | Only recognised. A changed file that names packages does not pass |
 
@@ -19,6 +19,7 @@ Each part is optional. The fields are explained in [language.go](../internal/lan
 | `Sandbox` | Caches of the tools, and how they are kept from the network | The tools use their own defaults, and can look for a network that is not there |
 | `Report` | A format for the results of tests that is not JUnit | The tests must write JUnit |
 | `Tests` | How a test in the code is named in the results | The path of its file with dots, as most tools do |
+| `Tests.Reader` | Tells the tests in a file apart, and finds what they use, for `test_integrity` and `criteria` | `test_integrity` passes only new lines, and a changed test needs a person. `criteria` shows no criterion |
 | `Packages` | Reads the files that name packages, and knows their registry | A change to a file in `Unread` fails the gate `dependencies` |
 | `Unread` | Files that name packages and that nothing reads | **Nobody notices a new package.** So give at least this |
 | `Steering` | Files that can change what a gate runs | The approver does not get their names |
@@ -31,7 +32,7 @@ Each part is optional. The fields are explained in [language.go](../internal/lan
 
 Nothing here builds, lints or tests. Those commands differ between two repositories in the same language, so they are in the environment of the repository.
 
-**The readers of tests are not here yet.** `test_integrity` can tell the tests of Go and Python apart, and that code is in [internal/gates/integrity](../internal/gates/integrity/integrity.go). For another language it passes only new lines, and a changed test needs a person. Do not copy it to more languages: that the old tests pass with the new code is checked in every language.
+**Do not write another reader of tests.** Go and Python have one of 850 and 2,000 lines, and the owner wants no more: that the old tests pass with the new code is checked in every language.
 
 ## Steps
 

@@ -4,6 +4,9 @@ import (
 	"maps"
 	"slices"
 	"strings"
+
+	"tada/internal/language"
+	"tada/internal/language/code"
 )
 
 // Without says what a change took away from the tests.
@@ -21,41 +24,41 @@ type Without struct {
 // Removed looks for the tests that a change took away. It is stricter than
 // Compare, for which a test with a new name is deleted, too. In doubt a test
 // counts as there. The arguments are those of Compare.
-func Removed(before, after map[string][]byte, isTest func(string) bool) Without {
+func Removed(all language.Set, before, after map[string][]byte, isTest func(string) bool) Without {
 	var found Without
 	broken := map[string]bool{}
-	for _, l := range languages {
-		parse := func(files map[string][]byte) *side {
-			var units []*unit
+	for _, l := range all.Readers() {
+		parse := func(files map[string][]byte) *code.Side {
+			var units []*code.Unit
 			for _, name := range slices.Sorted(maps.Keys(files)) {
-				if readerOf(name, isTest) != l {
+				if readerOf(all, name, isTest) != l {
 					continue
 				}
-				made, err := l.read(name, files[name])
+				made, err := l.Read(name, files[name])
 				if err != nil {
 					broken[name] = true
 					continue
 				}
 				units = append(units, made...)
 			}
-			return newSide(units)
+			return code.NewSide(units)
 		}
 		old, now := parse(before), parse(after)
-		var added []*unit // that are new or differ
-		for _, u := range now.units {
-			if u.test {
-				found.There = append(found.There, Change{File: u.file, Name: u.name})
+		var added []*code.Unit // that are new or differ
+		for _, u := range now.Units {
+			if u.Test {
+				found.There = append(found.There, Change{File: u.File, Name: u.Name})
 			}
-			if !slices.ContainsFunc(old.byKey[u.key], func(was *unit) bool { return (&comparison{}).equal(was.text, u.text) }) {
+			if !slices.ContainsFunc(old.ByKey[u.Key], func(was *code.Unit) bool { return (&comparison{}).equal(was.Text, u.Text) }) {
 				added = append(added, u)
 			}
 		}
-		for _, u := range old.units {
-			if !u.test {
+		for _, u := range old.Units {
+			if !u.Test {
 				continue
 			}
-			change := Change{File: u.file, Name: u.name, How: Deleted}
-			if len(now.byKey[u.key]) == 0 && !slices.ContainsFunc(added, func(other *unit) bool { return holds(other, u, old.byKey[other.key]) }) {
+			change := Change{File: u.File, Name: u.Name, How: Deleted}
+			if len(now.ByKey[u.Key]) == 0 && !slices.ContainsFunc(added, func(other *code.Unit) bool { return holds(other, u, old.ByKey[other.Key]) }) {
 				found.Gone = append(found.Gone, change)
 			} else {
 				change.How = ""
@@ -70,22 +73,22 @@ func Removed(before, after map[string][]byte, isTest func(string) bool) Without 
 }
 
 // holds says whether a unit has all that a test did, and did not have it before.
-func holds(u, test *unit, before []*unit) bool {
-	c := &comparison{known: test.words}
-	in := func(u *unit) bool { return c.within(u.text, test, u.name) }
+func holds(u, test *code.Unit, before []*code.Unit) bool {
+	c := &comparison{known: test.Words}
+	in := func(u *code.Unit) bool { return c.within(u.Text, test, u.Name) }
 	return in(u) && !slices.ContainsFunc(before, in) || c.steps > maxSteps
 }
 
 // within looks for the body of a test in a statement and in all that is in it. A
 // test without a body is compared as a whole, apart from its name.
-func (c *comparison) within(s statement, test *unit, name string) bool {
-	body := test.text.blocks
+func (c *comparison) within(s code.Statement, test *code.Unit, name string) bool {
+	body := test.Text.Blocks
 	if len(body) == 0 || len(body[len(body)-1]) == 0 {
-		whole, was := s, test.text
-		whole.tokens, was.tokens = unnamed(s.tokens, name), unnamed(was.tokens, test.name)
+		whole, was := s, test.Text
+		whole.Tokens, was.Tokens = unnamed(s.Tokens, name), unnamed(was.Tokens, test.Name)
 		return c.equal(was, whole)
 	}
-	for _, block := range s.blocks {
+	for _, block := range s.Blocks {
 		if c.extends(body[len(body)-1], block, true) {
 			return true
 		}

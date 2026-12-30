@@ -1529,7 +1529,7 @@ limits:
     at:
       - 'internal/gates/testintegrity.go: const maxProduct = 200 << 20'
       - 'internal/gates/integrity/rename.go: const maxRenamed = 100'
-      - 'internal/gates/integrity/pyrename.go: const maxLookups = 1000'
+      - 'internal/language/python/rename.go: const maxLookups = 1000'
     per: change
     protects: stability
     effect: refuses
@@ -3477,7 +3477,7 @@ left_out:
   - {in: db/queries/runs.sql, text: "interval '10 seconds'", reason: 'How long a run is ready before its workflow is woken again; the next look repeats it'}
   - {in: db/migrations/00037_plan_of_a_change.sql, text: 'char_length(problem)', reason: 'tada writes this text, and shortens it before'}
   - {in: internal/backlog/settle.go, text: 'const mostEnding = 2000', reason: 'Fits the reason of a run into its column'}
-  - {in: internal/gates/integrity/pythonlines.go, text: 'const maxDepth = 200', reason: 'Python itself accepts no deeper code. A changed file over it fails the gate'}
+  - {in: internal/language/python/lines.go, text: 'const maxDepth = 200', reason: 'Python itself accepts no deeper code. A changed file over it fails the gate'}
   - {in: internal/gates/dependencies.go, text: 'const most = 3', reason: 'How many vulnerabilities a message names. The others are counted, and the report has all'}
   - {in: internal/gates/packages/registry.go, text: 'len(p.Name) <= 300', reason: 'No package has such a long name. It counts as unknown, so the gate fails'}
   - {in: internal/gates/packages/registry.go, text: '4<<20', reason: 'An answer about one version has some kilobytes, and the longest list of versions that was seen 1 MB. This only protects the memory'}

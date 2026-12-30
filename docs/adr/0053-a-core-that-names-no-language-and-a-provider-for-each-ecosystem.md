@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-12-30
-- **Not built:** The readers of tests are still in the gates (TASK-63.3, second part). Toolchains are one fixed image for each combination (TASK-63.4)
+- **Not built:** Toolchains are one fixed image for each combination (TASK-63.4)
 - **Deciders:** Martin Starch
 
 ## Context

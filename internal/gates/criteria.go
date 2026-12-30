@@ -111,7 +111,7 @@ func (j *job) namedTests(ctx context.Context, claims []artifact.PlanCriterion) (
 		if named[name] || j.languages.NeededForNames(name) {
 			return true
 		}
-		return (near[path.Base(name)] || near[path.Dir(name)+"/"]) && integrity.Reads(name, j.isTest)
+		return (near[path.Base(name)] || near[path.Dir(name)+"/"]) && integrity.Reads(j.languages, name, j.isTest)
 	})
 	contents := map[string][]byte{} // by object
 	if len(named) > 0 {
@@ -142,7 +142,7 @@ func (j *job) namedTests(ctx context.Context, claims []artifact.PlanCriterion) (
 		}
 	}
 	for file, f := range wanted {
-		names, ok := integrity.Tests(file, contents[f.object], j.isTest)
+		names, ok := integrity.Tests(j.languages, file, contents[f.object], j.isTest)
 		if !ok {
 			continue
 		}

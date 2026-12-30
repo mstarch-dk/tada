@@ -4,6 +4,9 @@ import (
 	"maps"
 	"slices"
 	"strings"
+
+	"tada/internal/language"
+	"tada/internal/language/code"
 )
 
 // Rename of something that the product declares.
@@ -13,33 +16,15 @@ type Rename struct {
 	File string
 }
 
-// thing is a declaration of the product. In says where: the directory or file
-// and, for a part of a type, the name of that.
-type thing struct{ where, in, name string }
-
-// declared is a thing with the place of its name.
-type declared struct {
-	thing
-	kind string // two things with different kinds are no rename
-	at   int
-}
-
-// use is a place in a test that means a thing of the product.
-type use struct {
-	thing
-	file string
-	at   span
-}
-
 // maxRenamed is the longest name that counts. A person has to read it.
 const maxRenamed = 100
 
 // ProductFile says whether Renamed wants a file of the product.
-func ProductFile(name string, isTest func(string) bool) bool {
-	if inTestdata(name) || readerOf(name, isTest) != nil || isTest(name) {
+func ProductFile(all language.Set, name string, isTest func(string) bool) bool {
+	if inTestdata(name) || readerOf(all, name, isTest) != nil || isTest(name) {
 		return false
 	}
-	return strings.HasSuffix(name, "go.mod") || settingOf(name) != nil || slices.ContainsFunc(languages, func(l language) bool { return l.source(name) })
+	return settingOf(all, name) != nil || slices.ContainsFunc(all.Readers(), func(l code.Reader) bool { return l.Source(name) || l.Needs(name) })
 }
 
 // Renamed returns the tests from before with the new names of what a change
@@ -52,84 +37,63 @@ func ProductFile(name string, isTest func(string) bool) bool {
 // the change had the new one. Only places that mean this very thing get it. So
 // whoever compares the result with the tests of the change finds everything else
 // that differs, also a name that was changed in some places only.
-func Renamed(before, after, was, is map[string][]byte, isTest func(string) bool) (map[string][]byte, []Rename) {
+func Renamed(all language.Set, before, after, was, is map[string][]byte, isTest func(string) bool) (map[string][]byte, []Rename) {
 	made := maps.Clone(before)
-	var all []Rename
-	for _, l := range languages {
-		for file, uses := range renamedIn(l, before, after, was, is, isTest, &all) {
-			made[file] = replaced(before[file], uses)
+	var renames []Rename
+	for _, l := range all.Readers() {
+		for file, uses := range renamedIn(all, l, before, after, was, is, isTest, &renames) {
+			made[file] = code.Replace(before[file], uses)
 		}
 	}
-	slices.SortFunc(all, func(a, b Rename) int { return strings.Compare(a.Old+"\x00"+a.File, b.Old+"\x00"+b.File) })
-	return made, slices.Compact(all)
+	slices.SortFunc(renames, func(a, b Rename) int { return strings.Compare(a.Old+"\x00"+a.File, b.Old+"\x00"+b.File) })
+	return made, slices.Compact(renames)
 }
 
-// replacement is a new text for a part of a file.
-type replacement struct {
-	span
-	text string
-}
-
-// replaced writes them into a file. Of two that overlap, the first one counts.
-func replaced(content []byte, all []replacement) []byte {
-	slices.SortStableFunc(all, func(a, b replacement) int { return a.from - b.from })
-	var made []byte
-	from := 0
-	for _, r := range all {
-		if r.from < from {
-			continue
-		}
-		made = append(append(made, content[from:r.from]...), r.text...)
-		from = r.to
-	}
-	return append(made, content[from:]...)
-}
-
-func renamedIn(l language, before, after, was, is map[string][]byte, isTest func(string) bool, all *[]Rename) map[string][]replacement {
+func renamedIn(all language.Set, l code.Reader, before, after, was, is map[string][]byte, isTest func(string) bool, renames *[]Rename) map[string][]code.Replacement {
 	old, now := declarations(l, was), declarations(l, is)
 	gone, added := map[string]bool{}, map[string]bool{}
 	for t := range old {
 		if _, still := now[t]; !still {
-			gone[t.name] = true
+			gone[t.Name] = true
 		}
 	}
 	for t := range now {
-		if _, before := old[t]; !before && len(t.name) <= maxRenamed {
-			added[t.name] = true
+		if _, before := old[t]; !before && len(t.Name) <= maxRenamed {
+			added[t.Name] = true
 		}
 	}
 	if len(gone) == 0 || len(added) == 0 {
 		return nil
 	}
-	pairs := guess(l, before, after, isTest, gone, added)
+	pairs := guess(all, l, before, after, isTest, gone, added)
 	if len(pairs) == 0 {
 		return nil
 	}
 	// The new name was nowhere, so no other thing can hide behind it.
 	for _, files := range []map[string][]byte{was, before} {
 		for name, content := range files {
-			if !l.source(name) {
+			if !l.Source(name) {
 				continue
 			}
-			for word := range l.namesIn(content) {
+			for word := range l.NamesIn(content) {
 				maps.DeleteFunc(pairs, func(_, now string) bool { return now == word })
 			}
 		}
 	}
 	// And no test declares it.
 	for name, content := range after {
-		if readerOf(name, isTest) != l {
+		if readerOf(all, name, isTest) != l {
 			continue
 		}
-		units, err := l.read(name, content)
+		units, err := l.Read(name, content)
 		if err != nil {
 			return nil
 		}
 		for _, u := range units {
-			if u.imported {
+			if u.Imported {
 				continue
 			}
-			for _, word := range append(slices.Clone(u.names), u.name[strings.LastIndexAny(u.name, ".:")+1:]) {
+			for _, word := range append(slices.Clone(u.Names), u.Name[strings.LastIndexAny(u.Name, ".:")+1:]) {
 				maps.DeleteFunc(pairs, func(_, now string) bool { return now == word })
 			}
 		}
@@ -143,25 +107,25 @@ func renamedIn(l language, before, after, was, is map[string][]byte, isTest func
 		wanted[name] = true
 	}
 	tests := maps.Clone(before)
-	maps.DeleteFunc(tests, func(name string, _ []byte) bool { return readerOf(name, isTest) != l })
-	found := map[string][]replacement{}
-	for _, u := range l.uses(was, tests, wanted) {
-		word, ok := pairs[u.name]
-		if !ok || string(tests[u.file][u.at.from:u.at.to]) != u.name {
+	maps.DeleteFunc(tests, func(name string, _ []byte) bool { return readerOf(all, name, isTest) != l })
+	found := map[string][]code.Replacement{}
+	for _, u := range l.Uses(was, tests, wanted) {
+		word, ok := pairs[u.Name]
+		if !ok || string(tests[u.File][u.At.From:u.At.To]) != u.Name {
 			continue
 		}
-		_, still := now[u.thing]
-		then := thing{u.where, u.in, word}
-		if owner, renamed := pairs[u.in]; renamed && u.in != "" { // its type can have a new name too
-			if _, there := now[thing{u.where, "", u.in}]; !there {
-				then.in = owner
+		_, still := now[u.Thing]
+		then := code.Thing{Where: u.Where, In: u.In, Name: word}
+		if owner, renamed := pairs[u.In]; renamed && u.In != "" { // its type can have a new name too
+			if _, there := now[code.Thing{Where: u.Where, In: "", Name: u.In}]; !there {
+				then.In = owner
 			}
 		}
-		if still || now[then].kind == "" || now[then].kind != old[u.thing].kind {
+		if still || now[then].kind == "" || now[then].kind != old[u.Thing].kind {
 			continue
 		}
-		found[u.file] = append(found[u.file], replacement{u.at, word})
-		*all = append(*all, Rename{Old: u.name, New: word, File: old[u.thing].file})
+		found[u.File] = append(found[u.File], code.Replacement{Span: u.At, Text: word})
+		*renames = append(*renames, Rename{Old: u.Name, New: word, File: old[u.Thing].file})
 	}
 	return found
 }
@@ -169,21 +133,21 @@ func renamedIn(l language, before, after, was, is map[string][]byte, isTest func
 // fact about a thing of the product.
 type fact struct{ kind, file string }
 
-func declarations(l language, files map[string][]byte) map[thing]fact {
-	all := map[thing]fact{}
+func declarations(l code.Reader, files map[string][]byte) map[code.Thing]fact {
+	all := map[code.Thing]fact{}
 	for _, name := range slices.Sorted(maps.Keys(files)) {
-		if !l.source(name) {
+		if !l.Source(name) {
 			continue
 		}
-		found, err := l.declares(name, files[name])
+		found, err := l.Declares(name, files[name])
 		if err != nil {
 			continue // what it had is gone, and nothing of it is new
 		}
 		for _, d := range found {
-			if known, twice := all[d.thing]; twice && known.kind != d.kind {
-				d.kind = "several"
+			if known, twice := all[d.Thing]; twice && known.kind != d.Kind {
+				d.Kind = "several"
 			}
-			all[d.thing] = fact{d.kind, name}
+			all[d.Thing] = fact{d.Kind, name}
 		}
 	}
 	return all
@@ -191,21 +155,21 @@ func declarations(l language, files map[string][]byte) map[thing]fact {
 
 // guess finds the new name for each old one by its place in the tests. It can be
 // wrong: whoever uses it checks the name, and then compares the tests.
-func guess(l language, before, after map[string][]byte, isTest func(string) bool, gone, added map[string]bool) map[string]string {
+func guess(all language.Set, l code.Reader, before, after map[string][]byte, isTest func(string) bool, gone, added map[string]bool) map[string]string {
 	names := func(files map[string][]byte, wanted func(string) bool) map[string][]string {
 		found := map[string][]string{}
 		for _, file := range slices.Sorted(maps.Keys(files)) {
-			if readerOf(file, isTest) != l {
+			if readerOf(all, file, isTest) != l {
 				continue
 			}
-			units, _ := l.read(file, files[file])
+			units, _ := l.Read(file, files[file])
 			for _, u := range units {
-				if u.imported { // its key is the name
+				if u.Imported { // its key is the name
 					continue
 				}
-				each(u.text, func(token string) {
+				each(u.Text, func(token string) {
 					if wanted(token) {
-						found[u.key] = append(found[u.key], token)
+						found[u.Key] = append(found[u.Key], token)
 					}
 				})
 			}
@@ -243,11 +207,11 @@ func guess(l language, before, after map[string][]byte, isTest func(string) bool
 }
 
 // each calls do for every token of a statement, in the order of the file.
-func each(s statement, do func(string)) {
+func each(s code.Statement, do func(string)) {
 	block := 0
-	for _, token := range s.tokens {
-		if token == hole && block < len(s.blocks) {
-			for _, inner := range s.blocks[block] {
+	for _, token := range s.Tokens {
+		if token == code.Hole && block < len(s.Blocks) {
+			for _, inner := range s.Blocks[block] {
 				each(inner, do)
 			}
 			block++
@@ -255,8 +219,8 @@ func each(s statement, do func(string)) {
 		}
 		do(token)
 	}
-	for ; block < len(s.blocks); block++ { // the body of a function in Go has no place in the tokens
-		for _, inner := range s.blocks[block] {
+	for ; block < len(s.Blocks); block++ { // the body of a function in Go has no place in the tokens
+		for _, inner := range s.Blocks[block] {
 			each(inner, do)
 		}
 	}

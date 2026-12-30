@@ -5,6 +5,8 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/require"
+
+	"tada/internal/language/languages"
 )
 
 // TestRemoved: a test is only gone if nothing in the tests does what it did.
@@ -54,7 +56,7 @@ func TestRemoved(t *testing.T) {
 		"python: never true":         {files{"test_a.py": pyOld + pyStay}, files{"test_a.py": "if False:\n    def test_old():\n        assert price(1) == 10\n\n\n" + pyStay}, ""},
 		"another language":           {files{"a.test.ts": "test('a')\n"}, files{}, ""},
 	} {
-		found := Removed(bytesOf(test.before), bytesOf(test.after), func(string) bool { return false })
+		found := Removed(languages.All, bytesOf(test.before), bytesOf(test.after), func(string) bool { return false })
 		gone := make([]string, 0, 1)
 		for _, one := range found.Gone {
 			require.Equal(t, Deleted, one.How)
@@ -64,7 +66,7 @@ func TestRemoved(t *testing.T) {
 		require.Empty(t, found.Unreadable, name)
 	}
 
-	found := Removed(bytesOf(files{"a_test.go": head + old, "b_test.go": "package"}), bytesOf(files{"b_test.go": "package"}), func(string) bool { return false })
+	found := Removed(languages.All, bytesOf(files{"a_test.go": head + old, "b_test.go": "package"}), bytesOf(files{"b_test.go": "package"}), func(string) bool { return false })
 	require.Len(t, found.Gone, 1)
 	require.Equal(t, []string{"b_test.go"}, found.Unreadable)
 }

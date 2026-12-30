@@ -1,4 +1,4 @@
-package integrity
+package golang
 
 import (
 	"errors"
@@ -12,19 +12,21 @@ import (
 	"strings"
 
 	"golang.org/x/mod/modfile"
+
+	"tada/internal/language/code"
 )
 
-func (golang) declares(name string, content []byte) ([]declared, error) {
+func (reader) Declares(name string, content []byte) ([]code.Declared, error) {
 	files := token.NewFileSet()
 	parsed, err := parser.ParseFile(files, name, content, parser.SkipObjectResolution)
 	if err != nil {
 		return nil, err
 	}
-	var all []declared
+	var all []code.Declared
 	add := func(kind, in string, names ...*ast.Ident) {
 		for _, n := range names {
 			if n.Name != "_" {
-				all = append(all, declared{thing{path.Dir(name) + "\x00" + parsed.Name.Name, in, n.Name}, kind, files.Position(n.Pos()).Offset})
+				all = append(all, code.Declared{Where: path.Dir(name) + "\x00" + parsed.Name.Name, In: in, Name: n.Name, Kind: kind, At: files.Position(n.Pos()).Offset})
 			}
 		}
 	}
@@ -60,11 +62,11 @@ func (golang) declares(name string, content []byte) ([]declared, error) {
 	return all, nil
 }
 
-func (golang) namesIn(content []byte) map[string]bool {
+func (reader) NamesIn(content []byte) map[string]bool {
 	f := &goFile{}
 	f.scan(content)
 	all := map[string]bool{}
-	wordsOf(statement{tokens: f.tokens}, all)
+	code.WordsOf(code.Statement{Tokens: f.tokens}, all)
 	return all
 }
 
@@ -100,8 +102,8 @@ type goProgram struct {
 	made    map[string]*types.Package // by directory
 }
 
-// uses asks the type checker of Go what each name means. It runs no code.
-func (g golang) uses(product, tests map[string][]byte, wanted map[string]bool) (all []use) {
+// Uses asks the type checker of Go what each name means. It runs no code.
+func (g reader) Uses(product, tests map[string][]byte, wanted map[string]bool) (all []code.Use) {
 	// It reads files of main, which an agent did not write in this change. If it
 	// cannot cope with them, no name counts.
 	defer func() {
@@ -113,14 +115,14 @@ func (g golang) uses(product, tests map[string][]byte, wanted map[string]bool) (
 		FileSet: token.NewFileSet(), files: product, paths: map[string][]string{}, modules: map[string]string{},
 		parsed: map[string]*ast.File{}, made: map[string]*types.Package{},
 	}
-	things := map[string]map[int]thing{}
+	things := map[string]map[int]code.Thing{}
 	for _, name := range slices.Sorted(maps.Keys(product)) {
 		if path.Base(name) == "go.mod" {
 			if module := modfile.ModulePath(product[name]); module != "" {
 				p.modules[module] = path.Dir(name)
 			}
 		}
-		if g.source(name) {
+		if g.Source(name) {
 			p.paths[path.Dir(name)] = append(p.paths[path.Dir(name)], name)
 		}
 	}
@@ -165,15 +167,15 @@ func (g golang) uses(product, tests map[string][]byte, wanted map[string]bool) (
 				return true
 			}
 			if things[at.Filename] == nil {
-				things[at.Filename] = map[int]thing{}
-				found, _ := g.declares(at.Filename, product[at.Filename])
+				things[at.Filename] = map[int]code.Thing{}
+				found, _ := g.Declares(at.Filename, product[at.Filename])
 				for _, d := range found {
-					things[at.Filename][d.at] = d.thing
+					things[at.Filename][d.At] = d.Thing
 				}
 			}
-			if t, ok := things[at.Filename][at.Offset]; ok && t.name == name.Name {
+			if t, ok := things[at.Filename][at.Offset]; ok && t.Name == name.Name {
 				from := p.PositionFor(name.Pos(), false)
-				all = append(all, use{t, from.Filename, span{from.Offset, from.Offset + len(name.Name)}})
+				all = append(all, code.Use{Thing: t, File: from.Filename, At: code.Span{From: from.Offset, To: from.Offset + len(name.Name)}})
 			}
 			return true
 		})
@@ -261,15 +263,15 @@ func (p goImporter) Import(name string) (*types.Package, error) {
 	return made, nil
 }
 
-// without removes the units, and the names of imports that only they used.
-func (golang) without(content []byte, units []*unit, out map[*unit]bool) []byte {
-	var cut []replacement
+// Without removes the units, and the names of imports that only they used.
+func (reader) Without(content []byte, units []*code.Unit, out map[*code.Unit]bool) []byte {
+	var cut []code.Replacement
 	for _, u := range units {
 		if out[u] {
-			cut = append(cut, replacement{u.at, ""})
+			cut = append(cut, code.Replacement{Span: u.At, Text: ""})
 		}
 	}
-	left := replaced(content, cut)
+	left := code.Replace(content, cut)
 	used := func(content []byte) (*token.FileSet, *ast.File, map[string]bool) {
 		files := token.NewFileSet()
 		parsed, err := parser.ParseFile(files, "", content, parser.SkipObjectResolution)
@@ -300,8 +302,8 @@ func (golang) without(content []byte, units []*unit, out map[*unit]bool) []byte 
 		}
 		if is(before) && !is(after) {
 			at := files.Position(i.Pos()).Offset
-			cut = append(cut, replacement{span{at, files.Position(i.Path.Pos()).Offset}, "_ "})
+			cut = append(cut, code.Replacement{From: at, To: files.Position(i.Path.Pos()).Offset, Text: "_ "})
 		}
 	}
-	return replaced(left, cut)
+	return code.Replace(left, cut)
 }

@@ -23,9 +23,8 @@ import (
 // core is where no language may be named, seen from the root of the repository.
 var core = []string{"internal", "cmd", "definitions"}
 
-// notCore is left out of it: the providers, and the readers of tests, which move
-// there next (TASK-63.3).
-var notCore = []string{"internal/language", "internal/gates/integrity"}
+// providers are not part of it.
+const providers = "internal/language"
 
 // exceptions name a tool that tada itself uses or talks about, and not what it
 // knows about a product. Each is a file and the word.
@@ -125,7 +124,7 @@ func TestCore(t *testing.T) {
 				return err
 			}
 			if entry.IsDir() {
-				if slices.Contains(notCore, relative) {
+				if relative == providers {
 					return fs.SkipDir
 				}
 				return nil

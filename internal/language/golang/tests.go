@@ -1,4 +1,4 @@
-package integrity
+package golang
 
 import (
 	"fmt"
@@ -15,32 +15,39 @@ import (
 	"strings"
 	"unicode"
 	"unicode/utf8"
+
+	"tada/internal/language/code"
 )
 
-// golang reads the tests of Go with the parser of Go itself.
-type golang struct{}
+// reader reads the tests of Go with the parser of Go itself.
+type reader struct{}
 
-func (golang) source(name string) bool { return strings.HasSuffix(name, ".go") }
+func (reader) Source(name string) bool { return strings.HasSuffix(name, ".go") }
 
-func (golang) test(name string) bool { return strings.HasSuffix(name, "_test.go") }
+// Needs: the checker of types has to know the path of a module.
+func (reader) Needs(name string) bool { return strings.HasSuffix(name, "go.mod") }
+
+func (reader) Test(name string) bool { return strings.HasSuffix(name, "_test.go") }
 
 // A module in a directory takes its tests out of those of the module around it.
-func (golang) setting(name string) bool { return strings.HasSuffix(name, "/go.mod") }
+func (reader) Setting(name string) bool { return strings.HasSuffix(name, "/go.mod") }
 
-func (golang) settings(_ string, content []byte) (string, error) {
+func (reader) Settings(_ string, content []byte) (string, error) {
 	if content == nil {
 		return "", nil
 	}
 	return "a module of its own", nil
 }
 
-// sees: the tests of a directory make one program.
-func (golang) sees(user, used *unit, _ *side) bool { return path.Dir(user.file) == path.Dir(used.file) }
+// Sees: the tests of a directory make one program.
+func (reader) Sees(user, used *code.Unit, _ *code.Side) bool {
+	return path.Dir(user.File) == path.Dir(used.File)
+}
 
-// hides: a new name in a package can only cover one of the language.
-func (golang) hides(added, old *unit) bool {
-	return path.Dir(added.file) == path.Dir(old.file) &&
-		slices.ContainsFunc(added.names, func(name string) bool { return types.Universe.Lookup(name) != nil && old.bare[name] })
+// Hides: a new name in a package can only cover one of the language.
+func (reader) Hides(added, old *code.Unit) bool {
+	return path.Dir(added.File) == path.Dir(old.File) &&
+		slices.ContainsFunc(added.Names, func(name string) bool { return types.Universe.Lookup(name) != nil && old.Bare[name] })
 }
 
 // goFile is a file while it is read.
@@ -58,13 +65,13 @@ type goFile struct {
 }
 
 // systems are the endings of file names that make a file belong to some systems.
-var systems = set("aix", "android", "darwin", "dragonfly", "freebsd", "hurd", "illumos", "ios", "js", "linux", "nacl", "netbsd", "openbsd", "plan9",
+var systems = code.Set("aix", "android", "darwin", "dragonfly", "freebsd", "hurd", "illumos", "ios", "js", "linux", "nacl", "netbsd", "openbsd", "plan9",
 	"solaris", "wasip1", "windows", "zos", "386", "amd64", "arm", "arm64", "loong64", "mips", "mips64", "mips64le", "mipsle", "ppc64", "ppc64le", "riscv64",
 	"s390x", "wasm", "amd64p32", "armbe", "arm64be", "ppc", "riscv", "s390", "sparc", "sparc64")
 
 var version = regexp.MustCompile(`[/.]v[0-9]+$`)
 
-func (golang) read(name string, content []byte) ([]*unit, error) {
+func (reader) Read(name string, content []byte) ([]*code.Unit, error) {
 	if !utf8.Valid(content) {
 		return nil, fmt.Errorf("%s is not UTF-8", name)
 	}
@@ -85,7 +92,7 @@ func (golang) read(name string, content []byte) ([]*unit, error) {
 			f.imports[name] = target
 		}
 	}
-	var units []*unit
+	var units []*code.Unit
 	for _, declaration := range f.parsed.Decls {
 		switch d := declaration.(type) {
 		case *ast.FuncDecl:
@@ -95,20 +102,20 @@ func (golang) read(name string, content []byte) ([]*unit, error) {
 		}
 	}
 	for _, u := range units {
-		u.file = name
-		u.key = path.Dir(name) + "\x00" + f.parsed.Name.Name + "\x00" + u.key
-		u.words, u.bare = map[string]bool{}, map[string]bool{}
-		wordsOf(u.text, u.words)
-		bareOf(u.text, u.bare)
+		u.File = name
+		u.Key = path.Dir(name) + "\x00" + f.parsed.Name.Name + "\x00" + u.Key
+		u.Words, u.Bare = map[string]bool{}, map[string]bool{}
+		code.WordsOf(u.Text, u.Words)
+		code.BareOf(u.Text, u.Bare)
 		// What a name means depends on the imports of the file.
 		used := []string{f.condition, f.around}
-		for word := range u.words {
+		for word := range u.Words {
 			if target, ok := f.imports[word]; ok {
 				used = append(used, word+"="+target)
 			}
 		}
 		slices.Sort(used)
-		u.text.tokens = append(u.text.tokens, used...)
+		u.Text.Tokens = append(u.Text.Tokens, used...)
 	}
 	return units, nil
 }
@@ -181,42 +188,42 @@ func (f *goFile) between(from, to token.Pos) []string {
 	return f.tokens[first:last]
 }
 
-func (f *goFile) function(d *ast.FuncDecl) *unit {
-	u := &unit{key: d.Name.Name, name: d.Name.Name, names: []string{d.Name.Name}}
+func (f *goFile) function(d *ast.FuncDecl) *code.Unit {
+	u := &code.Unit{Key: d.Name.Name, Name: d.Name.Name, Names: []string{d.Name.Name}}
 	name := d.Name.Name
 	if d.Recv != nil && len(d.Recv.List) > 0 {
 		if of := receiver(d); of != "" { // who has a value of the type has named it, or what gave it
-			u.name, u.names = of+"."+name, []string{of}
+			u.Name, u.Names = of+"."+name, []string{of}
 		}
-		u.key = u.name
+		u.Key = u.Name
 	}
-	u.test = isGoTest(name)
-	u.open = u.test
+	u.Test = isGoTest(name)
+	u.Open = u.Test
 	if d.Recv == nil && (name == "init" || name == "TestMain") {
-		u.test, u.open, u.names = false, false, nil
-		u.concerns = f.neighbours()
+		u.Test, u.Open, u.Names = false, false, nil
+		u.Concerns = f.neighbours()
 	}
 	end := d.End()
 	if d.Body != nil {
 		end = d.Body.Lbrace
-		u.text.blocks = [][]statement{f.statements(d.Body.List, tables(d.Body))}
+		u.Text.Blocks = [][]code.Statement{f.statements(d.Body.List, tables(d.Body))}
 	}
-	u.text.tokens = slices.Clone(f.between(d.Pos(), end))
-	u.text.tokens = append(u.text.tokens, directives(d.Doc)...)
-	u.at = f.span(d.Doc, d)
+	u.Text.Tokens = slices.Clone(f.between(d.Pos(), end))
+	u.Text.Tokens = append(u.Text.Tokens, directives(d.Doc)...)
+	u.At = f.span(d.Doc, d)
 	if strings.HasPrefix(name, "Example") {
-		u.text.tokens = append(u.text.tokens, f.output(d))
+		u.Text.Tokens = append(u.Text.Tokens, f.output(d))
 	}
 	return u
 }
 
 // span of a declaration with its comment.
-func (f *goFile) span(doc *ast.CommentGroup, d ast.Node) span {
+func (f *goFile) span(doc *ast.CommentGroup, d ast.Node) code.Span {
 	from := d.Pos()
 	if doc != nil {
 		from = doc.Pos()
 	}
-	return span{int(from) - f.base, int(d.End()) - f.base}
+	return code.Span{From: int(from) - f.base, To: int(d.End()) - f.base}
 }
 
 func isGoTest(name string) bool {
@@ -230,9 +237,9 @@ func isGoTest(name string) bool {
 }
 
 // neighbours are all tests of the directory.
-func (f *goFile) neighbours() func(*unit) bool {
+func (f *goFile) neighbours() func(*code.Unit) bool {
 	directory := path.Dir(f.name)
-	return func(test *unit) bool { return path.Dir(test.file) == directory }
+	return func(test *code.Unit) bool { return path.Dir(test.File) == directory }
 }
 
 var output = regexp.MustCompile(`(?i)^\s*(unordered )?output:`)
@@ -263,13 +270,13 @@ func directives(doc *ast.CommentGroup) []string {
 	return all
 }
 
-func (f *goFile) general(d *ast.GenDecl) []*unit {
+func (f *goFile) general(d *ast.GenDecl) []*code.Unit {
 	if d.Tok == token.IMPORT {
 		return nil
 	}
-	var units []*unit
+	var units []*code.Unit
 	for _, spec := range d.Specs {
-		u := &unit{}
+		u := &code.Unit{}
 		doc := d.Doc
 		var names []*ast.Ident
 		switch s := spec.(type) {
@@ -278,44 +285,44 @@ func (f *goFile) general(d *ast.GenDecl) []*unit {
 			if s.Doc != nil {
 				doc = s.Doc
 			}
-			u.text = f.whole(s, nil)
+			u.Text = f.whole(s, nil)
 			if t, ok := s.Type.(*ast.StructType); ok { // a new field changes nothing for the others
-				u.text = statement{tokens: slices.Concat(f.between(s.Pos(), t.Fields.Opening), f.between(t.Fields.Closing, s.End()))}
-				var fields []statement
+				u.Text = code.Statement{Tokens: slices.Concat(f.between(s.Pos(), t.Fields.Opening), f.between(t.Fields.Closing, s.End()))}
+				var fields []code.Statement
 				for _, field := range t.Fields.List {
 					one := f.whole(field, nil)
-					one.adds = len(field.Names) > 0
+					one.Adds = len(field.Names) > 0
 					for _, name := range field.Names {
-						one.binds = append(one.binds, name.Name)
+						one.Binds = append(one.Binds, name.Name)
 					}
 					fields = append(fields, one)
 				}
-				u.text.blocks = [][]statement{fields}
+				u.Text.Blocks = [][]code.Statement{fields}
 			}
 		case *ast.ValueSpec:
 			names = s.Names
 			if s.Doc != nil {
 				doc = s.Doc
 			}
-			u.text = f.whole(s, nil)
+			u.Text = f.whole(s, nil)
 			if d.Tok == token.CONST && len(d.Specs) > 1 { // the others can say what its value is
-				u.text = f.whole(d, nil)
+				u.Text = f.whole(d, nil)
 			}
 			if startsWork(s) {
-				u.concerns = f.neighbours()
+				u.Concerns = f.neighbours()
 			}
 		}
-		u.text.tokens = slices.Concat([]string{d.Tok.String()}, u.text.tokens, directives(doc))
-		if u.at = f.span(doc, spec); !d.Lparen.IsValid() {
-			u.at = f.span(d.Doc, d)
+		u.Text.Tokens = slices.Concat([]string{d.Tok.String()}, u.Text.Tokens, directives(doc))
+		if u.At = f.span(doc, spec); !d.Lparen.IsValid() {
+			u.At = f.span(d.Doc, d)
 		} else if doc == d.Doc { // the comment is that of the group
-			u.at = f.span(nil, spec)
+			u.At = f.span(nil, spec)
 		}
 		for _, name := range names {
 			one := *u
-			one.name, one.key, one.names = name.Name, name.Name, []string{name.Name}
+			one.Name, one.Key, one.Names = name.Name, name.Name, []string{name.Name}
 			if name.Name == "_" { // nobody can use it, but its value is made
-				one.names = nil
+				one.Names = nil
 			}
 			units = append(units, &one)
 		}
@@ -334,7 +341,7 @@ func startsWork(s *ast.ValueSpec) bool {
 					found = true
 				}
 			case *ast.Ident:
-				found = found || stops[n.Name]
+				found = found || code.Stops[n.Name]
 			}
 			return !found
 		})
@@ -388,8 +395,8 @@ func isTable(value ast.Expr) bool {
 	return false
 }
 
-func (f *goFile) statements(list []ast.Stmt, tables map[string]bool) []statement {
-	all := make([]statement, 0, len(list))
+func (f *goFile) statements(list []ast.Stmt, tables map[string]bool) []code.Statement {
+	all := make([]code.Statement, 0, len(list))
 	for _, s := range list {
 		if _, empty := s.(*ast.EmptyStmt); !empty {
 			all = append(all, f.statement(s, tables))
@@ -398,35 +405,35 @@ func (f *goFile) statements(list []ast.Stmt, tables map[string]bool) []statement
 	return all
 }
 
-func (f *goFile) statement(s ast.Stmt, tables map[string]bool) statement {
+func (f *goFile) statement(s ast.Stmt, tables map[string]bool) code.Statement {
 	made := f.whole(s, tables)
 	switch s := s.(type) {
 	case *ast.IfStmt:
-		made.adds = s.Else == nil && startsScope(s.Init) && complains(s.Body) || allBlocksAdd(made) && s.Else == nil && startsScope(s.Init)
+		made.Adds = s.Else == nil && startsScope(s.Init) && complains(s.Body) || allBlocksAdd(made) && s.Else == nil && startsScope(s.Init)
 	case *ast.RangeStmt:
-		made.adds = s.Tok != token.ASSIGN && allBlocksAdd(made)
+		made.Adds = s.Tok != token.ASSIGN && allBlocksAdd(made)
 	case *ast.BlockStmt:
-		made.adds = allBlocksAdd(made)
+		made.Adds = allBlocksAdd(made)
 	case *ast.ExprStmt:
-		made.adds = isAssertion(s.X)
+		made.Adds = isAssertion(s.X)
 	case *ast.AssignStmt:
-		made.adds = s.Tok == token.DEFINE
+		made.Adds = s.Tok == token.DEFINE
 		for _, left := range s.Lhs {
 			if name, ok := left.(*ast.Ident); ok && name.Name != "_" {
-				made.binds = append(made.binds, name.Name)
+				made.Binds = append(made.Binds, name.Name)
 			}
 		}
 	case *ast.DeclStmt:
 		if d, ok := s.Decl.(*ast.GenDecl); ok && d.Tok != token.IMPORT {
-			made.adds = true
+			made.Adds = true
 			for _, spec := range d.Specs {
 				switch spec := spec.(type) {
 				case *ast.ValueSpec:
 					for _, name := range spec.Names {
-						made.binds = append(made.binds, name.Name)
+						made.Binds = append(made.Binds, name.Name)
 					}
 				case *ast.TypeSpec:
-					made.binds = append(made.binds, spec.Name.Name)
+					made.Binds = append(made.Binds, spec.Name.Name)
 				}
 			}
 		}
@@ -442,8 +449,8 @@ func startsScope(init ast.Stmt) bool {
 	return ok && a.Tok == token.DEFINE
 }
 
-func allBlocksAdd(s statement) bool {
-	return len(s.blocks) > 0 && !slices.ContainsFunc(s.blocks, func(block []statement) bool { return !allAdd(block) })
+func allBlocksAdd(s code.Statement) bool {
+	return len(s.Blocks) > 0 && !slices.ContainsFunc(s.Blocks, func(block []code.Statement) bool { return !code.AllAdd(block) })
 }
 
 // complains says whether a block only reports a failure.
@@ -487,20 +494,20 @@ func isAssertion(e ast.Expr) bool {
 }
 
 // whole makes a statement of a node, with a block for each one in it.
-func (f *goFile) whole(node ast.Node, tables map[string]bool) statement {
-	var made statement
+func (f *goFile) whole(node ast.Node, tables map[string]bool) code.Statement {
+	var made code.Statement
 	from := node.Pos()
-	block := func(first, end token.Pos, inner []statement) {
-		made.tokens = append(append(made.tokens, f.between(from, first)...), hole)
-		made.blocks = append(made.blocks, inner)
+	block := func(first, end token.Pos, inner []code.Statement) {
+		made.Tokens = append(append(made.Tokens, f.between(from, first)...), code.Hole)
+		made.Blocks = append(made.Blocks, inner)
 		from = end
 	}
 	rows := func(literal ast.Expr) {
 		l := literal.(*ast.CompositeLit)
-		inner := make([]statement, 0, len(l.Elts))
+		inner := make([]code.Statement, 0, len(l.Elts))
 		for _, row := range l.Elts {
 			one := f.whole(row, tables)
-			one.adds = true
+			one.Adds = true
 			inner = append(inner, one)
 		}
 		block(l.Lbrace+1, l.Rbrace, inner)
@@ -535,6 +542,6 @@ func (f *goFile) whole(node ast.Node, tables map[string]bool) statement {
 		}
 		return true
 	})
-	made.tokens = append(made.tokens, f.between(from, node.End())...)
+	made.Tokens = append(made.Tokens, f.between(from, node.End())...)
 	return made
 }

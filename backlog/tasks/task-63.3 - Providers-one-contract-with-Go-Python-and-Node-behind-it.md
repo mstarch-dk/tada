@@ -5,11 +5,11 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-29T19:46:19Z'
-updated_date: '2026-12-30T14:32:58Z'
+updated_date: '2026-12-30T20:43:35Z'
 field_updated_at:
   status: '2026-12-30T11:57:10.759Z'
   assignee: '2026-12-30T11:57:10.759Z'
-  content: '2026-12-30T14:32:58.331Z'
+  content: '2026-12-30T20:43:35.527Z'
 labels:
   - languages
   - gates
@@ -33,6 +33,8 @@ workflow_history:
     status: In Progress
   - at: '2026-12-30T14:32:58Z'
     checked: {ac: [1]}
+  - at: '2026-12-30T20:43:35Z'
+    checked: {ac: [2, 3, 4, 5, 6]}
 ---
 
 ## Description
@@ -53,11 +55,11 @@ This moves code and changes no result. Split it if one pull request gets too lar
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
 - [x] #1 The owner has accepted an ADR about the core, the providers and the environment of a repository
-- [ ] #2 Go, Python and Node each have a provider, and every gate gives the same results as before on the fixtures, the cheats and the replay set
-- [ ] #3 A test fails if the core names a language, a package manager or one of their files
-- [ ] #4 A provider without an ability leads to a visible not checked or to a failure, shown by a test with a made-up provider
-- [ ] #5 Providers are protected paths
-- [ ] #6 A page for developers says how to add a language, and the architecture diagrams are right
+- [x] #2 Go, Python and Node each have a provider, and every gate gives the same results as before on the fixtures, the cheats and the replay set
+- [x] #3 A test fails if the core names a language, a package manager or one of their files
+- [x] #4 A provider without an ability leads to a visible not checked or to a failure, shown by a test with a made-up provider
+- [x] #5 Providers are protected paths
+- [x] #6 A page for developers says how to add a language, and the architecture diagrams are right
 <!-- AC:END -->
 
 ## Implementation Plan
@@ -87,4 +89,6 @@ Each: make check once, then ready. Not here: toolchains (63.4), NuGet (63.5), .N
 
 <!-- SECTION:NOTES:BEGIN -->
 The owner accepted ADR-0053 and the split into two pull requests on 2026-12-30. Before the first change, a throwaway test recorded the full result of each gate that only reads files (changed_files, dependencies, changed_lines, only_tests, test_integrity, criteria, the tier, and what a plan may take away), with the code of d5b5af52: 60 commits each of tada and market-radar, the fixtures with all cheats and defects, the replay set, and 204 names of files with four contents each. Two runs gave the same bytes, so each later difference comes from a change of the code.
+
+Second part: the readers of tests of Go and Python are in their providers, so the test for the core has no exception for the gates left. The recorded results of the gates are the same as before in both parts, except that the error for a broken pnpm-lock.yaml repeats the name of an internal type. On 2026-12-30 the owner accepted that ADR-0053 no longer names the readers as not built.
 <!-- SECTION:NOTES:END -->

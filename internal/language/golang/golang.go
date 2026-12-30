@@ -21,7 +21,8 @@ var Provider = &language.Provider{
 	Sandbox: setup,
 	Report:  &language.Report{Format: "go", Read: readJSON},
 	Tests: &language.Tests{
-		Source:   func(file string) bool { return strings.HasSuffix(file, ".go") },
+		Source:   reader{}.Source,
+		Reader:   reader{},
 		Needs:    func(file string) bool { return path.Base(file) == "go.mod" },
 		Reported: reported,
 		Case:     '/',
