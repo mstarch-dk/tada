@@ -1,0 +1,39 @@
+---
+id: TASK-66
+title: Keep the development machine from running out of disk space
+status: In Progress
+assignee:
+  - '@claude'
+created_date: '2026-12-30T18:45:13Z'
+labels: []
+dependencies: []
+priority: high
+type: chore
+ordinal: 180000
+workflow_history:
+  - at: '2026-12-30T18:45:14Z'
+    status: In Progress
+---
+
+## Description
+
+<!-- SECTION:DESCRIPTION:BEGIN -->
+The disk of the development machine nearly filled up again; the Go build cache alone was about 200 GB. Go only deletes entries unused for 5 days and compiles tada again for every worktree; Docker and the kubelet derive their limits from the virtual disk of 1 TB, while C: has 952 GB in all. The disk file of WSL never shrinks by itself, so use must stay under a fixed size instead of being cleaned up afterwards.
+<!-- SECTION:DESCRIPTION:END -->
+
+## Acceptance Criteria
+<!-- AC:BEGIN -->
+- [ ] #1 Go and Docker build caches are kept under a fixed size, least recently used first, also while Go runs
+- [ ] #2 Old tada images and unused images in kind nodes go; volumes, containers and images of other projects never do
+- [ ] #3 An hourly timer does it, installed and removed with one make target, and works without any worktree
+- [ ] #4 A check started with make cleans up first when under 50 GB is free, and stops when under 20 GB is left; not on CI
+- [ ] #5 make doctor warns on WSL2 when the timer is missing, stopped or an old copy
+- [ ] #6 What -trimpath saves between worktrees is measured, and it is used if it pays off
+- [ ] #7 The documents describe it
+<!-- AC:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+1. dev/disk with tests. 2. make targets, dev/checktimes, dev/doctor, documents. 3. Measure -trimpath in two worktrees. 4. make check, pull request. 5. After the merge: dry run, clean-up and timer on the machine; the owner shrinks the disk file.
+<!-- SECTION:PLAN:END -->

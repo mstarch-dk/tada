@@ -12,13 +12,14 @@ import (
 	"os"
 	"os/exec"
 	"strings"
-	"syscall"
 	"time"
+
+	"tada/dev/disk/clean"
 )
 
 func main() {
 	osRelease, _ := os.ReadFile("/proc/sys/kernel/osrelease") // absent outside Linux
-	s := system{osRelease: string(osRelease), run: run, bind: bind, diskFree: diskFree}
+	s := system{osRelease: string(osRelease), run: run, bind: bind, diskFree: clean.Free, timer: func() string { return clean.TimerProblem(run) }}
 	results, advice := diagnose(s)
 	if !report(os.Stdout, s, results, advice) {
 		os.Exit(1)
@@ -79,12 +80,4 @@ func bind(port int) error {
 		return err
 	}
 	return l.Close()
-}
-
-func diskFree(path string) (uint64, error) {
-	var st syscall.Statfs_t
-	if err := syscall.Statfs(path, &st); err != nil {
-		return 0, err
-	}
-	return st.Bavail * uint64(st.Bsize), nil //nolint:gosec // the size of a block is above zero
 }

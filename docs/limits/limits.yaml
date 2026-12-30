@@ -2517,6 +2517,46 @@ limits:
     why: ADR-0027
 
   # --- Development and evaluation ---
+  - id: go-build-cache
+    area: development
+    what: Build cache of Go on a development machine
+    value: 40 GB, 10 GB when the disk is nearly full
+    by: machine
+    set: setting
+    show: '`TADA_GO_CACHE_GB`'
+    at: ['dev/disk/clean/clean.go: "TADA_GO_CACHE_GB": 40']
+    per: machine
+    protects: stability
+    effect: deletes
+    seen: '`~/.cache/tada/disk.log`'
+    why: Go itself has no limit on size
+  - id: docker-build-cache
+    area: development
+    what: Build cache of Docker on a development machine, of all projects
+    value: 40 GB, 10 GB when the disk is nearly full
+    by: machine
+    set: setting
+    show: '`TADA_DOCKER_CACHE_GB`'
+    at: ['dev/disk/clean/clean.go: "TADA_DOCKER_CACHE_GB": 40']
+    per: machine
+    protects: stability
+    effect: deletes
+    seen: '`~/.cache/tada/disk.log`'
+    why: Docker takes its own limit from the virtual disk, which can be larger than the real one
+  - id: least-free-disk
+    area: development
+    what: Free disk space for a check to start
+    value: 20 GB, and a clean-up first under 50 GB
+    by: machine
+    set: setting
+    show: '`TADA_DISK_LEAST_GB`'
+    at: ['dev/disk/clean/space.go: Least = 20 * GB']
+    per: machine
+    protects: stability
+    effect: refuses
+    message: so the check does not start
+    seen: The console
+    why: A disk that fills up breaks the databases and builds of all worktrees
   - id: suites-at-once
     area: development
     what: Test suites on throwaway containers
