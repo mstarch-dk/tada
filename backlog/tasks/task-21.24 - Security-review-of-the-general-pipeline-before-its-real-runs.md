@@ -5,11 +5,11 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-22T07:39:43Z'
-updated_date: '2026-12-30T17:43:05Z'
+updated_date: '2026-12-30T20:05:21Z'
 field_updated_at:
   status: '2026-12-28T15:28:04.592Z'
   assignee: '2026-12-28T15:28:04.592Z'
-  content: '2026-12-30T17:43:05.504Z'
+  content: '2026-12-30T20:05:21.096Z'
 labels:
   - phase-2
   - security
@@ -136,6 +136,10 @@ Run 01a2c694-4411-7621-9666-dfd081ea1ff1 (0.21 EUR) failed: an existing test hun
 Run 01a2c752-fd8e-7113-9453-771738c3d433 (0.24 EUR) succeeded in its first try. The owner sent a message to the agent and said yes to its plan with a correction, and the change follows it. No reviewer ran, and the page of the change says so. No gate failed; criteria warned, because tada cannot tell the tests in a TypeScript test file apart. The owner approved the change on tree 066fccc5, and tada opened pull request 85 of market-radar with exactly that tree.
 
 So the policy never works on the pilot from the setting to the pull request. Open for criterion 5: compare the table of minimum controls in docs/admin/security-review.md with version 99239525, and a task, or a decision against one, for the refused follow-up that a pull request does not mention.
+
+2026-12-30, later: the owner merged pull request 85 of market-radar at 20:04:56Z, with exactly the approved tree 066fccc5. Within a quarter of a minute tada recorded the merge, and TASK-10 there is done. So the pipeline work went the whole way on a real product, with Mistral alone and the policy never.
+
+The minimum controls were compared with version 99239525: all 11 verdicts hold (pull request 227). Two open points, which change no verdict: make github-contract-test is older than the code for checks and drafts, so repeat it before the next update of the pilot; and the tool ask stores a secret as written, whose repair has a session of its own. Left for criterion 5: a task, or a decision against one, for the refused follow-up that a pull request does not mention.
 <!-- SECTION:NOTES:END -->
 
 ## Questions & answers
