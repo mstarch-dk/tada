@@ -54,6 +54,7 @@ flowchart TB
   reproduce -->|"test is frozen"| fix
   fix --> gates
   gates -->|"try again"| fix
+  gates -->|"tests reached the time limit:<br/>once more"| gates
   gates -->|"passed,<br/>review due"| review
   gates -->|"passed,<br/>none due"| staging
   review -->|"finding that blocks:<br/>try again"| fix
@@ -86,6 +87,8 @@ Yellow boxes are people, red ones are agents in a sandbox. The ways from the gat
 **The review policy says whether the reviewer works** ([ADR-0039](../adr/0039-one-general-pipeline-the-agent-chooses-how-to-work-tada-chooses-the-checks.md#when-a-reviewer-looks)). The choice of a person for the item comes first, then the rules of the repository, then its default. The run stores its policy, and the activity `ReviewDue` reads it when the gates have passed, together with the risk tier. From then on it is too late to change it. A change without a due review is marked as that and never as passed. If it alters a test that existed, or if a gate warned, it waits for a person in every mode. [How to choose it](../guide/runs.md#choose-who-reviews-the-change).
 
 **The reviewer never lets a change pass by accident.** A finding that blocks is a failed try, and the next agent gets it. It can also leave its change as it is and say in its plan why the finding is wrong; then the gates and the reviewer look again. If the reviewer leaves nothing that tada can use, it works once more in a new sandbox. After the last try, or without a usable review, the change still goes on to the person, and the run keeps `blocked` or `none` instead of `passed`. A person can [approve such a change](promotion.md#who-decides-and-on-what) only by naming that, with a reason.
+
+**Tests that only reached their time limit gave no verdict** ([ADR-0034](../adr/0034-a-gate-is-a-check-in-code-and-a-pass-rule-in-cel.md#how-they-judge)). tada then runs the gates once more on the same change, once in a run and before an agent works again. If they hang again, the next agent looks for the cause in its change. It can also leave the change as it is and say why in its plan, and the gates judge it again. That uses up a try. The approver reads that the gates were repeated, because the change can be the cause of a hang that comes only sometimes. If a test also failed, this does not apply.
 
 **A person takes over** when no tries are left and a gate failed that nobody can accept ([which ones](#gates-of-phase-1)), when the diff contains files of a refused type, or when the approval is rejected. After a comment, a failed check or a conflict with `main`, the new change passes the gates and the reviewer again. In the modes `auto` and `plan`, a change that is not finished but safe to show becomes [a draft](promotion.md#without-an-approval), and the same goes for one with a finding that blocks or without a review. tada's responsibility ends at the merge: release and deployment stay with the product.
 
@@ -290,14 +293,17 @@ sequenceDiagram
     P->>A: step agent (references)
     A->>W: Implement, again if the sandbox is lost
     Note over W: reads its inputs, writes the<br/>artifacts diff and plan
-    opt the plan has a change
+    opt there is a new change
       A->>W: Commit
     end
     A-->>P: commit, a refused file,<br/>or an end without a change
-    Note over P: without a change,<br/>End follows at once
+    Note over P: after a question, a split or<br/>nothing to do, End follows at once
     P->>W: step gate: Judge, with the gates of the step
     Note over W: reads diff,<br/>writes gate-results
     W-->>P: verdict
+    opt the first time in a run that<br/>tests only reached their time limit
+      P->>W: Judge again, the same change
+    end
     opt only work, and the gates passed.<br/>ReviewDue asks the policy first.<br/>Twice if the tier asks for it and the first one passes
       P->>R: step agent of the reviewer
       R->>W: Review, once more without a usable review

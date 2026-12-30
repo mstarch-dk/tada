@@ -171,8 +171,8 @@ func (a *Activities) takePlan(ctx context.Context, in StepInput, step uuid.UUID,
 		failure, err := a.keepDiff(ctx, in, step, repository.StagingName, nil, "")
 		return endUnchanged, failure, err
 	}
-	if in.Review.blocks() && len(patch) == 0 && plan.End == artifact.EndChange && plan.Problem == "" {
-		return endUnchanged, "", nil // the agent says why in its plan, and the reviewer looks again
+	if (in.Review.blocks() || len(in.TimedOut) > 0) && len(patch) == 0 && plan.End == artifact.EndChange && plan.Problem == "" {
+		return endUnchanged, "", nil // the agent says why in its plan, and the reviewer or the gates look again
 	}
 	ended, failure = howEnded(plan, len(patch) > 0, in.Head != in.Plan.begins(), problem)
 	if in.Plan.Head == nil || ended == "" {

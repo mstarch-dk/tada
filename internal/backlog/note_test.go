@@ -291,3 +291,31 @@ func TestHostileAgent(t *testing.T) {
 	require.Empty(t, d.Assignees)
 	require.True(t, w.get(victim).Released)
 }
+
+// TestAskWithoutSecrets: an agent repeats secrets that it saw. The request does
+// not have them, and the same question with them finds its answer.
+func TestAskWithoutSecrets(t *testing.T) {
+	w := newWorld(t)
+	host := w.item("Host", Change{})
+	token, password := "ghp_"+strings.Repeat("a", 36), "made-up-"+uuid.NewString()
+	ask := func(run uuid.UUID) (Decision, error) {
+		return w.AskAsAgent(t.Context(), Run(run), w.repository, "May I use  "+token+" for the export?", "The settings say DB_PASSWORD="+password+" too.")
+	}
+	first := w.run(host)
+	d, err := ask(first)
+	require.NoError(t, err)
+	require.Empty(t, d.Answer)
+	asked := w.request(d.Request)
+	require.Equal(t, "May I use [secret removed] for the export?", asked.Question)
+	require.Equal(t, "The settings say DB_PASSWORD=[secret removed] too.", asked.Reason)
+	for _, secret := range []string{token, password} {
+		require.Equal(t, 0, w.count("requests AS r WHERE repository_id = $1 AND strpos(r::text, $2) > 0", w.repository, secret))
+		require.Equal(t, 0, w.count("runs AS r WHERE id = $1 AND strpos(r::text, $2) > 0", first, secret))
+	}
+
+	require.NoError(t, w.Answer(t.Context(), w.admin, asked.ID, asked.Version, No, "Never use it"))
+	again, err := ask(w.run(host))
+	require.NoError(t, err)
+	require.Equal(t, Decision{Request: d.Request, Answer: No, Reason: "Never use it"}, again)
+	require.Equal(t, 1, w.count("requests WHERE repository_id = $1", w.repository))
+}

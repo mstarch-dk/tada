@@ -35,7 +35,8 @@ import (
 const endPlan = "plan"
 
 // endUnchanged is how a try ends that leaves the change as it is, because its
-// agent finds the reviewer wrong.
+// agent finds the reviewer wrong, or because the tests of the gates only reached
+// their time limit.
 const endUnchanged = "unchanged"
 
 // The kinds of a wait: run_waits.kind.

@@ -1255,7 +1255,7 @@ limits:
     message: was ended, because it took too long or too much memory
     message_in: internal/gates/gates.go
     seen: Result of the gate
-    note: Time and memory have the same text.
+    note: For tests, the text of a gate says that it was the time. Elsewhere, time and memory have the same text. tada runs the gates once more in a run if nothing else failed.
     why: Its tests take up to 15 min
   - id: service-start
     area: sandbox

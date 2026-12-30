@@ -804,6 +804,7 @@ func (a *Activities) Judge(ctx context.Context, in StepInput) (verdict Verdict, 
 		}
 		defer remove()
 		change.Plan, change.Work, change.Last, change.Tiers = plan, work, in.Last, in.Tiers
+		change.TimedOut = in.TimedOut
 		if verdict, err = a.Gates.Judge(ctx, change); err != nil {
 			return err
 		}

@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-12-22
-- **Changed:** 2026-12-28, TASK-34.2: with ADR-0023
+- **Changed:** 2026-12-30, TASK-21.40
 - **Deciders:** Martin Starch
 
 ## Context
@@ -54,7 +54,7 @@ pass: result.complete && size(result.found) == 0
 
 1. **Failures of `main` are recorded before the agent starts.** A known failure may happen again, but may not be skipped or removed. If `main` does not build, there is no run.
 2. **The names of the tests of `main` decide, not the report.** A test that is missing is a failure, and so is a command that fails without a failed test.
-3. **After a failure the agent tries again,** with the output. After the third try, a person takes over. A protected path or refused work goes to a person at once.
+3. **After a failure the agent tries again,** with the output. After the third try, a person takes over. A protected path or refused work goes to a person at once. **Tests that only reached their time limit gave no verdict:** tada repeats the gates once in a run by itself, and again when the agent finds nothing to repair, which uses up a try. A test that failed is never repeated on the same change.
 4. **A failure of a sandbox is not a try.** When code reaches the limit on memory or processes, that is a failed gate.
 
 ### Quarantine

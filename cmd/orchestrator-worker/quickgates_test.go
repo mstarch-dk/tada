@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/exec"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -101,6 +102,15 @@ func (g quickGates) Judge(ctx context.Context, change pipeline.Change) (pipeline
 		}
 		if runs >= 2 {
 			break
+		}
+	}
+	if most, _ := strconv.Atoi(os.Getenv("QUICK_GATES_HANG")); most > 0 { // so many steps of a run
+		var attempt int
+		if err := g.pool.QueryRow(ctx, "SELECT attempt FROM steps WHERE id = $1", change.Step).Scan(&attempt); err != nil {
+			return pipeline.Verdict{}, err
+		}
+		if attempt <= most {
+			return pipeline.Verdict{Tree: tree, Summary: "tests: too long", TimedOut: []string{"tests"}}, g.judged(ctx, change, tree, false)
 		}
 	}
 	page, err := g.git(ctx, change, "show", change.Commit+":internal/page/page.go")

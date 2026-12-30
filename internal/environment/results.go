@@ -19,8 +19,8 @@ type Format string
 const JUnit Format = "junit"
 
 // readers has every format that tada reads.
-func readers(all language.Set) map[Format]func([]byte, Outcomes) error {
-	found := map[Format]func([]byte, Outcomes) error{JUnit: readJUnit}
+func readers(all language.Set) map[Format]func([]byte, Outcomes) ([]string, error) {
+	found := map[Format]func([]byte, Outcomes) ([]string, error){JUnit: readJUnit}
 	for _, report := range all.Reports() {
 		found[Format(report.Format)] = report.Read
 	}
@@ -45,29 +45,38 @@ const (
 // ParseResults reads what a test command wrote to $RESULTS. No test at all is
 // an error.
 func ParseResults(format Format, content []byte) (Outcomes, error) {
-	outcomes := Outcomes{}
-	err := fmt.Errorf("unknown format %q", format)
+	outcomes, _, err := readResults(format, content)
+	return outcomes, err
+}
+
+// readResults also returns the tests that began and did not end. In the outcomes they
+// have failed.
+func readResults(format Format, content []byte) (outcomes Outcomes, unfinished []string, err error) {
+	outcomes = Outcomes{}
 	if read := readers(languages.All)[format]; read != nil {
-		err = read(content, outcomes)
+		unfinished, err = read(content, outcomes)
+	} else {
+		err = fmt.Errorf("unknown format %q", format)
 	}
 	if err == nil && len(outcomes) == 0 {
 		err = errors.New("no tests")
 	}
 	if err != nil {
-		return nil, fmt.Errorf("results of the tests: %w", err)
+		return nil, nil, fmt.Errorf("results of the tests: %w", err)
 	}
-	return outcomes, nil
+	return outcomes, unfinished, nil
 }
 
-func readJUnit(content []byte, o Outcomes) error {
+// readJUnit finds no unfinished tests: the format has no place for them.
+func readJUnit(content []byte, o Outcomes) (unfinished []string, err error) {
 	decoder := xml.NewDecoder(bytes.NewReader(content))
 	for {
 		token, err := decoder.Token()
 		if errors.Is(err, io.EOF) {
-			return nil
+			return nil, nil
 		}
 		if err != nil {
-			return err
+			return nil, err
 		}
 		start, ok := token.(xml.StartElement)
 		if !ok || start.Name.Local != "testcase" {
@@ -82,7 +91,7 @@ func readJUnit(content []byte, o Outcomes) error {
 			Skipped *struct{} `xml:"skipped"`
 		}
 		if err := decoder.DecodeElement(&test, &start); err != nil {
-			return err
+			return nil, err
 		}
 		outcome := Passed
 		switch {

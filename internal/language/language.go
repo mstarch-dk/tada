@@ -79,7 +79,9 @@ type Setup struct {
 type Report struct {
 	// Format is its name in the environment of a repository.
 	Format string
-	Read   func(content []byte, into Outcomes) error
+	// Read adds the outcomes. It also returns the tests that began and did not end,
+	// if the format shows them; as outcomes they have failed.
+	Read func(content []byte, into Outcomes) (unfinished []string, err error)
 }
 
 // Outcome of one test.

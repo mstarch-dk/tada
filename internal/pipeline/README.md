@@ -17,7 +17,7 @@ The order comes from the definition [bugfix.yaml](../../definitions/pipelines/bu
 | `implement` | An agent works in a sandbox ([agentrun](../agentrun/README.md)), with the prompt, inputs and budget of its definition. Its result is a patch, and the artifacts `diff` and [`plan`](#the-plan-of-the-agent). It can also end the run without a change |
 | `ask` | Only in a run that [may wait](#a-run-that-waits-for-a-person). `Wait` puts it aside, and `Resume` (the step `resume`) brings it back |
 | `commit` | tada applies the patch in its own clone and pushes it to the branch of the run |
-| `gates` | Judges the commit with the gates and stages of the definition, and writes the artifact `gate-results`. Failed: the agent tries again with the results, as often as `max_rounds` says: 3 tries in all. After the last one, a change also goes on if a person can approve in spite of all gates that failed, or if it can become a [draft](#drafts-and-notes) |
+| `gates` | Judges the commit with the gates and stages of the definition, and writes the artifact `gate-results`. Failed: the agent tries again with the results, as often as `max_rounds` says: 3 tries in all. If their tests only reached the time limit (`Verdict.TimedOut`), the workflow [repeats them](#gates-without-a-verdict). After the last one, a change also goes on if a person can approve in spite of all gates that failed, or if it can become a [draft](#drafts-and-notes) |
 | `review` | Only in the pipeline `work`. [A reviewer](#the-reviewer) looks at the change that passed the gates |
 | `deliver` | The step `human_approval`. The change is the end of the run's branch, with the tree that passed. It stands alone: other changes and a newer `main` do not matter here. Stores what the [person who decides](../promotion/README.md) will see: the difference, the last words of the agent, and each acceptance criterion with its tests and the opinion of a reviewer, if there is one |
 | `End` | After `promote`, or when a person has to take over. Ends the run and its credentials, and pauses the repository after several failures. An item that was too hard is none: its tries were used up, the gates refused the change, or it reached a limit. The work item stays `in_progress` until the merge, or goes to `needs_person`. If the agent ended the run without a change, its plan decides about the state |
@@ -30,6 +30,15 @@ The order comes from the definition [bugfix.yaml](../../definitions/pipelines/bu
 - **The implementer and the reviewer need models of two families,** or the run does not start. Each role can also have its own executor and its own script: `--executor reviewer=fake:review-passes`, `--script reviewer=review-agent-pass`.
 - **It refuses a real model** in a repository until an administrator [allows it](../../docs/admin/repositories.md#a-real-model-in-the-general-pipeline), which is in `repositories.real_model_in_work`. Without it, the modes `live` and `record` do not start (`Settings.realModel`), by hand or by itself. Only the start asks: a run that exists goes on.
 - **`deliver` stores what the change had to show** in `runs.requirements`: the gates that applied, the others with the reason, and that a reviewer had to look. [internal/promotion](../promotion/README.md#what-a-change-had-to-show) goes by it.
+
+## Gates without a verdict
+
+Tests that reach their time limit say nothing for or against the change. `Verdict.TimedOut` names such gates if nothing else failed ([internal/gates](../gates/README.md)).
+
+- **The workflow runs the gates once more** on the same commit, before an agent works. That is another attempt of the step `gates` with its own report, and no try. `Progress.Repeated` allows it once in a run.
+- **After that, the next agent may leave its change as it is,** as after a finding that it finds wrong. The try ends as `unchanged`, and the gates judge the same change again. It counts as a try, so one change is judged at most four times.
+- **The report of a repeat says why,** under what was not checked: `StepInput.TimedOut`.
+- **The workflows `BugFix` and `RowGates` repeat nothing** like this.
 
 ## The reviewer
 
