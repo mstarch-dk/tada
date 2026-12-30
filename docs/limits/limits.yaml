@@ -2555,6 +2555,7 @@ limits:
     protects: stability
     effect: refuses
     message: so the check does not start
+    message_in: dev/disk/clean/clean.go
     seen: The console
     why: A disk that fills up breaks the databases and builds of all worktrees
   - id: suites-at-once

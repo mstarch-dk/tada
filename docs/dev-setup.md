@@ -117,6 +117,8 @@ It never deletes volumes, containers or images of other projects. With less than
 - **The checks** (`make check` and each test suite) clean up first when less than 50 GB is free. If less than 20 GB is left after that, they do not start; `TADA_DISK_LEAST_GB` changes that limit, and `TADA_DISK_CHECK=no` leaves the test out. CI does neither.
 - **In WSL2,** free space means what Linux can still write: the free space on `C:`, and the part of the disk file that Linux does not use.
 
+**Worktrees share what Go compiled,** because the make targets set `GOFLAGS=-trimpath`. Compiling all packages and their unit tests in a second worktree then adds 1 MB instead of 286 MB, and takes 1 second instead of 23 (measured on 2026-12-30). `go` without make does not do this, unless you set the variable in your shell too. Paths in a stack trace then begin with `tada/` instead of the folder.
+
 To give space back to Windows, the disk file must be compacted while WSL is stopped: `wsl --shutdown`, then `compact vdisk` in `diskpart` on `ext4.vhdx`.
 
 ## Run the local stack

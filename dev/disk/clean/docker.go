@@ -123,7 +123,7 @@ func (m *Machine) usedImages(ctx context.Context) (map[string]bool, error) {
 		if out, err = m.docker(ctx, append([]string{"inspect", "--type", "container", "--format", "{{.Image}}"}, strings.Fields(ids)...)...); err != nil {
 			continue
 		}
-		for _, id := range strings.Fields(out) {
+		for id := range strings.FieldsSeq(out) {
 			used[id] = true
 		}
 		return used, nil

@@ -105,7 +105,7 @@ func (m *Machine) Clean(ctx context.Context) error {
 	}
 	goLimit, dockerLimit := m.goLimit, m.dockerLimit
 	if before.free < Low {
-		fmt.Fprintf(m.out, "%s free on %s: the build caches keep at most %s each\n", human(before.free), before.where, human(lowCache))
+		_, _ = fmt.Fprintf(m.out, "%s free on %s: the build caches keep at most %s each\n", human(before.free), before.where, human(lowCache))
 		goLimit, dockerLimit = min(goLimit, lowCache), min(dockerLimit, lowCache)
 	}
 	var problems []error
@@ -128,14 +128,14 @@ func (m *Machine) Clean(ctx context.Context) error {
 			problems = append(problems, fmt.Errorf("%s: %w", step.name, err))
 			said = strings.TrimPrefix(said+"; FAILED", "; ")
 		}
-		fmt.Fprintf(m.out, "%-20s %s\n", step.name, said)
+		_, _ = fmt.Fprintf(m.out, "%-20s %s\n", step.name, said)
 		report = append(report, step.name+": "+said)
 	}
 	if m.Dry {
 		return errors.Join(problems...)
 	}
 	if after, err := m.left(); err == nil {
-		fmt.Fprintf(m.out, "%-20s %s on %s\n", "free now", human(after.free), after.where)
+		_, _ = fmt.Fprintf(m.out, "%-20s %s on %s\n", "free now", human(after.free), after.where)
 		report = append(report, "free: "+human(after.free))
 	}
 	if err := m.log(strings.Join(report, "; ")); err != nil {
@@ -157,7 +157,7 @@ func (m *Machine) Guard(ctx context.Context) error {
 	}
 	if now.free >= m.least {
 		if problem != nil {
-			fmt.Fprintln(m.out, "disk:", problem)
+			_, _ = fmt.Fprintln(m.out, "disk:", problem)
 		}
 		return nil
 	}
@@ -178,7 +178,7 @@ func (m *Machine) lock(name string, wait bool) (unlock func(), taken bool, err e
 		how |= syscall.LOCK_NB
 	}
 	for {
-		err = syscall.Flock(int(file.Fd()), how) //nolint:gosec // a file descriptor fits
+		err = syscall.Flock(int(file.Fd()), how)
 		if !errors.Is(err, syscall.EINTR) {
 			break
 		}

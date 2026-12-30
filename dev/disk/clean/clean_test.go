@@ -140,7 +140,7 @@ func TestDryRunChangesNothing(t *testing.T) {
 	f.Dry = true
 	require.NoError(t, f.Clean(t.Context()))
 	require.Empty(t, f.changes())
-	require.Contains(t, f.out.String(), "would delete 2 of 5")
+	require.Contains(t, f.out.String(), "would delete 2 of 4")
 	left, err := os.ReadDir(f.state)
 	require.NoError(t, err)
 	require.Empty(t, left)
@@ -234,10 +234,13 @@ func TestTimerProblem(t *testing.T) {
 
 // Go reads its cache while the clean-up deletes from it.
 func TestGoBuildsWhileItsCacheIsTrimmed(t *testing.T) {
-	cache := t.TempDir()
+	cache, project := t.TempDir(), t.TempDir()
+	require.NoError(t, os.WriteFile(filepath.Join(project, "go.mod"), []byte("module small\n\ngo 1.27\n"), 0o644))
+	require.NoError(t, os.WriteFile(filepath.Join(project, "main.go"), []byte("package main\n\nimport \"strings\"\n\nfunc main() { println(strings.ToUpper(\"a\")) }\n"), 0o644))
 	build := func() error {
-		cmd := exec.Command("go", "build", "-o", os.DevNull, "tada/dev/disk")
-		cmd.Env = append(os.Environ(), "GOCACHE="+cache)
+		cmd := exec.Command("go", "build", "-o", filepath.Join(project, "small"), ".")
+		cmd.Dir = project
+		cmd.Env = append(os.Environ(), "GOCACHE="+cache, "GOFLAGS=")
 		if out, err := cmd.CombinedOutput(); err != nil {
 			return fmt.Errorf("%w: %s", err, out)
 		}

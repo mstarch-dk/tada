@@ -26,7 +26,7 @@ func Version() string {
 			continue
 		}
 		content, _ := source.ReadFile(file.Name())
-		fmt.Fprintf(sum, "%s %d\n%s", file.Name(), len(content), content)
+		_, _ = fmt.Fprintf(sum, "%s %d\n%s", file.Name(), len(content), content)
 	}
 	return fmt.Sprintf("%x", sum.Sum(nil))[:12]
 }

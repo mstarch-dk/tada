@@ -5,6 +5,9 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-30T18:45:13Z'
+updated_date: '2026-12-30T18:53:00Z'
+field_updated_at:
+  content: '2026-12-30T18:53:00.522Z'
 labels: []
 dependencies: []
 priority: high
@@ -37,3 +40,9 @@ The disk of the development machine nearly filled up again; the Go build cache a
 <!-- SECTION:PLAN:BEGIN -->
 1. dev/disk with tests. 2. make targets, dev/checktimes, dev/doctor, documents. 3. Measure -trimpath in two worktrees. 4. make check, pull request. 5. After the merge: dry run, clean-up and timer on the machine; the owner shrinks the disk file.
 <!-- SECTION:PLAN:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Measured on 2026-12-30, two copies of one commit, go test -run '^$' ./... with an empty cache: without -trimpath 846 MB (124 s) and the second copy 286 MB more (23 s); with -trimpath 844 MB (125 s) and 1 MB more (1 s). So the Makefiles set GOFLAGS=-trimpath. Results of tests that open a file of the repository are not shared between worktrees, because Go keys those by the full path; checked with the tests that call git or scripts.
+<!-- SECTION:NOTES:END -->
