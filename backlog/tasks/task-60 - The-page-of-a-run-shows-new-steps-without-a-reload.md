@@ -1,15 +1,15 @@
 ---
 id: TASK-60
 title: The page of a run shows new steps without a reload
-status: In Progress
+status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-29T07:54:54Z'
-updated_date: '2026-12-30T10:33:27Z'
+updated_date: '2026-12-30T10:56:09Z'
 field_updated_at:
-  status: '2026-12-30T09:03:44.813Z'
+  status: '2026-12-30T10:56:09.563Z'
   assignee: '2026-12-30T09:03:44.813Z'
-  content: '2026-12-30T10:33:27.805Z'
+  content: '2026-12-30T10:56:09.564Z'
 labels:
   - pilot
 milestone: m-2
@@ -36,6 +36,9 @@ workflow_history:
     status: In Progress
   - at: '2026-12-30T09:22:55Z'
     checked: {ac: [1, 2, 3, 4]}
+  - at: '2026-12-30T10:56:09Z'
+    from: In Progress
+    status: Done
 ---
 
 ## Description
@@ -73,4 +76,12 @@ useLive (web/src/live.tsx) looks every 30 seconds while the run goes on and the 
 make check passed on d5c1065. Also watched in a headless Chromium on the local stack, with a scripted run in the mode plan and no reload: the wait and its entry on Waiting for me appeared within 30 s, and so did the next step after the yes, and the end of a run. Open: the owner's yes to the new text of ADR-0035, point 6.
 
 The owner accepted the new text of ADR-0035, point 6, on 2026-12-30. It is in the pull request.
+
+Merged as fc1677ac (#219).
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+The page of a run and Waiting for me look for news every 30 seconds while their tab is visible. What a person reads, writes or decides about is not exchanged: the page says that there is news. Such a request does not count as use of the session. ADR-0035 says so. Tested with make check and in a real browser on the local stack.
+<!-- SECTION:FINAL_SUMMARY:END -->
