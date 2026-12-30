@@ -257,6 +257,42 @@ func TestProtectedFileIsATry(t *testing.T) {
 	assert.Contains(t, ending.Reason, "after 3 tries of the agent: No agent may change the file x.")
 }
 
+// TestTimedOut: gates whose tests only reached the time limit run once more on the
+// same change, once in a run, and that is no try of the agent.
+func TestTimedOut(t *testing.T) {
+	hung := Verdict{Tree: "t", Summary: "tests: too long", TimedOut: []string{"tests"}}
+	start := workflows["Pipeline"]
+	steps, inputs, ending := playOn(t, start, finished, []Committed{first}, []Verdict{hung, good}, []Delivery{delivered})
+	assert.Equal(t, []string{stepBaseline, stepImplement, stepCommit, stepGates, stepGates, stepDeliver}, steps)
+	assert.Equal(t, "succeeded", ending.Status)
+	assert.Empty(t, inputs[3].TimedOut)
+	assert.Equal(t, []any{hung.TimedOut, first.Head, 2}, []any{inputs[4].TimedOut, inputs[4].Head, inputs[4].Attempt}, "the report can say why")
+
+	// What fails in the second round is a failure, and nothing is repeated.
+	steps, inputs, _ = playOn(t, start, finished, []Committed{first, second}, []Verdict{hung, bad, good}, []Delivery{delivered})
+	assert.Equal(t, []string{stepBaseline, stepImplement, stepCommit, stepGates, stepGates, stepImplement, stepCommit, stepGates, stepDeliver}, steps)
+	assert.Empty(t, inputs[5].TimedOut, "the agent has something to repair")
+
+	// It always hangs: three tries, and one round of gates more than that.
+	steps, inputs, ending = playOn(t, start, finished, []Committed{first, second}, []Verdict{hung}, nil)
+	assert.Len(t, steps, 1+3*maxTries+1)
+	assert.Equal(t, []any{hung.TimedOut, 2}, []any{inputs[5].TimedOut, inputs[5].Source}, "the agent may leave its change as it is")
+	assert.Empty(t, inputs[7].TimedOut, "a new change")
+	assert.Equal(t, "failed", ending.Status)
+	assert.Contains(t, ending.Reason, "after 3 tries of the agent: tests: too long")
+
+	// Also in the last try, and before a person can approve in spite of it.
+	open := Verdict{Tree: "t", Open: []string{"existing_tests"}, TimedOut: []string{"existing_tests"}, Summary: "existing_tests: too long"}
+	steps, inputs, ending = playOn(t, start, finished, []Committed{first}, []Verdict{bad, bad, open, good}, []Delivery{delivered})
+	assert.Equal(t, []string{stepGates, stepGates, stepDeliver}, steps[len(steps)-3:])
+	assert.True(t, inputs[len(inputs)-2].Last)
+	assert.Equal(t, "succeeded", ending.Status)
+
+	// The workflow of older runs knows nothing of it.
+	steps, _, _ = playOn(t, workflows["BugFix"], finished, []Committed{first}, []Verdict{hung, good}, []Delivery{delivered})
+	assert.Equal(t, []string{stepBaseline, stepImplement, stepCommit, stepGates, stepImplement, stepCommit, stepGates, stepDeliver}, steps)
+}
+
 func TestStopDoesNotGoBack(t *testing.T) {
 	steps, _, ending := play(t, finished, []Committed{first}, []Verdict{{Stop: true, Summary: "a migration"}}, nil)
 	assert.Len(t, steps, 4)

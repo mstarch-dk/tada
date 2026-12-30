@@ -12,7 +12,7 @@ import (
 )
 
 // readJSON reads the output of go test -json.
-func readJSON(content []byte, o language.Outcomes) error {
+func readJSON(content []byte, o language.Outcomes) (unfinished []string, err error) {
 	lines := bufio.NewScanner(bytes.NewReader(content))
 	lines.Buffer(nil, len(content)+1)
 	started, broken := map[string]bool{}, map[string]bool{}
@@ -23,7 +23,7 @@ func readJSON(content []byte, o language.Outcomes) error {
 		}
 		var event struct{ Action, Package, Test string }
 		if err := json.Unmarshal(lines.Bytes(), &event); err != nil {
-			return err
+			return nil, err
 		}
 		name := event.Package
 		if event.Test != "" {
@@ -47,6 +47,9 @@ func readJSON(content []byte, o language.Outcomes) error {
 		}
 	}
 	for name := range started { // ended in the middle, for example with os.Exit
+		if o[name] != language.Failed { // or an earlier test with this name failed
+			unfinished = append(unfinished, name)
+		}
 		o.Add(name, language.Failed)
 	}
 	// A package that fails without a failed test, such as one that does not
@@ -58,5 +61,5 @@ func readJSON(content []byte, o language.Outcomes) error {
 			o.Add(name, language.Failed)
 		}
 	}
-	return lines.Err()
+	return unfinished, lines.Err()
 }

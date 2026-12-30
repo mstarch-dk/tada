@@ -43,6 +43,13 @@ func TestParseResults(t *testing.T) {
 			}
 			require.NoError(t, err)
 			require.Equal(t, test.want, outcomes)
+			_, unfinished, err := readResults(test.format, []byte(test.content))
+			require.NoError(t, err)
+			if name == "go, ended in the middle" {
+				require.Equal(t, []string{"a.TestX"}, unfinished)
+			} else {
+				require.Empty(t, unfinished, "it failed, and did not only not end")
+			}
 		})
 	}
 }

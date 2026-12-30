@@ -386,6 +386,32 @@ func TestDecide(t *testing.T) {
 	require.Equal(t, ToPerson, stopped.Decide(1))
 }
 
+// TestTimedOut: only gates that all just ran out of time may judge a change again.
+func TestTimedOut(t *testing.T) {
+	good, hung, bad := Result{Gate: Build, Outcome: Passed}, Result{Gate: Tests, Outcome: Failed, TimedOut: true}, Result{Gate: Lint, Outcome: Failed}
+	require.Equal(t, []Gate{Tests}, Report{Results: []Result{good, hung}}.TimedOut())
+	require.Empty(t, Report{Results: []Result{good}}.TimedOut())
+	require.Empty(t, Report{Results: []Result{good, bad}}.TimedOut())
+	require.Empty(t, Report{Results: []Result{bad, hung}}.TimedOut())
+	require.Contains(t, Report{Results: []Result{hung}}.Feedback(), "leave the change as it is")
+	require.NotContains(t, Report{Results: []Result{bad}}.Feedback(), "leave the change as it is")
+
+	for name, test := range map[string]struct {
+		exit    int
+		seconds float64
+		want    bool
+	}{
+		"ended at the limit":                {124, 300.2, true},
+		"killed after it":                   {137, 310, true},
+		"no memory":                         {137, 20, false},
+		"a command that chose the code":     {124, 3, false},
+		"a failure as late as that":         {1, 301, false},
+		"the sandbox ended at its own ones": {noExit, 301, false},
+	} {
+		require.Equal(t, test.want, timedOut(Command{ExitCode: test.exit, Seconds: test.seconds}, 5), name)
+	}
+}
+
 func TestFeedback(t *testing.T) {
 	report := Report{NotRun: []Gate{Tests}, Results: []Result{
 		{Gate: Build, Outcome: Passed, Summary: "good build", Commands: []Command{{Run: "make"}}},

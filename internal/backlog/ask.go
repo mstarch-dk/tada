@@ -9,6 +9,7 @@ import (
 
 	"tada/internal/gen/db"
 	"tada/internal/pg"
+	"tada/internal/redact"
 	"tada/internal/runcontrol"
 )
 
@@ -28,7 +29,9 @@ func (b Backlog) AskAsAgent(ctx context.Context, a Actor, repository uuid.UUID, 
 	if err != nil {
 		return d, err
 	}
-	r := NewRequest{Question: question, Reason: reason, Item: own.Number, Waiting: []string{own.Number}}
+	// Without secrets before the check, because that can make a text longer, and
+	// before the search for the same request, which has the cleaned question.
+	r := NewRequest{Question: redact.Text(question, nil), Reason: redact.Text(reason, nil), Item: own.Number, Waiting: []string{own.Number}}
 	if err := r.check(); err != nil {
 		return d, err
 	}

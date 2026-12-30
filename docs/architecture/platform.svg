@@ -234,8 +234,8 @@
     <use href="#box" x="10" y="9" width="22" height="22"/>
     <text class="name" x="36" y="25">package-mirror</text>
     <text class="tech" x="12" y="46">nginx</text>
-    <text class="small" x="12" y="64">Go, npm and PyPI, only</text>
-    <text class="small" x="12" y="80">for runs that may</text>
+    <text class="small" x="12" y="64">Go, npm, PyPI, NuGet,</text>
+    <text class="small" x="12" y="80">only for runs that may</text>
   </g>
   <g class="box" data-service="agentgateway" transform="translate(975 680)">
     <rect class="service" width="195" height="122" rx="10"/>
@@ -408,7 +408,7 @@
     <use href="#box" x="10" y="9" width="22" height="22"/>
     <text class="name" x="36" y="25">Registries</text>
     <text class="tech" x="12" y="46">from package-mirror</text>
-    <text class="small" x="12" y="64">Go, npm, PyPI, deps.dev</text>
+    <text class="small" x="12" y="64">Go, npm, PyPI, NuGet, deps.dev</text>
   </g>
   <g class="box" transform="translate(866 1066)">
     <rect class="plain" width="252" height="78" rx="10"/>
