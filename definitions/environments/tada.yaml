@@ -3,7 +3,7 @@
 # keeps agents out of them. The suites on throwaway stacks need Docker, so here
 # only the unit tests run, as in CI.
 repository: https://github.com/mstarch-dk/tada
-toolchain: go
+toolchains: {go: "1.27"}
 date: real # Go does not ask the C library for the time, so it cannot be fixed
 install:
   - go mod download

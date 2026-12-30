@@ -18,7 +18,6 @@ import (
 	"gopkg.in/yaml.v3"
 
 	"tada/definitions/environments"
-	"tada/images"
 	"tada/internal/language/languages"
 	"tada/internal/sandbox"
 )
@@ -32,8 +31,12 @@ type Specification struct {
 	Name string `yaml:"-" json:"name"`
 	// Repository is the address of the product, or fixture:<name>.
 	Repository string `yaml:"repository" json:"repository"`
-	// Toolchain is the image to start from: images/<name>.Dockerfile.
-	Toolchain string `yaml:"toolchain" json:"toolchain"`
+	// Toolchains are the parts of the image to start from, by name and version:
+	// images/toolchains/<name>-<version>.Dockerfile. Empty in older snapshots.
+	Toolchains map[string]string `yaml:"toolchains" json:"toolchains,omitempty"`
+	// Libraries are packages of Debian that only this repository needs. They are in
+	// the image, because nobody can install one in a run.
+	Libraries []string `yaml:"libraries" json:"libraries,omitempty"`
 	// Date is what the clock shows: "real", "commit" for the day of the commit
 	// of the snapshot, or a day such as 2026-12-18.
 	Date string `yaml:"date" json:"date"`
@@ -129,7 +132,7 @@ func parse(name string, content []byte) (Specification, error) {
 	if err := decoder.Decode(&spec); err != nil {
 		return Specification{}, fmt.Errorf("environment %s: %w", name, err)
 	}
-	if err := spec.check(); err != nil {
+	if err := errors.Join(spec.checkToolchains(), spec.check()); err != nil {
 		return Specification{}, fmt.Errorf("environment %s: %w", name, err)
 	}
 	return spec, nil
@@ -141,9 +144,6 @@ func (s Specification) check() error {
 	}
 	if !strings.HasPrefix(s.Repository, "https://") && !strings.HasPrefix(s.Repository, fixturePrefix) {
 		return fmt.Errorf("repository %q: want an https address, or %s<name>", s.Repository, fixturePrefix)
-	}
-	if _, err := images.Files.Open(s.Toolchain + ".Dockerfile"); err != nil {
-		return fmt.Errorf("toolchain: %w", err)
 	}
 	if s.Date != "real" && s.Date != "commit" {
 		if _, err := time.Parse(time.DateOnly, s.Date); err != nil {

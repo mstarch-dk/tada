@@ -97,7 +97,7 @@ make updates          # show what is newer
 make updates APPLY=1  # write the small updates into the files
 ```
 
-It looks at all images, including Dex and OpenHands, the Go modules that tada imports, the npm packages that `web/package.json` names, the tools in `tools.mk`, GitHub Actions, Tilt and Cilium.
+It looks at all images, including Dex, OpenHands and those in the [toolchains](../images/README.md#toolchains), pnpm and Python there, the Go modules that tada imports, the npm packages that `web/package.json` names, the tools in `tools.mk`, GitHub Actions, Tilt and Cilium.
 
 - **Only versions that are at least 7 days old** are proposed, so that others can notice a compromised release first. GitHub tags and some images have no date; look at the release yourself.
 - **`MAJOR`** changes the first number or, for example, the version of Postgres. It is never written automatically: read the release notes and plan it. Forgejo stays on its LTS release, 15.
@@ -118,6 +118,7 @@ It looks at all images, including Dex and OpenHands, the Go modules that tada im
 | Dex | `make scan dev-e2e`: its `TestLogin` logs people in through the Dex of the `auth` profile. `make pilot-test`, because the pilot's compose file names Dex too. By hand, with a GitHub account: `make github-login-test`. The version is in both compose files and `deploy/pilot-images.txt` |
 | A Go module for the login | `make scan auth-test dev-e2e`, and `make github-login-test` |
 | An npm package or the Node image | `make scan web-test dev-e2e`, and look at the pages in a browser |
+| A toolchain or its base image, in `images/toolchains` | `make environment-test`, and `make environment NAME=...` for each environment that uses it, market-radar only once. When the version in the name of a file no longer fits, [give it another one](../images/README.md#add-a-version-or-a-part) |
 | OpenHands | `make scan`, and the contract test of the adapter: `make agentrun-test`, also with `SANDBOX_RUNTIME=runsc`. Besides `environment-test`, which builds the agent layer, and `kind-gvisor-test`, which runs the baseline image under gVisor. The version is in `images/agent/Dockerfile`, `dev/baseline/images/` and `deploy/pilot-images.txt` |
 | A scanner or `dev/supplychain/` | `make scan scan-test` |
 | Something in `deploy/pilot/`, such as Docker, gVisor or Alloy | `make scan pilot-test`, and then [update-pilot.md](runbooks/update-pilot.md) |

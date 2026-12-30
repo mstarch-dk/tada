@@ -29,7 +29,8 @@ func TestSpecifications(t *testing.T) {
 
 const valid = `
 repository: https://example.com/x
-toolchain: go
+toolchains: {go: "1.27"}
+libraries: [libfontconfig1]
 date: 2026-12-18
 install: [a]
 keep: [web/node_modules]
@@ -47,9 +48,18 @@ func TestRefusedSpecifications(t *testing.T) {
 	_, err := parse("x", []byte(valid))
 	require.NoError(t, err)
 	for name, change := range map[string][2]string{
-		"unknown field":          {"toolchain: go", "toolchain: go\nsecrets: [x]"},
+		"unknown field":          {"rounds: 1", "rounds: 1\nsecrets: [x]"},
 		"plain address":          {"https://", "http://"},
-		"unknown toolchain":      {"toolchain: go", "toolchain: ../deploy/x"},
+		"no toolchain":           {`toolchains: {go: "1.27"}`, ""},
+		"unknown toolchain":      {"{go:", "{cobol:"},
+		"version not reviewed":   {`"1.27"`, `"1.26"`},
+		"exact version":          {`"1.27"`, `"1.27.5"`},
+		"version with a path":    {`"1.27"`, `"1.27/../node-22"`},
+		"library with version":   {"libfontconfig1", "libfontconfig1=1.0"},
+		"library to remove":      {"libfontconfig1", "git-"},
+		"option as library":      {"libfontconfig1", "--allow-unauthenticated"},
+		"command as library":     {"[libfontconfig1]", `['x"; id; "']`},
+		"library twice":          {"[libfontconfig1]", "[libfontconfig1, libfontconfig1]"},
 		"no date":                {"date: 2026-12-18", ""},
 		"wrong date":             {"2026-12-18", "18-12-2026"},
 		"no lint":                {"lint: [c]", ""},

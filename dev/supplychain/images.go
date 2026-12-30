@@ -55,9 +55,20 @@ func split(image string) (name, tag, digest string, ok bool) {
 	return m[1], m[2], m[3], true
 }
 
+// sideBySide are images of which images/toolchains has more than one major
+// version, because repositories need different ones.
+var sideBySide = []string{"node"}
+
 // variant names an image without its version, such as golang:0.0.0-alpine.
 // Two variants of one image may differ, two references to one variant may not.
-func variant(name, tag string) string { return name + ":" + number.ReplaceAllString(tag, "0") }
+// Of an image in sideBySide, each major version is a variant of its own.
+func variant(name, tag string) string {
+	major := ""
+	if at := number.FindStringIndex(tag); at != nil && slices.Contains(sideBySide, name) {
+		major, tag = tag[:at[1]], tag[at[1]:]
+	}
+	return name + ":" + major + number.ReplaceAllString(tag, "0")
+}
 
 // problems returns what is wrong with the references of a repository.
 func problems(refs []reference) []string {

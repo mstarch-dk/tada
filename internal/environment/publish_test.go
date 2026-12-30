@@ -183,7 +183,7 @@ func newPublishTest(t *testing.T) *publishTest {
 	writer := Login{User: "env-builder", Password: "secret"}
 	snapshots, snapshotServer := newFakeRegistry(t, writer)
 	images, imageServer := newFakeRegistry(t, Login{})
-	tag, _, err := ToolchainTag(spec.Toolchain)
+	tag, _, err := ToolchainTag(spec)
 	require.NoError(t, err)
 	images.image(tag, map[string]string{"org.opencontainers.image.title": "go"}, "base", "go")
 	agent := images.image("agent", nil, "agent")
@@ -209,7 +209,7 @@ func newPublishTest(t *testing.T) *publishTest {
 
 // publish does what Builder does once the dependencies are installed.
 func (p *publishTest) publish(t *testing.T, commit string) (Snapshot, error) {
-	toolchain, err := p.publisher.toolchain(t.Context(), p.spec.Toolchain)
+	toolchain, err := p.publisher.toolchain(t.Context(), p.spec)
 	require.NoError(t, err)
 	snapshot := Snapshot{Specification: p.spec, Commit: commit, Day: "2026-12-21", Toolchain: toolchain, Agent: p.publisher.agent()}
 	snapshot.Image, err = p.publisher.snapshot(t.Context(), toolchain, snapshot, true, p.file)
@@ -324,7 +324,7 @@ func TestPublisherKeepsTheOneBefore(t *testing.T) {
 	}
 
 	// The same for a build that is stopped.
-	toolchain, err := p.publisher.toolchain(t.Context(), p.spec.Toolchain)
+	toolchain, err := p.publisher.toolchain(t.Context(), p.spec)
 	require.NoError(t, err)
 	cancelled, stop := context.WithCancel(t.Context())
 	stop()
@@ -340,7 +340,7 @@ func TestPublisherNeedsTheLoginAndTheToolchain(t *testing.T) {
 	without := p.publisher
 	without.Snapshots.Login = Login{}
 	require.ErrorContains(t, without.Check(), "login")
-	toolchain, err := without.toolchain(t.Context(), p.spec.Toolchain)
+	toolchain, err := without.toolchain(t.Context(), p.spec)
 	require.NoError(t, err)
 	_, err = without.snapshot(t.Context(), toolchain, Snapshot{Specification: p.spec, Commit: strings.Repeat("a", 40)}, true, p.file)
 	require.ErrorContains(t, err, "401")
@@ -350,7 +350,9 @@ func TestPublisherNeedsTheLoginAndTheToolchain(t *testing.T) {
 	require.ErrorContains(t, err, "login")
 	require.Empty(t, p.snapshots.tags)
 
-	_, err = p.publisher.toolchain(t.Context(), "python-node")
+	other, err := Load("node-invoicing")
+	require.NoError(t, err)
+	_, err = p.publisher.toolchain(t.Context(), other)
 	require.ErrorContains(t, err, "deploying tada pushes it")
 	for _, agent := range []string{"tada-agent:latest", p.agent[:strings.Index(p.agent, "@")], "elsewhere.example/tada-agent@" + strings.Split(p.agent, "@")[1]} {
 		bad := p.publisher
@@ -362,7 +364,7 @@ func TestPublisherNeedsTheLoginAndTheToolchain(t *testing.T) {
 // docker push can make a list of images for several platforms.
 func TestPublisherTakesTheImageOfThisPlatform(t *testing.T) {
 	p := newPublishTest(t)
-	tag, _, err := ToolchainTag(p.spec.Toolchain)
+	tag, _, err := ToolchainTag(p.spec)
 	require.NoError(t, err)
 	single := p.images.tags[tag]
 	list, err := json.Marshal(manifest{SchemaVersion: 2, MediaType: ociIndex, Manifests: []descriptor{
@@ -378,7 +380,7 @@ func TestPublisherTakesTheImageOfThisPlatform(t *testing.T) {
 	require.NoError(t, err)
 	p.images.manifests[digestOf(list)] = list
 	p.images.tags[tag] = digestOf(list)
-	toolchain, err := p.publisher.toolchain(t.Context(), p.spec.Toolchain)
+	toolchain, err := p.publisher.toolchain(t.Context(), p.spec)
 	require.NoError(t, err)
 	require.Equal(t, p.publisher.Toolchains.Repository+"@"+single, toolchain)
 }

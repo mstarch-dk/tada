@@ -5,8 +5,8 @@ Gives each repository that tada (Think, Architect, Develop, Assure) works on a p
 | Word | Meaning |
 | --- | --- |
 | **Specification** | What a repository needs: a file in [definitions/environments](../../definitions/environments/), built into the binary |
-| **Toolchain** | The image to start from, in [images](../../images/README.md): languages, package managers and linters |
-| **Snapshot** | The toolchain with the dependencies of one commit installed. An image that cannot change |
+| **Toolchains** | Languages, package managers and linters, as reviewed parts in [images](../../images/README.md#toolchains). They make up the image to start from, with the system libraries of the repository |
+| **Snapshot** | The toolchains with the dependencies of one commit installed. An image that cannot change |
 | **Environment** | A sandbox made from a snapshot, for one run |
 | **Report** | How well the repository works without a person, in [docs/readiness](../../docs/readiness/) |
 
@@ -30,7 +30,7 @@ How a snapshot is made:
 3. The home directory, with the caches, and the directories under `keep` come out as one tar.
 4. The tar goes into an image as it is. Nothing unpacks it outside a sandbox. With `-agent`, the image also gets `/opt/tada` from the image of the agent (TASK-12.7).
 
-The ID of that image covers the toolchain, the dependencies, the specification, the commit and the agent. `Snapshot.SHA256()` is this hash, for `run_manifests.environment_sha256`. Every build gives a new one, also from the same commit.
+The ID of that image covers the toolchains, the system libraries, the dependencies, the specification, the commit and the agent. `Snapshot.SHA256()` is this hash, for `run_manifests.environment_sha256`. Every build gives a new one, also from the same commit.
 
 ### Where snapshots are
 
@@ -48,14 +48,14 @@ The ID of that image covers the toolchain, the dependencies, the specification, 
 
 A CronJob runs `env-builder publish` with the repositories of `envBuilder.repositories` ([ADR-0022](../../docs/adr/0022-environment-snapshots-are-images-with-one-unopened-archive.md)). For each one it:
 
-1. clones the default branch, and stops if the newest snapshot is of its tip, with the same specification, toolchain and agent;
+1. clones the default branch, and stops if the newest snapshot is of its tip, with the same specification, toolchains and agent;
 2. installs in a sandbox of its own namespace (`envBuilder.namespace`, a second release of `tada-sandboxes` that opens only `package-mirror`);
-3. puts the image together without Docker, as a `Publisher`: the layers of the toolchain and of the agent, copied from the registry of tada's images, and one with `/dependencies.tar`;
+3. puts the image together without Docker, as a `Publisher`: the layers of the toolchains and of the agent, copied from the registry of tada's images, and one with `/dependencies.tar`;
 4. pushes it with a tag of its own, `<name>-<time>-<commit>`, and only then moves the tag `<name>` to it.
 
 - **A build that fails or is stopped leaves the snapshot before in use,** because the tag `<name>` moves last. The next run of the job tries again. One repository that fails does not stop the others.
 - **Only the job may write.** Its login is in the Secret `snapshot-writer`, which no other pod mounts, and the registry refuses writes without it. The worker and the nodes read with the login in `snapshot-reader`, and without one the registry answers nothing. In kind a front with nginx asks for both ([dev/kind/snapshots-registry.sh](../../dev/kind/snapshots-registry.sh)), and `make kind-policies` shows it.
-- **The toolchains must be in the registry of tada's images,** as `tada-toolchain:<name>-<hash of the Dockerfile>`, and the agent as the stage `layer` of [images/agent/Dockerfile](../../images/agent/Dockerfile), with its digest in `envBuilder.agent`. In kind `make kind-app` pushes both. A new agent or toolchain gives new snapshots at the next run.
+- **The toolchains must be in the registry of tada's images,** as `tada-toolchain:go-1.27_<hash of the Dockerfile>`, which `env-builder toolchain <name>` builds, and the agent as the stage `layer` of [images/agent/Dockerfile](../../images/agent/Dockerfile), with its digest in `envBuilder.agent`. In kind `make kind-app` pushes both. A new agent or toolchain gives new snapshots at the next run.
 - **A fixture comes from a git host there,** `envBuilder.fixtures.url`: in kind the stand-in, with a token that git sends to that address alone.
 - In kind it runs every five minutes, and `make kind-snapshots` starts it at once and waits.
 
@@ -103,6 +103,8 @@ err = environment.Prepare(ctx, provider, id, snapshot)
 Copy a [specification](../../definitions/environments/market-radar.yaml) and change it. The fields are explained in [specification.go](specification.go); a field that does not exist is an error. Then make the report and commit both. `make test` fails when one of them is missing.
 
 - **The file is in tada and not in the repository,** because a run could change it there.
+- **Toolchains are chosen from [those that tada has reviewed](../../images/README.md#toolchains),** by name and version. Write the version in quotes. A new version is a new file there.
+- **A system library that the tests need goes under `libraries`,** as the name of a package of Debian 13, such as `libfontconfig1`. It is installed when the image is built. Nobody can install one in a run.
 - **No secrets** in `env`: the code can read them.
 - **Only public repositories on GitHub work today.** A private one needs a credential for the clone.
 - **Tests must write JUnit or a format of a [provider](../../docs/languages.md),** such as Go's JSON, to `$RESULTS`. So each test is known by name.

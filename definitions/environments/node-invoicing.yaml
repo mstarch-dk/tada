@@ -1,5 +1,5 @@
 repository: fixture:node-invoicing
-toolchain: python-node
+toolchains: {node: "22"}
 date: real # no test depends on it
 install: [npm ci]
 keep: [node_modules]
