@@ -43,7 +43,7 @@ processors=8
 
 Use at least `12GB` for obs or kind, leave Windows at least 4 GB, and do not set more processors than the machine has. Then run `wsl --shutdown` in PowerShell and start WSL again.
 
-Free disk space inside WSL2 is only an upper limit, because the Linux disk is a file that grows on the Windows drive. `make doctor` therefore checks `C:` as well. If WSL is installed on another drive, check that one by hand.
+Free disk space inside WSL2 is only an upper limit, because the Linux disk is a file that grows on the Windows drive. `make doctor` therefore checks `C:` as well. If WSL is installed on another drive, check that one by hand. That file does not shrink when files are deleted, so [keep the caches small](#keep-the-disk-from-filling-up) from the start.
 
 ## First run
 
@@ -51,6 +51,7 @@ Free disk space inside WSL2 is only an upper limit, because the Linux disk is a 
 git clone git@github.com:mstarch-dk/tada.git
 cd tada
 make doctor   # check the machine; fix every FAIL before going on
+make disk-timer  # keep the build caches small, every hour; needs systemd
 make dev-up   # start the backing services
 make dev-e2e  # seed, migrate, start tada's own services, and test them
 ```
@@ -92,6 +93,33 @@ It checks Docker, the Kubernetes tools, memory, CPUs, disk space and the ports t
 The memory limits come from plan v3. The CPU, disk and tool version limits are estimates, to be revised when the stack has been measured.
 
 The ports are listed in [dev/doctor/ports.go](../dev/doctor/ports.go). Ports held by tada's own containers do not count as conflicts. In WSL2, a port used by a Windows program may not be detected.
+
+## Keep the disk from filling up
+
+```bash
+make disk-timer           # once for each machine: clean up every hour
+make disk-clean DRY=1     # show what would go
+make disk-clean           # clean up now
+```
+
+Go has no limit on the size of its build cache, and Docker takes its limit from the size of the disk. The virtual disk of WSL2 is 1 TB, which can be more than the Windows drive has. So tada sets limits of its own:
+
+| What | What stays | Change it with |
+| --- | --- | --- |
+| Build cache of Go | 40 GB, the most recently used. What was used in the last 3 hours always stays, so it is safe while Go runs | `TADA_GO_CACHE_GB` |
+| Build cache of Docker, of all projects | 40 GB, the most recently used, and what a build or an image uses | `TADA_DOCKER_CACHE_GB` |
+| Images `tada`, `tada-worker` and `tada-migrations` of [updates of the pilot](runbooks/update-pilot.md), on this machine | 3 days, and those that a container uses | |
+| Images in a node of kind | all until they take 10 GB, then only those in use. The cluster fetches the others again when it needs them | |
+
+It never deletes volumes, containers or images of other projects. With less than 50 GB free, both caches keep only 10 GB.
+
+- **The timer** belongs to your user and runs a copy of the program in `~/.local/share/tada/`, so it needs no worktree. When the program has changed, `make doctor` asks you to run `make disk-timer` again. Set the variables above when you run it, and the timer keeps them. `make disk-timer REMOVE=1` takes it away. The results are in `~/.cache/tada/disk.log`.
+- **The checks** (`make check` and each test suite) clean up first when less than 50 GB is free. If less than 20 GB is left after that, they do not start; `TADA_DISK_LEAST_GB` changes that limit, and `TADA_DISK_CHECK=no` leaves the test out. CI does neither.
+- **In WSL2,** free space means what Linux can still write: the free space on `C:`, and the part of the disk file that Linux does not use.
+
+**Worktrees share what Go compiled,** because the make targets set `GOFLAGS=-trimpath`. Compiling all packages and their unit tests in a second worktree then adds 1 MB instead of 286 MB, and takes 1 second instead of 23 (measured on 2026-12-30). `go` without make does not do this, unless you set the variable in your shell too. Paths in a stack trace then begin with `tada/` instead of the folder.
+
+To give space back to Windows, the disk file must be compacted while WSL is stopped: `wsl --shutdown`, then `compact vdisk` in `diskpart` on `ext4.vhdx`.
 
 ## Run the local stack
 
@@ -538,7 +566,7 @@ Start with `make doctor`, then `docker compose -f dev/compose/compose.yaml --pro
 | A second cluster does not start, or `make sandbox-test` finds "exited" instead of "out of memory" | the limit on inotify instances, 128 per user by default and shared by all containers. One kind cluster takes most of them; the services in compose take none | stop the cluster, or `sudo sysctl fs.inotify.max_user_instances=512`; to keep it, put the setting in a file in `/etc/sysctl.d/` |
 | The end-to-end test says `the repository is not seeded`, or Forgejo answers 401 | the data was deleted or the tokens in `dev/.env.forgejo` are old | `make dev-e2e`, which seeds again; if that does not help, start from the beginning as below |
 | A kind target says `the cluster does not answer` | the cluster did not survive a restart of Docker or WSL | `make kind-down`, then `make kind-up` and `make kind-deps` |
-| The disk is full | old images and build cache | `docker system df` shows what uses it; `docker builder prune` deletes only build cache, of all projects |
+| The disk is full, or a check says that too little space is left | build caches, old images and volumes | `make disk-clean`, see [Keep the disk from filling up](#keep-the-disk-from-filling-up). If that is not enough, `docker system df` shows what Docker uses. On WSL2, look at what else fills `C:` |
 
 To start from the beginning, `make dev-reset` deletes all data of the compose stack after asking, and `make kind-down` deletes the cluster.
 

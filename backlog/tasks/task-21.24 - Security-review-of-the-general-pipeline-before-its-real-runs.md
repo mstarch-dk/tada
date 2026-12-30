@@ -5,11 +5,11 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-22T07:39:43Z'
-updated_date: '2026-12-30T10:38:07Z'
+updated_date: '2026-12-30T17:43:05Z'
 field_updated_at:
   status: '2026-12-28T15:28:04.592Z'
   assignee: '2026-12-28T15:28:04.592Z'
-  content: '2026-12-30T10:38:07.383Z'
+  content: '2026-12-30T17:43:05.504Z'
 labels:
   - phase-2
   - security
@@ -128,6 +128,14 @@ Planned on 2026-12-29: 21.38 [Review only when asked] makes the decision possibl
 2026-12-29, the review policies of 21.38 [Review policies] on the pilot: both servers updated from dd28ce2a to 99239525, proof passed 20:04:47Z (48 checks), migration 63. Both repositories have the policy never and no rules, but version 2 of the definitions is in force, so every change in work is still reviewed. Version 3 is prepared as a local branch in the clone of platform-config; only pipelines/work.yaml changes, with optional: true at review and review-again. Before criterion 5 can be met, the owner chooses the policies, signs version 3 and allows a real model in work on market-radar, where the level eu is enough with never. Then the first run, one small bug in the mode manual.
 
 2026-12-30: the owner keeps the policy never for market-radar and tada-rehearsal, merged pull request 2 of platform-config and signed version 3. The pilot stored it at 10:37:24Z (commit a3085575), nothing refused. So a review in work now follows the policy. Open for criterion 5: the permission for a real model in work on market-radar, and the first run in the mode manual. The bugs TASK-10 and TASK-11 of market-radar are ready.
+
+2026-12-30, the first real runs of the pipeline work on market-radar, item TASK-10 there, started by the owner: mistral-5-flash, mode manual, level eu, version 3 of the definitions, policy never from the repository.
+
+Run 01a2c694-4411-7621-9666-dfd081ea1ff1 (0.21 EUR) failed: an existing test hung until the limit of the gate tests, and the next try rightly changed nothing, which tada counted as a failure. The repair is 21.40 [Gate that reached its time limit]. The hanging test is TASK-12 of market-radar.
+
+Run 01a2c752-fd8e-7113-9453-771738c3d433 (0.24 EUR) succeeded in its first try. The owner sent a message to the agent and said yes to its plan with a correction, and the change follows it. No reviewer ran, and the page of the change says so. No gate failed; criteria warned, because tada cannot tell the tests in a TypeScript test file apart. The owner approved the change on tree 066fccc5, and tada opened pull request 85 of market-radar with exactly that tree.
+
+So the policy never works on the pilot from the setting to the pull request. Open for criterion 5: compare the table of minimum controls in docs/admin/security-review.md with version 99239525, and a task, or a decision against one, for the refused follow-up that a pull request does not mention.
 <!-- SECTION:NOTES:END -->
 
 ## Questions & answers
