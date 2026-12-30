@@ -64,7 +64,7 @@ func (w world) text(sql string, args ...any) (s string) {
 	return s
 }
 
-// queue adds a run that waits, as bugfix.API does.
+// queue adds a run that waits, as pipeline.API does.
 func (w world) queue(repository, mode string) uuid.UUID {
 	w.t.Helper()
 	id := uuid.New()

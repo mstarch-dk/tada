@@ -1,6 +1,6 @@
 // Package runcontrol decides from outside about runs: when one may begin, when
 // one is stopped or found dead, and when a repository or everything pauses
-// (TASK-12.14, ADR-0026). What a run does itself is in internal/bugfix.
+// (TASK-12.14, ADR-0026). What a run does itself is in internal/pipeline.
 //
 // Each change here holds the only row of run_controls until it is stored. So of
 // two runs that want the last free place, one gets it, and no run begins after a

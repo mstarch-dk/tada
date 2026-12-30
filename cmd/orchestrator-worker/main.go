@@ -18,7 +18,6 @@ import (
 	"go.temporal.io/sdk/worker"
 
 	"tada/internal/agentrun"
-	"tada/internal/bugfix"
 	"tada/internal/executor"
 	"tada/internal/executor/fake"
 	"tada/internal/executor/openhands"
@@ -27,6 +26,7 @@ import (
 	"tada/internal/gates/packages"
 	"tada/internal/gen/db"
 	"tada/internal/hello"
+	"tada/internal/pipeline"
 	"tada/internal/planning"
 	"tada/internal/platformconfig"
 	"tada/internal/recordeddata"
@@ -88,26 +88,26 @@ func run() error {
 		return fmt.Errorf("definitions: %w", err)
 	}
 	store := agentrun.Postgres{Pool: pool, Objects: objects}
-	flow := &bugfix.Activities{Pool: pool, Objects: objects, Keeper: keeper, Forgejo: env["FORGEJO_URL"], Token: env["FORGEJO_TOKEN"], Definitions: config}
+	flow := &pipeline.Activities{Pool: pool, Objects: objects, Keeper: keeper, Forgejo: env["FORGEJO_URL"], Token: env["FORGEJO_TOKEN"], Definitions: config}
 	if err := sandboxes(ctx, store, flow, interval); err != nil {
 		return err
 	}
 
-	w := worker.New(temporal, bugfix.TaskQueue, worker.Options{Interceptors: interceptors})
+	w := worker.New(temporal, pipeline.TaskQueue, worker.Options{Interceptors: interceptors})
 	w.RegisterWorkflow(hello.Workflow)
 	w.RegisterActivity(&hello.Activities{
 		Queries: db.New(pool),
 		Objects: objects,
 		Forgejo: hello.Forgejo{URL: env["FORGEJO_URL"], Token: env["FORGEJO_TOKEN"]},
 	})
-	w.RegisterWorkflow(bugfix.Pipeline)
-	w.RegisterWorkflow(bugfix.AgentStep)
-	w.RegisterWorkflow(bugfix.ReviewStep)
-	w.RegisterWorkflow(bugfix.RowGates)
-	w.RegisterWorkflow(bugfix.BugFix) // for runs that began before Pipeline
+	w.RegisterWorkflow(pipeline.Pipeline)
+	w.RegisterWorkflow(pipeline.AgentStep)
+	w.RegisterWorkflow(pipeline.ReviewStep)
+	w.RegisterWorkflow(pipeline.RowGates)
+	w.RegisterWorkflow(pipeline.BugFix) // for runs that began before Pipeline
 	w.RegisterActivity(flow)
-	go bugfix.StartQueued(ctx, pool, temporal, config)
-	go bugfix.WatchRows(ctx, temporal, flow)
+	go pipeline.StartQueued(ctx, pool, temporal, config)
+	go pipeline.WatchRows(ctx, temporal, flow)
 	// Not with the interval of the clean-up: each round reads all branches in
 	// staging, and no test waits for it.
 	go (&recordeddata.Keeper{Pool: pool, Objects: objects, Branches: keeper}).Run(ctx)
@@ -130,7 +130,7 @@ func run() error {
 }
 
 // classes gives failed runs a class. Without sandboxes it asks no model.
-func classes(pool *pgxpool.Pool, flow *bugfix.Activities, keeper *runcreds.Keeper, interval time.Duration) *failures.Keeper {
+func classes(pool *pgxpool.Pool, flow *pipeline.Activities, keeper *runcreds.Keeper, interval time.Duration) *failures.Keeper {
 	k := &failures.Keeper{Pool: pool, Interval: interval}
 	if flow.Runner != nil {
 		k.Asker = &failures.Asker{
@@ -150,7 +150,7 @@ func newObjects(getenv func(string) string) *s3.Client {
 
 // newGates is a variable only for a test, which does not want to wait for the
 // real ones at each step.
-var newGates = func(store agentrun.Postgres, sandboxes sandbox.Provider) bugfix.Gates {
+var newGates = func(store agentrun.Postgres, sandboxes sandbox.Provider) pipeline.Gates {
 	reports := gates.Postgres{Pool: store.Pool, Objects: store.Objects, Bucket: agentrun.Bucket}
 	known := packages.Mirror{Address: cmp.Or(os.Getenv("PACKAGE_MIRROR"), "package-mirror:8080")}
 	return flowGates{&gates.Runner{Version: version(), Sandboxes: sandboxes, Store: reports, Packages: known}, reports}
@@ -162,7 +162,7 @@ var interceptors []interceptor.WorkerInterceptor
 // sandboxes connects the flow to the sandboxes, and keeps removing those of
 // steps that no longer run. Without SANDBOX_NAMESPACE this worker has none, and
 // the flow gives its runs to a person.
-func sandboxes(ctx context.Context, store agentrun.Postgres, flow *bugfix.Activities, interval time.Duration) error {
+func sandboxes(ctx context.Context, store agentrun.Postgres, flow *pipeline.Activities, interval time.Duration) error {
 	place, err := newPlace(ctx, os.Getenv)
 	if err != nil || place == nil {
 		return err

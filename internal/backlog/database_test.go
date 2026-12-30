@@ -99,7 +99,7 @@ func (w world) release(id uuid.UUID) error {
 	return w.Release(w.Context(), w.operator, id, w.get(id).Version, "bug_fix", "")
 }
 
-// run adds one that works on an item, as bugfix.API does.
+// run adds one that works on an item, as pipeline.API does.
 func (w world) run(item uuid.UUID) uuid.UUID {
 	w.Helper()
 	id := uuid.New()
@@ -329,7 +329,7 @@ func TestTakeAtOnce(t *testing.T) {
 }
 
 // TestTakeAgainstRun: a person takes an item while tada starts a run on it, with
-// the lock and the check of bugfix.API.
+// the lock and the check of pipeline.API.
 func TestTakeAgainstRun(t *testing.T) {
 	w := newWorld(t)
 	for range 10 {

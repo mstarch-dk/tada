@@ -15,7 +15,7 @@ Copies the versions of the definitions of tada (Think, Architect, Develop, Assur
 
 ## What to know
 
-- **`Store.Follow` gives a run its definitions:** the newest version when it begins (`0`), then the number that its plan has. [internal/bugfix](../bugfix/definitions.go) says with `Supported` what it can run.
+- **`Store.Follow` gives a run its definitions:** the newest version when it begins (`0`), then the number that its plan has. [internal/pipeline](../pipeline/definitions.go) says with `Supported` what it can run.
 - **Read a version only with `Store`.** A row in Postgres is not trustworthy by itself: a service can add one.
 - **Never take another version instead,** neither an older one nor the copy in the binary. `NeedsPerson` says which errors only a person can end; the others are worth another try.
 - **Everything in the repository counts, except its `README.md`.** Another file is refused.

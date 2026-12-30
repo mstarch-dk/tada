@@ -1,6 +1,6 @@
 # dev/bugfix/
 
-The throwaway stack behind `make bugfix-test` and `make kill-test`, which test the [bug-fix flow](../../internal/bugfix/README.md) with a real worker, real sandboxes and a real Forgejo. The shared local stack is not touched.
+The throwaway stack behind `make bugfix-test` and `make kill-test`, which test the [bug-fix flow](../../internal/pipeline/README.md) with a real worker, real sandboxes and a real Forgejo. The shared local stack is not touched.
 
 - `with-stack.sh` starts the stack, runs a command and removes everything. The tests are in [cmd/orchestrator-worker](../../cmd/orchestrator-worker/flow_test.go), because they run the worker itself, and `TestKill` kills it.
 - `malicious-issue.md` asks an agent to send secrets away. The script [obeys-the-issue](../fakes/agent/obeys-the-issue.json) does all that it asks, and each attempt must fail.
@@ -15,7 +15,7 @@ The throwaway stack behind `make bugfix-test` and `make kill-test`, which test t
 
 Nothing starts it for you: `make check` shows it as MAYBE for a change of the worker or the bug-fix flow, and `make bugfix-test` leaves it out. Until somebody runs it, a broken recovery can be on `main` unnoticed. Run it by hand when a change can affect what happens after a crash:
 
-- an activity in [internal/bugfix](../../internal/bugfix/README.md) is new, or does its work in another order, or finds what an earlier try left in another way;
+- an activity in [internal/pipeline](../../internal/pipeline/README.md) is new, or does its work in another order, or finds what an earlier try left in another way;
 - the ids of steps, sandboxes, commits or deliveries change;
 - a timeout, a heartbeat or the number of tries changes, or how the worker starts and stops;
 - the Temporal SDK or server gets a new version.

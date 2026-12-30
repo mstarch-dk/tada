@@ -98,9 +98,9 @@ var checks = []check{
 			"db/queries/backlog.sql", "db/queries/backlog_import.sql", "db/queries/item_pulls.sql", "db/queries/item_work.sql", "db/migrations/*_backlog.sql", "db/migrations/*_item_pulls.sql",
 			"db/queries/backlog_agents.sql", "db/migrations/*_backlog_for_agents.sql", "db/migrations/*_closing_notes.sql",
 			// Plans, their rounds, and how a run of them starts and ends.
-			"db/queries/plans.sql", "db/migrations/*_rework_plans.sql", "internal/bugfix/planner*.go",
+			"db/queries/plans.sql", "db/migrations/*_rework_plans.sql", "internal/pipeline/planner*.go",
 			// The release, and the start of what is released.
-			"db/queries/release.sql", "db/queries/release_check.sql", "db/migrations/*_release_backlog.sql", "db/migrations/*_check_before_release.sql", "internal/bugfix/released*.go", "internal/bugfix/models*.go", "internal/bugfix/steer*.go", "internal/bugfix/pause*.go", "internal/bugfix/takeover*.go", "db/queries/run_waits.sql", "cmd/tada/takeover*.go", "db/queries/role_models.sql", "db/migrations/*_role_models.sql", "cmd/tada/models*.go", "internal/repositories/", "db/queries/repositories.sql", "cmd/tada/repositories*.go", "internal/runcontrol/", "db/queries/run_controls.sql",
+			"db/queries/release.sql", "db/queries/release_check.sql", "db/migrations/*_release_backlog.sql", "db/migrations/*_check_before_release.sql", "internal/pipeline/released*.go", "internal/pipeline/models*.go", "internal/pipeline/steer*.go", "internal/pipeline/pause*.go", "internal/pipeline/takeover*.go", "db/queries/run_waits.sql", "cmd/tada/takeover*.go", "db/queries/role_models.sql", "db/migrations/*_role_models.sql", "cmd/tada/models*.go", "internal/repositories/", "db/queries/repositories.sql", "cmd/tada/repositories*.go", "internal/runcontrol/", "db/queries/run_controls.sql",
 			// Which items agents get where tada works without an approval.
 			"db/queries/unattended.sql", "db/migrations/*_unattended_work.sql", "db/migrations/*_without_approval.sql", "db/migrations/*_modes.sql",
 		},
@@ -215,7 +215,7 @@ var checks = []check{
 	{
 		name: "definitions-test", run: []string{"definitions-test"}, image: "forgejo/forgejo:",
 		paths: []string{
-			"internal/platformconfig/", "internal/bugfix/definitions.go", "internal/gitclone/", "cmd/tada/definitions.go", "db/queries/definitions.sql", "db/migrations/*_definition_versions.sql",
+			"internal/platformconfig/", "internal/pipeline/definitions.go", "internal/gitclone/", "cmd/tada/definitions.go", "db/queries/definitions.sql", "db/migrations/*_definition_versions.sql",
 			"dev/staging/", "dev/seed/",
 		},
 	},
@@ -310,7 +310,7 @@ var checks = []check{
 
 // bugfixFlow are the worker and the bug-fix flow.
 var bugfixFlow = []string{
-	"internal/bugfix/", "internal/platformconfig/", "internal/interpreter/", "definitions/pipelines/", "internal/gitclone/", "cmd/orchestrator-worker/", "dev/bugfix/", "dev/fakes/agent/",
+	"internal/pipeline/", "internal/platformconfig/", "internal/interpreter/", "definitions/pipelines/", "internal/gitclone/", "cmd/orchestrator-worker/", "dev/bugfix/", "dev/fakes/agent/",
 	"cmd/tada/takeover.go", // TestTakeover calls the client
 	"internal/runcontrol/", "db/queries/runs.sql", "db/queries/run_waits.sql", "db/queries/run_controls.sql", "db/queries/row.sql", "db/migrations/*_prepared_row.sql", "db/queries/pull_followup.sql", "db/migrations/*_pull_follow_up.sql",
 }

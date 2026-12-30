@@ -13,7 +13,7 @@ A pipeline is a definition ([ADR-0030](0030-a-small-definition-language.md)), an
 
 **The workflow `Pipeline` reads its definition once, and its history keeps it. Artifacts and texts stay out of the workflow.**
 
-1. **The order is in [internal/interpreter](../../internal/interpreter/README.md),** which knows steps, rounds and continue-as-new, and nothing of git, gates or the database. What a step does is a handler for its kind, in [internal/bugfix](../../internal/bugfix/README.md).
+1. **The order is in [internal/interpreter](../../internal/interpreter/README.md),** which knows steps, rounds and continue-as-new, and nothing of git, gates or the database. What a step does is a handler for its kind, in [internal/pipeline](../../internal/pipeline/README.md).
 2. **The steps of the pipeline are the only content in the history,** under 1 KB that tada wrote itself. Everything else is a reference or a short message for a person.
 3. **Each step of an agent is a child workflow.** The agent works, again in a new sandbox if one is lost, and tada commits. Its id is that of the run with the step and the attempt.
 4. **A workflow continues as new only at the start of a round.** No child and no activity is open then.

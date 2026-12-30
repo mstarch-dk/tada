@@ -16,7 +16,7 @@ import (
 	"tada/internal/pg"
 )
 
-// planner adds a run of the planner on an item, as bugfix.API does, after the end
+// planner adds a run of the planner on an item, as pipeline.API does, after the end
 // of the one before it.
 func (w world) planner(item uuid.UUID) uuid.UUID {
 	w.Helper()

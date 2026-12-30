@@ -51,13 +51,13 @@ import (
 	"tada/internal/artifact"
 	"tada/internal/auth"
 	"tada/internal/backlog"
-	"tada/internal/bugfix"
 	"tada/internal/dockerproxy"
 	"tada/internal/gen/db"
 	tadav1 "tada/internal/gen/proto/tada/v1"
 	"tada/internal/gen/proto/tada/v1/tadav1connect"
 	"tada/internal/gitclone"
 	"tada/internal/modelgateway"
+	"tada/internal/pipeline"
 	"tada/internal/platformconfig"
 	"tada/internal/runcontrol"
 	"tada/internal/runcreds"
@@ -78,7 +78,7 @@ func TestMain(m *testing.M) {
 	os.Args = os.Args[:1]
 	interceptors = []interceptor.WorkerInterceptor{&killer{activity: os.Getenv("KILL_ACTIVITY"), when: os.Getenv("KILL_WHEN"), mark: os.Getenv("KILL_MARK")}}
 	if os.Getenv("TEST_GATES") == "quick" {
-		newGates = func(store agentrun.Postgres, _ sandbox.Provider) bugfix.Gates {
+		newGates = func(store agentrun.Postgres, _ sandbox.Provider) pipeline.Gates {
 			return quickGates{store.Pool, store.Objects}
 		}
 	}
@@ -177,7 +177,7 @@ func newWorld(t *testing.T) *world {
 	require.Empty(t, refused)
 	mux := http.NewServeMux()
 	mux.Handle(method.Handler(sessions, options))
-	mux.Handle(tadav1connect.NewRunServiceHandler(bugfix.API{Pool: w.pool, Definitions: signed}, options))
+	mux.Handle(tadav1connect.NewRunServiceHandler(pipeline.API{Pool: w.pool, Definitions: signed}, options))
 	mux.Handle(tadav1connect.NewControlServiceHandler(runcontrol.API{Pool: w.pool}, options))
 	w.server = httptest.NewServer(mux)
 	t.Cleanup(w.server.Close)
@@ -318,7 +318,7 @@ func (w *world) end(t *testing.T, run uuid.UUID) *tadav1.GetRunResponse {
 	})
 	ctx, cancel := context.WithTimeout(t.Context(), 3*time.Minute)
 	defer cancel()
-	require.NoError(t, w.temporal.GetWorkflow(ctx, bugfix.WorkflowID(run), "").Get(ctx, nil))
+	require.NoError(t, w.temporal.GetWorkflow(ctx, pipeline.WorkflowID(run), "").Get(ctx, nil))
 	state := w.get(t, run)
 	w.nothingLeft(t, run, state)
 	return state
@@ -564,7 +564,7 @@ func (w *world) judgedWith(t *testing.T, run uuid.UUID) string {
 func (w *world) onlyReferences(t *testing.T, run uuid.UUID, texts ...string) {
 	t.Helper()
 	events, agent := 0, w.text(t, `SELECT name FROM steps WHERE run_id = $1 AND name IN ('implement', 'answer') LIMIT 1`, run)
-	for _, id := range []string{bugfix.WorkflowID(run), bugfix.WorkflowID(run) + "-" + agent + "-1"} {
+	for _, id := range []string{pipeline.WorkflowID(run), pipeline.WorkflowID(run) + "-" + agent + "-1"} {
 		history := w.temporal.GetWorkflowHistory(t.Context(), id, "", false, enums.HISTORY_EVENT_FILTER_TYPE_ALL_EVENT)
 		for history.HasNext() {
 			event, err := history.Next()
@@ -1082,7 +1082,7 @@ func (w *world) sleeps(t *testing.T, run uuid.UUID, activity, itemState string) 
 	assert.Equal(t, itemState, state.WorkItemState)
 	// The credentials and the sandbox go right after the transaction.
 	require.Eventually(t, func() bool {
-		history := w.temporal.GetWorkflowHistory(t.Context(), bugfix.WorkflowID(run), "", false, enums.HISTORY_EVENT_FILTER_TYPE_ALL_EVENT)
+		history := w.temporal.GetWorkflowHistory(t.Context(), pipeline.WorkflowID(run), "", false, enums.HISTORY_EVENT_FILTER_TYPE_ALL_EVENT)
 		var last enums.EventType
 		wait := false
 		for history.HasNext() {
@@ -1691,9 +1691,9 @@ func TestHistory(t *testing.T) {
 		run := w.start(t, agent, issue)
 		w.end(t, run)
 		version := cmp.Or(os.Getenv("HISTORY_VERSION"), "v5") + "-" + agent
-		w.history(t, bugfix.WorkflowID(run), filepath.Join(dir, version+".json"))
+		w.history(t, pipeline.WorkflowID(run), filepath.Join(dir, version+".json"))
 		if agent == "fix" { // the workflows of the agents are alike
-			w.history(t, bugfix.WorkflowID(run)+"-implement-1", filepath.Join(dir, version+"-implement.json"))
+			w.history(t, pipeline.WorkflowID(run)+"-implement-1", filepath.Join(dir, version+"-implement.json"))
 		}
 	}
 	for name, agents := range map[string][2]string{
@@ -1709,16 +1709,16 @@ func TestHistory(t *testing.T) {
 		run := w.startPolicy(t, agents[0], agents[1], "bug_fix", policy)
 		w.end(t, run)
 		version := cmp.Or(os.Getenv("HISTORY_VERSION"), "v5") + "-" + name
-		w.history(t, bugfix.WorkflowID(run), filepath.Join(dir, version+".json"))
+		w.history(t, pipeline.WorkflowID(run), filepath.Join(dir, version+".json"))
 		if name == "review-missing" {
-			w.history(t, bugfix.WorkflowID(run)+"-review-1", filepath.Join(dir, version+"-review.json"))
+			w.history(t, pipeline.WorkflowID(run)+"-review-1", filepath.Join(dir, version+"-review.json"))
 		}
 	}
 	w.reset(t)
 	run := w.startIn(t, "plans-and-fixes", "plan")
 	w.answer(t, run, w.waits(t, run), "", nil)
 	w.end(t, run)
-	w.history(t, bugfix.WorkflowID(run), filepath.Join(dir, cmp.Or(os.Getenv("HISTORY_VERSION"), "v5")+"-waits.json"))
+	w.history(t, pipeline.WorkflowID(run), filepath.Join(dir, cmp.Or(os.Getenv("HISTORY_VERSION"), "v5")+"-waits.json"))
 }
 
 func (w *world) history(t *testing.T, workflow, file string) {

@@ -7,8 +7,8 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"tada/internal/bugfix"
 	"tada/internal/gitclone"
+	"tada/internal/pipeline"
 	"tada/internal/platformconfig"
 )
 
@@ -28,7 +28,7 @@ func newDefinitions(pool *pgxpool.Pool, getenv func(string) string) (*platformco
 		}
 	}
 	return &platformconfig.Sync{
-		Pool: pool, Signers: signers, Supported: bugfix.Supported,
+		Pool: pool, Signers: signers, Supported: pipeline.Supported,
 		Remote: gitclone.Remote{
 			URL:    getenv("FORGEJO_URL") + "/" + cmp.Or(getenv("DEFINITION_REPOSITORY"), "tada/platform-config") + ".git",
 			Branch: "main", User: "tada-bot", Token: getenv("FORGEJO_TOKEN"),

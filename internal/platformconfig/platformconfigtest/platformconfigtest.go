@@ -16,7 +16,7 @@ import (
 // them.
 type Versions []*definition.Set
 
-// Follow implements bugfix.Versions.
+// Follow implements pipeline.Versions.
 func (v Versions) Follow(_ context.Context, number int) (platformconfig.Loaded, error) {
 	if number == 0 {
 		number = len(v)

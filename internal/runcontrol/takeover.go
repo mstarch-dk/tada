@@ -17,7 +17,7 @@ import (
 
 // A person takes a run over: it waits as in a pause, and its item is theirs until
 // they hand their change back. A run that works stops first, as in hold.go. The
-// worker then prepares the change for the person (internal/bugfix/takeover.go).
+// worker then prepares the change for the person (internal/pipeline/takeover.go).
 
 // ForTakeover is the kind of the wait of a run that a person has (run_waits.kind).
 const ForTakeover = "takeover"

@@ -252,7 +252,7 @@ go run ./cmd/tada plan --mode fake --script plans-a-specification acme/go-stockr
 go run ./cmd/tada rework --mode fake --script reworks-a-plan --request "Do the colours too, and first." GS-12
 ```
 
-With the profile `obs`, the trace of a run is in Grafana under the id of the run without hyphens. How the flow works, and its tests on a stack of their own, are in [internal/bugfix/](../internal/bugfix/README.md).
+With the profile `obs`, the trace of a run is in Grafana under the id of the run without hyphens. How the flow works, and its tests on a stack of their own, are in [internal/pipeline/](../internal/pipeline/README.md).
 
 ### End-to-end test
 

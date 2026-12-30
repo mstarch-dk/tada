@@ -26,10 +26,10 @@ import (
 	"tada/internal/auth"
 	"tada/internal/backlog"
 	"tada/internal/backlogimport"
-	"tada/internal/bugfix"
 	classes "tada/internal/failures"
 	"tada/internal/gen/proto/tada/v1/tadav1connect"
 	"tada/internal/overview"
+	"tada/internal/pipeline"
 	"tada/internal/platformconfig/platformconfigtest"
 	"tada/internal/promotion"
 	"tada/internal/recordeddata"
@@ -84,8 +84,8 @@ func newCLI(t *testing.T) *cli {
 	mux.Handle(tadav1connect.NewBacklogServiceHandler(backlog.API{Backlog: backlog.Backlog{Pool: pool, Service: "api"}}, options))
 	mux.Handle(tadav1connect.NewReleaseServiceHandler(backlog.ReleaseAPI{API: backlog.API{Backlog: backlog.Backlog{Pool: pool, Service: "api"}}}, options))
 	mux.Handle(tadav1connect.NewPlanServiceHandler(backlog.PlanAPI{API: backlog.API{Backlog: backlog.Backlog{Pool: pool, Service: "api"}}}, options))
-	mux.Handle(tadav1connect.NewRunServiceHandler(bugfix.API{Pool: pool, Definitions: signed}, options))
-	mux.Handle(tadav1connect.NewModelServiceHandler(bugfix.ModelAPI{Pool: pool, Definitions: signed}, options))
+	mux.Handle(tadav1connect.NewRunServiceHandler(pipeline.API{Pool: pool, Definitions: signed}, options))
+	mux.Handle(tadav1connect.NewModelServiceHandler(pipeline.ModelAPI{Pool: pool, Definitions: signed}, options))
 	mux.Handle(tadav1connect.NewRepositoryServiceHandler(repositories.API{Pool: pool}, options))
 	mux.Handle(tadav1connect.NewOverviewServiceHandler(overview.API{Pool: pool}, options)) // no evidence of gates: that needs object storage
 	mux.Handle(tadav1connect.NewTranscriptServiceHandler(recordeddata.API{Pool: pool}, options))

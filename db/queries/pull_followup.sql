@@ -1,6 +1,6 @@
 -- What is said about an open pull request of tada, and the runs that answer it
 -- (TASK-21.19). internal/promotion reads GitHub and stores it, and cannot start a
--- run. internal/bugfix starts and stops the runs, and never talks to GitHub.
+-- run. internal/pipeline starts and stops the runs, and never talks to GitHub.
 
 -- name: StartPullWatch :exec
 INSERT INTO pull_watch (repository_id, pull_request_number) VALUES ($1, $2) ON CONFLICT DO NOTHING;

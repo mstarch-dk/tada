@@ -1,13 +1,14 @@
 ---
 id: TASK-21.38
 title: 'Review policies: which changes a reviewer looks at'
-status: In Progress
+status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-29T16:39:35Z'
-updated_date: '2026-12-29T19:39:36Z'
+updated_date: '2026-12-29T20:01:37Z'
 field_updated_at:
-  content: '2026-12-29T19:39:36.086Z'
+  content: '2026-12-29T20:01:37.645Z'
+  status: '2026-12-29T20:01:37.645Z'
 labels: []
 dependencies: []
 parent_task_id: TASK-21
@@ -21,6 +22,9 @@ workflow_history:
     checked: {ac: [1]}
   - at: '2026-12-29T19:39:36Z'
     checked: {ac: [2, 3, 4, 5, 6, 7]}
+  - at: '2026-12-29T20:01:37Z'
+    from: In Progress
+    status: Done
 ---
 
 ## Description
@@ -125,6 +129,12 @@ On a task, a person can also choose **`by_hand`**: tada's reviewer does not work
 <!-- SECTION:NOTES:BEGIN -->
 Built in PR 213. The full check found that migration 63 gave the worker a right it does not use; taken out. TestNotReviewed added: by_hand, an altered test or a warning stops the way without an approval. The owner also accepted a sentence about by_hand in ADR-0039. The task is Done when the PR is merged. For real use the owner must still sign version 3 of the definitions.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Review policies per repository, type of work and label, which a person can overrule for each item and run. Merged with PR 213. In use after the update of the pilot and the owner's signature on version 3 of the definitions.
+<!-- SECTION:FINAL_SUMMARY:END -->
 
 ## Questions & answers
 

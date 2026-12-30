@@ -101,7 +101,7 @@ func minimum(workType string) []gates.Gate {
 	return append(slices.Clone(always), gates.Reproduction)
 }
 
-// The values of runs.review, as internal/bugfix writes them. Only passed speaks
+// The values of runs.review, as internal/pipeline writes them. Only passed speaks
 // for a change.
 const (
 	reviewPassed  = "passed"

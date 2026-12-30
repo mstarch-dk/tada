@@ -8,8 +8,8 @@ import (
 
 	"github.com/google/uuid"
 
-	"tada/internal/bugfix"
 	"tada/internal/gates"
+	"tada/internal/pipeline"
 )
 
 // flowGates connects the gates to the flow.
@@ -18,11 +18,11 @@ type flowGates struct {
 	store  gates.Store
 }
 
-func change(c bugfix.Change) gates.Change {
+func change(c pipeline.Change) gates.Change {
 	return gates.Change{Step: c.Step, Repository: gates.Repository(c.Clone), Base: c.Base, Commit: c.Commit, Snapshot: c.Snapshot, Pull: c.Pull, Plan: c.Plan, Work: c.Work, Tiers: c.Tiers, Last: c.Last}
 }
 
-func (g flowGates) Baseline(ctx context.Context, c bugfix.Change) (string, error) {
+func (g flowGates) Baseline(ctx context.Context, c pipeline.Change) (string, error) {
 	_, err := g.runner.Baseline(ctx, change(c))
 	if errors.Is(err, gates.ErrMainBroken) {
 		return err.Error(), nil
@@ -30,10 +30,10 @@ func (g flowGates) Baseline(ctx context.Context, c bugfix.Change) (string, error
 	return "", err
 }
 
-func (g flowGates) Judge(ctx context.Context, c bugfix.Change) (bugfix.Verdict, error) {
+func (g flowGates) Judge(ctx context.Context, c pipeline.Change) (pipeline.Verdict, error) {
 	report, err := g.runner.Run(ctx, change(c))
 	if err != nil {
-		return bugfix.Verdict{}, err
+		return pipeline.Verdict{}, err
 	}
 	var bad []string
 	for _, result := range report.Results {
@@ -48,7 +48,7 @@ func (g flowGates) Judge(ctx context.Context, c bugfix.Change) (bugfix.Verdict, 
 			open = append(open, string(gate))
 		}
 	}
-	return bugfix.Verdict{
+	return pipeline.Verdict{
 		Safe: report.Safe(), Open: open, Passed: report.Passed(), Tree: report.Tree, Stop: report.Decide(1) == gates.ToPerson, Summary: strings.Join(bad, "; "),
 		AnotherReview: report.Tier != nil && report.Tier.AnotherReview,
 	}, nil
@@ -58,7 +58,7 @@ func (g flowGates) Findings(ctx context.Context, run uuid.UUID, tree string) (ga
 	return g.store.Findings(ctx, run, tree)
 }
 
-func (g flowGates) SecretsIn(ctx context.Context, c bugfix.Change, texts []string) ([]bool, error) {
+func (g flowGates) SecretsIn(ctx context.Context, c pipeline.Change, texts []string) ([]bool, error) {
 	return g.runner.SecretsIn(ctx, change(c), texts)
 }
 

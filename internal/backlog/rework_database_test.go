@@ -35,7 +35,7 @@ func (w world) find(number string) uuid.UUID {
 	return id
 }
 
-// round starts one as bugfix.API does. item is the epic or the specification.
+// round starts one as pipeline.API does. item is the epic or the specification.
 func (w world) round(a Actor, item uuid.UUID, request string) (run uuid.UUID, err error) {
 	w.Helper()
 	run = uuid.New()

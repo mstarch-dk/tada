@@ -27,7 +27,7 @@ import (
 	"github.com/stretchr/testify/require"
 	enumspb "go.temporal.io/api/enums/v1"
 
-	"tada/internal/bugfix"
+	"tada/internal/pipeline"
 	"tada/internal/temporalclient"
 )
 
@@ -218,7 +218,7 @@ func history(t *testing.T, run string) string {
 	require.NoError(t, err)
 	defer temporal.Close()
 	var all strings.Builder
-	workflows := []string{bugfix.WorkflowID(uuid.MustParse(run))}
+	workflows := []string{pipeline.WorkflowID(uuid.MustParse(run))}
 	for i := 0; i < len(workflows); i++ {
 		events := temporal.GetWorkflowHistory(t.Context(), workflows[i], "", false, enumspb.HISTORY_EVENT_FILTER_TYPE_ALL_EVENT)
 		for events.HasNext() {

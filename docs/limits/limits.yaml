@@ -600,7 +600,7 @@ limits:
     value: '2'
     by: orchestrator-worker
     set: constant
-    at: ['internal/bugfix/bugfix.go: maxLost = 2']
+    at: ['internal/pipeline/bugfix.go: maxLost = 2']
     per: run
     protects: money
     effect: stops
@@ -612,7 +612,7 @@ limits:
     value: '3'
     by: orchestrator-worker
     set: constant
-    at: ['internal/bugfix/bugfix.go: maxUpdates = 3']
+    at: ['internal/pipeline/bugfix.go: maxUpdates = 3']
     per: run
     protects: stability
     effect: stops
@@ -624,7 +624,7 @@ limits:
     value: '2'
     by: orchestrator-worker
     set: constant
-    at: ['internal/bugfix/review.go: maxReviews = 2']
+    at: ['internal/pipeline/review.go: maxReviews = 2']
     per: change
     protects: money
     effect: remarks
@@ -654,8 +654,8 @@ limits:
     by: orchestrator-worker
     set: constant
     at:
-      - 'internal/bugfix/workflow.go: InitialInterval: 2 * time.Second, BackoffCoefficient: 2, MaximumInterval: 2 * time.Minute,'
-      - 'internal/bugfix/bugfix.go: gateAttempts = 3'
+      - 'internal/pipeline/workflow.go: InitialInterval: 2 * time.Second, BackoffCoefficient: 2, MaximumInterval: 2 * time.Minute,'
+      - 'internal/pipeline/bugfix.go: gateAttempts = 3'
     per: step
     protects: stability
     effect: stops
@@ -667,7 +667,7 @@ limits:
     value: 30 s
     by: orchestrator-worker
     set: constant
-    at: ['internal/bugfix/workflow.go: HeartbeatTimeout: 30 * time.Second, // a killed worker is noticed after this time']
+    at: ['internal/pipeline/workflow.go: HeartbeatTimeout: 30 * time.Second, // a killed worker is noticed after this time']
     per: activity
     protects: stability
     effect: stops
@@ -680,7 +680,7 @@ limits:
     brief: 'Time to end a run and clean up: 5 min'
     by: orchestrator-worker
     set: constant
-    at: ['internal/bugfix/workflow.go: StartToCloseTimeout: 5 * time.Minute']
+    at: ['internal/pipeline/workflow.go: StartToCloseTimeout: 5 * time.Minute']
     per: attempt
     protects: stability
     effect: stops
@@ -748,7 +748,7 @@ limits:
     protects: stability
     effect: refuses
     message: a message needs a text of at most 64 KB
-    message_in: internal/bugfix/steer.go
+    message_in: internal/pipeline/steer.go
     seen: Answer to the person
     note: Counted in bytes. The database counts characters.
     why: No reason is written down
@@ -758,7 +758,7 @@ limits:
     value: 500 characters for the title, 65,536 for the text, 2000 bytes for the address
     by: api
     set: constant
-    at: ['internal/bugfix/api.go: utf8.RuneCountInString(m.Title) > 500 || utf8.RuneCountInString(m.Body) > 65536 || len(m.SourceUrl) > 2000']
+    at: ['internal/pipeline/api.go: utf8.RuneCountInString(m.Title) > 500 || utf8.RuneCountInString(m.Body) > 65536 || len(m.SourceUrl) > 2000']
     per: item
     protects: stability
     effect: refuses
@@ -961,7 +961,7 @@ limits:
     value: '100'
     by: orchestrator-worker
     set: constant
-    at: ['internal/bugfix/plan.go: const mostVersions = 100']
+    at: ['internal/pipeline/plan.go: const mostVersions = 100']
     per: try
     protects: stability
     effect: cuts
@@ -988,7 +988,7 @@ limits:
     value: 1 MiB together
     by: orchestrator-worker
     set: constant
-    at: ['internal/bugfix/activities.go: total > 1<<20']
+    at: ['internal/pipeline/activities.go: total > 1<<20']
     per: run
     protects: quality, money
     effect: refuses
@@ -1002,7 +1002,7 @@ limits:
     by: orchestrator-worker
     set: constant
     at:
-      - 'internal/bugfix/prompt.go: const mostPatch, mostFiles = 100 << 10, 200'
+      - 'internal/pipeline/prompt.go: const mostPatch, mostFiles = 100 << 10, 200'
       - 'internal/review/review.go: maxDiff = 100 << 10'
     per: prompt
     protects: quality, money
@@ -1786,7 +1786,7 @@ limits:
     value: '2'
     by: orchestrator-worker
     set: constant
-    at: ['internal/bugfix/row.go: rowTries = 2', 'internal/promotion/row.go: const rowTries = 2']
+    at: ['internal/pipeline/row.go: rowTries = 2', 'internal/promotion/row.go: const rowTries = 2']
     per: state
     protects: quality
     effect: stops
@@ -1798,7 +1798,7 @@ limits:
     value: 12 h
     by: orchestrator-worker
     set: constant
-    at: ['internal/bugfix/row.go: rowTime = 12 * time.Hour']
+    at: ['internal/pipeline/row.go: rowTime = 12 * time.Hour']
     per: state
     protects: stability
     effect: stops
@@ -1903,7 +1903,7 @@ limits:
     brief: 'Quiet time before tada answers comments: 5 min'
     by: orchestrator-worker
     set: constant
-    at: ['internal/bugfix/followup.go: const quietSeconds = 300']
+    at: ['internal/pipeline/followup.go: const quietSeconds = 300']
     per: pull request
     protects: money
     effect: waits
@@ -2263,7 +2263,7 @@ limits:
     compare: 3300 seconds
     by: orchestrator-worker
     set: constant
-    at: ['internal/bugfix/activities.go: limits.time + 10*time.Minute']
+    at: ['internal/pipeline/activities.go: limits.time + 10*time.Minute']
     per: step
     protects: access
     effect: expires
@@ -3431,7 +3431,7 @@ revise:
 
 left_out:
   - {in: internal/runcontrol/status.go, text: 'const maxEnded = 200', reason: 'How many runs of the last 24 hours tada status lists. It says if there were more, and the limit of a day is far below'}
-  - {in: internal/bugfix/wait.go, text: 'const most = 100', reason: 'How many files the agent gets by name that changed while the run waited. It is told how many more there are, and has the repository'}
+  - {in: internal/pipeline/wait.go, text: 'const most = 100', reason: 'How many files the agent gets by name that changed while the run waited. It is told how many more there are, and has the repository'}
   - {in: db/migrations/00038_waiting_runs.sql, text: 'char_length(moved)', reason: 'tada writes this text, and shortens it before'}
   - {in: db/queries/runs.sql, text: "interval '10 seconds'", reason: 'How long a run is ready before its workflow is woken again; the next look repeats it'}
   - {in: db/migrations/00037_plan_of_a_change.sql, text: 'char_length(problem)', reason: 'tada writes this text, and shortens it before'}
@@ -3461,9 +3461,9 @@ left_out:
   - {in: internal/evals/check.go, text: '30*time.Second', reason: 'A look at the services before an evaluation begins'}
   - {in: internal/evals/store.go, text: '5*time.Minute', reason: 'Time to clean up after the work has ended. The sweep repeats it'}
   - {in: internal/agentrun/agentrun.go, text: 'context.WithTimeout(ctx, time.Minute)', reason: 'In the note of agent-grace'}
-  - {in: internal/bugfix/activities.go, text: 'context.WithTimeout(ctx, time.Minute)', reason: 'Time to clean up after the work has ended. The sweep repeats it'}
+  - {in: internal/pipeline/activities.go, text: 'context.WithTimeout(ctx, time.Minute)', reason: 'Time to clean up after the work has ended. The sweep repeats it'}
   - {in: internal/runcreds/runcreds.go, text: '2*time.Minute', reason: 'One round of the sweep; the next one goes on'}
-  - {in: internal/bugfix/api.go, text: '10*time.Second', reason: 'The start of a workflow, which the worker repeats'}
+  - {in: internal/pipeline/api.go, text: '10*time.Second', reason: 'The start of a workflow, which the worker repeats'}
   - {in: cmd/api/main.go, text: 'service.Serve(', reason: 'Time to finish requests at a restart; its requests are short'}
   - {in: cmd/backlog-tools/main.go, text: 'service.Serve(', reason: 'Time to finish requests at a restart; its requests are short'}
   - {in: cmd/mcp-gateway/main.go, text: 'service.Serve(', reason: 'Time to finish requests at a restart; its requests are short'}
@@ -3480,7 +3480,7 @@ left_out:
   - {in: internal/backlog/rework.go, text: '> 200', reason: 'Shortens a text of tada itself for a list or a sentence'}
   - {in: internal/backlog/rework_plan.go, text: '> 1000', reason: 'Shortens a text of tada itself for a list or a sentence'}
   - {in: internal/backlog/rework_plan.go, text: '> 100 ', reason: 'Shortens a text of tada itself for a list or a sentence'}
-  - {in: internal/bugfix/prompt.go, text: '< 20', reason: 'Shortens a text of tada itself for a list or a sentence'}
+  - {in: internal/pipeline/prompt.go, text: '< 20', reason: 'Shortens a text of tada itself for a list or a sentence'}
   - {in: cmd/tada/import.go, text: '> 80', reason: 'Shortens a text of tada itself for a list or a sentence'}
   - {in: cmd/tada/item_output.go, reason: 'Shortens a text of tada itself for a list or a sentence'}
   - {in: internal/backlogimport/import.go, text: 'const most = 20', reason: 'Shortens a text of tada itself for a list or a sentence'}
@@ -3495,10 +3495,10 @@ left_out:
   - {in: internal/agentrunner/process.go, text: 'maxRead', reason: 'The size of a part. All parts are read'}
   - {in: internal/backlogimport/api.go, text: 'partSize', reason: 'The size of a part. All parts are read'}
   - {in: internal/backlogimport/map.go, text: 'most', reason: 'The limits of the item, checked before the import'}
-  - {in: internal/bugfix/activities.go, text: 'const most = 32 << 20', reason: 'Behind another limit in this list, which comes first'}
+  - {in: internal/pipeline/activities.go, text: 'const most = 32 << 20', reason: 'Behind another limit in this list, which comes first'}
   - {in: cmd/orchestrator-worker/control.go, text: '32<<20', reason: 'Behind another limit in this list, which comes first'}
-  - {in: internal/bugfix/pipeline.go, text: 'roundsAtOnce', reason: 'Behind another limit in this list, which comes first'}
-  - {in: internal/bugfix/workflow.go, text: 'until it works', reason: 'In end-time'}
+  - {in: internal/pipeline/pipeline.go, text: 'roundsAtOnce', reason: 'Behind another limit in this list, which comes first'}
+  - {in: internal/pipeline/workflow.go, text: 'until it works', reason: 'In end-time'}
   - {in: internal/executor/runner.go, text: '4 << 10', reason: 'In the note of runner-output'}
   - {in: internal/modelgateway/gateway.go, text: 'maxSettings', reason: 'In model-settings'}
   - {in: internal/modelgateway/gateway.go, text: 'finishTime', reason: 'Time to record a call that has ended. It is part of model-stop-time'}
