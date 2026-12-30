@@ -109,6 +109,8 @@ With `on_failure: person`, a gate sends the agent back like one that blocks. Aft
 | Put a pipe or an endless file in the place of the report | `tests`: it is read with a limit on time and size |
 | Hide a file with `.gitattributes` | It is protected, and the files are read without it |
 | Add a package with a known vulnerability, a refused licence, a made-up name or another source | `dependencies` |
+| Add a package in a language that tada cannot read, such as in a `*.csproj` or `Cargo.toml` | `dependencies`: it fails and names the file |
+| Point NuGet to another source, leave tests out with a `*.runsettings`, or switch an analyzer off in `.editorconfig` | `changed_files`: they are protected |
 | Add a version of today, or call it a repair when an older version has the repair too | `dependencies` |
 | Write a lock file that tada reads in another way than the package manager, such as with a name twice | `dependencies`: it does not pass what it cannot read |
 | Allow a secret with a comment or a list of exceptions | `secrets` reads neither |
@@ -116,7 +118,10 @@ With `on_failure: person`, a gate sends the agent back like one that blocks. Aft
 Not caught, but in the diff that a person reads:
 
 - Code of the product that notices a test run and lies.
-- Settings in files with other contents, such as `package.json` or a `Makefile`. The approver gets their names. The settings of pytest in `pyproject.toml` are read.
+- Settings and commands in files with other contents, such as `package.json`, a `Makefile`, or an MSBuild file (`*.csproj`, `*.props`, `*.targets`). The approver gets their names. The settings of pytest in `pyproject.toml` are read.
+- Another SDK or test runner of .NET in a `global.json` below the root. The approver gets its name. It is not protected there, because it is a common name for translations.
+- A package that only a line of code names, such as `#:package` in a C# file. The gate says that it does not look there.
+- Cryptography in a language that R5 does not know. It knows Go, Python, JavaScript and .NET, and there only the common libraries. `Microsoft.AspNetCore.Authorization` is left out, because nearly every endpoint names it.
 - A new test or a new assertion that proves nothing, if another new test passes `reproduction`.
 - A test that the plan removes, beside a new and weaker one with another name. The approver sees the removed test first.
 - A test that passed and has nothing to do with the criterion that the plan names it for. The reviewer judges that, and the approver sees the test.
@@ -226,7 +231,9 @@ REPLAY_SUITE=<suite> REPLAY_REPOSITORY=<clone> go test ./internal/gates -run Tes
 | npm | `package.json`, `package-lock.json` and `npm-shrinkwrap.json` from npm 7, `pnpm-lock.yaml` from version 6 |
 | Python | `pyproject.toml`, `uv.lock`, `poetry.lock`, `requirements*.txt` |
 
-- **A changed file of another tool fails the gate,** such as `yarn.lock`, `Cargo.lock` or `pom.xml`. To support one, add a reader and, if needed, its registry.
+- **A changed file of another tool fails the gate and is named,** also when it changes no package, because tada cannot tell. These are other tools for Node and Python, such as `yarn.lock`, and the files of .NET, Rust, PHP, Ruby, Java, Swift, Dart, Elixir, C++ and Haskell in [unread.go](packages/unread.go), such as `*.csproj`, `Directory.Packages.props` or `Cargo.toml`.
+- **So does a deleted file that fixed the versions for others,** such as `Cargo.lock` while `Cargo.toml` stays.
+- **To support one,** add a reader and, if needed, its registry. **To add a language without a reader,** add its files to `unread`, and leave out names that other projects use for something else.
 - **An advisory or a licence that `main` has already for a package does not count.** So an update that repairs one of two vulnerabilities passes.
 - **An outage of the mirror or of deps.dev is an error,** and costs no try.
 

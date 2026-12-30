@@ -194,7 +194,12 @@ func TestCompare(t *testing.T) {
 		"requirements from elsewhere":  {before: texts{"requirements.txt": "a==1\n"}, after: texts{"requirements.txt": "--extra-index-url https://evil.example\na==1\n"}, unclear: "--extra-index-url https://evil.example"},
 		"requirements from git":        {before: texts{}, after: texts{"requirements.txt": "git+https://evil.example/x\n"}, unclear: "git+https://evil.example/x"},
 		"requirements in another file": {before: texts{}, after: texts{"requirements.txt": "-r more.lst\n"}, unclear: "more.lst"},
-		"another language":             {before: texts{}, after: texts{"Cargo.lock": "x"}, unreadable: "Cargo.lock"},
+		"another language":             {before: texts{}, after: texts{"Cargo.lock": "x"}, unreadable: "Cargo.lock: tada cannot read the packages of Rust"},
+		"another language as before":   {before: texts{"a/a.csproj": "x"}, after: texts{"a/a.csproj": "x", "go.mod": "module x\n"}},
+		"another language, removed":    {before: texts{"a/a.csproj": "x", "a/packages.lock.json": "x", "b/b.csproj": "x"}, after: texts{"b/b.csproj": "x"}},
+		"its lock file deleted":        {before: texts{"Cargo.toml": "x", "Cargo.lock": "x"}, after: texts{"Cargo.toml": "x"}, unclear: "Cargo.lock was deleted, so nothing fixes the versions of Cargo.toml"},
+		"its versions deleted":         {before: texts{"src/Directory.Packages.props": "x", "src/a/a.csproj": "x"}, after: texts{"src/a/a.csproj": "x"}, unclear: "src/Directory.Packages.props was deleted"},
+		"lock file of another place":   {before: texts{"a/Cargo.toml": "x", "a/Cargo.lock": "x", "ab/Cargo.toml": "x"}, after: texts{"ab/Cargo.toml": "x"}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			found := Compare(test.before.bytes(), test.after.bytes())
@@ -223,6 +228,35 @@ func TestCompare(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// TestIs has the whole family of names of each ecosystem that nothing here reads,
+// and names that look like them.
+func TestIs(t *testing.T) {
+	for of, names := range map[string]string{
+		".NET": "src/a/a.csproj a.fsproj a.vbproj build.proj web.esproj A.CSPROJ a.csproj.user a.projitems Directory.Build.props directory.packages.props Directory.Build.targets " +
+			"eng/Versions.props packages.config packages.a.config packages.lock.json packages.a.lock.json .config/dotnet-tools.json a.nuspec paket.dependencies paket.references paket.lock",
+		"Rust":    "Cargo.toml crates/a/Cargo.toml Cargo.lock",
+		"PHP":     "composer.json composer.lock",
+		"Ruby":    "Gemfile Gemfile.lock gems.rb gems.locked a.gemspec gemfiles/rails_8.gemfile gemfiles/rails_8.gemfile.lock",
+		"Java":    "pom.xml build.gradle settings.gradle build.gradle.kts app/settings.gradle.kts gradle/libs.versions.toml gradle.properties gradle.lockfile buildscript-gradle.lockfile gradle/dependency-locks/a.lockfile .mvn/extensions.xml gradle/wrapper/gradle-wrapper.properties .mvn/wrapper/maven-wrapper.properties ivy.xml build.sbt",
+		"Swift":   "Package.swift Package@swift-5.9.swift Package.resolved App.xcodeproj/project.pbxproj Podfile Podfile.lock a.podspec Cartfile Cartfile.resolved",
+		"Dart":    "pubspec.yaml pubspec.lock pubspec_overrides.yaml",
+		"Elixir":  "mix.exs mix.lock rebar.config",
+		"C++":     "conanfile.txt conanfile.py vcpkg.json",
+		"Haskell": "a.cabal stack.yaml cabal.project",
+	} {
+		for name := range strings.FieldsSeq(names) {
+			found := Compare(nil, texts{name: "x"}.bytes())
+			require.True(t, Is(name), name)
+			require.Len(t, found.Unreadable, 1, name)
+			require.Contains(t, found.Unreadable[0], name+": tada cannot read the packages of "+of)
+		}
+	}
+	for name := range strings.FieldsSeq("main.go go.sum a.py setup.py setup.cfg a.ts tsconfig.json vite.config.ts pnpm-workspace.yaml PACKAGE.json project.json global.json Makefile a.cs a.rs a.swift " +
+		"web/props.ts props targets extensions.xml a.properties a.lockfile gemfile/a.go a.csproj/x.go a.proj.md App.xcodeproj/x.xcscheme README.md config.toml packages/config.ts") {
+		require.False(t, Is(name), name)
 	}
 }
 

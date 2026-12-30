@@ -25,7 +25,7 @@ func (j *job) dependencies(ctx context.Context) (Result, error) {
 	result := Result{NotChecked: []string{
 		"Whether a new package is needed, and whether it is the one that its name promises.",
 		"Vulnerabilities that nobody has published yet, and those of packages that main has already.",
-		"Packages that only code or a script names, such as setup.py, and changes in a copy of a package, such as in vendor.",
+		"Packages that only code or a script names, such as setup.py or a line #:package in a C# file, and changes in a copy of a package, such as in vendor.",
 	}}
 	before, err := j.named(ctx, j.before.files)
 	if err != nil {

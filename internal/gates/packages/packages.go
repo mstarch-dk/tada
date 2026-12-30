@@ -6,6 +6,7 @@ package packages
 
 import (
 	"cmp"
+	"errors"
 	"fmt"
 	"maps"
 	"path"
@@ -81,8 +82,11 @@ type kind struct {
 	// lock is the system whose versions the file fixes for the manifests in its
 	// directory and below.
 	lock string
+	// of is the ecosystem of a file that nothing here reads, if it is in unread.
+	of string
 }
 
+// kinds are the files of Go, Node and Python. unread has the others.
 var kinds = map[string]kind{
 	"go.mod":              {read: goMod},
 	"go.work":             {read: goWork},
@@ -97,9 +101,6 @@ var kinds = map[string]kind{
 	"yarn.lock": {lock: NPM}, "bun.lock": {lock: NPM}, "bun.lockb": {lock: NPM},
 	"pdm.lock": {lock: PyPI}, "Pipfile.lock": {lock: PyPI}, "pylock.toml": {lock: PyPI},
 	"deno.lock": {}, "Pipfile": {}, "environment.yml": {}, "environment.yaml": {}, "conda-lock.yml": {},
-	"Cargo.lock": {}, "Gemfile": {}, "Gemfile.lock": {}, "composer.lock": {}, "mix.lock": {}, "pubspec.lock": {},
-	"pom.xml": {}, "build.gradle": {}, "build.gradle.kts": {}, "gradle.lockfile": {}, "libs.versions.toml": {},
-	"packages.lock.json": {}, "Package.resolved": {},
 }
 
 func kindOf(name string) (kind, bool) {
@@ -112,6 +113,9 @@ func kindOf(name string) (kind, bool) {
 	}
 	if strings.HasPrefix(base, "pylock.") && strings.HasSuffix(base, ".toml") {
 		return kinds["pylock.toml"], true
+	}
+	if e := unreadOf(name); e != nil {
+		return kind{of: e.name}, true
 	}
 	return kind{}, false
 }
@@ -209,9 +213,16 @@ func Compare(before, after map[string][]byte) Found {
 		}
 	}
 	// Without its lock file, an unchanged manifest can get any version.
+	left := slices.Sorted(maps.Keys(after))
 	for name := range before {
 		k, _ := kindOf(name)
-		if _, stays := after[name]; stays || k.lock == "" {
+		if _, stays := after[name]; stays {
+			continue
+		}
+		if manifest := unfixed(name, left); manifest != "" {
+			unclear[name+" was deleted, so nothing fixes the versions of "+manifest] = true
+		}
+		if k.lock == "" {
 			continue
 		}
 		for a, manifest := range now.asks {
@@ -234,7 +245,10 @@ func newSide(texts map[string][]byte) *side {
 	for name, text := range texts {
 		k, _ := kindOf(name)
 		if k.read == nil {
-			s.failed[name] = fmt.Errorf("tada cannot read this kind of file")
+			s.failed[name] = errors.New("tada cannot read this kind of file")
+			if k.of != "" {
+				s.failed[name] = fmt.Errorf("tada cannot read the packages of %s", k.of)
+			}
 			continue
 		}
 		c, err := k.read(name, text)

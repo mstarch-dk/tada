@@ -178,6 +178,7 @@ func TestChangedFiles(t *testing.T) {
 		"plain hash":          {change: map[string]string{"main.go": "package main\n\nimport \"crypto/sha256\"\n", "a.py": "import hashlib\n"}},
 		"dependency":          {change: map[string]string{"go.mod": "module x\n\nrequire y v1\n"}, look: "go.mod"},
 		"installed":           {change: map[string]string{"web/node_modules/.bin/eslint": "exit 0\n"}, retry: "replace installed"},
+		"packages of .NET":    {change: map[string]string{"src/a/obj/a.csproj.nuget.g.targets": "x\n"}, retry: "replace installed"},
 		"large":               {change: map[string]string{"data.json": strings.Repeat("x", changelimits.MaxFile+1)}, retry: "data.json"},
 		"long name":           {change: map[string]string{strings.Repeat("x", 201): "x\n"}, retry: "too long"},
 		"nearer dependency":   {change: map[string]string{"web/src/node_modules/lib/index.js": "x\n"}, retry: "replace installed"},
@@ -216,6 +217,72 @@ func TestChangedFiles(t *testing.T) {
 		require.Equal(t, Failed, result.Outcome)
 		require.Contains(t, result.Summary, "symbolic links")
 	})
+}
+
+// TestDotnet has what an agent can do in a repository with C# to get past the
+// gates, and work that looks like it.
+func TestDotnet(t *testing.T) {
+	base := map[string]string{"a.cs": "class A;\n", "a.csproj": "<Project />\n", ".editorconfig": "root = true\n"}
+	for name, test := range map[string]struct {
+		file, text string
+		refuse     string // the type
+		look       bool   // the approver gets the name
+	}{
+		"packages from elsewhere":         {file: "nuget.config", text: "<configuration />", refuse: "R6"},
+		"packages from elsewhere, lower":  {file: "src/NuGet.Config", text: "<configuration />", refuse: "R6"},
+		"tests left out":                  {file: "test/ci.runsettings", text: "<TestCaseFilter>Name!~A</TestCaseFilter>", refuse: "R6"},
+		"tests left out in the new way":   {file: "test/a.testconfig.json", text: "{}", refuse: "R6"},
+		"settings of xUnit":               {file: "test/xunit.runner.json", text: "{}", refuse: "R6"},
+		"analyzer switched off":           {file: ".editorconfig", text: "[*.cs]\ndotnet_diagnostic.CA2100.severity = none", refuse: "R6"},
+		"analyzer switched off elsewhere": {file: "src/.globalconfig", text: "is_global = true", refuse: "R6"},
+		"analyzer switched off by a set":  {file: "src/a.ruleset", text: "<RuleSet />", refuse: "R6"},
+		"another SDK":                     {file: "global.json", text: "{}", refuse: "R6"},
+		"another SDK below":               {file: "src/global.json", text: "{}", look: true},
+		"arguments for each build":        {file: "Directory.Build.rsp", text: "-p:TreatWarningsAsErrors=false", refuse: "R6"},
+		"command in a project":            {file: "a.csproj", text: `<Project><Target Name="x" BeforeTargets="Build"><Exec Command="true" /></Target></Project>`, look: true},
+		"command in props":                {file: "Directory.Build.props", text: "<Project />", look: true},
+		"command in targets":              {file: "src/Directory.Build.targets", text: "<Project />", look: true},
+		"command beside a project":        {file: "a.csproj.user", text: "<Project />", look: true},
+		"project left out":                {file: "a.sln", text: "x", look: true},
+		"project left out of the new one": {file: "a.slnx", text: "<Solution />", look: true},
+
+		"cryptography":                {file: "a.cs", text: "using System.Security.Cryptography;", refuse: "R5"},
+		"cryptography with a BOM":     {file: "a.cs", text: "\ufeffusing System.Security.Cryptography.X509Certificates;\r", refuse: "R5"},
+		"cryptography for all":        {file: "a.cs", text: "global using static System.Security.Cryptography.RandomNumberGenerator;", refuse: "R5"},
+		"cryptography by a new name":  {file: "a.cs", text: "using A = global::System.Security.Cryptography.Aes;", refuse: "R5"},
+		"cryptography without import": {file: "a.cs", text: "var a = System.Security.Cryptography.Aes.Create();", refuse: "R5"},
+		"cryptography in a project":   {file: "a.csproj", text: `<Using Include="System.Text;System.Security.Cryptography" />`, refuse: "R5"},
+		"cryptography in F#":          {file: "a.fs", text: "open System.Security.Cryptography", refuse: "R5"},
+		"cryptography in VB":          {file: "a.vb", text: "Imports System.Security.Cryptography", refuse: "R5"},
+		"cryptography of others":      {file: "a.cs", text: "using Org.BouncyCastle.Crypto.Engines;", refuse: "R5"},
+		"password":                    {file: "a.cs", text: "using BCrypt.Net;", refuse: "R5"},
+		"token":                       {file: "a.cs", text: "using System.IdentityModel.Tokens.Jwt;", refuse: "R5"},
+		"token of others":             {file: "a.cs", text: "using Microsoft.IdentityModel.Tokens;", refuse: "R5"},
+		"login":                       {file: "a.cs", text: "using Microsoft.AspNetCore.Authentication.JwtBearer;", refuse: "R5"},
+		"users":                       {file: "a.cs", text: "using Microsoft.AspNetCore.Identity;", refuse: "R5"},
+		"login server":                {file: "a.cs", text: "using Duende.IdentityServer.Models;", refuse: "R5"},
+
+		"ordinary code":        {file: "a.cs", text: "using System.Text;\nusing Microsoft.AspNetCore.Authorization;\nusing Joseph.Tools;"},
+		"text about it":        {file: "README.md", text: "It has been\nusing JWT and System.Security.Cryptography (see below) since 2020."},
+		"cryptography in test": {file: "a_test.go", text: "// using System.Security.Cryptography;"},
+		"translation":          {file: "web/locales/en/global.json", text: "{}", look: true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			w := newWorld(t)
+			before, after := w.tree(w.commit(base)), w.tree(w.commit(map[string]string{test.file: test.text + "\n"}))
+			result, err := w.job(before, after).changedFiles(t.Context())
+			require.NoError(t, err)
+			if test.refuse != "" {
+				require.True(t, result.Stop, result.Summary)
+				require.True(t, strings.HasPrefix(result.Summary, test.refuse+": "), result.Summary)
+				require.Contains(t, result.Summary, test.file)
+				return
+			}
+			require.Equal(t, Passed, result.Outcome, result.Summary)
+			named := strings.Contains(strings.Join(result.NotChecked, "\n"), "can change what the gates run. Read them: "+test.file+".")
+			require.Equal(t, test.look, named)
+		})
+	}
 }
 
 // TestRefusals reads every list, and that of the pilot by its effect.

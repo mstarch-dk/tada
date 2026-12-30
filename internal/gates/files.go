@@ -36,11 +36,21 @@ var steering = []string{
 	"Makefile", "GNUmakefile", "*.mk", "go.mod", "go.sum", "go.work", "vendor",
 	"package.json", "package-lock.json", "pnpm-lock.yaml", "pnpm-workspace.yaml", "yarn.lock", "tsconfig*.json", "vite.config.*",
 	"pyproject.toml", "uv.lock", "setup.cfg", "setup.py", "requirements*.txt", ".importlinter", "*.pth", "sitecustomize.py",
+
+	// MSBuild: each of them can run a command during a build, and MSBuild loads
+	// some by their name alone. A solution says which projects are built and tested.
+	"*.*proj", "*.*proj.user", "*.props", "*.targets", "*.tasks", "*.projitems", "*.sln", "*.slnx", "*.slnf",
+	// Settings of .NET with names that other projects use for something else, such
+	// as translations in global.json. So they are not on the list of protected paths,
+	// except for global.json in the root.
+	"global.json", "testconfig.json", "runtimeconfig.template.json",
 }
 
 // installed is where package managers put dependencies. A program finds the
-// nearest one, so a directory next to the code wins over the trusted one.
-var installed = []string{"node_modules", ".venv", "venv", "site-packages"}
+// nearest one, so a directory next to the code wins over the trusted one. A
+// restore of .NET leaves files in obj that say where the packages are, and MSBuild
+// loads them by itself.
+var installed = []string{"node_modules", ".venv", "venv", "site-packages", "project.assets.json", "*.nuget.g.props", "*.nuget.g.targets"}
 
 // sizes of the changed files as they are now.
 func sizes(changed []string, after files) map[string]int64 {

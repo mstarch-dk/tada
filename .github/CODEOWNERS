@@ -39,6 +39,9 @@ mise.toml @mstarch-dk
 pip.conf @mstarch-dk
 uv.toml @mstarch-dk
 .cargo @mstarch-dk
+nuget.config @mstarch-dk
+NuGet.config @mstarch-dk
+NuGet.Config @mstarch-dk
 pytest.ini @mstarch-dk
 pytest.toml @mstarch-dk
 .pytest.toml @mstarch-dk
@@ -60,6 +63,17 @@ ruff.toml @mstarch-dk
 .gitleaks.toml @mstarch-dk
 .gitleaksignore @mstarch-dk
 .semgrepignore @mstarch-dk
+*.runsettings @mstarch-dk
+*.testconfig.json @mstarch-dk
+xunit.runner.json @mstarch-dk
+*.xunit.runner.json @mstarch-dk
+.editorconfig @mstarch-dk
+*.globalconfig @mstarch-dk
+*.ruleset @mstarch-dk
+stylecop.json @mstarch-dk
+/global.json @mstarch-dk
+Directory.Build.rsp @mstarch-dk
+MSBuild.rsp @mstarch-dk
 .gitattributes @mstarch-dk
 .gitmodules @mstarch-dk
 
