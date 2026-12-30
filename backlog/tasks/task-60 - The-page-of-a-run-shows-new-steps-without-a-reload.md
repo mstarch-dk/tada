@@ -5,11 +5,11 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-29T07:54:54Z'
-updated_date: '2026-12-30T09:22:55Z'
+updated_date: '2026-12-30T10:33:27Z'
 field_updated_at:
   status: '2026-12-30T09:03:44.813Z'
   assignee: '2026-12-30T09:03:44.813Z'
-  content: '2026-12-30T09:22:55.363Z'
+  content: '2026-12-30T10:33:27.805Z'
 labels:
   - pilot
 milestone: m-2
@@ -71,4 +71,6 @@ Found in the first real run, 12.21 [First real bug fix by tada]. The pages load 
 useLive (web/src/live.tsx) looks every 30 seconds while the run goes on and the tab is visible. After the end the page never changes by itself. Forms call useHold. api does not count a request with Tada-Unattended as use of the session. ADR-0035 point 6 needs a new text: proposed in the pull request, waits for the owner.
 
 make check passed on d5c1065. Also watched in a headless Chromium on the local stack, with a scripted run in the mode plan and no reload: the wait and its entry on Waiting for me appeared within 30 s, and so did the next step after the yes, and the end of a run. Open: the owner's yes to the new text of ADR-0035, point 6.
+
+The owner accepted the new text of ADR-0035, point 6, on 2026-12-30. It is in the pull request.
 <!-- SECTION:NOTES:END -->
