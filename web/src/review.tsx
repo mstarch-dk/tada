@@ -3,6 +3,7 @@ import { useState } from "react";
 import { useLoad, type Api } from "./api";
 import { Choice } from "./edit";
 import type { ReviewPolicy } from "./gen/tada/v1/backlog_pb";
+import { useHold } from "./live";
 import { Text } from "./text";
 import { mayChange, Problem, Section } from "./ui";
 
@@ -31,6 +32,7 @@ export function ReviewControl({ api, repository, number, version, review, chosen
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<ConnectError>();
   const own = chosen || (review && ["item", "run"].includes(review.from) ? review.policy : "repository");
+  useHold(`review ${number}`, wanted !== undefined && wanted !== own);
   const send = async () => {
     setSaving(true);
     setError(undefined);

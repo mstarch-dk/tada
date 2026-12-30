@@ -2,19 +2,33 @@ import { ConnectError } from "@connectrpc/connect";
 import { useState } from "react";
 import { AnswerRun } from "./answer";
 import { useLoad, type Api } from "./api";
-import type { ClosedItem, RunToAnswer, WaitingChange, WaitingItem } from "./gen/tada/v1/overview_pb";
+import type { ClosedItem, ListWaitingResponse, RunToAnswer, WaitingChange, WaitingItem } from "./gen/tada/v1/overview_pb";
+import { Live, News, same, useHold, useLive, type Rules } from "./live";
 import { ModeControl } from "./mode";
 import { ReviewControl } from "./review";
 import { RequestEntry } from "./requests";
 import { Block, Text } from "./text";
 import { backlogAddress, ItemLink, Link, mayChange, Problem, Section, Time } from "./ui";
 
+/** What the page shows of something that a person has open. A form inside of it has a name that is not here, and needs none. */
+const entry = (data: ListWaitingResponse, held: string) => [
+  data.runs.filter((run) => held === `run ${run.runId}` || (run.kind === "plan" && held === `plans ${run.repository}`)),
+  data.requests.filter(({ request }) => held === `request ${request!.number}`),
+];
+
+const rules: Rules<ListWaitingResponse> = {
+  goesOn: () => true,
+  mayReplace: (shown, next, held) => held.every((one) => same(entry(shown, one), entry(next, one))),
+};
+
+const quickOf = (data: ListWaitingResponse) => data.runs.filter((run) => run.kind !== "takeover").length + data.requests.length + data.changes.length + data.closed.length;
+
 /**
  * Everything that waits for a person, in all repositories: quick decisions first,
  * and apart from them the items that are work (ADR-0040).
  */
 export function Waiting({ api, roles }: { api: Api; roles: string[] }) {
-  const { data, error, loading, reload } = useLoad(() => api.overview.listWaiting({}), "waiting");
+  const { data, error, loading, reload, news, holds } = useLive((options) => api.overview.listWaiting({}, options), "waiting", rules);
   const [saving, setSaving] = useState(false);
   const [refusal, setRefusal] = useState<ConnectError>();
   if (!data) return error ? <Problem error={error} /> : <p className="note">Loading</p>;
@@ -38,9 +52,9 @@ export function Waiting({ api, roles }: { api: Api; roles: string[] }) {
   const questions = data.runs.filter((run) => run.kind === "question");
   const paused = data.runs.filter((run) => run.kind === "pause");
   const taken = data.runs.filter((run) => run.kind === "takeover");
-  const quick = data.runs.length - taken.length + data.requests.length + data.changes.length + data.closed.length;
+  const quick = quickOf(data);
   return (
-    <>
+    <Live holds={holds}>
       <div className="title">
         <h1>Waiting for me</h1>
         <button onClick={reload} disabled={busy}>
@@ -49,6 +63,11 @@ export function Waiting({ api, roles }: { api: Api; roles: string[] }) {
       </div>
       {error && <Problem error={error} />}
       {refusal && <Problem error={refusal} />}
+      {news && (
+        <News busy={busy} onShow={reload}>
+          What you have open here has changed, or does not wait any more. Quick decisions now: {quickOf(news)}. The page does not show it yet, so that nothing changes while you read or write. A text that you have not sent can be lost when you load it.
+        </News>
+      )}
       {data.more && <p className="warning">Each list ends after 100 entries, and at least one of them has more.</p>}
       <h2>Quick decisions: {quick}</h2>
       {quick === 0 && <p className="note">Nothing waits for a decision.</p>}
@@ -137,7 +156,7 @@ export function Waiting({ api, roles }: { api: Api; roles: string[] }) {
           </ul>
         </Section>
       )}
-    </>
+    </Live>
   );
 }
 
@@ -170,6 +189,7 @@ function reasonsOf(item: WaitingItem): string[] {
 /** One question for all plans of a repository, for example in the evening. */
 function AllGo({ plans, busy, onGo }: { plans: RunToAnswer[]; busy: boolean; onGo: (repository: string, runs: RunToAnswer[]) => Promise<boolean> }) {
   const [asking, setAsking] = useState<string>();
+  useHold(`plans ${asking}`, asking !== undefined);
   const all = new Map<string, RunToAnswer[]>();
   for (const plan of plans) all.set(plan.repository, [...(all.get(plan.repository) ?? []), plan]);
   return (
@@ -204,6 +224,7 @@ function AllGo({ plans, busy, onGo }: { plans: RunToAnswer[]; busy: boolean; onG
 
 function Runs({ api, runs, roles, busy, onDone }: { api: Api; runs: RunToAnswer[]; roles: string[]; busy: boolean; onDone: () => void }) {
   const [open, setOpen] = useState<string>();
+  useHold(`run ${open}`, open !== undefined);
   return (
     <ul className="rows">
       {runs.map((run) => (

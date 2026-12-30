@@ -29,6 +29,10 @@ const (
 	sessionUnused = 7 * 24 * time.Hour  // after the last use
 )
 
+// unattendedHeader is on a request that a page sends by itself, and no person. It
+// does not count as use of the session. web/src/live.tsx sends it.
+const unattendedHeader = "Tada-Unattended"
+
 // Sessions knows who is logged in.
 type Sessions struct {
 	Pool   *pgxpool.Pool
@@ -110,6 +114,7 @@ func (s *Sessions) caller(ctx context.Context, header http.Header) (Caller, erro
 	}
 	row, err := db.New(s.Pool).UseSession(ctx, db.UseSessionParams{
 		TokenSha256: hash(token), Issuer: s.Issuer, Life: interval(sessionLife), Unused: interval(sessionUnused),
+		Unattended: header.Get(unattendedHeader) != "",
 	})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Caller{}, connect.NewError(connect.CodeUnauthenticated, errors.New("your session has ended: log in again"))

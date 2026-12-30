@@ -2,6 +2,7 @@ import { ConnectError } from "@connectrpc/connect";
 import { useState } from "react";
 import type { Api } from "./api";
 import type { GetChangeResponse } from "./gen/tada/v1/change_pb";
+import { useHold } from "./live";
 import { Text } from "./text";
 import { Badge, Jump, Problem, Time } from "./ui";
 
@@ -35,6 +36,8 @@ export function Decision({ api, run, change, roles, unopened, onDecided }: { api
   const [busy, setBusy] = useState(false);
   const [confirmed, setConfirmed] = useState(false);
   const [without, setWithout] = useState(false);
+
+  useHold("decision", asking !== undefined);
 
   const { tree, decision, promotion, openGates } = change;
   const accepted = change.review?.inSpiteOf ? [...openGates, change.review.inSpiteOf] : openGates;

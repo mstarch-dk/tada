@@ -1,5 +1,6 @@
 import { useState, type FormEvent, type ReactNode } from "react";
 import type { BacklogRequest } from "./gen/tada/v1/backlog_pb";
+import { useHold } from "./live";
 import { Block, Text } from "./text";
 import { Badge, ItemLink, Time } from "./ui";
 
@@ -74,6 +75,7 @@ export function effectOfYes(request: BacklogRequest): string {
 /** What a yes does is said by tada, because the question can be the text of an agent. */
 export function AnswerForm({ name, busy, onAnswer, effect, children }: { name: string; busy: boolean; onAnswer: SendAnswer; effect?: string; children?: ReactNode }) {
   const [reason, setReason] = useState("");
+  useHold(name, reason.trim() !== "");
   const send = (answer: "yes" | "no") => void onAnswer(answer, reason);
   const submit = (e: FormEvent) => e.preventDefault();
   return (

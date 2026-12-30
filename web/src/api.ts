@@ -52,12 +52,14 @@ export interface Loaded<T> {
   error?: ConnectError;
   loading: boolean;
   reload: () => void;
+  /** Shows data that was loaded in another way: only for useLive. */
+  replace: (data: T) => void;
 }
 
 /**
  * Loads something when a page opens, and again only when a person asks for it.
- * Nothing is loaded again by itself: that would keep a session alive that nobody
- * uses, and could change a tree under the eyes of the person who approves it.
+ * What must show news by itself uses useLive in live.tsx, which protects what a
+ * person reads, writes or decides.
  */
 export function useLoad<T>(load: () => Promise<T>, key: string): Loaded<T> {
   const [round, setRound] = useState(0);
@@ -79,7 +81,8 @@ export function useLoad<T>(load: () => Promise<T>, key: string): Loaded<T> {
     // At once, so that nobody can act on what is old in the moment before.
     setState((before) => ({ ...before, loading: true }));
   }, []);
-  return state.key === key ? { ...state, reload } : { loading: true, reload };
+  const replace = useCallback((data: T) => setState((before) => (before.key === key ? { key, data, loading: before.loading } : before)), [key]);
+  return state.key === key ? { ...state, reload, replace } : { loading: true, reload, replace };
 }
 
 export const isLoggedOut = (error?: ConnectError) => error?.code === Code.Unauthenticated;

@@ -1,4 +1,4 @@
-import { timestampFromDate, timestampNow } from "@bufbuild/protobuf/wkt";
+import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { Code, ConnectError, createRouterTransport } from "@connectrpc/connect";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, test } from "vitest";
@@ -13,7 +13,7 @@ test("a person makes a token, sees it once, and ends it", async () => {
   let names: string[] = [];
   window.history.replaceState(null, "", "/assistants");
   const day = (date: string) => timestampFromDate(new Date(`${date}T12:00:00Z`));
-  const token = (name: string) => ({ id: name, name, lastUsedAt: timestampNow(), endsAt: day("2027-01-22"), endsUnusedAt: day("2026-12-30") });
+  const token = (name: string) => ({ id: name, name, lastUsedAt: day("2026-12-23"), endsAt: day("2027-01-22"), endsUnusedAt: day("2026-12-30") });
   const transport = createRouterTransport(({ service }) => {
     service(SessionService, { getCaller: () => ({ person: { id: "p", login: "mona", roles: ["operator"] } }) });
     service(AssistantService, {
