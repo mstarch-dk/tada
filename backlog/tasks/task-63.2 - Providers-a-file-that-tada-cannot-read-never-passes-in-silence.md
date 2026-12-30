@@ -5,11 +5,11 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-29T19:46:18Z'
-updated_date: '2026-12-30T11:00:17Z'
+updated_date: '2026-12-30T11:28:31Z'
 field_updated_at:
   status: '2026-12-30T11:00:17.736Z'
   assignee: '2026-12-30T11:00:17.736Z'
-  content: '2026-12-30T11:00:17.736Z'
+  content: '2026-12-30T11:28:31.501Z'
 labels:
   - languages
   - gates
@@ -29,6 +29,8 @@ workflow_history:
   - at: '2026-12-30T11:00:17Z'
     from: To Do
     status: In Progress
+  - at: '2026-12-30T11:28:31Z'
+    checked: {ac: [1, 2, 3, 4, 5]}
 ---
 
 ## Description
@@ -43,11 +45,11 @@ New protected paths need make codeowners, and the rules on Forgejo and the CODEO
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 A changed file that names packages of an ecosystem without a reader fails dependencies and is named, at least for .NET, Rust, PHP, Ruby, Java, Swift, Dart and Elixir
-- [ ] #2 Files that say where NuGet gets packages, and settings of tests, analyzers and the SDK of .NET, are protected or named to the approver, with a reason for each choice
-- [ ] #3 MSBuild files are named to the approver as files that can change what the gates run
-- [ ] #4 R5 finds the common libraries for cryptography and login in C#
-- [ ] #5 Each of these has a seeded cheat that a test stops
+- [x] #1 A changed file that names packages of an ecosystem without a reader fails dependencies and is named, at least for .NET, Rust, PHP, Ruby, Java, Swift, Dart and Elixir
+- [x] #2 Files that say where NuGet gets packages, and settings of tests, analyzers and the SDK of .NET, are protected or named to the approver, with a reason for each choice
+- [x] #3 MSBuild files are named to the approver as files that can change what the gates run
+- [x] #4 R5 finds the common libraries for cryptography and login in C#
+- [x] #5 Each of these has a seeded cheat that a test stops
 <!-- AC:END -->
 
 ## Implementation Plan
@@ -62,3 +64,17 @@ New protected paths need make codeowners, and the rules on Forgejo and the CODEO
 7. Draft PR at the first commit, make check once, then ready.
 No new version of the signed definitions: these lists are compiled into tada.
 <!-- SECTION:PLAN:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Pull request: https://github.com/mstarch-dk/tada/pull/220
+
+Protected: nuget.config, *.runsettings, *.testconfig.json, xunit.runner.json, .editorconfig, *.globalconfig, *.ruleset, stylecop.json, Directory.Build.rsp, MSBuild.rsp, and global.json in the root. Named to the approver: MSBuild files, solutions, global.json elsewhere (a common name for translations), testconfig.json, runtimeconfig.template.json. The reasons are in common.txt, files.go and the pull request.
+
+R5: a plain hash in C# counts too, because it shares the namespace with encryption. Microsoft.AspNetCore.Authorization does not, because nearly every endpoint names it.
+
+Steps for the owner after the next update of the pilot: (1) let runs end before the update, because the rule of a run's branch keeps the old list and raises ProtectionDiffers until the run ends; new runs get the new list by themselves, and apply-forgejo does not change these rules; (2) replace .github/CODEOWNERS of market-radar and tada-rehearsal through a pull request, with the output of go run ./cmd/protection codeowners <product>; (3) make protection-check finds no difference.
+
+make check passed on cda46f88 with all seven required suites. No recommended suite was skipped. Waits for the merge by the owner.
+<!-- SECTION:NOTES:END -->
