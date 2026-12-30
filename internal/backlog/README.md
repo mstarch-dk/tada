@@ -19,7 +19,7 @@ err = b.Edit(ctx, who, id, item.Version, backlog.Change{Labels: backlog.List{Add
 | `Preview`, `Release`, `ReleaseAll`, `EndRelease` | Let tada do items ([release.go](release.go)) |
 | `ChangeMode`, `ModeOf` | Where tada waits for a person at an item ([mode.go](mode.go)) |
 | `Starter` | For the worker: may this item begin now, and as whom |
-| `AskAsAgent` | A run needs a decision ([ask.go](ask.go)) |
+| `AskAsAgent` | A run needs a decision ([ask.go](ask.go)). Question and reason are redacted before the search for the same request |
 | `NoteAsAgent`, `NoteOf`, `ApproveNote` | The closing note of an agent ([note.go](note.go)) |
 | `ProposeAsAgent` | A run proposes other work, as a draft ([propose.go](propose.go)) |
 | `MayPlan`, `PlanAsAgent`, `PlanOf` | A run turns a specification into an epic with drafts ([plan.go](plan.go)) |
