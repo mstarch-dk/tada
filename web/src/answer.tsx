@@ -2,6 +2,7 @@ import { ConnectError } from "@connectrpc/connect";
 import { useState } from "react";
 import type { Api } from "./api";
 import type { AgentPlan, PlannedTest, RunWait } from "./gen/tada/v1/run_pb";
+import { useHold } from "./live";
 import { Formatted } from "./markdown";
 import { Block, Text } from "./text";
 import { mayChange, Problem } from "./ui";
@@ -57,6 +58,7 @@ export function AnswerRun({ api, run, wait, roles, busy, onAnswered }: { api: Ap
   const textOf = (number: number, there: string) => answers[number] ?? there;
   const isPlan = wait.questions.length === 0;
   const lacks = wait.questions.some((q) => !textOf(q.number, q.answer).trim());
+  useHold(`answer ${run}`, comment.trim() !== "" || wait.questions.some((q) => textOf(q.number, q.answer) !== q.answer));
   const steers = !isPlan || comment.trim() !== "";
 
   const send = async () => {

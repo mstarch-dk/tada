@@ -1,6 +1,5 @@
 import { type ReactNode, useMemo, useState } from "react";
 import type { Api } from "./api";
-import { useLoad } from "./api";
 import { AnswerRun } from "./answer";
 import { attention, Changed, ChangeRecord, gateName, listed, many, outcomes, reviewed, Reviewer, tierText } from "./change";
 import { Decision } from "./decision";
@@ -8,23 +7,55 @@ import { openAtFirst, parseDiff } from "./diff";
 import { Evidence } from "./evidence";
 import type { GetChangeResponse } from "./gen/tada/v1/change_pb";
 import type { GetRunResponse, Step } from "./gen/tada/v1/run_pb";
+import { Live, News, same, useLive, type Rules } from "./live";
 import { ModeControl } from "./mode";
 import { ReviewControl, reviewText } from "./review";
 import { Interventions, ResumeRun, Steer } from "./steer";
 import { Block, Source, Text } from "./text";
 import { Badge, duration, euro, Fold, ItemLink, Jump, Problem, Section, Time } from "./ui";
 
+interface Shown {
+  run: GetRunResponse;
+  change: GetChangeResponse;
+}
+
+/** What the forms of the page are about, and whether they are there. */
+const subject = ({ run, change }: Shown) => {
+  const agent = run.steps.findLast((step) => step.status === "running" && step.agent && !step.agent.reason);
+  return [change.tree, change.decision, change.promotion, goesOn(run), run.wait, run.pause, run.canPause, run.canTakeOver, agent?.id, agent?.agent?.interruptRequested, run.itemVersion, run.mode, run.review];
+};
+
+const goesOn = (run: GetRunResponse) => ["queued", "running", "waiting"].includes(run.status);
+
+const rules: Rules<Shown> = {
+  // Afterwards the page never changes by itself, so neither does a change that somebody decides about.
+  goesOn: ({ run }) => goesOn(run),
+  mayReplace(shown, next, held) {
+    const { change, run } = shown;
+    if (change.tree && change.tree !== next.change.tree) return false;
+    if (change.tree && !change.decision && !change.promotion && !same(change, next.change)) return false;
+    // A plan or a question that somebody reads: another one must not come under the same button.
+    if (run.wait && next.run.wait && !same(run.wait, next.run.wait)) return false;
+    return held.length === 0 || same(subject(shown), subject(next));
+  },
+};
+
 export function RunPage({ api, id, roles }: { api: Api; id: string; roles: string[] }) {
   // Together, so that the page never shows the steps of one moment and the tree of another.
-  const { data, error, loading, reload } = useLoad(async () => {
-    const [run, change] = await Promise.all([api.runs.getRun({ runId: id }), api.changes.getChange({ runId: id })]);
-    return { run, change };
-  }, id);
+  // The change comes second: a run that has ended then always has its change.
+  const { data, error, loading, reload, news, holds } = useLive<Shown>(
+    async (options) => {
+      const run = await api.runs.getRun({ runId: id }, options);
+      return { run, change: await api.changes.getChange({ runId: id }, options) };
+    },
+    id,
+    rules,
+  );
 
   if (!data) return error ? <Problem error={error} /> : <p className="note">Loading</p>;
   const { run, change } = data;
   return (
-    <>
+    <Live holds={holds}>
       <div className="title">
         <h1>
           <Text>{run.title}</Text>
@@ -34,6 +65,11 @@ export function RunPage({ api, id, roles }: { api: Api; id: string; roles: strin
         </button>
       </div>
       {error && <Problem error={error} />}
+      {news && (
+        <News busy={loading} onShow={reload}>
+          {change.tree && change.tree !== news.change.tree ? "The change is another one now" : "There is something new"}: {standing(news.run, news.change, roles)}. The page does not show it yet, so that nothing changes while you read or write. A text that you have not sent can be lost when you load it.
+        </News>
+      )}
       <dl className="line">
         <Fact name="Run">
           <Badge>{run.status}</Badge>
@@ -47,7 +83,7 @@ export function RunPage({ api, id, roles }: { api: Api; id: string; roles: strin
         <Fact name="Cost of the model">{euro(run.costMicroeuro)}</Fact>
         {run.mode && (
           <Fact name="Mode">
-            {["queued", "running", "waiting"].includes(run.status) ? (
+            {goesOn(run) ? (
               <ModeControl api={api} repository={run.repository} number={run.item} version={run.itemVersion} mode={run.mode} plan={run.wait?.kind === "plan"} roles={roles} busy={loading} onChanged={reload} />
             ) : (
               <Text>{run.mode}</Text>
@@ -56,7 +92,7 @@ export function RunPage({ api, id, roles }: { api: Api; id: string; roles: strin
         )}
         {run.review && (
           <Fact name="Review">
-            {["queued", "running", "waiting"].includes(run.status) ? (
+            {goesOn(run) ? (
               <ReviewControl api={api} repository={run.repository} number={run.item} version={run.itemVersion} review={run.review} roles={roles} busy={loading} onChanged={reload} />
             ) : (
               <Text>{reviewText(run.review)}</Text>
@@ -71,7 +107,7 @@ export function RunPage({ api, id, roles }: { api: Api; id: string; roles: strin
       </dl>
       {/* Another tree is another change: nothing of the person stays, such as an open form. */}
       <Body key={change.tree} api={api} id={id} run={run} change={change} roles={roles} busy={loading} reload={reload} />
-    </>
+    </Live>
   );
 }
 
@@ -230,7 +266,7 @@ function Gates({ api, run, change, open }: { api: Api; run: GetRunResponse; chan
       result={last ? <Text>{`${outcomes(last.gates)}${skipped.length > 0 ? `, ${skipped.length} did not apply` : ""}${earlier.length > 0 ? `, after ${many(earlier.length, "earlier attempt")}` : ""}`}</Text> : "none has run"}
       open={open}
     >
-      {last ? <GateTable api={api} step={last} above={above} /> : <p className="note">No gate has run.</p>}
+      {last ? <GateTable key={last.id} api={api} step={last} above={above} /> : <p className="note">No gate has run.</p>}
       {earlier.map((step) => (
         <details key={step.id}>
           <summary>

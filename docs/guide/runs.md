@@ -43,7 +43,14 @@ tada follow <run id>
 tada show <run id>
 ```
 
-`follow` shows what happens until the run ends. `show` says how it stands or why it ended, what it cost, and where its change, transcript and gate results are. On the pages, *Runs* lists all of them, and the page of a run has its steps, gates and findings. Pages do not refresh by themselves: use *Refresh*.
+`follow` shows what happens until the run ends. `show` says how it stands or why it ended, what it cost, and where its change, transcript and gate results are. On the pages, *Runs* lists all of them, and the page of a run has its steps, gates and findings.
+
+**The page of a run and [*Waiting for me*](#waiting-for-me) show news by themselves,** within a minute. You need no `tada follow` for that.
+
+- **What you read, write or decide on stays.** If the news would change it, such as another plan, or an agent that finished while you write it a message, the page only says that there is something new. *Show what is new* loads it. A text that you have not sent can be lost then.
+- **After the end of a run, its page stays as it is,** so the change that you decide about is never exchanged. To see what became of the pull request, use *Refresh*.
+- **A hidden tab asks for nothing.** When you come back to it, it looks at once.
+- **All other pages** show news only after *Refresh*, or when you open them again. An open page does not keep you logged in.
 
 One run usually goes like this:
 

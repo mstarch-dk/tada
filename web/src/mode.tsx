@@ -1,6 +1,7 @@
 import { ConnectError } from "@connectrpc/connect";
 import { useState } from "react";
 import type { Api } from "./api";
+import { useHold } from "./live";
 import { mayChange, Problem } from "./ui";
 
 /** From the fewest stops to the most (ADR-0040). The gates are the same in all of them. */
@@ -19,6 +20,7 @@ export function ModeControl({ api, repository, number, version, mode, plan, role
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<ConnectError>();
   const chosen = wanted ?? mode;
+  useHold(`mode ${number}`, chosen !== mode);
   const send = async () => {
     setSaving(true);
     setError(undefined);

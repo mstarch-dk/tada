@@ -236,6 +236,17 @@ func TestSessionsEnd(t *testing.T) {
 			require.True(t, alive(token))
 		}
 	})
+	t.Run("a request that a page sends by itself does not", func(t *testing.T) {
+		token := w.login(Viewer)
+		look := func() error {
+			_, err := w.sessions.caller(t.Context(), http.Header{"Authorization": {"Bearer " + token}, "Tada-Unattended": {"1"}})
+			return err
+		}
+		w.exec("UPDATE sessions SET last_used_at = now() - interval '6 days'")
+		require.NoError(t, look())
+		w.exec("UPDATE sessions SET last_used_at = last_used_at - interval '1 day'")
+		requireCode(t, connect.CodeUnauthenticated, look())
+	})
 	t.Run("logout", func(t *testing.T) {
 		token, other := w.login(Viewer), w.login(Viewer)
 		_, err := tadav1connect.NewSessionServiceClient(http.DefaultClient, w.url).Logout(t.Context(), as(token, &tadav1.LogoutRequest{}))

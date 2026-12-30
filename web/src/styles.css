@@ -273,3 +273,5 @@ progress { width: 7rem; height: 0.55rem; accent-color: var(--good); }
 .scores th[scope="row"] { white-space: normal; min-width: 11rem; }
 .scores .under { font-weight: 400; }
 .scores th, .scores td { padding-left: 0.5rem; padding-right: 0.5rem; }
+.news { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; }
+.news p { margin: 0; flex: 1 1 30rem; }

@@ -18,6 +18,7 @@ Nobody has to install Node: [node.sh](node.sh) runs npm in the pinned image. `ap
 - **No inline scripts or styles, and nothing from another host.** The content security policy blocks them.
 - **Gates, outcomes and evidence are shown as they come.** Do not make lists of known gates here.
 - **The decision is about the tree on the page.** Do not load a newer one without the person asking for it.
+- **A page that shows news by itself uses `useLive`,** and no timer of its own. Its rule `mayReplace` says what must not change under the eyes of a person. A form in which somebody writes or decides something on such a page calls `useHold`.
 - **An address in a text of the backlog is no link.** Only item numbers and runs are links, and tada makes their addresses itself. In a choice or a label, where only a string can be, use `plain`.
 - **Every write to the backlog names the version on the page.** When somebody was faster, the page says who changed what and keeps what the person wrote. It loads the newer version only when they ask for it. The release page loads it at once, and takes the mark from an item whose text changed.
 - **Suggestions come from the items of the repository** (`ListItems`), not from `ListPeople`, which is only for admins. A field with suggestions also takes what is typed, and works when they could not be loaded.
@@ -50,3 +51,4 @@ Nobody has to install Node: [node.sh](node.sh) runs npm in the pinned image. `ap
 | [markdown.tsx](src/markdown.tsx) | No page: Markdown of agents and of the pull request as elements, and the closing note. `marked` only splits the text into tokens |
 | [secrets.tsx](src/secrets.tsx) | The question before a text with a secret is stored, for every form at once. A new form needs nothing for it |
 | [api.ts](src/api.ts) | The client, and loading |
+| [live.tsx](src/live.tsx) | Looking for news by itself, for the page of a run and *Waiting for me*, and the notice when the page must not show it yet |

@@ -373,15 +373,16 @@ func (q *Queries) UseAssistantToken(ctx context.Context, arg UseAssistantTokenPa
 }
 
 const useSession = `-- name: UseSession :one
-UPDATE sessions s SET last_used_at = now()
+UPDATE sessions s SET last_used_at = CASE WHEN $1::boolean THEN s.last_used_at ELSE now() END
 FROM people p
-WHERE s.token_sha256 = $1 AND p.id = s.person_id AND p.issuer = $2
-  AND s.logged_in_at > now() - $3::interval AND s.last_used_at > now() - $4::interval
+WHERE s.token_sha256 = $2 AND p.id = s.person_id AND p.issuer = $3
+  AND s.logged_in_at > now() - $4::interval AND s.last_used_at > now() - $5::interval
 RETURNING p.id AS person_id, p.login,
           ARRAY(SELECT b.role FROM role_bindings b WHERE b.person_id = p.id)::text[] AS roles
 `
 
 type UseSessionParams struct {
+	Unattended  bool
 	TokenSha256 []byte
 	Issuer      string
 	Life        pgtype.Interval
@@ -394,12 +395,14 @@ type UseSessionRow struct {
 	Roles    []string
 }
 
-// Finds a session that has not ended, and counts this as its last use. Roles
+// Finds a session that has not ended, and counts this as its last use, unless a
+// page asks by itself: an open page must not keep an unused session alive. Roles
 // are read each time, so that removing one takes effect at once. A session of
 // another issuer does not count: after a change from the development login to
 // Dex, the old ones are worth nothing. DeleteEndedSessions has the same limits.
 func (q *Queries) UseSession(ctx context.Context, arg UseSessionParams) (UseSessionRow, error) {
 	row := q.db.QueryRow(ctx, useSession,
+		arg.Unattended,
 		arg.TokenSha256,
 		arg.Issuer,
 		arg.Life,

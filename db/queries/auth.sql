@@ -28,11 +28,12 @@ WHERE p.id = b.person_id AND p.issuer = @issuer AND b.person_id = @person_id AND
 INSERT INTO sessions (token_sha256, person_id) VALUES ($1, $2);
 
 -- name: UseSession :one
--- Finds a session that has not ended, and counts this as its last use. Roles
+-- Finds a session that has not ended, and counts this as its last use, unless a
+-- page asks by itself: an open page must not keep an unused session alive. Roles
 -- are read each time, so that removing one takes effect at once. A session of
 -- another issuer does not count: after a change from the development login to
 -- Dex, the old ones are worth nothing. DeleteEndedSessions has the same limits.
-UPDATE sessions s SET last_used_at = now()
+UPDATE sessions s SET last_used_at = CASE WHEN @unattended::boolean THEN s.last_used_at ELSE now() END
 FROM people p
 WHERE s.token_sha256 = @token_sha256 AND p.id = s.person_id AND p.issuer = @issuer
   AND s.logged_in_at > now() - @life::interval AND s.last_used_at > now() - @unused::interval

@@ -2,6 +2,7 @@ import { ConnectError } from "@connectrpc/connect";
 import { useState } from "react";
 import type { Api } from "./api";
 import type { GetRunResponse, RunWait } from "./gen/tada/v1/run_pb";
+import { useHold } from "./live";
 import { Block, Text } from "./text";
 import { Fold, mayChange, Problem, Time } from "./ui";
 
@@ -35,6 +36,7 @@ export function Steer({ api, id, run, roles, busy, onDone }: { api: Api; id: str
   const [asking, setAsking] = useState(false);
   const [taking, setTaking] = useState(false);
   const { sending, error, send } = useSend(onDone);
+  useHold("steer", message.trim() !== "" || reason.trim() !== "" || asking || taking);
   const agent = run.steps.findLast((step) => step.status === "running" && step.agent && !step.agent.reason);
   const told = agent?.agent?.interruptRequested ?? false;
   if (!agent && !run.canPause && !run.canTakeOver && !run.pause) return null;
@@ -44,7 +46,7 @@ export function Steer({ api, id, run, roles, busy, onDone }: { api: Api; id: str
     <Fold title="Steer the run" result={run.pause ? "asked to stop" : "send a message, pause it, take it over or interrupt it"} open={!!run.pause}>
       {run.pause && (
         <p className="warning">
-          <Text>{run.pause.askedBy}</Text> {run.pause.takeover ? "takes the run over" : "wants the run to pause"}. It stops as soon as its work is safe: an agent at once, gates and a reviewer after their step. Refresh the page to see when it has.
+          <Text>{run.pause.askedBy}</Text> {run.pause.takeover ? "takes the run over" : "wants the run to pause"}. It stops as soon as its work is safe: an agent at once, gates and a reviewer after their step. This page shows when it has.
           {run.pause.reason && <Block>{run.pause.reason}</Block>}
         </p>
       )}
@@ -138,6 +140,7 @@ export function Steer({ api, id, run, roles, busy, onDone }: { api: Api; id: str
 export function ResumeRun({ api, id, wait, roles, busy, onDone }: { api: Api; id: string; wait: RunWait; roles: string[]; busy: boolean; onDone: () => void }) {
   const [message, setMessage] = useState("");
   const { sending, error, send } = useSend(onDone);
+  useHold("resume", message.trim() !== "");
   const taken = wait.kind === "takeover";
   return (
     <>
