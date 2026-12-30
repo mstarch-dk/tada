@@ -5,11 +5,11 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-29T19:46:24Z'
-updated_date: '2026-12-30T14:48:04Z'
+updated_date: '2026-12-30T20:52:22Z'
 field_updated_at:
   status: '2026-12-30T11:56:11.580Z'
   assignee: '2026-12-30T11:56:11.580Z'
-  content: '2026-12-30T14:48:04.345Z'
+  content: '2026-12-30T20:52:22.648Z'
 labels:
   - languages
   - gates
@@ -73,6 +73,15 @@ This session does only the mirror half: criterion 2, and the ADR-0021 part of cr
 4. make mirror-test: restore, tool restore and add package over HTTP, a project as large as sharpquill, refused addresses, nothing else of a request goes on, the cache cannot be changed.
 5. Docs, diagrams and other lists of registries. Not touched: internal/gates, internal/environment, internal/backlog, definitions. What must change there goes into the notes.
 6. Draft pull request, make check, ready.
+
+Second half, 2026-12-30. Steps 7 and 9 to 12 wait for the owner's answers in step 7.
+
+7. Ask Q1 and show the new text of ADR-0044. Wait for both.
+8. Sandbox: a provider can also give files, and Prepare and Build write them. One nuget.config for both cases, with the source from a variable: the mirror, or a directory without packages. DOTNET_CLI_HOME and RestoreConfigFile lead to it, also for the agent, which has another home, and for dotnet tool. MSBuildWarningsAsErrors=NU1603, so that no newer version is taken in silence.
+9. internal/language/dotnet: .NET leaves the providers that are only recognised. It reads MSBuild files (package references, central and global versions, downloads, SDKs with a version), global.json (msbuild-sdks), dotnet-tools.json and packages.lock.json. packages.config, nuspec and Paket still fail the gate.
+10. The contract gets one ability: a check of all files of a provider together. For NuGet it says where a project has no lock file beside it, where a lock file does not have what the project asks for, and where a project names another source.
+11. /deps/ in nginx.conf knows nuget. nuget.org leaves the registries with a warning.
+12. Seeded cheats in the tests of the gate, make mirror-test, docs and diagrams. Then make check and ready.
 <!-- SECTION:PLAN:END -->
 
 ## Implementation Notes
@@ -100,6 +109,16 @@ For the second half, after TASK-63.3:
 - docs/dev-setup.md says that the environments do not set this yet.
 
 make check on a5ac45db: mirror-test passed, so criterion 2 is met. The scan failed on grafana/grafana 13.4.0 (CVE-2026-142621, critical, fixed in 13.4.1), which main has too and this change does not touch. Skipped as recommended suites: dev-e2e, kind-e2e, pilot-test, environment-test.
+
+Second half, tried in throwaway containers on 2026-12-30, .NET SDK 10.0.405:
+- One nuget.config is enough: NuGet replaces %NAME% in it with a variable. The attribute protocolVersion has to go, or a directory as the source fails with "does not provide HttpSourceResource".
+- DOTNET_CLI_HOME leads all commands to one home. With the file at .nuget/NuGet/NuGet.Config there, dotnet tool restore, dotnet list package and dotnet add package need no option.
+- Offline: a package of the cache is restored, a missing one gives NU1101, and a tool must be there in exactly its version.
+- WarningsAsErrors=NU1603 has no effect in a project that sets WarningsAsErrors itself. MSBuildWarningsAsErrors=NU1603 has: restore and build end with 1.
+- packages.lock.json names no source. With RestoreAdditionalProjectSources in a project file, another source leaves no trace in it.
+- Not in the lock file either: PackageDownload, an SDK with a version, and what .NET fetches for a target framework by itself (reference and runtime packages of Microsoft).
+- dotnet restore updates an old lock file without a word, so the gate has to compare "requested" with the project files.
+- deps.dev knows NuGet names in any case, and answers in lower case.
 <!-- SECTION:NOTES:END -->
 
 ## Questions & answers
