@@ -1,9 +1,15 @@
 ---
 id: TASK-63.3
 title: 'Providers: one contract, with Go, Python and Node behind it'
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@claude'
 created_date: '2026-12-29T19:46:19Z'
+updated_date: '2026-12-30T14:32:58Z'
+field_updated_at:
+  status: '2026-12-30T11:57:10.759Z'
+  assignee: '2026-12-30T11:57:10.759Z'
+  content: '2026-12-30T14:32:58.331Z'
 labels:
   - languages
   - gates
@@ -22,6 +28,11 @@ ordinal: 168000
 workflow_history:
   - at: '2026-12-29T19:46:21Z'
     status: To Do
+  - at: '2026-12-30T11:57:10Z'
+    from: To Do
+    status: In Progress
+  - at: '2026-12-30T14:32:58Z'
+    checked: {ac: [1]}
 ---
 
 ## Description
@@ -41,10 +52,39 @@ This moves code and changes no result. Split it if one pull request gets too lar
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 The owner has accepted an ADR about the core, the providers and the environment of a repository
+- [x] #1 The owner has accepted an ADR about the core, the providers and the environment of a repository
 - [ ] #2 Go, Python and Node each have a provider, and every gate gives the same results as before on the fixtures, the cheats and the replay set
 - [ ] #3 A test fails if the core names a language, a package manager or one of their files
 - [ ] #4 A provider without an ability leads to a visible not checked or to a failure, shown by a test with a made-up provider
 - [ ] #5 Providers are protected paths
 - [ ] #6 A page for developers says how to add a language, and the architecture diagrams are right
 <!-- AC:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+Waits for the owner's yes to ADR-0053 before any code or ADR changes.
+
+Design: the package internal/language holds the contract, a struct with data and optional abilities, and a Set of providers that the core gets handed. golang, node and python below it have a package each. .NET, Swift, Rust and the other ecosystems of TASK-63.2 become providers with lists only, together in one package; TASK-63.6 gives .NET its own. The set has a fixed order, and all lists of all providers count in every repository.
+
+Stays a file: definitions/protected-paths/common.txt. protection compares the rules on Forgejo and CODEOWNERS of each product with it, text by text, so another order would raise an alert on the pilot. A provider names its protected files, and a test compares them with the file. The mirror settings stay in deploy/package-mirror/client.env.
+
+Before the first change: write down the results of all gates that read files, on the fixtures, the cheats, the replay set and the history of the repositories, with the code of d5b5af52. Compare after each step; the texts must be the same too.
+
+Pull request 1:
+1. ADR-0053, the contract, internal/language as a protected path, make codeowners.
+2. internal/environment: caches, offline settings, formats of reports.
+3. internal/gates: steering, installed and lock files, cryptography, package readers, the texts about packages, names of tests in reports. internal/backlog/foresee.go: registries.
+4. Test that the core names no language, with integrity as the one exception that is left. Made-up provider without abilities.
+5. Page for developers on how to add a language, and the diagrams.
+
+Pull request 2, on top of 1: the two readers of tests move out of internal/gates/integrity as they are, and the exception goes.
+
+Each: make check once, then ready. Not here: toolchains (63.4), NuGet (63.5), .NET (63.6).
+<!-- SECTION:PLAN:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+The owner accepted ADR-0053 and the split into two pull requests on 2026-12-30. Before the first change, a throwaway test recorded the full result of each gate that only reads files (changed_files, dependencies, changed_lines, only_tests, test_integrity, criteria, the tier, and what a plan may take away), with the code of d5b5af52: 60 commits each of tada and market-radar, the fixtures with all cheats and defects, the replay set, and 204 names of files with four contents each. Two runs gave the same bytes, so each later difference comes from a change of the code.
+<!-- SECTION:NOTES:END -->

@@ -63,6 +63,7 @@ An ADR records one decision about the design or direction of tada (Think, Archit
 | [0050](0050-a-person-talks-to-tada-through-their-own-assistant.md) | A person talks to tada through their own assistant | Accepted |
 | [0051](0051-a-planner-turns-a-specification-into-drafts.md) | A planner turns a specification into drafts, and may change that plan until a person approves it | Accepted |
 | [0052](0052-planning-asks-models-without-a-run-and-has-an-account-of-its-own.md) | Planning asks models without a run, and has an account of its own | Accepted |
+| [0053](0053-a-core-that-names-no-language-and-a-provider-for-each-ecosystem.md) | A core that names no language, and a provider for each ecosystem | Accepted |
 <!-- adr-index-end: make adr inserts new rows above this line -->
 
 ## Retired numbers
