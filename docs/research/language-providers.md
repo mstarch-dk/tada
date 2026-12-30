@@ -104,7 +104,7 @@ No environment uses these ecosystems, so nothing is exposed today. **It has to b
 
 ## Not known yet
 
-The trial, 63.1, has to answer these before the contract is written:
+The trial, 63.1, has to answer these before the contract is written. **It did on 2026-12-30:** [sharpquill in a sandbox](sharpquill-trial.md).
 
 - Memory. Every file in a sandbox is in memory, and sharpquill has two sets of Node packages, NuGet packages and Postgres. Do two such sandboxes fit on the server?
 - Does .NET work under gVisor, with a read-only root?
