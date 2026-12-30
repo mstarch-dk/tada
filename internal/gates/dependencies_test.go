@@ -13,6 +13,7 @@ import (
 
 	"tada/internal/gates/packages"
 	"tada/internal/gates/rule"
+	"tada/internal/language/languages"
 )
 
 // registry knows some packages, by system, name and version.
@@ -134,11 +135,11 @@ func TestVersions(t *testing.T) {
 	}
 	for _, version := range []string{"npm 1.0.0-rc.1", "go v0.0.0-20240506185415-9bf2ced13842", "pypi 3.0.0rc0", "pypi 1.0.dev3", "pypi 1.0b2"} {
 		system, version, _ := strings.Cut(version, " ")
-		require.True(t, preview(system, version), version)
+		require.True(t, previewOf(languages.All.Registry(system))(version), version)
 	}
 	for _, version := range []string{"npm 1.0.0", "npm 1.0.0+a-b", "go v2.0.0+incompatible", "pypi 1.0.post1", "pypi 2.32.3"} {
 		system, version, _ := strings.Cut(version, " ")
-		require.False(t, preview(system, version), version)
+		require.False(t, previewOf(languages.All.Registry(system))(version), version)
 	}
 }
 

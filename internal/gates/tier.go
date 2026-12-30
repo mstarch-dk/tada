@@ -10,7 +10,6 @@ import (
 	"strings"
 
 	"tada/internal/definition"
-	"tada/internal/gates/packages"
 	"tada/internal/gates/rule"
 )
 
@@ -113,10 +112,10 @@ func (j *job) tier(ctx context.Context, tiers *definition.Tiers) (Tier, error) {
 			change.Code++
 			others = append(others, name)
 		}
-		if packages.Is(name) {
+		if j.namesPackages(name) {
 			change.Packages++
 		}
-		if matches(steering, name) {
+		if j.steers(name) {
 			change.Steering++
 		}
 	}

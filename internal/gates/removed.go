@@ -39,24 +39,24 @@ func (j *job) removedTests(ctx context.Context) (removed []rule.ChangedTest, gon
 			there = append(there, integrity.Change{File: file, Name: t.Name})
 		}
 	}
-	was, err := j.modules(ctx, j.before.files)
+	was, err := j.forNames(ctx, j.before.files)
 	if err != nil {
 		return nil, nil, err
 	}
-	is, err := j.modules(ctx, j.after.files)
+	is, err := j.forNames(ctx, j.after.files)
 	if err != nil {
 		return nil, nil, err
 	}
 	out, in := map[string]bool{}, map[string]bool{}
 	for _, t := range removed {
-		for _, name := range reported(t.File, t.Name, was) {
+		for _, name := range j.languages.Reported(t.File, t.Name, was) {
 			out[name] = true
 		}
 	}
 	for _, t := range there {
-		for _, name := range slices.Concat(reported(t.File, t.Name, was), reported(t.File, t.Name, is)) {
+		for _, name := range slices.Concat(j.languages.Reported(t.File, t.Name, was), j.languages.Reported(t.File, t.Name, is)) {
 			in[name] = true
 		}
 	}
-	return removed, func(name string) bool { return has(out, name) && !has(in, name) }, nil
+	return removed, func(name string) bool { return j.has(out, name) && !j.has(in, name) }, nil
 }

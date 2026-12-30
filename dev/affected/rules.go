@@ -275,7 +275,7 @@ var checks = []check{
 	{
 		name: "gates-test", run: []string{"gates-test"},
 		paths: []string{
-			"internal/gates/", "definitions/gates/", "definitions/quarantine/", "definitions/refused-files/", "definitions/licences/", "definitions/package-age/", "definitions/environments/", "definitions/protected-paths/common.txt",
+			"internal/gates/", "internal/language/", "definitions/gates/", "definitions/quarantine/", "definitions/refused-files/", "definitions/licences/", "definitions/package-age/", "definitions/environments/", "definitions/protected-paths/common.txt",
 			"definitions/protected-paths/protectedpaths.go", "db/queries/gates.sql", "dev/fixtures/", "dev/environment/",
 			"internal/environment/", "internal/sandbox/docker/docker.go",
 		},
@@ -295,7 +295,7 @@ var checks = []check{
 	{
 		name: "environment-test", run: []string{"environment-test"},
 		paths: []string{
-			"internal/environment/", "cmd/env-builder/", "definitions/environments/", "images/", "dev/environment/",
+			"internal/environment/", "internal/language/", "cmd/env-builder/", "definitions/environments/", "images/", "dev/environment/",
 			"dev/agentrun/environment_test.go", "internal/sandbox/docker/docker.go",
 		},
 		broad: []string{"deploy/package-mirror/"},

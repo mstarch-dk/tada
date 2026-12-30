@@ -1,4 +1,4 @@
-package packages
+package node
 
 import (
 	"bytes"
@@ -12,11 +12,13 @@ import (
 	"strings"
 
 	"gopkg.in/yaml.v3"
+
+	"tada/internal/language"
 )
 
 var npmExact = regexp.MustCompile(`^[=v]*([0-9]+\.[0-9]+\.[0-9]+([-+][0-9A-Za-z.+-]+)?)$`)
 
-func packageJSON(_ string, text []byte) (content, error) {
+func packageJSON(_ string, text []byte) (language.Content, error) {
 	// Not peerDependencies: whoever uses this package installs them, or the lock
 	// file has them.
 	var file struct {
@@ -25,17 +27,17 @@ func packageJSON(_ string, text []byte) (content, error) {
 		OptionalDependencies map[string]string `json:"optionalDependencies"`
 	}
 	if err := json.Unmarshal(text, &file); err != nil {
-		return content{}, err
+		return language.Content{}, err
 	}
-	var c content
+	var c language.Content
 	for _, group := range []map[string]string{file.Dependencies, file.DevDependencies, file.OptionalDependencies} {
 		for name, spec := range group {
-			a := ask{system: NPM, name: name, spec: spec}
+			a := language.Ask{System: system, Name: name, Spec: spec}
 			if alias, ok := strings.CutPrefix(spec, "npm:"); ok {
 				if at := strings.LastIndex(alias, "@"); at > 0 {
-					a.name, spec = alias[:at], alias[at+1:]
+					a.Name, spec = alias[:at], alias[at+1:]
 				} else {
-					a.name, spec = alias, ""
+					a.Name, spec = alias, ""
 				}
 			}
 			switch {
@@ -43,13 +45,13 @@ func packageJSON(_ string, text []byte) (content, error) {
 				continue
 			case strings.HasPrefix(spec, "catalog:"): // the lock file has the version
 			case strings.ContainsAny(spec, ":/"): // git, GitHub or any address
-				a.source = spec
+				a.Source = spec
 			default:
 				if match := npmExact.FindStringSubmatch(spec); match != nil {
-					a.exact = match[1]
+					a.Exact = match[1]
 				}
 			}
-			c.asks = append(c.asks, a)
+			c.Asks = append(c.Asks, a)
 		}
 	}
 	return c, nil
@@ -64,19 +66,10 @@ func isLocal(spec string) bool {
 		}
 	}
 	file, ok := strings.CutPrefix(spec, "file:")
-	return ok && !isArchive(file)
+	return ok && !language.IsArchive(file)
 }
 
-func isArchive(name string) bool {
-	for _, suffix := range []string{".tgz", ".tar.gz", ".tar", ".zip", ".whl"} {
-		if strings.HasSuffix(strings.ToLower(name), suffix) {
-			return true
-		}
-	}
-	return false
-}
-
-func packageLock(_ string, text []byte) (content, error) {
+func packageLock(_ string, text []byte) (language.Content, error) {
 	var file struct {
 		Packages map[string]struct {
 			Name     string `json:"name"`
@@ -86,12 +79,12 @@ func packageLock(_ string, text []byte) (content, error) {
 		} `json:"packages"`
 	}
 	if err := json.Unmarshal(text, &file); err != nil {
-		return content{}, err
+		return language.Content{}, err
 	}
 	if file.Packages == nil {
-		return content{}, errors.New("a lock file of npm 6 or older; npm 7 or newer writes one that tada can read")
+		return language.Content{}, errors.New("a lock file of npm 6 or older; npm 7 or newer writes one that tada can read")
 	}
-	var c content
+	var c language.Content
 	for key, entry := range file.Packages {
 		if key == "" {
 			continue // the repository itself
@@ -105,13 +98,13 @@ func packageLock(_ string, text []byte) (content, error) {
 			if name == "" {
 				name = path.Base(key)
 			}
-			c.local = append(c.local, name)
+			c.Local = append(c.Local, name)
 			continue
 		}
 		if entry.Version == "" && entry.Resolved == "" {
-			return content{}, fmt.Errorf("%s has no version", key)
+			return language.Content{}, fmt.Errorf("%s has no version", key)
 		}
-		c.packages = append(c.packages, Package{System: NPM, Name: name, Version: entry.Version, Source: npmSource(name, entry.Version, entry.Resolved)})
+		c.Packages = append(c.Packages, language.Package{System: system, Name: name, Version: entry.Version, Source: npmSource(name, entry.Version, entry.Resolved)})
 	}
 	return c, nil
 }
@@ -127,8 +120,8 @@ func npmSource(name, version, address string) string {
 	return address
 }
 
-func pnpmLock(_ string, text []byte) (content, error) {
-	var c content
+func pnpmLock(_ string, text []byte) (language.Content, error) {
+	var c language.Content
 	decoder := yaml.NewDecoder(bytes.NewReader(text))
 	for documents := 0; ; documents++ { // pnpm can keep its own version in one before
 		var file struct {
@@ -145,26 +138,26 @@ func pnpmLock(_ string, text []byte) (content, error) {
 			return c, nil
 		}
 		if err != nil {
-			return content{}, err
+			return language.Content{}, err
 		}
 		if version, err := strconv.ParseFloat(file.LockfileVersion, 64); err != nil || version < 6 {
-			return content{}, fmt.Errorf("the version %q of the lock file; tada reads 6 and newer", file.LockfileVersion)
+			return language.Content{}, fmt.Errorf("the version %q of the lock file; tada reads 6 and newer", file.LockfileVersion)
 		}
 		for _, importer := range file.Importers {
-			c.local = append(c.local, importer.local()...)
+			c.Local = append(c.Local, importer.local()...)
 		}
-		c.local = append(c.local, file.Root.local()...)
+		c.Local = append(c.Local, file.Root.local()...)
 		for key, entry := range file.Packages {
 			id, _, _ := strings.Cut(strings.TrimPrefix(key, "/"), "(") // without the peers
 			at := strings.Index(id[min(1, len(id)):], "@") + 1
 			if at < 1 {
-				return content{}, fmt.Errorf("the entry %q", key)
+				return language.Content{}, fmt.Errorf("the entry %q", key)
 			}
-			p := Package{System: NPM, Name: id[:at], Version: id[at+1:]}
+			p := language.Package{System: system, Name: id[:at], Version: id[at+1:]}
 			r := entry.Resolution
 			switch {
 			case r.Directory != "" || r.Type == "directory":
-				c.local = append(c.local, p.Name)
+				c.Local = append(c.Local, p.Name)
 				continue
 			case r.Repo != "":
 				p.Source = r.Repo + "#" + r.Commit
@@ -176,7 +169,7 @@ func pnpmLock(_ string, text []byte) (content, error) {
 			if p.Source != "" && entry.Version != "" {
 				p.Version = entry.Version
 			}
-			c.packages = append(c.packages, p)
+			c.Packages = append(c.Packages, p)
 		}
 	}
 }

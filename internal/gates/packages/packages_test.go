@@ -16,7 +16,13 @@ import (
 	"tada/definitions/licences"
 	packageage "tada/definitions/package-age"
 	"tada/internal/environment"
+	"tada/internal/language/languages"
 )
+
+func namesPackages(file string) bool {
+	p, _, _ := languages.All.NamesPackages(file)
+	return p != nil
+}
 
 type texts map[string]string
 
@@ -202,7 +208,7 @@ func TestCompare(t *testing.T) {
 		"lock file of another place":   {before: texts{"a/Cargo.toml": "x", "a/Cargo.lock": "x", "ab/Cargo.toml": "x"}, after: texts{"ab/Cargo.toml": "x"}},
 	} {
 		t.Run(name, func(t *testing.T) {
-			found := Compare(test.before.bytes(), test.after.bytes())
+			found := Compare(languages.All, test.before.bytes(), test.after.bytes())
 			var changes []string
 			for _, c := range found.Changes {
 				text := strings.TrimRight(strings.Join([]string{c.System, c.Name, c.Version, c.Source}, " "), " ")
@@ -248,15 +254,15 @@ func TestIs(t *testing.T) {
 		"Haskell": "a.cabal stack.yaml cabal.project",
 	} {
 		for name := range strings.FieldsSeq(names) {
-			found := Compare(nil, texts{name: "x"}.bytes())
-			require.True(t, Is(name), name)
+			found := Compare(languages.All, nil, texts{name: "x"}.bytes())
+			require.True(t, namesPackages(name), name)
 			require.Len(t, found.Unreadable, 1, name)
 			require.Contains(t, found.Unreadable[0], name+": tada cannot read the packages of "+of)
 		}
 	}
 	for name := range strings.FieldsSeq("main.go go.sum a.py setup.py setup.cfg a.ts tsconfig.json vite.config.ts pnpm-workspace.yaml PACKAGE.json project.json global.json Makefile a.cs a.rs a.swift " +
 		"web/props.ts props targets extensions.xml a.properties a.lockfile gemfile/a.go a.csproj/x.go a.proj.md App.xcodeproj/x.xcscheme README.md config.toml packages/config.ts") {
-		require.False(t, Is(name), name)
+		require.False(t, namesPackages(name), name)
 	}
 }
 
@@ -265,9 +271,9 @@ func TestLicences(t *testing.T) {
 		"common.yaml": {Data: []byte("allowed: [MIT, Apache-2.0, ISC]\npackages: {pypi/read: MIT, npm/copyleft: MIT}\n")},
 		"one.yaml":    {Data: []byte("allowed: [LGPL-3.0-only]\n")},
 	}
-	common, err := LicencesFor(lists, "other")
+	common, err := LicencesFor(languages.All, lists, "other")
 	require.NoError(t, err)
-	one, err := LicencesFor(lists, "one")
+	one, err := LicencesFor(languages.All, lists, "one")
 	require.NoError(t, err)
 	for _, test := range []struct {
 		name  string
@@ -292,21 +298,21 @@ func TestLicences(t *testing.T) {
 		{"read", []string{"non-standard", "ISC"}, "MIT AND ISC", true},
 		{"read", []string{"GPL-3.0-only"}, "GPL-3.0-only", false}, // it replaces nothing
 	} {
-		says, allowed := common.Of(Package{System: PyPI, Name: test.name}, test.found)
+		says, allowed := common.Of(Package{System: "pypi", Name: test.name}, test.found)
 		require.Equal(t, test.want, allowed, "%s %q", test.name, test.found)
 		require.Equal(t, test.says, says)
 	}
-	_, allowed := one.Of(Package{System: Go, Name: "x"}, []string{"LGPL-3.0-only"})
+	_, allowed := one.Of(Package{System: "go", Name: "x"}, []string{"LGPL-3.0-only"})
 	require.True(t, allowed)
-	_, allowed = common.Of(Package{System: Go, Name: "x"}, []string{strings.Repeat("(", 100) + "MIT" + strings.Repeat(")", 100)})
+	_, allowed = common.Of(Package{System: "go", Name: "x"}, []string{strings.Repeat("(", 100) + "MIT" + strings.Repeat(")", 100)})
 	require.False(t, allowed)
 
 	for _, content := range []string{"allowed: [MIT OR ISC]", "packages: {x: MIT}", "packages: {npm/x: ''}", "denied: [x]"} {
-		_, err := LicencesFor(fstest.MapFS{"common.yaml": {Data: []byte(content)}}, "x")
+		_, err := LicencesFor(languages.All, fstest.MapFS{"common.yaml": {Data: []byte(content)}}, "x")
 		require.Error(t, err, content)
 	}
 	for _, name := range environment.Names() {
-		_, err := LicencesFor(licences.Files, name)
+		_, err := LicencesFor(languages.All, licences.Files, name)
 		require.NoError(t, err)
 	}
 }
@@ -362,29 +368,29 @@ func TestMirror(t *testing.T) {
 	find := func(system, name, version string) (Info, error) {
 		return mirror.Find(t.Context(), Package{System: system, Name: name, Version: version})
 	}
-	info, err := find(NPM, "@x/y", "1.0.0")
+	info, err := find("npm", "@x/y", "1.0.0")
 	require.NoError(t, err)
 	require.Equal(t, Info{Known: true, Published: time.Date(2020, 8, 13, 16, 53, 54, 0, time.UTC), Licences: []string{"MIT"}, Advisories: []string{"GHSA-a", "GHSA-b"}}, info)
-	releases, err := mirror.Releases(t.Context(), Package{System: NPM, Name: "@x/y"})
+	releases, err := mirror.Releases(t.Context(), Package{System: "npm", Name: "@x/y"})
 	require.NoError(t, err)
 	require.Equal(t, []Release{{Version: "1.0.0", Published: info.Published}, {Version: "2.0.0", Deprecated: true}}, releases)
 	for _, name := range []string{"gone", "../x"} {
-		releases, err = mirror.Releases(t.Context(), Package{System: NPM, Name: name})
+		releases, err = mirror.Releases(t.Context(), Package{System: "npm", Name: name})
 		require.NoError(t, err)
 		require.Empty(t, releases)
 	}
-	info, err = find(Go, "example.com/x", "v2.0.0+incompatible")
+	info, err = find("go", "example.com/x", "v2.0.0+incompatible")
 	require.NoError(t, err)
 	require.True(t, info.Known)
 	require.EqualValues(t, 3, asked.Load())
 	for _, name := range []string{"gone", "../../x", "a b", "x?y", "x%2Fy", ""} {
-		info, err = find(NPM, name, "1.0.0")
+		info, err = find("npm", name, "1.0.0")
 		require.NoError(t, err)
 		require.False(t, info.Known, name)
 	}
 	// Nobody could answer: that is not the fault of the change.
 	for _, name := range []string{"refused", "broken"} {
-		_, err = find(NPM, name, "1.0.0")
+		_, err = find("npm", name, "1.0.0")
 		require.Error(t, err, name)
 	}
 }

@@ -11,6 +11,8 @@ import (
 	"regexp"
 	"slices"
 	"time"
+
+	"tada/internal/language/languages"
 )
 
 // Info is what is known about one version of a package.
@@ -38,22 +40,16 @@ type Release struct {
 }
 
 // Mirror asks deps.dev through the package mirror (ADR-0044). deps.dev has the
-// licences and the advisories of OSV for all three systems.
+// licences and the advisories of OSV for all systems that tada reads.
 type Mirror struct {
 	Address string // host:port
 	// Pause before the first repeat. 0: a second.
 	Pause time.Duration
 }
 
-// What the mirror sends on; see deploy/package-mirror/nginx.conf.
-var (
-	namePatterns = map[string]*regexp.Regexp{
-		Go:   regexp.MustCompile(`^[a-z0-9.-]+(/[A-Za-z0-9_~-][A-Za-z0-9._~-]*)*$`),
-		NPM:  regexp.MustCompile(`^(@[A-Za-z0-9._~-]+/)?[A-Za-z0-9_~][A-Za-z0-9._~-]*$`),
-		PyPI: regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]*$`),
-	}
-	versionPattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._~+!-]{0,199}$`)
-)
+// versionPattern is what the mirror sends on; see deploy/package-mirror/nginx.conf.
+// The names of packages differ by system, so the providers have them.
+var versionPattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._~+!-]{0,199}$`)
 
 var mirrorClient = &http.Client{
 	Timeout:       90 * time.Second, // more than the mirror waits
@@ -63,7 +59,7 @@ var mirrorClient = &http.Client{
 // Find implements Registry. An error means that nobody could answer, and says
 // nothing about the package.
 func (m Mirror) Find(ctx context.Context, p Package) (Info, error) {
-	if !p.possible() || !versionPattern.MatchString(p.Version) {
+	if !possible(p) || !versionPattern.MatchString(p.Version) {
 		return Info{}, nil // no registry has such a name
 	}
 	var found struct {
@@ -87,7 +83,7 @@ func (m Mirror) Find(ctx context.Context, p Package) (Info, error) {
 
 // Releases implements Registry.
 func (m Mirror) Releases(ctx context.Context, p Package) ([]Release, error) {
-	if !p.possible() {
+	if !possible(p) {
 		return nil, nil
 	}
 	var found struct {
@@ -109,9 +105,9 @@ func (m Mirror) Releases(ctx context.Context, p Package) ([]Release, error) {
 	return releases, nil
 }
 
-func (p Package) possible() bool {
-	pattern := namePatterns[p.System]
-	return pattern != nil && len(p.Name) <= 300 && pattern.MatchString(p.Name)
+func possible(p Package) bool {
+	registry := languages.All.Registry(p.System)
+	return registry != nil && len(p.Name) <= 300 && registry.Names.MatchString(p.Name)
 }
 
 // ask fills found from an address below /deps/. It says false when nobody knows

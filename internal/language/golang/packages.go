@@ -1,28 +1,32 @@
-package packages
+package golang
 
 import (
+	"path"
+
 	"golang.org/x/mod/modfile"
 	"golang.org/x/mod/module"
+
+	"tada/internal/language"
 )
 
 // goMod reads go.mod, which since Go 1.17 names every module that a build needs.
-func goMod(name string, text []byte) (content, error) {
+func goMod(name string, text []byte) (language.Content, error) {
 	file, err := modfile.Parse(name, text, nil)
 	if err != nil {
-		return content{}, err
+		return language.Content{}, err
 	}
-	var c content
+	var c language.Content
 	if file.Module != nil {
-		c.module = file.Module.Mod.Path
+		c.Itself = file.Module.Mod.Path
 	}
 	for _, r := range file.Require {
 		mod, local := replaced(r.Mod, file.Replace)
 		if local {
 			continue
 		}
-		c.packages = append(c.packages, Package{System: Go, Name: mod.Path, Version: mod.Version})
+		c.Packages = append(c.Packages, language.Package{System: system, Name: mod.Path, Version: mod.Version})
 		if !r.Indirect {
-			c.direct = append(c.direct, mod.Path)
+			c.Direct = append(c.Direct, mod.Path)
 		}
 	}
 	return c, nil
@@ -44,19 +48,19 @@ func replaced(mod module.Version, replace []*modfile.Replace) (found module.Vers
 	return found, local
 }
 
-func goWork(name string, text []byte) (content, error) {
+func goWork(name string, text []byte) (language.Content, error) {
 	file, err := modfile.ParseWork(name, text, nil)
 	if err != nil {
-		return content{}, err
+		return language.Content{}, err
 	}
-	var c content
+	var c language.Content
 	for _, use := range file.Use {
-		c.uses = append(c.uses, use.Path)
+		c.Uses = append(c.Uses, path.Join(use.Path, "go.mod"))
 	}
 	for _, r := range file.Replace {
 		if r.New.Version != "" {
-			c.packages = append(c.packages, Package{System: Go, Name: r.New.Path, Version: r.New.Version})
-			c.direct = append(c.direct, r.New.Path)
+			c.Packages = append(c.Packages, language.Package{System: system, Name: r.New.Path, Version: r.New.Version})
+			c.Direct = append(c.Direct, r.New.Path)
 		}
 	}
 	return c, nil

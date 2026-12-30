@@ -8,9 +8,11 @@ import (
 	"cmp"
 	"context"
 	"io"
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -182,7 +184,7 @@ func TestCachesAreReadOnly(t *testing.T) {
 	require.True(t, succeeds(t, second, "! test -e ~/marker && ! test -e "+Workspace+"/marker && go mod verify"))
 	_, outcomes, err := second.Test(t.Context(), spec.Tests[0])
 	require.NoError(t, err)
-	require.Equal(t, 3, outcomes.count(Passed), "the tests also use the service")
+	require.Equal(t, 3, len(slices.DeleteFunc(slices.Collect(maps.Values(outcomes)), func(o Outcome) bool { return o != Passed })), "the tests also use the service")
 }
 
 // TestNewPackage changes a dependency, as a run with the right to pull may.

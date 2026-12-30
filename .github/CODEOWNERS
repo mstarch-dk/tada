@@ -95,6 +95,7 @@ MSBuild.rsp @mstarch-dk
 /cmd/env-builder @mstarch-dk
 /internal/environment @mstarch-dk
 /internal/gates @mstarch-dk
+/internal/language @mstarch-dk
 /internal/definition @mstarch-dk
 /internal/promotion @mstarch-dk
 /internal/review @mstarch-dk

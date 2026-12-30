@@ -52,6 +52,8 @@ Planned packages (plan v1 section 11 and v2 section 12): `domain`, `store` (sqlc
 
 `environment` gives each repository a place where it builds and its tests run: specification, snapshot and readiness report; see [its README](environment/README.md).
 
+`language` has the providers: all that tada knows about Go, Python, Node and other ecosystems. No other package names one; see [how to add a language](../docs/languages.md).
+
 `gates` decides, by the rules in `definitions/gates`, whether the commit of an agent is good enough for a person to look at; see [its README](gates/README.md).
 
 `failures` says why a run failed and whose cause it was: by rules, by the proposal of a model, and by the word of a person; see [its README](failures/README.md). `orchestrator-worker` runs it, and `make failures-test` tests it on a real Postgres. `askmodel` sends one question to one model from a sandbox, for `failures` and `evals`, and over a direct connection for `planning`.

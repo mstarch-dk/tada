@@ -20,6 +20,7 @@ import (
 
 	"tada/internal/changelimits"
 	"tada/internal/environment"
+	"tada/internal/language/languages"
 )
 
 // world is a repository in which a test makes commits.
@@ -81,7 +82,7 @@ func (w world) job(before, after tree) *job {
 	plan, err := Phase1()
 	require.NoError(w.t, err)
 	return &job{
-		change: Change{Repository: w.repository()}, before: before, after: after, plan: plan, now: time.Now(),
+		change: Change{Repository: w.repository()}, before: before, after: after, plan: plan, now: time.Now(), languages: languages.All,
 		spec: environment.Specification{Name: "x", TestFiles: []string{"*_test.go"}, Keep: []string{"web/node_modules"}},
 	}
 }
@@ -288,10 +289,10 @@ func TestDotnet(t *testing.T) {
 // TestRefusals reads every list, and that of the pilot by its effect.
 func TestRefusals(t *testing.T) {
 	for _, name := range environment.Names() {
-		_, err := refusals(name)
+		_, err := refusals(name, languages.All)
 		require.NoError(t, err)
 	}
-	pilot, err := refusals("market-radar")
+	pilot, err := refusals("market-radar", languages.All)
 	require.NoError(t, err)
 	assert.True(t, matches(pilot["R1"].Paths, "src/radar/datahome/home.py"))
 	assert.True(t, matches(pilot["R2"].Paths, "Start Market Radar.cmd"))
