@@ -16,7 +16,7 @@ func TestDockerfile(t *testing.T) {
 	require.NoError(t, err)
 	require.Regexp(t, `^go-1\.27_node-26_[0-9a-f]{12}$`, tag)
 	require.Equal(t, 1, strings.Count(text, "\nFROM "), "one image, from the base")
-	require.Contains(t, text, `ARG PACKAGES="g++ gcc libatomic1 libc6-dev libfontconfig1 pkgconf"`, "of the parts and the repository, each one once")
+	require.Contains(t, text, `ARG PACKAGES="g++ gcc libatomic1 libc6-dev libfontconfig1 media-types netbase pkgconf"`, "of the parts and the repository, each one once")
 	require.Less(t, strings.Index(text, "--from=golang:"), strings.Index(text, "--from=node:26"))
 	require.True(t, strings.HasSuffix(text, "\nUSER 10001:10001\n"), "root only while it is built")
 
@@ -55,7 +55,7 @@ func TestToolchains(t *testing.T) {
 			require.Regexp(t, digestPattern, image[1], name)
 		}
 		if line := needs.FindSubmatch(content); line != nil {
-			for _, one := range strings.Fields(string(line[1])) {
+			for one := range strings.FieldsSeq(string(line[1])) {
 				require.Regexp(t, packagePattern, one, name)
 			}
 		}

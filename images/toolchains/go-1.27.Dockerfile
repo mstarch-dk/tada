@@ -1,5 +1,6 @@
-# Go with golangci-lint, and a C compiler for cgo and the race detector.
-# packages: g++ gcc libc6-dev pkgconf
+# Go with golangci-lint, and a C compiler for cgo and the race detector. The
+# standard library reads the lists of media-types and netbase.
+# packages: g++ gcc libc6-dev media-types netbase pkgconf
 COPY --from=golang:1.27.5@sha256:3e9fdd830830e9c6005d172aefd8a14aa1fd193c9975c6cb244b7810173f6d1a /usr/local/go /usr/local/go
 # Another version would come from the internet, which a sandbox does not have.
 ENV GOTOOLCHAIN=local PATH=/usr/local/go/bin:$PATH
