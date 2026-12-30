@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"os"
@@ -9,6 +10,8 @@ import (
 	"strconv"
 	"syscall"
 	"time"
+
+	"tada/dev/disk/clean"
 )
 
 // parentVariable gives a check the record of the make check that starts it.
@@ -17,6 +20,9 @@ const parentVariable = "TADA_CHECK_PARENT"
 // run runs a target and records it. What goes wrong with the record is only
 // printed: the exit code is always that of the check.
 func run(target string) (int, error) {
+	if err := makeRoom(); err != nil {
+		return 1, err
+	}
 	start := time.Now()
 	one := record{
 		ID: strconv.FormatInt(start.UnixNano(), 36) + "-" + strconv.Itoa(os.Getpid()), Parent: os.Getenv(parentVariable),
@@ -38,6 +44,19 @@ func run(target string) (int, error) {
 		fmt.Fprintln(os.Stderr, "checktimes: the time of this check is not recorded:", problem)
 	}
 	return code, err
+}
+
+// makeRoom cleans up when the disk is nearly full, before a check that somebody
+// starts, and not again before each check in it.
+func makeRoom() error {
+	if os.Getenv(parentVariable) != "" || os.Getenv("CI") != "" || os.Getenv("TADA_DISK_CHECK") == "no" {
+		return nil
+	}
+	machine, err := clean.This(os.Stderr)
+	if err != nil {
+		return err
+	}
+	return machine.Guard(context.Background())
 }
 
 func runMake(one record) (code int, result string, found measured, err error) {

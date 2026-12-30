@@ -5,11 +5,11 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-22T07:39:39Z'
-updated_date: '2026-12-28T17:56:01Z'
+updated_date: '2026-12-30T20:10:49Z'
 field_updated_at:
   status: '2026-12-28T15:26:39.266Z'
   assignee: '2026-12-28T15:26:39.266Z'
-  content: '2026-12-28T17:56:01.666Z'
+  content: '2026-12-30T20:10:49.021Z'
 labels:
   - phase-2
   - tools
@@ -147,6 +147,8 @@ Left:
 - The texts for ADR-0010, 0025, 0030, 0032 and 0040 are proposals in pull request 199.
 - Skipped: kind-e2e, kill-test, make github-contract-test. No test stops the worker while it merges main at the start of a repair.
 - Pull request 199 (migration 00058) has to be merged before 201 (00059), or gets the number 00060.
+
+2026-12-30, from 21.24 [Security review of the general pipeline]: make github-contract-test last passed on 2026-12-26, before this task changed how tada reads checks at GitHub and 30.3 [Drafts and night overview] added drafts. Run it before the next update of the pilot. It needs the test repository tada-promotion-test and one approval of the owner there. No comment has started a run on the pilot yet: the only one was refused, see 65.2 [Pull request says why a comment waits].
 <!-- SECTION:NOTES:END -->
 
 ## Questions & answers
