@@ -1,15 +1,15 @@
 ---
 id: TASK-21.24
 title: Security review of the general pipeline before its real runs
-status: In Progress
+status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-22T07:39:43Z'
-updated_date: '2026-12-30T20:05:21Z'
+updated_date: '2026-12-30T20:11:00Z'
 field_updated_at:
-  status: '2026-12-28T15:28:04.592Z'
+  status: '2026-12-30T20:11:00.952Z'
   assignee: '2026-12-28T15:28:04.592Z'
-  content: '2026-12-30T20:05:21.096Z'
+  content: '2026-12-30T20:11:00.953Z'
 labels:
   - phase-2
   - security
@@ -39,6 +39,10 @@ workflow_history:
     checked: {ac: [1, 2, 3]}
   - at: '2026-12-29T15:51:44Z'
     checked: {ac: [4]}
+  - at: '2026-12-30T20:11:00Z'
+    from: In Progress
+    status: Done
+    checked: {ac: [5]}
 ---
 
 ## Description
@@ -55,7 +59,7 @@ Not here: pull requests without an approval in tada (T11, T26) belong to 30.2, a
 - [x] #2 The validator passes every definition in use
 - [x] #3 Prompt injection fixtures through the text of an item, a closing note, a plan, AGENTS.md and the output of a tool pass with a fake agent that obeys
 - [x] #4 The canary test passes on the pilot servers for the new services
-- [ ] #5 Open items have a task, and the owner has approved real runs with the general pipeline
+- [x] #5 Open items have a task, and the owner has approved real runs with the general pipeline
 <!-- AC:END -->
 
 ## Implementation Plan
@@ -140,7 +144,17 @@ So the policy never works on the pilot from the setting to the pull request. Ope
 2026-12-30, later: the owner merged pull request 85 of market-radar at 20:04:56Z, with exactly the approved tree 066fccc5. Within a quarter of a minute tada recorded the merge, and TASK-10 there is done. So the pipeline work went the whole way on a real product, with Mistral alone and the policy never.
 
 The minimum controls were compared with version 99239525: all 11 verdicts hold (pull request 227). Two open points, which change no verdict: make github-contract-test is older than the code for checks and drafts, so repeat it before the next update of the pilot; and the tool ask stores a secret as written, whose repair has a session of its own. Left for criterion 5: a task, or a decision against one, for the refused follow-up that a pull request does not mention.
+
+2026-12-30, criterion 5: the owner allowed Mistral in work on market-radar, started the first run, approved its change and merged it. The open items have a task: 29.13 [No secrets in ask], 21.40 [Gate that reached its time limit], 65.2 [Pull request says why a comment waits], 21.36 [No git login for planner and reworker], and the test with the real GitHub in 21.19 [PR follow-up].
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+The general pipeline was reviewed and works on the pilot. The threat model covers its agents, agents that obey hostile texts got nowhere in the tests, and the canary test on the pilot left no known secret in the records. The findings of a reviewer are now stored without known forms of secrets.
+
+The owner allowed real runs on market-radar with Mistral, level eu, and the review policy never. The first change went the whole way on 2026-12-30: approved in tada and merged as pull request 85 there. All 11 minimum controls hold for version 99239525 (docs/admin/security-review.md).
+<!-- SECTION:FINAL_SUMMARY:END -->
 
 ## Questions & answers
 
