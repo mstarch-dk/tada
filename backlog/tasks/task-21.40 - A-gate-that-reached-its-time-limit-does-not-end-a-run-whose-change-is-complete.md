@@ -1,13 +1,14 @@
 ---
 id: TASK-21.40
 title: A gate that reached its time limit does not end a run whose change is complete
-status: In Progress
+status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-30T14:22:57Z'
-updated_date: '2026-12-30T20:36:43Z'
+updated_date: '2026-12-30T20:40:42Z'
 field_updated_at:
-  content: '2026-12-30T20:36:43.633Z'
+  content: '2026-12-30T20:40:42.480Z'
+  status: '2026-12-30T20:40:42.480Z'
 labels:
   - phase-2
 milestone: m-2
@@ -51,6 +52,9 @@ workflow_history:
     status: In Progress
   - at: '2026-12-30T20:36:43Z'
     checked: {ac: [1, 2, 3, 4, 5, 6, 7]}
+  - at: '2026-12-30T20:40:42Z'
+    from: In Progress
+    status: Done
 ---
 
 ## Description
@@ -96,6 +100,12 @@ After a failure the agent tries again, with the output. After the third try, a p
 <!-- SECTION:NOTES:BEGIN -->
 2026-12-30: pull request mstarch-dk/tada#224. The required suites passed on 4d12a107: backlog-test, dev-e2e, bugfix-test, gates-test and environment-test. kind-e2e and kill-test were only recommended and did not run. TestHang in bugfix-test plays the case of the pilot; on the old behaviour it ended with 'the agent finished without a change, but its plan has one'. TestHang in gates-test found that a Go report calls a test that was still running failed, so internal/environment now keeps such tests apart. A JUnit report is missing after a hang, so nobody knows then whether a test failed before. No new history of Temporal was recorded. Set to Done after the merge.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Tests that only reach their time limit no longer end a run whose change is complete: tada repeats the gates once in a run, and an agent may then leave its change as it is. A test that failed is never repeated on the same change. Merged on 2026-12-30 with mstarch-dk/tada#224; the required suites passed on 4d12a107. The pilot gets it with its next update.
+<!-- SECTION:FINAL_SUMMARY:END -->
 
 ## Questions & answers
 
