@@ -197,8 +197,7 @@ func TestNewPackage(t *testing.T) {
 	const add = "npm install --no-fund left-pad@1.3.0"
 	without := start(t, provider, "without", snapshot, source, false)
 	require.False(t, succeeds(t, without, add))
-	// The files of the providers are there, whether the run may pull or not, and
-	// also for one that starts with the home directory of another.
+	// The files of the providers are there, whether the run may pull or not.
 	for _, provider := range languages.All {
 		if provider.Sandbox == nil {
 			continue

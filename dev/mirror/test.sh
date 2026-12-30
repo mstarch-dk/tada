@@ -184,7 +184,7 @@ in_background tool \
    dotnet tool restore && dotnet reportgenerator -help | grep -q reporttypes'
 # Without the right to pull, the source is a directory without packages.
 in_background offline \
-  'project() { echo "<Project Sdk=\"Microsoft.NET.Sdk\"><PropertyGroup><TargetFramework>net10.0</TargetFramework>$2</PropertyGroup><ItemGroup><PackageReference Include=\"$1\" /></ItemGroup></Project>" >w.csproj; rm -rf obj; }
+  'project() { echo "<Project Sdk=\"Microsoft.NET.Sdk\"><PropertyGroup><TargetFramework>net10.0</TargetFramework>${2:-}</PropertyGroup><ItemGroup><PackageReference Include=\"$1\" /></ItemGroup></Project>" >w.csproj; rm -rf obj; }
    tool() { mkdir -p .config; echo "{\"version\":1,\"isRoot\":true,\"tools\":{\"dotnet-reportgenerator-globaltool\":{\"version\":\"$1\",\"commands\":[\"reportgenerator\"]}}}" >.config/dotnet-tools.json; }
    refused() { want=$1; shift; if "$@" >out 2>&1; then echo "it worked: $*"; cat out; exit 1; fi; grep -q "$want" out || { cat out; exit 1; }; }
    project "Serilog\" Version=\"4.2.0"; tool 5.4.1; dotnet restore --use-lock-file && dotnet tool restore
