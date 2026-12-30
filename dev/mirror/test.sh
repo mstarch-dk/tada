@@ -24,6 +24,7 @@ sed "s|\./Corefile|$PWD/Corefile|" compose.yaml >"$work/compose.yaml"
 go_image=golang:1.27.5-alpine@sha256:8a75a689dd0c842764e6df05ff6d8a06fd2c2824f3668352f747bef28e6b39fa
 node_image=node:22-trixie-slim@sha256:45721e27b64d8e502e2f73c1662ecc4ec1e21da6c750402cbff7b508b4e42298
 curl_image=curlimages/curl:8.24.0@sha256:7e4453d5b75226300a567e6b7b865d8c0da503d1550bbf5cd57849d69c8d9d4c
+dotnet_image=mcr.microsoft.com/dotnet/sdk:10.0.405-alpine3.24@sha256:044eb0d119adb0b9f8a2a9ad039742d61aa70ff17a8e9d67648464250da0193e
 uv_image=ghcr.io/astral-sh/uv:0.14.0-python3.14-trixie-slim@sha256:e77ac878fd4efce2e1def4c187ce5c96b81ad57ef7a744adb29e668650479e02
 
 failures=0
@@ -46,8 +47,17 @@ sandbox() {
   docker run --rm --runtime "${SANDBOX_RUNTIME:-runc}" --network "${project}_sandbox" --add-host "package-mirror:$mirror_ip" \
     --user 1000:1000 --cap-drop ALL --security-opt no-new-privileges \
     --env HOME=/tmp --env-file ../../deploy/package-mirror/client.env \
-    --volume "$work/fixtures:/fixtures:ro" --workdir /tmp --entrypoint sh "$1" -euc "$2"
+    --volume "$work/fixtures:/fixtures:ro" --volume "$PWD/../../deploy/package-mirror/nuget.config:/nuget.config:ro" --workdir /tmp --entrypoint sh "$1" -euc "$2"
 }
+# dotnet <script> : sandbox with the settings of NuGet, in a new project that has no packages
+dotnet() {
+  sandbox "$dotnet_image" "export RestoreConfigFile=/nuget.config NUGET_CERT_REVOCATION_MODE=offline DOTNET_NOLOGO=1 DOTNET_CLI_TELEMETRY_OPTOUT=1
+    dotnet new classlib -o w --no-restore >/dev/null && cd w
+    $1"
+}
+# in_background <name> <script> : dotnet; after "wait", result_of <name> shows it
+in_background() { (dotnet "$2" >"$work/$1.out" 2>&1 && touch "$work/$1.passed") & }
+result_of() { cat "$work/$1.out"; test -e "$work/$1.passed"; }
 # request <path> [curl options] : the status that a sandbox gets
 request() {
   sandbox "$curl_image" "curl -s --path-as-is --max-time 60 -o /dev/null -w '%{http_code}' ${*:2} 'http://package-mirror:8080$1'"
@@ -93,6 +103,22 @@ request /go/github.com/google/uuid/@latest "-H 'Host: $host'" >/dev/null
 check 'nothing was sent on' test -z "$(mirror_log | grep '^{' | jq -r --arg host "$host" 'select(.path | contains($host)) | .upstream')"
 check 'the DNS server was never asked for the host' not grep -q "[^-]$secret" <(dns_log)
 check 'other addresses of the registries are refused' refused 403 /npm/-/v1/search?text=x
+refused_nuget=()
+for path in /nuget/v3/query?q=x /nuget/v3/catalog0/index.json /nuget/api/v2/package/serilog/4.2.0 "/nuget/https://$host/data/index.json" \
+  /nuget/v3-flatcontainer/ /nuget/v3-flatcontainer/serilog/4.2.0/serilog.nuspec /nuget/v3-flatcontainer/serilog/4.2.0/other.4.2.0.nupkg \
+  /nuget/v3-flatcontainer/serilog/../../v3/catalog0/index.json /nuget/v3-flatcontainer/%2e%2e%2fv3%2fcatalog0/index.json \
+  /nuget/v3-flatcontainer/serilog%3Fa=b/index.json /nuget/v3-flatcontainer/serilog%252findex.json /nuget/v3-flatcontainer/a@b/index.json \
+  /nuget/v3/registration5-semver1/serilog/index.json /nuget/v3/registration5-gz-semver2/serilog/page/x/y.json \
+  /nuget/v3-vulnerabilities/other.json /nuget/v3-index/repository-signatures/4.7.0/index.json; do
+  refused_nuget+=("$path")
+done
+# In one sandbox, which is much faster.
+check "refused: ${#refused_nuget[@]} other addresses below /nuget" sandbox "$curl_image" \
+  "for path in $(printf "'%s' " "${refused_nuget[@]}"); do
+     status=\$(curl -s --path-as-is --max-time 60 -o /dev/null -w '%{http_code}' \"http://package-mirror:8080\$path\")
+     test \"\$status\" = 403 || { echo \"status \$status: \$path\"; failed=1; }
+   done; test -z \"\${failed:-}\""
+check 'nothing was sent on for a refused address of NuGet' test -z "$(mirror_log | grep '^{' | jq -r 'select((.path | startswith("/nuget/")) and (.status == 403)) | .upstream')"
 check 'a sandbox has no other way out' not sandbox "$curl_image" 'curl -s --max-time 5 https://registry.npmjs.org'
 
 echo 'What is known about a package'
@@ -137,12 +163,37 @@ check 'uv add, then a locked install' sandbox "$uv_image" \
    grep -q https://files.pythonhosted.org/packages/ uv.lock && ! grep -q package-mirror uv.lock &&
    rm -rf .venv && uv sync --locked --no-cache'
 check 'each pulled package is an event in the log' test "$(last /npm/left-pad/-/left-pad-1.3.0.tgz event)" = package_pulled
+# Side by side, because dotnet is slow.
+in_background restore \
+  'sed -i "s|</Project>|<ItemGroup><PackageReference Include=\"Newtonsoft.Json\" Version=\"12.0.1\" /></ItemGroup></Project>|" w.csproj
+   export RestorePackagesWithLockFile=true
+   dotnet restore >out || { cat out; exit 1; }
+   cat out && grep -q "NU1903.*GHSA-5crp-9r3c-p9vr" out && grep -q "\"resolved\": \"12.0.1\"" packages.lock.json && ! grep -q package-mirror packages.lock.json
+   dotnet restore --locked-mode && dotnet build --no-restore'
+in_background add 'dotnet add package Serilog && grep -q "Include=\"Serilog\" Version=\"[0-9]" w.csproj && dotnet build --no-restore'
+in_background tool \
+  'mkdir .config
+   echo "{\"version\":1,\"isRoot\":true,\"tools\":{\"dotnet-reportgenerator-globaltool\":{\"version\":\"5.4.1\",\"commands\":[\"reportgenerator\"]}}}" >.config/dotnet-tools.json
+   dotnet tool restore --configfile /nuget.config && dotnet reportgenerator -help | grep -q reporttypes'
+wait
+check 'dotnet restore, with the known vulnerabilities, and the lock file names no address' result_of restore
+check 'dotnet add package, without a version' result_of add
+check 'dotnet tool restore' result_of tool
+check 'a NuGet package is an event in the log' test "$(last /nuget/v3-flatcontainer/serilog/index.json event),$(last /nuget/v3-flatcontainer/newtonsoft.json/12.0.1/newtonsoft.json.12.0.1.nupkg event)" = request,package_pulled
+check 'the certificates of nuget.org were asked for' test "$(last /nuget/v3-index/repository-signatures/5.0.0/index.json status)" = 200
+# An address that leads past the mirror fails in a sandbox, and is hard to understand there.
+for path in /nuget/v3/registration5-gz-semver2/serilog/index.json /nuget/v3/registration5-gz-semver2/newtonsoft.json/index.json \
+  /nuget/v3/vulnerabilities/index.json /nuget/v3-index/repository-signatures/5.0.0/index.json; do
+  check "names the mirror and not nuget.org: $path" sandbox "$curl_image" \
+    "curl -sf --max-time 60 -H 'Accept-Encoding: gzip' 'http://package-mirror:8080$path' >out && grep -qE 'https?://package-mirror:8080/nuget/' out && ! grep -q '//api\.nuget\.org' out"
+done
 
 echo 'A run cannot change what a later run gets'
 # Files that nothing above has fetched, with the checksums of the registries.
 files=(
   '/go/github.com/google/uuid/@v/v1.5.0.zip 668a7373c2590b9406de3c1652a564e292446fa39f3fbf6815f4c63d3c1a6585'
   '/npm/left-pad/-/left-pad-1.2.0.tgz a15909ee6cf4dbaa16d2232742ea2e126064436cdf1c13edc2665808345184d1'
+  '/nuget/v3-flatcontainer/newtonsoft.json/13.0.2/newtonsoft.json.13.0.2.nupkg 112ca3b7f47bcbd743befcf949fb68ce4f9eff73ad9f7f1b39c2c61a1ebd3add'
   '/pypi/packages/2c/e1/e6716421ea10d38022b952c159d5161ca1193197fb744506875fbb87ea7b/iniconfig-2.1.0-py3-none-any.whl 9deba5723312380e77435581c6bf4935c94cbfab9b1ed33ef8d238ea168eb760'
 )
 for file in "${files[@]}"; do
@@ -160,12 +211,18 @@ output=$(sandbox "$node_image" \
   'mkdir w && cd w && echo "{\"name\":\"left-pad\",\"version\":\"1.2.0\"}" >package.json &&
    echo "//package-mirror:8080/npm/:_authToken=x" >.npmrc && npm publish' 2>&1) && fail 'npm publish' "$output"
 check 'npm publish is refused' grep -qE 'E(403|405)' <<<"$output"
+output=$(dotnet 'dotnet pack -o out >/dev/null; dotnet nuget push out/*.nupkg --api-key x --source http://package-mirror:8080/nuget/v3/index.json --allow-insecure-connections' 2>&1) && fail 'dotnet nuget push' "$output"
+check 'dotnet nuget push finds no service for it' test -z "$(mirror_log | grep '^{' | jq -r 'select((.path | startswith("/nuget/")) and (.method == "PUT") and (.status != 405)) | .path')"
 # What can change is asked for again each time, and a failure is not kept.
-for path in /go/github.com/google/uuid/@v/list /go/github.com/google/uuid/@v/master.info /npm/left-pad /pypi/simple/iniconfig/ /npm/left-pad/-/left-pad-99.0.0.tgz; do
+for path in /go/github.com/google/uuid/@v/list /go/github.com/google/uuid/@v/master.info /npm/left-pad /pypi/simple/iniconfig/ /npm/left-pad/-/left-pad-99.0.0.tgz \
+  /nuget/v3-flatcontainer/serilog/index.json /nuget/v3/registration5-gz-semver2/serilog/index.json /nuget/v3/vulnerabilities/index.json /nuget/v3-flatcontainer/serilog/99.0.0/serilog.99.0.0.nupkg; do
   request "$path" >/dev/null
   request "$path" >/dev/null
   check "not kept: $path" test -n "$(last "$path" upstream)"
 done
+check 'the mirror looked up only the registries, in the whole test' test -z "$(dns_log | grep -oE '"(A|AAAA) IN [^ ]+' | cut -d' ' -f3 | sort -u |
+  grep -vxE '(proxy\.golang\.org|sum\.golang\.org|registry\.npmjs\.org|pypi\.org|files\.pythonhosted\.org|api\.deps\.dev|api\.nuget\.org)\.' | grep -v "^control-$secret\.")"
+check 'control: api.nuget.org is among them' grep -q 'IN api\.nuget\.org\.' <(dns_log)
 check 'the configuration of the mirror is read-only' not docker exec "$mirror" sh -c 'echo x >>/etc/nginx/go-hosts.conf'
 
 echo

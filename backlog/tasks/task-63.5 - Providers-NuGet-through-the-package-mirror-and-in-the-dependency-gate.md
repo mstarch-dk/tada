@@ -1,12 +1,15 @@
 ---
 id: TASK-63.5
 title: 'Providers: NuGet through the package mirror and in the dependency gate'
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@claude'
 created_date: '2026-12-29T19:46:24Z'
-updated_date: '2026-12-29T19:46:52Z'
+updated_date: '2026-12-30T14:29:49Z'
 field_updated_at:
-  content: '2026-12-29T19:46:52.237Z'
+  status: '2026-12-30T11:56:11.580Z'
+  assignee: '2026-12-30T11:56:11.580Z'
+  content: '2026-12-30T14:29:49.782Z'
 labels:
   - languages
   - gates
@@ -19,6 +22,13 @@ references:
   - >-
     docs/adr/0021-one-package-mirror-that-fetches-on-demand-from-fixed-registries.md
   - docs/adr/0044-a-gate-for-new-packages-asks-deps-dev-through-the-mirror.md
+modified_files:
+  - deploy/package-mirror/nginx.conf
+  - deploy/package-mirror/nuget.config
+  - dev/mirror/test.sh
+  - >-
+    docs/adr/0021-one-package-mirror-that-fetches-on-demand-from-fixed-registries.md
+  - docs/dev-setup.md
 parent_task_id: TASK-63
 priority: high
 type: feature
@@ -26,6 +36,9 @@ ordinal: 170000
 workflow_history:
   - at: '2026-12-29T19:46:27Z'
     status: To Do
+  - at: '2026-12-30T11:56:11Z'
+    from: To Do
+    status: In Progress
 ---
 
 ## Description
@@ -46,6 +59,44 @@ An item that names nuget.org gets a warning today from internal/backlog/foresee.
 - [ ] #4 dependencies reads project files, central versions, the list of local tools and packages.lock.json, and checks age, licence, source and vulnerabilities as for the other ecosystems
 - [ ] #5 Seeded cheats are stopped: a made-up package, one with a refused licence, one from another source, and a version that no file fixes
 <!-- AC:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+This session does only the mirror half: criterion 2, and the ADR-0021 part of criterion 1. Criteria 3 to 5 and ADR-0044 wait for TASK-63.3 [One contract for providers]. The mirror does not need that contract, and TASK-63.2 [Unread files never pass], the condition for serving NuGet, is merged.
+
+1. Try the nginx configuration in throwaway containers.
+2. Show the owner the new text of ADR-0021 and wait for the yes.
+3. deploy/package-mirror/nginx.conf serves NuGet: an index that the mirror writes itself, versions and packages, and registration and vulnerability pages with the address of the mirror in place of api.nuget.org.
+4. make mirror-test: restore, tool restore and add package over HTTP, a project as large as sharpquill, refused addresses, nothing else of a request goes on, the cache cannot be changed.
+5. Docs, diagrams and other lists of registries. Not touched: internal/gates, internal/environment, internal/backlog, definitions. What must change there goes into the notes.
+6. Draft pull request, make check, ready.
+<!-- SECTION:PLAN:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Tried in throwaway containers on 2026-12-30, .NET SDK 10.0.405:
+- One location in nginx is enough for the compressed pages, instead of the second step of the trial: gunzip on, and gzip_disable for every client, so that sub_filter sees plain text.
+- dotnet build, tool install, tool restore and add package without a version work over HTTP, and NU1903 is reported.
+- The list of certificates of nuget.org (repository-signatures) works over HTTP too, and dotnet enforces it: with a changed list, a restore fails with NU3034. So the index names it, and a package that nuget.org did not sign is refused.
+- Without a search service in the index, dotnet package search says "The source does not have a Search service!".
+
+The owner accepted the change of ADR-0021 on 2026-12-30. ADR-0044 is still open, so criterion 1 stays unchecked.
+
+Correction: NuGet demands HTTPS for the addresses inside the list of certificates, though not for the list itself. So the mirror replaces nuget.org there with https://package-mirror:8080. NuGet does not open them.
+
+Measured with the final nginx.conf under gVisor: a restore of 103 packages fetched 112 files in 29 s, with at most 26 connections to the mirror and 40 from it to nuget.org. nginx allows 512 in all, and the forwarder 100 for a sandbox, so no limit changes. The cache keeps only .nupkg files, within the same 20 GB.
+
+Lists of registries that were checked and need no change: firewall.nft and the Helm charts name ports and services, not hosts; compose, the pilot and dev/kind/app.sh mount or copy the same nginx.conf.
+
+For the second half, after TASK-63.3:
+- internal/environment/snapshot.go: with the right to pull, a .NET sandbox needs deploy/package-mirror/nuget.config as a file, RestoreConfigFile with its path, and NUGET_CERT_REVOCATION_MODE=offline. dotnet tool reads only --configfile or the file in the home directory (~/.nuget/NuGet/NuGet.Config), and an agent has another home. client.env was not changed, because every sandbox gets it.
+- Without the right: a file with an empty folder as the only source, and WarningsAsErrors=NU1603, or a newer version from the cache is taken (criterion 3).
+- internal/backlog/foresee.go: nuget.org must leave the list of registries that get a warning, and the text "Go, npm and Python" needs NuGet.
+- nginx.conf, /deps/: the pattern knows npm, pypi and go. The gate needs nuget there, with ADR-0044.
+- docs/dev-setup.md says that the environments do not set this yet.
+<!-- SECTION:NOTES:END -->
 
 ## Questions & answers
 
