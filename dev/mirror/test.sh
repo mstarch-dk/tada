@@ -51,7 +51,10 @@ sandbox() {
 }
 # dotnet <script> : sandbox with the settings of NuGet, in a new project that has no packages
 dotnet() {
-  sandbox "$dotnet_image" "export RestoreConfigFile=/nuget.config NUGET_CERT_REVOCATION_MODE=offline DOTNET_NOLOGO=1 DOTNET_CLI_TELEMETRY_OPTOUT=1
+  # As the provider of .NET sets it (internal/language/dotnet). HOME is another one, as for an agent.
+  sandbox "$dotnet_image" "export DOTNET_CLI_HOME=/tmp/home RestoreConfigFile=/tmp/home/.nuget/NuGet/NuGet.Config NUGET_CERT_REVOCATION_MODE=offline
+    export TADA_NUGET_SOURCE=http://package-mirror:8080/nuget/v3/index.json MSBuildWarningsAsErrors=NU1603 DOTNET_NOLOGO=1 DOTNET_CLI_TELEMETRY_OPTOUT=1
+    mkdir -p /tmp/home/.nuget/NuGet /tmp/agent && cp /nuget.config /tmp/home/.nuget/NuGet/NuGet.Config && export HOME=/tmp/agent
     dotnet new classlib -o w --no-restore >/dev/null && cd w
     $1"
 }
@@ -131,10 +134,14 @@ check 'pypi: vulnerabilities' known pypi/requests/2.19.0 GHSA-x84v-xcm2-53pg
 check 'go: the versions with their dates' known go/github.com%2Fgoogle%2Fuuid '"version":"v1.6.0"},"publishedAt":"2024-01-23'
 check 'npm: the versions, in a scope' known npm/%40babel%2Ftraverse '"version":"7.20.0"},"publishedAt":"2022-10-27'
 check 'pypi: the versions' known pypi/requests '"version":"2.19.0"},"publishedAt":"2018-06-12'
+check 'nuget: vulnerabilities, in any letters' known nuget/Newtonsoft.Json/12.0.1 GHSA-5crp-9r3c-p9vr
+check 'nuget: a version before a release' known nuget/serilog/4.4.3-dev-02525 Apache-2.0
+check 'nuget: the versions with their dates' known nuget/serilog '"version":"4.2.0"},"publishedAt":"2024-12-06'
 check 'an unknown version is not found' refused 404 /deps/npm/lodash/99.0.0
+check 'an unknown NuGet package is not found' refused 404 /deps/nuget/tada.does.not.exist/1.0.0
 check 'an unknown Go host is not found' refused 404 "/deps/go/$host%2Fdata/v1.0.0"
 check 'an unknown Go host has no versions' refused 404 "/deps/go/$host%2Fdata"
-for path in npm/x%3Fy/1.0.0 npm/x/1.0.0?a=b npm/%2E%2E%2Fx/1.0.0 npm/x/y/1.0.0 cargo/serde/1.0.0 go/github.com%2F..%2Fx/v1.0.0 pypi/x%2Fy/1 npm/x/1.0.0/dependencies npm/x?a=b npm/x%3Fy npm/%2E%2E%2Fx npm/ cargo/serde go/github.com%2F..%2Fx pypi/x%2Fy; do
+for path in npm/x%3Fy/1.0.0 npm/x/1.0.0?a=b npm/%2E%2E%2Fx/1.0.0 npm/x/y/1.0.0 cargo/serde/1.0.0 go/github.com%2F..%2Fx/v1.0.0 pypi/x%2Fy/1 npm/x/1.0.0/dependencies npm/x?a=b npm/x%3Fy npm/%2E%2E%2Fx npm/ cargo/serde go/github.com%2F..%2Fx pypi/x%2Fy nuget/x%2Fy/1.0.0 nuget/x/1.0.0?a=b nuget/%2E%2E%2Fx; do
   check "refused: /deps/$path" refused 403 "/deps/$path"
 done
 check 'nothing was sent on for a refused address' test -z "$(mirror_log | grep '^{' | jq -r 'select((.path | startswith("/deps/")) and (.status == 403)) | .upstream')"
@@ -174,8 +181,23 @@ in_background add 'dotnet add package Serilog && grep -q "Include=\"Serilog\" Ve
 in_background tool \
   'mkdir .config
    echo "{\"version\":1,\"isRoot\":true,\"tools\":{\"dotnet-reportgenerator-globaltool\":{\"version\":\"5.4.1\",\"commands\":[\"reportgenerator\"]}}}" >.config/dotnet-tools.json
-   dotnet tool restore --configfile /nuget.config && dotnet reportgenerator -help | grep -q reporttypes'
+   dotnet tool restore && dotnet reportgenerator -help | grep -q reporttypes'
+# Without the right to pull, the source is a directory without packages.
+in_background offline \
+  'project() { echo "<Project Sdk=\"Microsoft.NET.Sdk\"><PropertyGroup><TargetFramework>net10.0</TargetFramework>$2</PropertyGroup><ItemGroup><PackageReference Include=\"$1\" /></ItemGroup></Project>" >w.csproj; rm -rf obj; }
+   tool() { mkdir -p .config; echo "{\"version\":1,\"isRoot\":true,\"tools\":{\"dotnet-reportgenerator-globaltool\":{\"version\":\"$1\",\"commands\":[\"reportgenerator\"]}}}" >.config/dotnet-tools.json; }
+   refused() { want=$1; shift; if "$@" >out 2>&1; then echo "it worked: $*"; cat out; exit 1; fi; grep -q "$want" out || { cat out; exit 1; }; }
+   project "Serilog\" Version=\"4.2.0"; tool 5.4.1; dotnet restore --use-lock-file && dotnet tool restore
+   export TADA_NUGET_SOURCE=/tmp/home/.nuget/NuGet; rm -rf /tmp/home/.dotnet/toolResolverCache
+   project "Serilog\" Version=\"4.2.0"; dotnet restore && dotnet build --no-restore && dotnet tool restore
+   echo "<configuration><packageSources><add key=\"x\" value=\"http://package-mirror:8080/nuget/v3/index.json\" allowInsecureConnections=\"true\" /></packageSources></configuration>" >nuget.config
+   project "Dapper\" Version=\"2.1.35"; refused NU1101 dotnet restore
+   rm nuget.config packages.lock.json
+   project "Serilog\" Version=\"4.1.0"; refused NU1603 dotnet restore
+   project "Serilog\" Version=\"4.1.0" "<WarningsAsErrors>CS1591</WarningsAsErrors>"; refused NU1603 dotnet build
+   tool 5.4.0; refused "not found in NuGet feeds" dotnet tool restore'
 wait
+check 'without the right to pull, NuGet uses only what is there, and no newer version' result_of offline
 check 'dotnet restore, with the known vulnerabilities, and the lock file names no address' result_of restore
 check 'dotnet add package, without a version' result_of add
 check 'dotnet tool restore' result_of tool

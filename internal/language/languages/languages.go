@@ -5,6 +5,7 @@ import (
 	"slices"
 
 	"tada/internal/language"
+	"tada/internal/language/dotnet"
 	"tada/internal/language/golang"
 	"tada/internal/language/node"
 	"tada/internal/language/python"
@@ -12,4 +13,4 @@ import (
 )
 
 // All providers. Those that read something come first.
-var All = language.Set(slices.Concat([]*language.Provider{golang.Provider, node.Provider, python.Provider}, unread.Providers))
+var All = language.Set(slices.Concat([]*language.Provider{golang.Provider, node.Provider, python.Provider, dotnet.Provider}, unread.Providers))

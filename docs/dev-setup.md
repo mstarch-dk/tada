@@ -350,7 +350,7 @@ A clean checkout on kind was measured on a GitHub runner, not on the reference m
 docker run --rm -it --network tada_default --env-file deploy/package-mirror/client.env golang:1.27.5-alpine sh
 ```
 
-- **NuGet needs a file too,** because it accepts HTTP only from one: [nuget.config](../deploy/package-mirror/nuget.config). Mount it and name it in the variable `RestoreConfigFile`; `dotnet tool` wants `--configfile` instead. Set `NUGET_CERT_REVOCATION_MODE=offline`, or a restore waits minutes for certificate authorities that a sandbox cannot reach. The environments of tada do not set these yet.
+- **NuGet needs a file too,** because it accepts HTTP only from one: [nuget.config](../deploy/package-mirror/nuget.config). The environments of tada have it, with the variables in [dotnet.go](../internal/language/dotnet/dotnet.go). In a container of your own, mount it, name it in `RestoreConfigFile`, and set `TADA_NUGET_SOURCE=http://package-mirror:8080/nuget/v3/index.json`; `dotnet tool` wants `--configfile` too. Set `NUGET_CERT_REVOCATION_MODE=offline`, or a restore waits minutes for certificate authorities that a sandbox cannot reach.
 - **See what was pulled:** `docker compose -f dev/compose/compose.yaml logs --no-log-prefix package-mirror | grep package_pulled`
 - **A Go module is refused because of its host:** add the host to [go-hosts.conf](../deploy/package-mirror/go-hosts.conf), but only if outsiders cannot read its logs. Then restart the service.
 - **Remove everything that it keeps:** remove the container and the volume `tada_package-mirror-data`.

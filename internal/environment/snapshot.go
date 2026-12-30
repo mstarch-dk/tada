@@ -99,6 +99,24 @@ func (s Snapshot) Sandbox(lifetime time.Duration, pull bool) sandbox.Spec {
 	return spec
 }
 
+// files returns the paths and the contents of the files that the tools of the
+// languages need, for writeFiles.
+func files() (args []string) {
+	for _, provider := range languages.All {
+		if provider.Sandbox != nil {
+			// The same with and without the mirror: a variable tells the difference.
+			wanted := provider.Sandbox(language.Place{Home: home}).Files
+			for _, name := range slices.Sorted(maps.Keys(wanted)) {
+				args = append(args, name, wanted[name])
+			}
+		}
+	}
+	return args
+}
+
+// writeFiles ends a script that has the result of files as its arguments.
+const writeFiles = `; while (($#)); do mkdir -p "$(dirname "$1")"; printf %s "$2" >"$1"; shift 2; done`
+
 func (l Limits) sandbox() sandbox.Limits {
 	return sandbox.Limits{CPU: l.CPU, Memory: l.MemoryMB << 20, Processes: l.Processes}
 }
@@ -176,12 +194,12 @@ func (b Builder) Build(ctx context.Context, spec Specification, source *Source, 
 		return Snapshot{}, err
 	}
 	defer func() { err = errors.Join(err, e.Close(ctx)) }()
-	if err := e.shell(ctx, nil, nil, "mkdir -p "+home+" "+Checkout+" "+results); err != nil {
+	if err := e.shell(ctx, nil, nil, "mkdir -p "+home+" "+Checkout+" "+results+writeFiles, files()...); err != nil {
 		return Snapshot{}, err
 	}
-	files, stop := source.reader(ctx, snapshot.Commit)
+	archive, stop := source.reader(ctx, snapshot.Commit)
 	defer stop()
-	if err := e.Put(ctx, files); err != nil {
+	if err := e.Put(ctx, archive); err != nil {
 		return Snapshot{}, err
 	}
 	if err := e.Install(ctx); err != nil {

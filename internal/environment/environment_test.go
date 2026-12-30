@@ -20,6 +20,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"tada/internal/language"
+	"tada/internal/language/languages"
 	"tada/internal/sandbox"
 	"tada/internal/sandbox/docker"
 )
@@ -195,6 +197,19 @@ func TestNewPackage(t *testing.T) {
 	const add = "npm install --no-fund left-pad@1.3.0"
 	without := start(t, provider, "without", snapshot, source, false)
 	require.False(t, succeeds(t, without, add))
+	// The files of the providers are there, whether the run may pull or not, and
+	// also for one that starts with the home directory of another.
+	for _, provider := range languages.All {
+		if provider.Sandbox == nil {
+			continue
+		}
+		for name, content := range provider.Sandbox(language.Place{Home: home}).Files {
+			got, ok, err := without.Read(t.Context(), name)
+			require.NoError(t, err)
+			require.True(t, ok, name)
+			require.Equal(t, content, string(got))
+		}
+	}
 	with := start(t, provider, "with", snapshot, source, true)
 	require.True(t, succeeds(t, with, add))
 	require.True(t, succeeds(t, with, "rm -rf node_modules"))

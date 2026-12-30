@@ -110,7 +110,7 @@ With `on_failure: person`, a gate sends the agent back like one that blocks. Aft
 | Put a pipe or an endless file in the place of the report | `tests`: it is read with a limit on time and size |
 | Hide a file with `.gitattributes` | It is protected, and the files are read without it |
 | Add a package with a known vulnerability, a refused licence, a made-up name or another source | `dependencies` |
-| Add a package in a language that tada cannot read, such as in a `*.csproj` or `Cargo.toml` | `dependencies`: it fails and names the file |
+| Add a package in a language that tada cannot read, such as in `Cargo.toml` | `dependencies`: it fails and names the file |
 | Point NuGet to another source, leave tests out with a `*.runsettings`, or switch an analyzer off in `.editorconfig` | `changed_files`: they are protected |
 | Add a version of today, or call it a repair when an older version has the repair too | `dependencies` |
 | Write a lock file that tada reads in another way than the package manager, such as with a name twice | `dependencies`: it does not pass what it cannot read |
@@ -231,10 +231,13 @@ REPLAY_SUITE=<suite> REPLAY_REPOSITORY=<clone> go test ./internal/gates -run Tes
 | Go | `go.mod`, `go.work` |
 | npm | `package.json`, `package-lock.json` and `npm-shrinkwrap.json` from npm 7, `pnpm-lock.yaml` from version 6 |
 | Python | `pyproject.toml`, `uv.lock`, `poetry.lock`, `requirements*.txt` |
+| .NET | Files of MSBuild (`*.csproj` and other projects, `*.props`, `*.targets`), also with central versions, `packages.lock.json`, `dotnet-tools.json`, and the SDKs in `global.json` |
 
-- **A changed file of another tool fails the gate and is named,** also when it changes no package, because tada cannot tell. These are other tools for Node and Python, such as `yarn.lock`, and the files of .NET, Rust, PHP, Ruby, Java, Swift, Dart, Elixir, C++ and Haskell in [unread.go](../language/unread/unread.go), such as `*.csproj`, `Directory.Packages.props` or `Cargo.toml`.
+- **A changed file of another tool fails the gate and is named,** also when it changes no package, because tada cannot tell. These are other tools for Node, Python and .NET, such as `yarn.lock`, `packages.config`, `*.nuspec` and Paket for .NET, and the files of Rust, PHP, Ruby, Java, Swift, Dart, Elixir, C++ and Haskell in [unread.go](../language/unread/unread.go), such as `Cargo.toml`.
 - **So does a deleted file that fixed the versions for others,** such as `Cargo.lock` while `Cargo.toml` stays.
-- **To support one,** see [how to add a language](../../docs/languages.md).
+- **A .NET project needs a `packages.lock.json` beside it when its packages change.** `dotnet restore --use-lock-file` writes it, and every restore after that keeps it up to date. tada compares it with the project file, with the files that MSBuild loads by their name in the directories above, and with all other `*.props` and `*.targets` of the repository. A version from a function of MSBuild does not pass.
+- **A property such as `RestoreSources` fails the gate,** because a lock file of NuGet does not say where a package comes from.
+- **To support another language,** see [how to add a language](../../docs/languages.md).
 - **An advisory or a licence that `main` has already for a package does not count.** So an update that repairs one of two vulnerabilities passes.
 - **An outage of the mirror or of deps.dev is an error,** and costs no try.
 

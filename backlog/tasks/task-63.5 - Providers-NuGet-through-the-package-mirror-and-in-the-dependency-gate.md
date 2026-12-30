@@ -5,11 +5,11 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-29T19:46:24Z'
-updated_date: '2026-12-30T20:52:22Z'
+updated_date: '2026-12-30T21:01:27Z'
 field_updated_at:
   status: '2026-12-30T11:56:11.580Z'
   assignee: '2026-12-30T11:56:11.580Z'
-  content: '2026-12-30T20:52:22.648Z'
+  content: '2026-12-30T21:01:27.083Z'
 labels:
   - languages
   - gates
@@ -129,4 +129,8 @@ Second half, tried in throwaway containers on 2026-12-30, .NET SDK 10.0.405:
 Asked 2026-12-29T19:46:52Z by @claude
 
 > Sharpquill has no NuGet lock files, so nobody sees which indirect packages a change brings. May the gate ask for packages.lock.json when a change touches packages? Recommended: yes, and sharpquill gets lock files in a pull request of its own that the owner merges. Otherwise only the direct packages are checked, and the result says so.
+
+Answered 2026-12-30T21:01:27Z by @claude
+
+> Yes, the owner on 2026-12-30: the gate may demand packages.lock.json when a change adds a NuGet package or changes its version. The changed text of ADR-0044 is accepted too, in the version with lock files. Both were passed on by the session that started this one.
 <!-- SECTION:QUESTIONS:END -->

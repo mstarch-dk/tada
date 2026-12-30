@@ -121,6 +121,24 @@ func Compare(all language.Set, before, after map[string][]byte) Found {
 			}
 		}
 	}
+	for _, registry := range all.Registries() {
+		if registry.Together == nil {
+			continue
+		}
+		known := map[string]bool{}
+		for _, texts := range registry.Together(old.of(registry)) {
+			for _, text := range texts {
+				known[text] = true
+			}
+		}
+		for name, texts := range registry.Together(now.of(registry)) {
+			for _, text := range texts {
+				if !known[text] {
+					unclear[name+": "+text] = true
+				}
+			}
+		}
+	}
 	for a, name := range now.asks {
 		if _, ok := old.asks[a]; ok {
 			continue
@@ -155,6 +173,17 @@ func Compare(all language.Set, before, after map[string][]byte) Found {
 func same(before, after map[string][]byte, name string) bool {
 	old, ok := before[name]
 	return ok && string(old) == string(after[name])
+}
+
+// of returns the files that belong to a registry.
+func (s *side) of(registry *language.Packages) map[string][]byte {
+	files := map[string][]byte{}
+	for name, text := range s.texts {
+		if p, _, known := s.all.NamesPackages(name); known && p.Packages == registry {
+			files[name] = text
+		}
+	}
+	return files
 }
 
 // systemOf returns the registry of a file that a provider reads.
