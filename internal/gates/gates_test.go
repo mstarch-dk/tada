@@ -675,3 +675,47 @@ func TestMemory(t *testing.T) {
 	require.Equal(t, []Gate{Tests}, failed(report))
 	t.Log(of(report, Tests).Summary)
 }
+
+// TestHang: tests that reach their time limit give no verdict, unless a test of the
+// report failed before that.
+func TestHang(t *testing.T) {
+	l := newLab(t, "go-stockroom")
+	l.baseline()
+	l.snapshot.Specification.TimeoutMinutes = 1
+	hangs := func(first string) string {
+		l.patched("go-stockroom/bug/reproduction", "go-stockroom/bug/fix")
+		return l.commit(map[string]string{"internal/page/hang_test.go": `package page
+
+import (
+	"testing"
+	"time"
+)
+
+` + first + `func TestHang(t *testing.T) {
+	for !t.Failed() {
+		time.Sleep(time.Second)
+	}
+}
+`})
+	}
+	alone, after := l.change(hangs("")), l.change(hangs("func TestBefore(t *testing.T) { t.Error() }\n\n"))
+	alone.TimedOut = []string{"tests"}
+	on := func(t *testing.T) *lab { // both at once, because each takes a minute
+		t.Parallel()
+		own := *l
+		own.t = t
+		return &own
+	}
+	t.Run("alone", func(t *testing.T) {
+		report := on(t).judge(alone)
+		require.Equal(t, []Gate{Tests}, failed(report))
+		require.Equal(t, []Gate{Tests}, report.TimedOut())
+		require.Contains(t, of(report, Tests).Summary, "the tests reached their time limit of 1 minutes")
+		require.Contains(t, strings.Join(of(report, Tests).NotChecked, " "), "tada repeated the gates")
+	})
+	t.Run("after a failure", func(t *testing.T) {
+		report := on(t).judge(after)
+		require.Equal(t, []Gate{Tests}, failed(report))
+		require.Empty(t, report.TimedOut())
+	})
+}

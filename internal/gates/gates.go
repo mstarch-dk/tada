@@ -90,6 +90,9 @@ type Change struct {
 	// Tiers are the rules for the tier of the change. Nil: there are none, and the
 	// most cautious tier counts. They change nothing about the gates.
 	Tiers *definition.Tiers
+	// TimedOut are the gates whose tests reached their time limit when this change
+	// was judged before. The report says so.
+	TimedOut []string
 	// Last says that the agent gets no other try. The gates then go on after one
 	// that a person can approve in spite of, so that the person knows the rest.
 	Last bool
@@ -128,6 +131,9 @@ type Result struct {
 	// ForPerson: the gate failed, and its definition lets a person approve the
 	// change in spite of it. The outcome stays failed.
 	ForPerson bool `json:"for_person,omitempty"`
+	// TimedOut: the gate failed only because its tests reached their time limit. No
+	// test in the report says anything against the change, and none for it.
+	TimedOut bool `json:"timed_out,omitempty"`
 	// Rule is the rule of the definition, and Judged the typed result that it
 	// read. So everybody can repeat the decision.
 	Rule   string          `json:"rule"`
@@ -148,6 +154,8 @@ type Command struct {
 	Seconds  float64              `json:"seconds"`
 	Output   string               `json:"output"` // the end
 	Outcomes environment.Outcomes `json:"outcomes,omitempty"`
+	// Unfinished are the tests that began and did not end. In Outcomes they have failed.
+	Unfinished []string `json:"unfinished,omitempty"`
 }
 
 // noExit is the exit code of a command whose sandbox ended.
@@ -234,6 +242,23 @@ func (r Report) Open() []Gate {
 	return open
 }
 
+// TimedOut returns the gates that failed, if nothing but the time limit of their
+// tests speaks against the change. Only then may they judge the same change again:
+// a failure must never pass because somebody repeats it.
+func (r Report) TimedOut() []Gate {
+	var all []Gate
+	for _, result := range r.Results {
+		switch {
+		case result.Outcome.Good():
+		case result.TimedOut && !result.Stop:
+			all = append(all, result.Gate)
+		default:
+			return nil
+		}
+	}
+	return all
+}
+
 // Decision is what happens after the gates.
 type Decision string
 
@@ -304,6 +329,9 @@ func (r Result) feedback() string {
 	const most = 8000 // characters of each output
 	var b strings.Builder
 	fmt.Fprintf(&b, "The check %q failed.\n%s\n", r.Gate, r.Summary)
+	if r.TimedOut {
+		b.WriteString("The tests only reached their time limit, so no test says that your change is wrong, or that it is right. Look for the cause in your change first, such as an endless loop, a lock or a wait. If you are sure that it is not the cause, leave the change as it is and say why in your plan: the checks then judge it again.\n")
+	}
 	for _, command := range r.Commands {
 		if command.ExitCode == 0 || cmp.Or(r.Check, r.Gate) == Reproduction { // there, the old code should fail
 			continue
@@ -556,14 +584,14 @@ const maxNames = 1 << 20
 func (p place) command(ctx context.Context, line string, result environment.Result, outcomes environment.Outcomes, err error) (Command, error) {
 	command := Command{
 		Run: line, ExitCode: result.ExitCode, Seconds: result.Duration.Seconds(),
-		Output: redact.Text(result.Output, nil), Outcomes: outcomes,
+		Output: redact.Text(result.Output, nil), Outcomes: outcomes, Unfinished: result.Unfinished,
 	}
 	size := 0
 	for name := range outcomes {
 		size += len(name)
 	}
 	if size > maxNames {
-		command.Outcomes = nil
+		command.Outcomes, command.Unfinished = nil, nil
 		command.Output += "\nthe names of the tests are too long or too many"
 		command.ExitCode = cmp.Or(command.ExitCode, 1)
 	}
@@ -581,7 +609,7 @@ func (p place) command(ctx context.Context, line string, result environment.Resu
 	case !state.Reason.AtLimit():
 		return Command{}, errors.Join(err, fmt.Errorf("the sandbox ended: %s", state.Reason))
 	}
-	command.ExitCode, command.Outcomes = noExit, nil
+	command.ExitCode, command.Outcomes, command.Unfinished = noExit, nil, nil // more than allowed is a failure, and not a missing verdict
 	command.Output += "\nthe sandbox ended: " + string(state.Reason)
 	return command, nil
 }
@@ -800,6 +828,7 @@ func (j *job) linted(commands []Command) rule.Commands {
 // sandbox has no other tests than those of main, so a command without one does
 // not run.
 func (p place) compare(ctx context.Context, result *Result, leftOut func(string) bool, onlyMain bool) (problems []string, err error) {
+	hung, wrong := false, false
 	for i, tests := range p.job.spec.Tests {
 		if gone := slices.Sorted(maps.Keys(p.job.baseline.Commands[i].Tests)); onlyMain && leftOut != nil && len(gone) > 0 && !slices.ContainsFunc(gone, func(name string) bool { return !leftOut(name) }) {
 			// Many tools say that it is an error to have no test.
@@ -811,11 +840,24 @@ func (p place) compare(ctx context.Context, result *Result, leftOut func(string)
 			return nil, err
 		}
 		comparison := compare(p.job.baseline.Commands[i], command.Outcomes, command.ExitCode, p.job.quarantine, leftOut)
+		if timedOut(command, p.job.spec.TimeoutMinutes) {
+			comparison.Unexplained = fmt.Sprintf("the tests reached their time limit of %d minutes and were ended", p.job.spec.TimeoutMinutes)
+			hung, wrong = true, wrong || len(comparison.Skipped) > 0 || len(without(comparison.Failed, command.Unfinished)) > 0
+		} else {
+			wrong = wrong || len(problemsOf(comparison)) > 0
+		}
 		result.Commands = append(result.Commands, command)
 		result.Comparison = append(result.Comparison, comparison)
 		problems = append(problems, problemsOf(comparison)...)
 	}
+	result.TimedOut = hung && !wrong
 	return problems, nil
+}
+
+// timedOut says whether a command was ended at its time limit. The exit code alone
+// does not: a command can choose it, and a process without memory has it too.
+func timedOut(c Command, minutes int) bool {
+	return (c.ExitCode == 124 || c.ExitCode == 137) && c.Seconds >= float64(60*minutes)
 }
 
 // reproduction runs the tests of the change on the code of main, where a new one
@@ -924,6 +966,9 @@ func (j *job) existing(ctx context.Context) (Result, error) {
 		if names := namesOf(tests.out, func(rule.ChangedTest) bool { return true }); len(names) > 0 {
 			good += fmt.Sprintf(" Left out, because they changed and the plan names a criterion for them (%d): %s.", len(names), list(names))
 			result.NotChecked = append(result.NotChecked, fmt.Sprintf("What these %d tests of main showed, because the plan may change them: %s.", len(names), list(names)))
+		}
+		if slices.ContainsFunc(tests.out, func(t rule.ChangedTest) bool { return !t.Allowed || t.Criterion == 0 }) {
+			result.TimedOut = false // the rule refuses that too
 		}
 		return j.judge(ExistingTests, &result, found, problems, good)
 	})

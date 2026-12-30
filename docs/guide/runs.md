@@ -55,7 +55,7 @@ tada show <run id>
 One run usually goes like this:
 
 1. **An agent works** on the item in a sandbox.
-2. **[Gates](../architecture/pipeline.md#gates-of-phase-1) check its commit.** If one fails, the agent gets the result and tries again, three tries in all. After the last one, a person can [accept some of the checks](decide.md#accept-a-check-that-failed). A file that no agent may change ends the run at once.
+2. **[Gates](../architecture/pipeline.md#gates-of-phase-1) check its commit.** If one fails, the agent gets the result and tries again, three tries in all. If tests only reached their time limit, tada runs the gates once more by itself, and the agent may then leave its change as it is. The page of the run shows each round of gates, and the approver reads why there was another one. After the last try, a person can [accept some of the checks](decide.md#accept-a-check-that-failed). A file that no agent may change ends the run at once.
 3. **In the pipeline `work`, a [reviewer](#which-pipeline) looks at it,** if [the review policy](#choose-who-reviews-the-change) asks for that. If it leaves nothing usable twice, or a finding still blocks after the third try, the change goes on, and a person can [approve it in spite of that](decide.md#accept-what-the-reviewer-says).
 4. **The change stays on a branch of its own,** and waits for the [decision](decide.md).
 

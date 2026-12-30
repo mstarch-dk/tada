@@ -19,7 +19,7 @@ type flowGates struct {
 }
 
 func change(c pipeline.Change) gates.Change {
-	return gates.Change{Step: c.Step, Repository: gates.Repository(c.Clone), Base: c.Base, Commit: c.Commit, Snapshot: c.Snapshot, Pull: c.Pull, Plan: c.Plan, Work: c.Work, Tiers: c.Tiers, Last: c.Last}
+	return gates.Change{Step: c.Step, Repository: gates.Repository(c.Clone), Base: c.Base, Commit: c.Commit, Snapshot: c.Snapshot, Pull: c.Pull, Plan: c.Plan, Work: c.Work, Tiers: c.Tiers, Last: c.Last, TimedOut: c.TimedOut}
 }
 
 func (g flowGates) Baseline(ctx context.Context, c pipeline.Change) (string, error) {
@@ -48,8 +48,13 @@ func (g flowGates) Judge(ctx context.Context, c pipeline.Change) (pipeline.Verdi
 			open = append(open, string(gate))
 		}
 	}
+	var timedOut []string
+	for _, gate := range report.TimedOut() {
+		timedOut = append(timedOut, string(gate))
+	}
 	return pipeline.Verdict{
-		Safe: report.Safe(), Open: open, Passed: report.Passed(), Tree: report.Tree, Stop: report.Decide(1) == gates.ToPerson, Summary: strings.Join(bad, "; "),
+		TimedOut: timedOut,
+		Safe:     report.Safe(), Open: open, Passed: report.Passed(), Tree: report.Tree, Stop: report.Decide(1) == gates.ToPerson, Summary: strings.Join(bad, "; "),
 		AnotherReview: report.Tier != nil && report.Tier.AnotherReview,
 	}, nil
 }

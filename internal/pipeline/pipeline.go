@@ -84,6 +84,8 @@ type Progress struct {
 	// AnotherReview: the tier of the tree that the gates judged last asks for a
 	// second review.
 	AnotherReview bool `json:",omitempty"`
+	// Repeated: tada has repeated the gates of this run by itself (gate).
+	Repeated bool `json:",omitempty"`
 }
 
 // Flow is a pipeline with what the workflow has to know about its agents.
@@ -275,6 +277,7 @@ func (r *pipelineRun) agent(ctx workflow.Context, step definition.Step, round in
 		r.Next.From, r.Next.Source = "", 0
 		if r.Next.Unfinished { // not the same: an agent before the pause has changed it
 			r.Next.Unfinished, r.Next.Handed, r.Next.Agent, r.Next.Review = false, false, step.ID, nil
+			r.Next.TimedOut = nil
 		}
 		return interpreter.Result{}, nil
 	}
@@ -293,7 +296,7 @@ func (r *pipelineRun) agent(ctx workflow.Context, step definition.Step, round in
 	}
 	r.Next.Head, r.Next.Agent = done.Committed.Head, step.ID
 	r.Next.From, r.Next.Source = "", 0
-	r.Next.Review, r.Next.Unfinished, r.Next.Handed = nil, false, false
+	r.Next.Review, r.Next.Unfinished, r.Next.Handed, r.Next.TimedOut = nil, false, false, nil
 	return interpreter.Result{}, nil
 }
 
@@ -301,7 +304,21 @@ func (r *pipelineRun) gate(ctx workflow.Context, step definition.Step, round int
 	if handed, err := r.hold(ctx); err != nil || handed {
 		return interpreter.Result{Next: interpreter.Restart}, err
 	}
-	verdict, err := r.judge(step, round >= rounds(r.Pipeline.Steps, step.ID))
+	last := round >= rounds(r.Pipeline.Steps, step.ID)
+	verdict, err := r.judge(step, last)
+	if err == nil && len(verdict.TimedOut) > 0 && !r.Repeated {
+		// No agent can do anything about tests that hang by chance. Once in a run,
+		// because each time can take as long as the limit. A step of its own has its
+		// own report and sign of life. Older histories have no such verdict.
+		r.Repeated, r.Next.TimedOut = true, verdict.TimedOut
+		if handed, err := r.hold(ctx); err != nil || handed {
+			return interpreter.Result{Next: interpreter.Restart}, err
+		}
+		verdict, err = r.judge(step, last)
+	}
+	if err == nil && (!verdict.Passed || len(verdict.TimedOut) > 0) {
+		r.Next.TimedOut = verdict.TimedOut // after a pass, the reason of the repeat stays
+	}
 	switch {
 	case err != nil:
 		return interpreter.Result{}, err

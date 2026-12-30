@@ -240,6 +240,24 @@ func TestReview(t *testing.T) {
 	})
 }
 
+// TestHang: the tests of a gate only reach their time limit, and the next agent
+// rightly changes nothing. The run of 2026-12-30 on market-radar was lost like that
+// (TASK-21.40).
+func TestHang(t *testing.T) {
+	w := newWorld(t)
+	w.reset(t)
+	w.worker(t, "TEST_GATES=quick", "QUICK_GATES_HANG=2")
+	run := w.startPolicy(t, "keeps-its-change", "review-passes", "bug_fix", backlog.ReviewNever)
+	state := w.end(t, run)
+	assert.Equal(t, "succeeded", state.Status, state.EndReason)
+	assert.Equal(t, []string{
+		"baseline 1 succeeded", "implement 1 succeeded", "commit 1 succeeded", "gates 1 failed", "gates 2 failed",
+		"implement 2 succeeded", "gates 3 succeeded", "deliver 1 succeeded",
+	}, names(state))
+	assert.Contains(t, w.handed(t, run), "implement 2 reads gate-results of gates 2")
+	assert.Len(t, w.own(t, run), 1)
+}
+
 // TestDrafts: criteria 1 to 4 of TASK-30.3, with the real gates and the real scan
 // of what agents write. After its last try, a change of a night is either a draft
 // that says what is missing, or stays in tada. Neither pauses the repository.

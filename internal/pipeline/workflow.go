@@ -95,6 +95,9 @@ type StepInput struct {
 	// Handed: a person made the newest change, after they had taken the run over.
 	// For Commit: the patch is theirs.
 	Handed bool `json:",omitempty"`
+	// TimedOut is that of the last verdict about Head. The gates may judge the same
+	// change again then.
+	TimedOut []string `json:",omitempty"`
 	// Unready is for Deliver, after the last try: why the change is not good enough.
 	// Then it can only become a draft, and otherwise nothing is delivered.
 	Unready string `json:",omitempty"`
