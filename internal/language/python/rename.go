@@ -49,7 +49,7 @@ func (reader) Declares(name string, content []byte) ([]code.Declared, error) {
 	var all []code.Declared
 	add := func(kind, in, called string) {
 		if code.IsWord(called) {
-			all = append(all, code.Declared{Thing: code.Thing{Where: name, In: in, Name: called}, Kind: kind})
+			all = append(all, code.Declared{Where: name, In: in, Name: called, Kind: kind})
 		}
 	}
 	for _, l := range lines {
@@ -72,7 +72,7 @@ func (reader) Declares(name string, content []byte) ([]code.Declared, error) {
 func membersOf(file string, class *line) (all []code.Declared) {
 	add := func(kind, called string) {
 		if code.IsWord(called) {
-			all = append(all, code.Declared{Thing: code.Thing{Where: file, In: nameOf(class), Name: called}, Kind: kind})
+			all = append(all, code.Declared{Where: file, In: nameOf(class), Name: called, Kind: kind})
 		}
 	}
 	for _, member := range class.children {

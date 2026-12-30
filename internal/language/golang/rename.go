@@ -26,7 +26,7 @@ func (reader) Declares(name string, content []byte) ([]code.Declared, error) {
 	add := func(kind, in string, names ...*ast.Ident) {
 		for _, n := range names {
 			if n.Name != "_" {
-				all = append(all, code.Declared{Thing: code.Thing{Where: path.Dir(name) + "\x00" + parsed.Name.Name, In: in, Name: n.Name}, Kind: kind, At: files.Position(n.Pos()).Offset})
+				all = append(all, code.Declared{Where: path.Dir(name) + "\x00" + parsed.Name.Name, In: in, Name: n.Name, Kind: kind, At: files.Position(n.Pos()).Offset})
 			}
 		}
 	}
@@ -302,7 +302,7 @@ func (reader) Without(content []byte, units []*code.Unit, out map[*code.Unit]boo
 		}
 		if is(before) && !is(after) {
 			at := files.Position(i.Pos()).Offset
-			cut = append(cut, code.Replacement{Span: code.Span{From: at, To: files.Position(i.Path.Pos()).Offset}, Text: "_ "})
+			cut = append(cut, code.Replacement{From: at, To: files.Position(i.Path.Pos()).Offset, Text: "_ "})
 		}
 	}
 	return code.Replace(left, cut)
