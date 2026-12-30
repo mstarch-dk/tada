@@ -5,11 +5,11 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-22T07:39:43Z'
-updated_date: '2026-12-29T20:08:12Z'
+updated_date: '2026-12-30T10:38:07Z'
 field_updated_at:
   status: '2026-12-28T15:28:04.592Z'
   assignee: '2026-12-28T15:28:04.592Z'
-  content: '2026-12-29T20:08:12.089Z'
+  content: '2026-12-30T10:38:07.383Z'
 labels:
   - phase-2
   - security
@@ -126,6 +126,8 @@ Planned on 2026-12-29: 21.38 [Review only when asked] makes the decision possibl
 2026-12-29, after the update of the pilot to 99239525: a comment of the owner on pull request 6 of tada-rehearsal was stored within a minute and counts, but no run began, because a real model in work is refused there and the data level is none since the end of the canary test. Only the log of orchestrator-worker says so; the pull request says nothing. The comment waits, and tada begins by itself when the access is open again. That run keeps the settings of the run before it, from before the review policies, so it needs the reviewer too, and with Claude the level standard.
 
 2026-12-29, the review policies of 21.38 [Review policies] on the pilot: both servers updated from dd28ce2a to 99239525, proof passed 20:04:47Z (48 checks), migration 63. Both repositories have the policy never and no rules, but version 2 of the definitions is in force, so every change in work is still reviewed. Version 3 is prepared as a local branch in the clone of platform-config; only pipelines/work.yaml changes, with optional: true at review and review-again. Before criterion 5 can be met, the owner chooses the policies, signs version 3 and allows a real model in work on market-radar, where the level eu is enough with never. Then the first run, one small bug in the mode manual.
+
+2026-12-30: the owner keeps the policy never for market-radar and tada-rehearsal, merged pull request 2 of platform-config and signed version 3. The pilot stored it at 10:37:24Z (commit a3085575), nothing refused. So a review in work now follows the policy. Open for criterion 5: the permission for a real model in work on market-radar, and the first run in the mode manual. The bugs TASK-10 and TASK-11 of market-radar are ready.
 <!-- SECTION:NOTES:END -->
 
 ## Questions & answers
