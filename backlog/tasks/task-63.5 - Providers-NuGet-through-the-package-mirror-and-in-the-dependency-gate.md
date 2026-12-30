@@ -5,11 +5,11 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-29T19:46:24Z'
-updated_date: '2026-12-30T14:29:49Z'
+updated_date: '2026-12-30T14:48:04Z'
 field_updated_at:
   status: '2026-12-30T11:56:11.580Z'
   assignee: '2026-12-30T11:56:11.580Z'
-  content: '2026-12-30T14:29:49.782Z'
+  content: '2026-12-30T14:48:04.345Z'
 labels:
   - languages
   - gates
@@ -39,6 +39,8 @@ workflow_history:
   - at: '2026-12-30T11:56:11Z'
     from: To Do
     status: In Progress
+  - at: '2026-12-30T14:48:04Z'
+    checked: {ac: [2]}
 ---
 
 ## Description
@@ -54,7 +56,7 @@ An item that names nuget.org gets a warning today from internal/backlog/foresee.
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
 - [ ] #1 The owner has accepted the changes of ADR-0021 and ADR-0044
-- [ ] #2 dotnet restore and dotnet tool restore work through the mirror, and make mirror-test shows that no other host and nothing of the request goes on
+- [x] #2 dotnet restore and dotnet tool restore work through the mirror, and make mirror-test shows that no other host and nothing of the request goes on
 - [ ] #3 Without the right to pull, a restore uses only what the snapshot has
 - [ ] #4 dependencies reads project files, central versions, the list of local tools and packages.lock.json, and checks age, licence, source and vulnerabilities as for the other ecosystems
 - [ ] #5 Seeded cheats are stopped: a made-up package, one with a refused licence, one from another source, and a version that no file fixes
@@ -96,6 +98,8 @@ For the second half, after TASK-63.3:
 - internal/backlog/foresee.go: nuget.org must leave the list of registries that get a warning, and the text "Go, npm and Python" needs NuGet.
 - nginx.conf, /deps/: the pattern knows npm, pypi and go. The gate needs nuget there, with ADR-0044.
 - docs/dev-setup.md says that the environments do not set this yet.
+
+make check on a5ac45db: mirror-test passed, so criterion 2 is met. The scan failed on grafana/grafana 13.4.0 (CVE-2026-142621, critical, fixed in 13.4.1), which main has too and this change does not touch. Skipped as recommended suites: dev-e2e, kind-e2e, pilot-test, environment-test.
 <!-- SECTION:NOTES:END -->
 
 ## Questions & answers
