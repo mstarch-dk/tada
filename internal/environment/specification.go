@@ -35,8 +35,7 @@ type Specification struct {
 	// images/toolchains/<name>-<version>.Dockerfile. Empty in older snapshots.
 	Toolchains map[string]string `yaml:"toolchains" json:"toolchains,omitempty"`
 	// Libraries are packages of Debian that only this repository needs, also with
-	// programs. They are in
-	// the image, because nobody can install one in a run.
+	// programs. They are in the image, because nobody can install one in a run.
 	Libraries []string `yaml:"libraries" json:"libraries,omitempty"`
 	// Date is what the clock shows: "real", "commit" for the day of the commit
 	// of the snapshot, or a day such as 2026-12-18.
