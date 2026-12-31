@@ -1,13 +1,13 @@
 ---
 id: TASK-63.6
 title: 'Providers: .NET, with a fixture in C# and TypeScript'
-status: In Progress
+status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-29T19:46:27Z'
-updated_date: '2026-12-31T11:29:45Z'
+updated_date: '2026-12-31T12:02:32Z'
 field_updated_at:
-  status: '2026-12-31T09:25:25.393Z'
+  status: '2026-12-31T12:02:32.980Z'
   assignee: '2026-12-31T09:25:25.393Z'
   content: '2026-12-31T11:29:45.929Z'
 labels:
@@ -109,6 +109,9 @@ workflow_history:
     status: In Progress
   - at: '2026-12-31T11:29:45Z'
     checked: {ac: [1, 2, 3, 4, 5]}
+  - at: '2026-12-31T12:02:32Z'
+    from: In Progress
+    status: Done
 ---
 
 ## Description
