@@ -390,6 +390,14 @@ func (a *Activities) required(ctx context.Context, in StepInput, run db.GetRunRo
 			r.ChangedTests = len(found.TestIntegrity.Changed)
 		}
 	}
+	// A person decides about this warning in any case. The word of a reviewer must not
+	// make a draft of the change, which would go to GitHub before that.
+	if found.TestIntegrity != nil && len(found.TestIntegrity.Unread) > 0 {
+		r.UnreadTests = len(found.TestIntegrity.Unread)
+		r.Unaccepted = slices.DeleteFunc(slices.Clone(r.Unaccepted), func(gate string) bool {
+			return slices.ContainsFunc(found.Applied, func(g gates.Applied) bool { return string(g.Gate) == gate && g.Check == gates.TestIntegrity })
+		})
+	}
 	if r.Reviewer && !r.NotDue && (in.Review == nil || in.Review.Tree != in.Tree) { // it judged nothing, or another change
 		verdict = reviewNone
 	}

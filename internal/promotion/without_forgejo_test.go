@@ -319,9 +319,10 @@ func TestNotReviewed(t *testing.T) {
 		policy string
 		change func(*Requirements)
 	}{
-		"a person chose to review it by hand":                                      {"by_hand", nothing},
-		"it changes tests that were there before, and no reviewer has judged that": {"never", func(r *Requirements) { r.ChangedTests = 1 }},
-		"these gates warned, and no reviewer has judged that: size":                {"never", func(r *Requirements) { r.Unaccepted = []string{"size"} }},
+		"a person chose to review it by hand":                                                         {"by_hand", nothing},
+		"it changes tests that were there before, and no reviewer has judged that":                    {"never", func(r *Requirements) { r.ChangedTests = 1 }},
+		"these gates warned, and no reviewer has judged that: size":                                   {"never", func(r *Requirements) { r.Unaccepted = []string{"size"} }},
+		"it changes test files in which tada cannot tell tests apart, and a person must look at them": {"always", func(r *Requirements) { r.UnreadTests, r.NotDue, r.Reviews, r.Reviewed = 1, false, 1, 1 }},
 	} {
 		store(one.policy, one.change)
 		w.round(t)

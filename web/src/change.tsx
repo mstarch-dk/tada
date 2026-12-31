@@ -29,12 +29,15 @@ export function reviewed(review: Review | undefined): string {
   return `${review.result === "passed" ? "nothing blocks" : "blocks the change"}${findings}${review.wanted > review.done ? `, ${review.done} of ${review.wanted} reviews` : ""}`;
 }
 
+/** Test files that only a person can judge. They have an entry of their own, with what the gate says. */
+const unread = (change: GetChangeResponse) => (change.changedTests?.unread.length ?? 0) > 0;
+
 /** All other gates that did not simply pass, also with an outcome that this page does not know. That of the criteria has its own entry. */
 const doubtful = (change: GetChangeResponse) =>
-  change.gates.filter((g) => g.outcome !== "passed" && !change.openGates.includes(g.gate) && !(g.gate === "criteria" && g.outcome === "warned" && change.criteria));
+  change.gates.filter((g) => g.outcome !== "passed" && !change.openGates.includes(g.gate) && !(g.outcome === "warned" && ((g.gate === "criteria" && change.criteria) || (g.gate === "test_integrity" && unread(change)))));
 
 /** The gates whose summary stands in the list, so that no other part repeats it. */
-export const listed = (change: GetChangeResponse) => new Set([...doubtful(change).map((g) => g.gate), ...change.openGates]);
+export const listed = (change: GetChangeResponse) => new Set([...doubtful(change).map((g) => g.gate), ...change.openGates, ...(unread(change) ? ["test_integrity"] : [])]);
 
 /**
  * What a person has to look at before a decision, the most important first. The
@@ -82,6 +85,29 @@ export function attention(change: GetChangeResponse, run: string): ReactNode[] {
         <Text>{review.advice}</Text>
       </p>,
     );
+  if (changedTests && unread(change)) {
+    const answer = review?.result === "not_due" ? undefined : review?.warnings.find((w) => w.gate === "test_integrity");
+    add(
+      `This change alters ${many(changedTests.unread.length, "test file")} in which tada cannot tell tests apart`,
+      <ul>
+        {changedTests.unread.map((f) => (
+          <li key={f.file}>
+            <Text>{f.how}</Text>{" "}
+            <code>
+              <Text>{f.file}</Text>
+            </code>{" "}
+            (<Text>{f.language}</Text>)
+            {f.notRun && <strong className="under">The old version did not run with the new code, because the environment does not name it as a test</strong>}
+          </li>
+        ))}
+      </ul>,
+      <>
+        <p className="note">No gate says whether a test is weaker or gone. Compare the files in the difference, line by line.</p>
+        {answer && <Answer answer={answer} />}
+        <Jump to="difference">Difference</Jump>
+      </>,
+    );
+  }
   if (changedTests && changedTests.tests.length > 0)
     add(
       "This change alters tests of the product",
@@ -237,6 +263,20 @@ export function Changed({ change, files, opened, onOpened }: { change: GetChange
         <p className="note">Their code comes to the product with this change, and is not in the difference.</p>
         <Packages dependencies={dependencies} />
       </Fold>
+      {changedTests && changedTests.levels.length > 0 && (
+        <Fold title="How tada compares the tests of this change" result={<Text>{changedTests.levels.map((l) => `${l.language} ${gateName(l.level)}`).join(", ")}</Text>}>
+          <ul>
+            {changedTests.levels.map((l) => (
+              <li key={l.language}>
+                <strong>
+                  <Text>{l.language}</Text>
+                </strong>
+                , <Text>{gateName(l.level)}</Text>: <Text>{l.means}</Text>
+              </li>
+            ))}
+          </ul>
+        </Fold>
+      )}
       {renames.length > 0 && (
         <Fold title="New names in the tests of the product" result={`${renames.length}`}>
           <p className="note">The change renamed these in the product and in its tests. tada compared the tests: apart from the altered tests above, if any, only these names replace what was there.</p>

@@ -170,6 +170,9 @@ func (c *Change) without(ctx context.Context, q *db.Queries) error {
 	if len(c.NeedsPerson) == 0 && c.Approval == nil && c.draft() {
 		return nil
 	}
+	if c.unreadTests() {
+		c.NeedsPerson = append(c.NeedsPerson, "it changes test files in which tada cannot tell tests apart, and a person must look at them")
+	}
 	if len(c.Open) > 0 {
 		c.NeedsPerson = append(c.NeedsPerson, openText(c.Open))
 	}
@@ -275,7 +278,7 @@ func pullRequest(c Change) (title, body string) {
 		b.WriteString(made + ", and a person approved exactly this tree in tada.\n\n")
 	}
 	b.WriteString(pullTier(c.tier))
-	var withTest, without, tests, names, early string
+	var withTest, without, tests, unread, names, early string
 	quoted := strings.NewReplacer("`", "'", "\n", " ", "\r", " ")
 	for _, result := range c.Results {
 		switch result.Gate {
@@ -287,6 +290,7 @@ func pullRequest(c Change) (title, body string) {
 			early = quoted.Replace(gates.EarlyPackages(result.Summary))
 		case string(gates.TestIntegrity):
 			tests, names = quoted.Replace(gates.ChangedTests(result.Summary)), quoted.Replace(gates.Renames(result.Summary))
+			unread = quoted.Replace(gates.UnreadTests(result.Summary))
 		}
 	}
 	if !c.AsDraft {
@@ -295,6 +299,9 @@ func pullRequest(c Change) (title, body string) {
 			reason = c.Approval.Reason.String
 		}
 		b.WriteString(pullInSpiteOf(c.Open, reason))
+	}
+	if unread != "" {
+		fmt.Fprintf(&b, "**Look first at these test files of the product.** The change alters or deletes them, and tada compares tests in their language only by file. So no gate says whether a test is weaker or gone: `%s`\n\n", unread)
 	}
 	if tests != "" {
 		fmt.Fprintf(&b, "**Look first at these tests of the product.** The change alters them, because its agent named an acceptance criterion that asks for it: `%s`\n\n", tests)

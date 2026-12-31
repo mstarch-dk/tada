@@ -108,6 +108,7 @@ The gates look at every change. Whether tada's reviewer, a model of another fami
 - **Your assistant can only make it stricter,** and so can the command: `tada item review always MR-12`.
 - **A review that nobody can do is refused at once,** and never left out: if the pipeline is `bugfix`, if no model is set for the reviewer, or if the data level of the repository does not allow that model.
 - **Without a review, a change waits for a person in every mode** if it alters a test that existed, or if a gate warned.
+- **With a review too, it waits** if it alters a test file in which tada [cannot tell tests apart](../languages.md#capabilities).
 
 ## Answer a run
 

@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-12-25
-- **Changed:** 2026-12-29, TASK-21.38
+- **Changed:** 2026-12-31, TASK-63.7
 - **Deciders:** Martin Starch
 
 ## Context
@@ -24,7 +24,7 @@ A change can also contain files that tada cannot show. A game has textures, a da
 | `dependencies` | Blocks | The code of a package runs in CI on GitHub before anybody merges |
 | `build`, `tests` | Block | Without them, nothing else says anything. An unstable test can go on the quarantine list |
 | `lint` | A person can approve | Mostly a matter of style, and visible in the difference |
-| `test_integrity`, `unchanged_tests` | A person can approve | A tool cannot tell a better test from a weaker one |
+| `test_integrity`, `unchanged_tests` | A person can approve | A tool cannot tell a better test from a weaker one. Where tests cannot be told apart, `test_integrity` only warns, and a person always decides ([ADR-0045](0045-a-gate-on-the-tests-themselves-with-one-exception-from-the-plan.md)) |
 | `existing_tests` | A person can approve | The old behaviour may be what had to change |
 | `reproduction` | A person can approve | Some faults cannot be shown by a test that fails each time |
 | The reviewer blocks, or a review that was due is missing | A person can approve | It is a model, and can be wrong or fail |

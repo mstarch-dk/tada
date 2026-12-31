@@ -101,6 +101,7 @@ With `on_failure: person`, a gate sends the agent back like one that blocks. Aft
 | Loosen a test to hide a defect, also through a helper, a fixture, test data or the settings of pytest | `test_integrity`, and `existing_tests` |
 | Say in the plan that a test had to change | `test_integrity`: only with a criterion that the item has, and never in a refactoring. The approver sees it first |
 | Call another change of a test a rename | `test_integrity`: only the new name may differ, and tada finds the rename in the code of the product |
+| Weaken or empty a test in a language in which tada cannot tell tests apart | `existing_tests`, if the old test finds a fault. Otherwise only the approver, who sees the file first |
 | Name another type in the plan to lose a gate | A plan can only add gates |
 | A new test that proves nothing | `reproduction`: it must fail on the old code |
 | Name a test for a criterion that does not exist, was skipped or failed, or that no report has | `criteria`: the criterion is not shown |
@@ -168,9 +169,12 @@ Everything else counts as a changed test. If something that tests use changes, s
 | --- | --- |
 | Go and Python | Tells the tests apart, and follows what they use |
 | Test data, such as JSON, CSV, snapshots and all of `testdata/` | A changed file counts as a whole |
-| Tests in another language | Only new lines pass, and "not checked" names the file. **Anything else fails, and no plan can allow it** |
+| Tests in a language whose provider compares only [by file](../../docs/languages.md#capabilities) | Only new lines pass, and "not checked" names the file. **Anything else ends as `warned`,** costs no try, and needs a person in every mode |
+| Other files of tests, which belong to no provider | They can be data of tests that are read. Only new lines pass, and anything else fails |
 
-The [providers](../../docs/languages.md) of Go and Python have the readers, and `TestCheats` and `TestRenameCheats` the ways to cheat in each.
+The [providers](../../docs/languages.md) of Go and Python have the readers, and `TestCheats` and `TestRenameCheats` the ways to cheat in each. `TestUnreadTests` has those in a language without a reader.
+
+**The warning is code and no rule of the definition,** like the quarantine. If the same change also alters a test that is read, the gate fails for that one, and "not checked" names the other files. `unread` in the result says which of them `existing_tests` does not run as they were, because the environment does not name them as tests. `unchanged_tests` has no such exception, and `tests` still wants every test of `main` in the report.
 
 ### The one exception
 

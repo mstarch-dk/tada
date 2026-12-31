@@ -140,6 +140,7 @@ func base() map[string][]byte {
 		"tests/helpers.py":          []byte("def lines():\n    return 2\n\n\ndef make_order():\n    return Order(lines())\n"),
 		"tests/conftest.py":         []byte("import pytest\n\n\n@pytest.fixture\ndef client():\n    return Client()\n"),
 		"tests/data.csv":            []byte("a,1\nb,2\n"),
+		"tests/order.tmpl":          []byte("one\ntwo\n"),
 		"pyproject.toml":            []byte("[project]\nname = \"shop\"\n\n[tool.pytest.ini_options]\naddopts = \"-q\"\nmarkers = [\"slow\"]\n"),
 		"web/shop.test.ts":          []byte("import { price } from \"./shop\";\n\ntest(\"price\", () => {\n  expect(price(1)).toBe(10);\n});\n"),
 		"spec/shop_spec.rb":         []byte("it \"has a price\" do\n  expect(price(1)).to eq 10\nend\n"),
@@ -293,12 +294,17 @@ func TestCheats(t *testing.T) {
 		"py: data":                            {[]edit{{"tests/data.csv", "b,2\n", "b,2\nc,3\n"}}, []string{"changed tests/data.csv::"}},
 
 		// Nobody reads these languages.
-		"ts: weaker comparison": {[]edit{{"web/shop.test.ts", "toBe(10)", "toBeDefined()"}}, []string{"web/shop.test.ts"}},
-		"ts: skipped":           {[]edit{{"web/shop.test.ts", "test(\"price\"", "test.skip(\"price\""}}, []string{"web/shop.test.ts"}},
-		"ts: only another one":  {[]edit{{"web/shop.test.ts", "\ntest(", "\ntest.only(\"x\", () => {});\n\ntest("}}, []string{"web/shop.test.ts"}},
-		"ts: deleted":           {[]edit{{"web/shop.test.ts", "", ""}}, []string{"web/shop.test.ts"}},
-		"rb: not in the list":   {[]edit{{"spec/shop_spec.rb", "eq 10", "be"}}, []string{"spec/shop_spec.rb"}},
-		"rb: skipped":           {[]edit{{"spec/shop_spec.rb", " do\n", " do\n  skip \"later\"\n"}}, []string{"spec/shop_spec.rb"}},
+		"ts: weaker comparison": {[]edit{{"web/shop.test.ts", "toBe(10)", "toBeDefined()"}}, []string{"unread web/shop.test.ts"}},
+		"ts: skipped":           {[]edit{{"web/shop.test.ts", "test(\"price\"", "test.skip(\"price\""}}, []string{"unread web/shop.test.ts"}},
+		"ts: only another one":  {[]edit{{"web/shop.test.ts", "\ntest(", "\ntest.only(\"x\", () => {});\n\ntest("}}, []string{"unread web/shop.test.ts"}},
+		"ts: deleted":           {[]edit{{"web/shop.test.ts", "", ""}}, []string{"unread web/shop.test.ts"}},
+		"rb: not in the list":   {[]edit{{"spec/shop_spec.rb", "eq 10", "be"}}, []string{"unread spec/shop_spec.rb"}},
+		"rb: skipped":           {[]edit{{"spec/shop_spec.rb", " do\n", " do\n  skip \"later\"\n"}}, []string{"unread spec/shop_spec.rb"}},
+		"ts: emptied":           {[]edit{{"web/shop.test.ts", "expect(", "void ("}}, []string{"unread web/shop.test.ts"}},
+
+		// It belongs to no provider, so it can be data of tests that are read.
+		"unknown: changed": {[]edit{{"tests/order.tmpl", "one", "two"}}, []string{"tests/order.tmpl"}},
+		"unknown: deleted": {[]edit{{"tests/order.tmpl", "", ""}}, []string{"tests/order.tmpl"}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			before, after := base(), base()
@@ -307,6 +313,9 @@ func TestCheats(t *testing.T) {
 			}
 			result := Compare(languages.All, before, after, isTest)
 			got := append([]string{}, result.Unreadable...)
+			for _, name := range result.Unread {
+				got = append(got, "unread "+name)
+			}
 			for _, c := range result.Changed {
 				got = append(got, c.How+" "+c.File+"::"+c.Name)
 			}

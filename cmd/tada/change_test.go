@@ -61,6 +61,18 @@ func TestPrintChange(t *testing.T) {
 	assert.Positive(t, warned)
 	assert.Less(t, warned, strings.Index(text, "== Effect"))
 	assert.Contains(t, text, "changed_lines   The change has 401 lines<U+001B>")
+	altered := c.ChangedTests
+	c.Gates = append(c.Gates[:2:2], &tadav1.GateResult{Gate: "test_integrity", Outcome: "warned", Summary: "These test files"})
+	c.ChangedTests = &tadav1.ChangedTests{
+		Unread: []*tadav1.UnreadTestFile{{File: "web/a.test.ts\x1b", How: "deleted", Language: "Node", NotRun: true}},
+		Levels: []*tadav1.TestLevel{{Language: "Node", Level: "by_file", Means: "A person looks"}},
+	}
+	text = show()
+	assert.Contains(t, text, "LOOK HERE FIRST: test files of the product that this change alters")
+	assert.Contains(t, text, "deleted web/a.test.ts<U+001B> (Node): NOT RUN AS IT WAS")
+	assert.Contains(t, text, "Node            by file: A person looks")
+	assert.NotContains(t, text, "WARNINGS", "it stands above already")
+	c.ChangedTests = altered
 	c.Gates = c.Gates[:2]
 	assert.NotContains(t, show(), "WARNINGS")
 	c.ChangedTests = &tadav1.ChangedTests{}

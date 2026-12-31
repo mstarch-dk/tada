@@ -19,6 +19,7 @@ import (
 func TestMissingAbility(t *testing.T) {
 	quill := &language.Provider{
 		Name:      "Quill",
+		Words:     []string{".ql"},
 		Unread:    language.Unread{Names: []string{"quill.pkg"}, Fixes: []string{"quill.lock"}},
 		Steering:  []string{"quill.build"},
 		Installed: []string{"quill_parts"},
@@ -62,12 +63,12 @@ func TestMissingAbility(t *testing.T) {
 	_, run = judge(all, map[string]string{"a.ql": "take cipher\n"})
 	require.Contains(t, run(files).Summary, "R5: ")
 
-	// Nothing reads its tests, so a changed one does not pass, and a plan cannot
+	// Nothing reads its tests, so a changed one needs a person, and a plan cannot
 	// show a criterion with one.
 	j, run = judge(all, map[string]string{"tests/a.ql": "check 1\n"})
 	result = run(func(j *job) (Result, error) { return j.testIntegrity(t.Context()) })
-	require.Equal(t, Failed, result.Outcome)
-	require.Contains(t, result.Summary, "tests/a.ql")
+	require.Equal(t, Warned, result.Outcome)
+	require.Contains(t, UnreadTests(result.Summary), "tests/a.ql")
 	j.results = []Result{ranWith(environment.Outcomes{"tests.a.check 1": environment.Passed})}
 	j.change.Work = Work{Type: "bug_fix", Criteria: []int{1}, Plan: &artifact.Plan{
 		End:      artifact.EndChange,

@@ -24,9 +24,10 @@ import (
 type Provider struct {
 	// Name as people read it, such as "Python".
 	Name string
-	// Words are names of the language and its tools, and the endings of its files.
-	// The core may not have them; a test sees to it. Leave out those that mean
-	// something else too, such as "go".
+	// Words are names of the language and its tools, and the endings of its files,
+	// with a dot and in lower case: they say which provider a file belongs to. The
+	// core may not have them; a test sees to it. Leave out those that mean something
+	// else too, such as "go".
 	Words []string
 
 	// Sandbox makes the tools work in a sandbox. Nil: they need nothing.
@@ -193,7 +194,7 @@ func (s Set) Reports() (found []*Report) {
 // Readers of the tests, of all providers that have one.
 func (s Set) Readers() (found []code.Reader) {
 	for _, p := range s {
-		if p.Tests != nil && p.Tests.Reader != nil {
+		if p.testChanges() == ByTest {
 			found = append(found, p.Tests.Reader)
 		}
 	}

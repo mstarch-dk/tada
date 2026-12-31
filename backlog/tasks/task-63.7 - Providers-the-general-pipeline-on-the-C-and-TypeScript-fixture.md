@@ -5,11 +5,11 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-29T19:46:30Z'
-updated_date: '2026-12-31T09:57:26Z'
+updated_date: '2026-12-31T09:58:14Z'
 field_updated_at:
   status: '2026-12-31T09:52:10.592Z'
   assignee: '2026-12-31T09:52:10.592Z'
-  content: '2026-12-31T09:57:26.486Z'
+  content: '2026-12-31T09:58:14.351Z'
 labels:
   - languages
   - gates
@@ -99,9 +99,17 @@ Asked 2026-12-29T19:46:54Z by @claude
 
 > What happens to a changed test in a language that tada cannot read? Recommended: test_integrity only warns there, the approver sees the files first, and such a change always waits for a person. existing_tests stays as it is, so if the old tests do not build or fail with the new code, that still needs the reason of a person after the last try.
 
+Answered 2026-12-31T09:58:11Z by @martin
+
+> Yes (owner, 2026-12-31), as recommended, and stated by capability: where a provider cannot tell tests apart, test_integrity only warns, the approver sees the files first, and the change waits for a person in every mode. Only new lines still pass. existing_tests and unchanged_tests stay as they are. The changed texts of ADR-0034, 0040, 0045, 0046 and 0053 are accepted too.
+
 ### Q2
 
 Asked 2026-12-31T09:52:12Z by @claude
 
 > The gate tests also wants every test of main in the report. So a test that is deleted or renamed in a language that tada cannot read still fails there, uses up the tries, and no plan and no person can allow it in tada. Should that stay? Recommended: yes, because it is what stops a deleted test in every language. Criterion 3 then means that test_integrity itself costs no try.
+
+Answered 2026-12-31T09:58:14Z by @martin
+
+> Yes, it stays (owner, 2026-12-31). Criterion 3 means that test_integrity itself costs no try.
 <!-- SECTION:QUESTIONS:END -->

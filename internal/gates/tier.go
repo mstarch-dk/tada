@@ -138,6 +138,6 @@ func (j *job) tier(ctx context.Context, tiers *definition.Tiers) (Tier, error) {
 	if err := json.Unmarshal(compared.Judged, &found); err != nil {
 		return Tier{}, err
 	}
-	change.AlteredTests = len(found.Changed) + len(found.Unreadable)
+	change.AlteredTests = len(found.Changed) + len(found.Unreadable) + len(found.Unread)
 	return tierOf(tiers, change, names, ""), nil
 }

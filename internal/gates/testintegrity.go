@@ -10,6 +10,7 @@ import (
 
 	"tada/internal/gates/integrity"
 	"tada/internal/gates/rule"
+	"tada/internal/language"
 )
 
 // testIntegrity compares the tests of main with those of the change. It reads
@@ -35,7 +36,7 @@ func (j *job) testIntegrity(ctx context.Context) (Result, error) {
 			renameRule)
 	}
 	if len(found.Unreadable) > 0 {
-		problems = append(problems, "tada cannot tell the tests in these files apart, so nothing that they had may change, and the plan cannot allow it. Put new tests into a new file: "+list(found.Unreadable)+".")
+		problems = append(problems, "tada cannot read these test files, so nothing that they had may change, and the plan cannot allow it. Put new tests into a new file: "+list(found.Unreadable)+".")
 	}
 	if names := namesOf(found.Changed, func(t rule.ChangedTest) bool { return t.Allowed }); len(names) > 0 {
 		good = append(good, fmt.Sprintf("%s(%d): %s%s", changedByPlan, len(names), list(names), notChecked))
@@ -43,10 +44,70 @@ func (j *job) testIntegrity(ctx context.Context) (Result, error) {
 	if len(found.Renames) > 0 {
 		good = append(good, fmt.Sprintf("%s(%d): %s%s", renamedInTests, len(found.Renames), renamesOf(found.Renames), nothingElse))
 	}
-	good = append(good, "No other test of main is gone, skipped or loosened.")
+	good = append(good, "No other test of main is gone, skipped or loosened, as far as tada can tell tests apart.")
 	compared.unread(&result)
-	err = j.judge(TestIntegrity, &result, found, problems, strings.Join(good, " "))
-	return result, err
+	found.Levels = j.levels()
+	found.Unread = j.forPerson(compared.Unread)
+	if err = j.judge(TestIntegrity, &result, found, problems, strings.Join(good, " ")); err != nil || len(found.Unread) == 0 {
+		return result, err
+	}
+	// Not up to the rule, as for the quarantine: a person has to look, and the agent
+	// could repair nothing (ADR-0045).
+	unread := unreadText(found.Unread)
+	if result.Outcome == Failed {
+		result.NotChecked = append(result.NotChecked, unread)
+		return result, nil
+	}
+	result.Outcome = Warned
+	result.Summary += " " + unread
+	return result, nil
+}
+
+const (
+	unreadTests = "These test files of main changed, and tada cannot tell the tests in them apart, so a person has to look at them "
+	nobodyKnows = ". Nobody has checked whether a test is weaker or gone."
+)
+
+func unreadText(files []rule.UnreadFile) string {
+	var names, notRun []string
+	for _, f := range files {
+		names = append(names, f.File)
+		if f.How == integrity.Deleted {
+			names[len(names)-1] += " (deleted)"
+		}
+		if f.NotRun {
+			notRun = append(notRun, f.File)
+		}
+	}
+	text := fmt.Sprintf("%s(%d): %s%s", unreadTests, len(names), list(names), nobodyKnows)
+	if len(notRun) > 0 {
+		text += " The environment does not name these as tests, so existing_tests does not run them as they were: " + list(notRun) + "."
+	}
+	return text
+}
+
+// UnreadTests returns the names of the test files that only a person can judge,
+// from the summary of a result of test_integrity that warned, or nothing.
+func UnreadTests(summary string) string {
+	_, names, _ := strings.Cut(summary, unreadTests)
+	names, _, _ = strings.Cut(names, nobodyKnows)
+	return names
+}
+
+// levels of the languages whose test files changed.
+func (j *job) levels() (all []rule.LanguageLevel) {
+	for _, name := range changes(j.before.files, j.after.files) {
+		if !integrity.Concerns(j.languages, name, j.isTest) {
+			continue
+		}
+		if p := j.languages.Of(name); p != nil {
+			level := rule.LanguageLevel{Language: p.Name, Level: string(p.Level(language.TestChanges))}
+			if !slices.Contains(all, level) {
+				all = append(all, level)
+			}
+		}
+	}
+	return all
 }
 
 // unchangedTests is stricter: the tests of main have to be as they were. They may
@@ -62,6 +123,8 @@ func (j *job) unchangedTests(ctx context.Context) (Result, error) {
 	if len(found.Extended) > 0 {
 		problems = append(problems, fmt.Sprintf("These tests have more than on main (%d): %s.", len(found.Extended), list(found.Extended)))
 	}
+	// The rule knows only these, also in older definitions.
+	found.Unreadable = slices.Concat(found.Unreadable, compared.Unread)
 	if files := slices.Concat(found.Unreadable, found.OnlyAdded); len(files) > 0 {
 		problems = append(problems, "tada cannot tell the tests in these files apart, so they have to be as they are on main: "+list(files)+".")
 	}
@@ -125,6 +188,16 @@ func (j *job) compareTests(ctx context.Context) (*compared, error) {
 			}
 		}
 	}
+	// One of main that is too large says as little as any other in such a language. A
+	// new one has no name of main, and stays in large.
+	c.large = slices.DeleteFunc(c.large, func(name string) bool {
+		_, old := j.before.files[name]
+		if old = old && integrity.ByFile(j.languages, name); old {
+			c.Unread = append(c.Unread, name)
+		}
+		return old
+	})
+	slices.Sort(c.Unread)
 	j.tests = c
 	return c, nil
 }
@@ -172,6 +245,18 @@ func (c *compared) found(allowed []AllowedTest) rule.TestIntegrity {
 		found.Extended = append(found.Extended, rule.ChangedTest{File: t.File, Name: t.Name}.ID())
 	}
 	return found
+}
+
+// forPerson are the files that only a person can judge.
+func (j *job) forPerson(names []string) (files []rule.UnreadFile) {
+	for _, name := range names {
+		f := rule.UnreadFile{File: name, How: integrity.Changed, Language: j.languages.Of(name).Name, NotRun: !j.isTest(name)}
+		if _, there := j.after.files[name]; !there {
+			f.How = integrity.Deleted
+		}
+		files = append(files, f)
+	}
+	return files
 }
 
 func changedTest(c integrity.Change, allowed []AllowedTest) rule.ChangedTest {

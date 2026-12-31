@@ -123,9 +123,14 @@ type TestIntegrity struct {
 	// Changed are tests that are gone, skipped or differ in more than what they
 	// got in addition, and tests that use something that differs like this.
 	Changed []ChangedTest `json:"changed"`
-	// Unreadable are changed test files in which tada cannot tell the tests
-	// apart, and that did not only get new lines.
+	// Unreadable are changed test files that tada should read and cannot, such as
+	// a broken one, and that did not only get new lines.
 	Unreadable []string `json:"unreadable"`
+	// Unread are such files of a language in which tada cannot tell tests apart.
+	// Not up to the rule: they always need a person.
+	Unread []UnreadFile `json:"unread"`
+	// Levels say how tada compares the tests of the languages in the change.
+	Levels []LanguageLevel `json:"levels"`
 	// OnlyAdded are those that only got new lines.
 	OnlyAdded []string `json:"only_added"`
 	// Extended are tests that have all that they had, and more. They are not in
@@ -134,6 +139,22 @@ type TestIntegrity struct {
 	// Renames are names of the product that the tests use, and that changed there
 	// and in the tests. A test that differs in nothing else is not in Changed.
 	Renames []Rename `json:"renames"`
+}
+
+// UnreadFile is a test file of main that lost or changed something.
+type UnreadFile struct {
+	File     string `json:"file"`
+	How      string `json:"how"` // deleted or changed
+	Language string `json:"language"`
+	// NotRun: the environment does not name it as a test, so existing_tests does
+	// not run it as it was.
+	NotRun bool `json:"not_run"`
+}
+
+// LanguageLevel is a level of language.TestChanges.
+type LanguageLevel struct {
+	Language string `json:"language"`
+	Level    string `json:"level"`
 }
 
 // Rename of something that the product declares. Old is from main, and New from
