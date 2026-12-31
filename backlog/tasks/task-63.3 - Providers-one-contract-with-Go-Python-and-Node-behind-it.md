@@ -1,15 +1,15 @@
 ---
 id: TASK-63.3
 title: 'Providers: one contract, with Go, Python and Node behind it'
-status: In Progress
+status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-29T19:46:19Z'
-updated_date: '2026-12-30T20:43:35Z'
+updated_date: '2026-12-31T09:20:56Z'
 field_updated_at:
-  status: '2026-12-30T11:57:10.759Z'
+  status: '2026-12-31T09:20:56.795Z'
   assignee: '2026-12-30T11:57:10.759Z'
-  content: '2026-12-30T20:43:35.527Z'
+  content: '2026-12-31T09:20:56.795Z'
 labels:
   - languages
   - gates
@@ -35,6 +35,9 @@ workflow_history:
     checked: {ac: [1]}
   - at: '2026-12-30T20:43:35Z'
     checked: {ac: [2, 3, 4, 5, 6]}
+  - at: '2026-12-31T09:20:56Z'
+    from: In Progress
+    status: Done
 ---
 
 ## Description
@@ -92,3 +95,9 @@ The owner accepted ADR-0053 and the split into two pull requests on 2026-12-30. 
 
 Second part: the readers of tests of Go and Python are in their providers, so the test for the core has no exception for the gates left. The recorded results of the gates are the same as before in both parts, except that the error for a broken pnpm-lock.yaml repeats the name of an internal type. On 2026-12-30 the owner accepted that ADR-0053 no longer names the readers as not built.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+What tada knows about a language is in one provider for each ecosystem, below internal/language, and a test fails if the core names one. The gates decide as before. Merged on 2026-12-30 with mstarch-dk/tada#223 and mstarch-dk/tada#229.
+<!-- SECTION:FINAL_SUMMARY:END -->
