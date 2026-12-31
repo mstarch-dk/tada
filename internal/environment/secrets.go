@@ -36,6 +36,8 @@ type CI struct {
 	// HostAsked says whether the git host listed its secrets. Without that, only
 	// those that a workflow names are known.
 	HostAsked bool
+	// Required are the names of the checks that the git host demands before a merge.
+	Required []string
 }
 
 var (
@@ -170,7 +172,8 @@ func (g GitHub) list(ctx context.Context, repository string, ci *CI) error {
 	base := "/repos/" + name
 	places := map[string]string{"of the repository": base + "/actions/secrets"}
 	var about struct {
-		Owner struct{ Type string } `json:"owner"`
+		Owner  struct{ Type string } `json:"owner"`
+		Branch string                `json:"default_branch"`
 	}
 	if err := g.get(ctx, base, &about); err != nil {
 		return err
@@ -212,6 +215,11 @@ func (g GitHub) list(ctx context.Context, repository string, ci *CI) error {
 	if defaults.Permissions != "read" {
 		ci.Rights = append(ci.Rights, defaults.Permissions+" by default, for a workflow that does not say")
 	}
+	required, err := g.required(ctx, base, about.Branch)
+	if err != nil {
+		return err
+	}
+	ci.Required = required
 	slices.Sort(ci.Secrets)
 	ci.HostAsked = true
 	return nil
@@ -242,8 +250,9 @@ func (g GitHub) get(ctx context.Context, address string, to any) error {
 }
 
 // committedSecrets looks for secrets in the history of the default branch. The
-// repository cannot make exceptions for itself.
-func committedSecrets(ctx context.Context, gitleaks string, source *Source, commit string) ([]string, error) {
+// repository cannot make exceptions for itself: only Harmless in its specification,
+// which is in tada, does.
+func committedSecrets(ctx context.Context, gitleaks string, source *Source, commit string) ([]Finding, error) {
 	dir, err := os.MkdirTemp("", "tada-gitleaks-")
 	if err != nil {
 		return nil, err
@@ -274,9 +283,9 @@ func committedSecrets(ctx context.Context, gitleaks string, source *Source, comm
 	if err := json.Unmarshal(content, &leaks); err != nil {
 		return nil, fmt.Errorf("gitleaks: %w", err)
 	}
-	var found []string
+	var found []Finding
 	for _, leak := range leaks {
-		found = append(found, fmt.Sprintf("%s in %s, line %d, commit %.12s", leak.RuleID, leak.File, leak.StartLine, leak.Commit))
+		found = append(found, Finding{Rule: leak.RuleID, File: leak.File, Line: leak.StartLine, Commit: leak.Commit})
 	}
 	return found, nil
 }

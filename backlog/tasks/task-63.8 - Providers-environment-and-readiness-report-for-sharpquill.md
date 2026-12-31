@@ -5,11 +5,11 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-29T19:46:32Z'
-updated_date: '2026-12-31T14:05:09Z'
+updated_date: '2026-12-31T14:11:51Z'
 field_updated_at:
   status: '2026-12-31T14:03:02.983Z'
   assignee: '2026-12-31T14:03:02.983Z'
-  content: '2026-12-31T14:05:09.198Z'
+  content: '2026-12-31T14:11:51.740Z'
 labels:
   - languages
   - environment
@@ -63,3 +63,37 @@ After the answers of the owner:
 7. What the report does with a finding in the history that the owner has looked at.
 8. The final report with several rounds, documents, make check, and the pull request ready.
 <!-- SECTION:PLAN:END -->
+
+## Questions & answers
+
+<!-- SECTION:QUESTIONS:BEGIN -->
+### Q1
+
+Asked 2026-12-31T14:11:36Z by @claude
+
+> How are the required checks of GitHub found and shown, for every product? Recommended: the report asks GitHub (branch protection and rulesets). The environment says for each required check what tada does not do, and one that it does not name counts as not covered. The report, the change page, tada review and the pull request show it. It warns and blocks nothing.
+
+Answered 2026-12-31T14:11:39Z by @martin
+
+> Yes (owner, 2026-12-31), as recommended.
+
+### Q2
+
+Asked 2026-12-31T14:11:42Z by @claude
+
+> May the row Environment of ADR-0053 end with: "..., limits, and what the required checks of the git host do beyond the commands"?
+
+Answered 2026-12-31T14:11:45Z by @martin
+
+> Yes (owner, 2026-12-31), this text.
+
+### Q3
+
+Asked 2026-12-31T14:11:48Z by @claude
+
+> May the owner mark a finding in the git history as harmless in the environment file of tada? Recommended: yes, for exactly the made-up key in JwtSecretValidationTests.cs, by rule, file, line and commit. The report still lists it, and every other finding blocks.
+
+Answered 2026-12-31T14:11:51Z by @martin
+
+> Yes (owner, 2026-12-31), for exactly this one finding.
+<!-- SECTION:QUESTIONS:END -->

@@ -88,6 +88,7 @@ func (a API) GetChange(ctx context.Context, req *connect.Request[tadav1.GetChang
 	}
 	answer.NotApplied = notAppliedMessage(c.required)
 	answer.Tier = tierMessage(c.tier)
+	answer.RequiredChecks = checksMessage(c.checks, c.compared)
 	if c.evidence.ObjectKey != "" {
 		evidence, err := a.Objects.Evidence(ctx, c)
 		if err != nil {

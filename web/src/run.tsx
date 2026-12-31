@@ -230,6 +230,7 @@ function Body({ api, id, run, change, roles, busy, reload }: { api: Api; id: str
       {ready && <Reviewer change={change} />}
       <Gates api={api} run={run} change={change} open={!ready} />
       <NotChecked run={run} change={change} />
+      {ready && <RequiredChecks change={change} />}
       {ready && (
         <p>
           <Jump to="decision">Back to the decision</Jump>
@@ -295,6 +296,36 @@ function Gates({ api, run, change, open }: { api: Api; run: GetRunResponse; chan
             ))}
           </ul>
         </details>
+      )}
+    </Fold>
+  );
+}
+
+/** What GitHub demands and tada does not check: it can still stop a change that passed here. */
+function RequiredChecks({ change }: { change: GetChangeResponse }) {
+  const checks = change.requiredChecks;
+  if (!checks) return null;
+  const open = checks.notCovered;
+  return (
+    <Fold
+      title="Required checks on GitHub that can still fail"
+      result={!checks.compared ? "nobody has compared them with those of tada" : open.length === 0 ? "none, tada checks the same" : <Text>{open.map((c) => c.name).join(", ")}</Text>}
+    >
+      {!checks.compared && <p>The environment of this repository does not say what GitHub demands, so each check there can fail.</p>}
+      {open.length > 0 && (
+        <>
+          <p className="note">The same for each change of this repository. This is what tada does not check:</p>
+          <ul>
+            {open.map((c) => (
+              <li key={c.name}>
+                <strong>
+                  <Text>{c.name}</Text>
+                </strong>
+                : <Text>{c.missing.join(". ")}</Text>
+              </li>
+            ))}
+          </ul>
+        </>
       )}
     </Fold>
   );

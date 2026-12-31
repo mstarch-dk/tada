@@ -19,6 +19,8 @@ Write `definitions/environments/<name>.yaml`, [as described here](../../internal
 GITHUB_TOKEN=$(gh auth token) make environment NAME=<name>
 ```
 
+Say there too [what the required checks on GitHub do and tada does not](../../internal/environment/README.md#what-github-checks-and-tada-does-not), so that whoever approves a change knows what can still fail.
+
 Read the [verdict](../../internal/environment/README.md#the-readiness-report) in `docs/readiness/<name>.md`. Go on only with "ready", or with known failures that you accept. Commit both files.
 
 ## 2. Set the rules on GitHub

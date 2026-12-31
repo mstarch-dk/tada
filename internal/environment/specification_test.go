@@ -1,19 +1,28 @@
 package environment
 
 import (
+	"maps"
 	"os"
+	"slices"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/stretchr/testify/require"
+	"gopkg.in/yaml.v3"
+
+	"tada/definitions/products"
 )
 
 // Every specification must be valid, and have a report.
 func TestSpecifications(t *testing.T) {
 	require.Subset(t, Names(), []string{"market-radar", "go-stockroom", "node-invoicing", "go-postgres-ledger", "dotnet-node-bookings"})
 	for _, name := range Names() {
-		_, err := Load(name)
+		spec, err := Load(name)
 		require.NoError(t, err)
+		if strings.HasPrefix(spec.Repository, githubPrefix) {
+			require.NotEmpty(t, spec.RequiredChecks, "%s: compare the required checks on GitHub with the commands", name)
+		}
 		require.FileExists(t, "../../docs/readiness/"+name+".md")
 	}
 	fixtures, err := os.ReadDir("../../dev/fixtures")
@@ -72,6 +81,8 @@ func TestRefusedSpecifications(t *testing.T) {
 		"service as root":        {"user: 70", "user: 0"},
 		"no limit on disk":       {", disk_mb: 10", ""},
 		"no rounds":              {"rounds: 1", ""},
+		"check without text":     {"rounds: 1", "rounds: 1\nrequired_checks: {ci: ['']}"},
+		"finding without commit": {"rounds: 1", "rounds: 1\nharmless: [{rule: a, file: b, line: 1, commit: abc, why: c}]"},
 		"no timeout":             {"timeout_minutes: 1", ""},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -80,6 +91,33 @@ func TestRefusedSpecifications(t *testing.T) {
 			require.Error(t, err)
 		})
 	}
+}
+
+// Of a product, tada sets the required checks from definitions/products, and the
+// environment says of each what tada does not do.
+func TestChecksOfProducts(t *testing.T) {
+	files, err := products.Files.ReadDir(".")
+	require.NoError(t, err)
+	for _, file := range files {
+		content, err := products.Files.ReadFile(file.Name())
+		require.NoError(t, err)
+		var product struct {
+			Repository string
+			Checks     []string
+		}
+		require.NoError(t, yaml.Unmarshal(content, &product))
+		spec, ok, err := Of(product.Repository)
+		require.NoError(t, err)
+		require.True(t, ok, file.Name())
+		require.ElementsMatch(t, product.Checks, slices.Collect(maps.Keys(spec.RequiredChecks)), file.Name())
+	}
+	spec, ok, err := Of("acme/go-stockroom")
+	require.NoError(t, err)
+	require.True(t, ok)
+	require.Equal(t, "go-stockroom", spec.Name)
+	_, ok, err = Of("somebody/go-stockroom")
+	require.NoError(t, err)
+	require.False(t, ok)
 }
 
 func TestClock(t *testing.T) {

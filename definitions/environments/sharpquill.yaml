@@ -35,6 +35,20 @@ tests:
     results: junit
   - run: cd src/frontend/admin && npx vitest run --reporter=junit --outputFile="$RESULTS"
     results: junit
+# What GitHub demands on main. Its CI also builds four Docker images, which it does
+# not demand, so they can fail without stopping a merge.
+required_checks:
+  Test Backend: ["The minimum of coverage: 94% of the lines and 79% of the branches"]
+  Frontend web: ["The minimum of coverage: 62% of the lines and 64% of the branches"]
+  Frontend admin: ["The minimum of coverage: 64% of the lines and 73% of the branches"]
+  Security scans: [Critical advisories for packages that are already in use]
+harmless:
+  # Accepted by the owner on 2026-12-31 (TASK-63.8).
+  - rule: generic-api-key
+    file: src/backend/api.Tests/Services/JwtSecretValidationTests.cs
+    line: 14
+    commit: 4a1845491b4a8032d619913110fe5003b2317f90
+    why: a made-up key in a unit test
 services:
   - name: postgres
     image: postgres:17@sha256:00bac32e99d4924150fa2a55aa5ae7ef0cea493b04f9484af55219ca20152a57

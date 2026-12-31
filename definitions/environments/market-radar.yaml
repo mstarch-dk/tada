@@ -19,6 +19,11 @@ tests:
     results: junit
   - run: pnpm -C web exec vitest run --reporter=junit --outputFile="$RESULTS"
     results: junit
+required_checks:
+  emails: [That each commit has a noreply address]
+  python (ubuntu-latest): [The minimum of coverage in pyproject.toml]
+  os (windows-latest): [The tests on Windows]
+  web: [That the types of the API in web/src/api/schema.ts match the server]
 # Measured (ADR-0026): 0.6 GB for the tests, 0.5 GB for the agent, and 0.7 GB of
 # files. Two agents at once must fit on the sandbox server.
 limits: {cpu: 4, memory_mb: 2560, processes: 2048, disk_mb: 2048}

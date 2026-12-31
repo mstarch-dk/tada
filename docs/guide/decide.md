@@ -58,6 +58,7 @@ The page of the run begins with one sentence that says what the run needs, and w
 | **The reviewer** | Only in the pipeline `work`. *By its review policy none had to* means that only the gates have judged the change before you: [who decides that](runs.md#choose-who-reviews-the-change). Otherwise a second agent of another model family looked for faults. Read its findings, also those that do not block. It can be wrong in both directions. A change with the tier *high* gets a second review of the same kind: the page then shows what both found, and where they differ, the one that doubts counts |
 | **Gates** | Each has a result and its evidence. An earlier try that failed is still there: was it repaired, or worked around? Gates that did not apply are there too, only in the pipeline `work`: a refactoring needs no failing test, for example. Each has the reason. Is the type of work right? |
 | **Not checked** | What tada says that it cannot know. This is your part |
+| **Required checks on GitHub that can still fail** | What GitHub demands before a merge and tada does not do, such as a minimum of coverage. It is the same for each change of the repository, and stops nothing in tada. Is one of them likely to fail for this change? The pull request says it too |
 
 **Record**
 

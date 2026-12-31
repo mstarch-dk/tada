@@ -18,6 +18,8 @@ tests:
   # Some tests ask git for the files of the repository, and a gate has none.
   - run: git init --quiet && git add --all && go test -count=1 -json ./... | tee "$RESULTS"
     results: go
+required_checks:
+  check: []
 limits: {cpu: 4, memory_mb: 3072, processes: 2048, disk_mb: 2560}
 rounds: 2
 timeout_minutes: 15

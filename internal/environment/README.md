@@ -110,6 +110,21 @@ Copy a [specification](../../definitions/environments/market-radar.yaml) and cha
 - **Tests must write JUnit or a format of a [provider](../../docs/languages.md),** such as Go's JSON or TRX of .NET, to `$RESULTS`. So each test is known by name.
 - **`$RESULTS` can be a file or a directory.** Nothing is there before the command. A tool that writes a report for each part, such as `dotnet test`, Maven or Gradle, makes a directory. In it and below, every file with the ending of the format is a report (`.xml`, `.json`, `.trx`). All must be complete and have a test: **one broken or empty report fails the command**, and so does a directory without any. A test that is in two reports keeps the worse result. Links do not count.
 
+### What GitHub checks and tada does not
+
+A change that is green in tada can still fail a check that GitHub demands before a merge. No program can compare such a check with the commands of the environment, so a person writes down the difference:
+
+```yaml
+required_checks:
+  build: [] # tada does the same
+  test (ubuntu): [The minimum of coverage, The tests on Windows]
+```
+
+- **The names are those on GitHub,** which the report asks for: `gh api repos/<owner>/<name>/branches/main --jq .protection` for a branch protection, and `gh api repos/<owner>/<name>/rules/branches/main` for rulesets.
+- **Read the workflow of each check,** and write one line for each thing that no command does. An empty list says that nothing is missing.
+- **A check that is not named counts as not covered,** and the report says so in bold. `make test` compares the names with [definitions/products](../../definitions/products/).
+- **It is shown and stops nothing:** in the report, on the page of a change, in `tada review` and in the pull request.
+
 ### The date
 
 `date` says what the clock shows, because old versions of market-radar pass only on their own date:
@@ -143,4 +158,6 @@ It is the library `libfaketime`, which shifts the answers of the C library. **It
 - `TADA_ROUND` has the number of the round. The fixtures use it for their seeded flaky test.
 - **Secrets of CI** are those that a workflow names, and those that GitHub lists for the repository, its organisation and its environments. Only names are read. Without an answer from GitHub there is no report. `id-token: write` counts as a secret, because other services accept it as a login. **A workflow that no branch and no pull request of tada can start does not block,** such as one that only a push to `main` starts. The report names what it has. A secret that GitHub lists always blocks.
 - **Secrets in the history** are found by gitleaks. Exceptions that the repository makes for itself do not count.
+- **The owner of tada can accept a finding that is no secret,** such as a made-up key in a test, under `harmless` in the specification. It needs the rule, the file, the line, the whole commit and why, so it covers nothing else. The report still lists it. **Only the owner decides this.** A real secret stays blocked: change it, and take it out of the history.
+- **Required checks** are those that GitHub demands on the default branch, by a branch protection or a ruleset, with [what of them tada does not do](#what-github-checks-and-tada-does-not). They do not change the verdict.
 - Not covered: secrets on runners of one's own, and those for Dependabot and Codespaces.

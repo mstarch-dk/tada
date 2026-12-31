@@ -144,6 +144,18 @@ func TestPrintReview(t *testing.T) {
 	assert.NotContains(t, show(), "== The reviewer")
 }
 
+// TestPrintRequiredChecks: silence never looks like "tada checks the same".
+func TestPrintRequiredChecks(t *testing.T) {
+	show := func(checks *tadav1.RequiredChecks) string {
+		var b strings.Builder
+		printChange(&b, "run-1", &tadav1.GetChangeResponse{Tree: "abc", RequiredChecks: checks})
+		return b.String()
+	}
+	assert.Contains(t, show(&tadav1.RequiredChecks{Compared: true, NotCovered: []*tadav1.RequiredCheck{{Name: "Test\x1b", Missing: []string{"Coverage", "Windows"}}}}), "  Test<U+001B>. tada does not check: Coverage. Windows")
+	assert.Contains(t, show(&tadav1.RequiredChecks{Compared: true}), "tada checks the same")
+	assert.Contains(t, show(&tadav1.RequiredChecks{}), "Nobody has compared them")
+}
+
 // TestPrintTier: the tier and its rule are near the top, before the change.
 func TestPrintTier(t *testing.T) {
 	c := &tadav1.GetChangeResponse{

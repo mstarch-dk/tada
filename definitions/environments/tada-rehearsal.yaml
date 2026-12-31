@@ -14,6 +14,8 @@ tests:
   # Without FLAKY_SEED, so the seeded flaky test of the fixture always passes.
   - run: go test -count=1 -json ./... | tee "$RESULTS"
     results: go
+required_checks:
+  ci: []
 limits: {cpu: 2, memory_mb: 2048, processes: 1024, disk_mb: 1024}
 rounds: 2
 timeout_minutes: 5

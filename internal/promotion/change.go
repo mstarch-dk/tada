@@ -17,6 +17,7 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 
 	"tada/internal/backlog"
+	"tada/internal/environment"
 	"tada/internal/gates"
 	"tada/internal/gen/db"
 	"tada/internal/pg"
@@ -54,6 +55,10 @@ type Change struct {
 	notes    *Notes
 	// tier of exactly this tree. Nil: the run is from before there were tiers.
 	tier *Tier
+	// checks of the git host that can fail after all gates passed, and whether anybody
+	// has compared them.
+	checks   []environment.Check
+	compared bool
 	// judged are those of the problems that a draft may have.
 	judged []string
 }
@@ -84,6 +89,11 @@ func Load(ctx context.Context, q *db.Queries, run uuid.UUID) (Change, error) {
 		return c, nil
 	}
 
+	spec, _, err := environment.Of(c.ProductName) // without one, nobody has compared the checks
+	if err != nil {
+		return c, err
+	}
+	c.checks, c.compared = spec.Uncovered()
 	c.Results, err = q.ListResultsForTree(ctx, db.ListResultsForTreeParams{TreeHash: c.StagingTree.String, RunID: pg.UUID(run)})
 	if err != nil {
 		return c, err
@@ -334,6 +344,7 @@ func pullRequest(c Change) (title, body string) {
 		fmt.Fprintf(&b, "| Only warned, so look at it | %s |\n", strings.Join(warned, ", "))
 	}
 	b.WriteString(pullNotApplied(c.required))
+	b.WriteString(pullChecks(c.checks, c.compared))
 	if c.evidence.Type == typeEvidencePartly {
 		b.WriteString("| Not everything was shown | The page of tada did not show the content of some files. The approver confirmed that |\n")
 	}
