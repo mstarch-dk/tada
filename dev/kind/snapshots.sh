@@ -13,7 +13,11 @@ use_cluster
 in_namespace() { kubectl --namespace "$DEPS_NAMESPACE" "$@"; }
 in_namespace get cronjob env-builder >/dev/null 2>&1 || die "env-builder is not installed; run 'make kind-app' first"
 job=env-builder-now-$(date +%s)
-in_namespace create job "$job" --from=cronjob/env-builder >/dev/null
+# Without an owner: the CronJob keeps only its last job, and would delete this one
+# when both end at the same time, before the loop below has seen it.
+in_namespace create job "$job" --from=cronjob/env-builder --dry-run=client --output json |
+  jq 'del(.metadata.ownerReferences) | .spec.ttlSecondsAfterFinished = 3600' |
+  in_namespace create --filename - >/dev/null
 echo "Started $job; the first build of a repository takes some minutes"
 for _ in $(seq 360); do
   status=$(in_namespace get job "$job" --output 'jsonpath={.status.succeeded}/{.status.failed}')
