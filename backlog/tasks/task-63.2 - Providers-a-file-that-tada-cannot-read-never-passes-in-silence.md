@@ -1,15 +1,15 @@
 ---
 id: TASK-63.2
 title: 'Providers: a file that tada cannot read never passes in silence'
-status: In Progress
+status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-29T19:46:18Z'
-updated_date: '2026-12-30T11:28:31Z'
+updated_date: '2026-12-31T09:20:54Z'
 field_updated_at:
-  status: '2026-12-30T11:00:17.736Z'
+  status: '2026-12-31T09:20:54.937Z'
   assignee: '2026-12-30T11:00:17.736Z'
-  content: '2026-12-30T11:28:31.501Z'
+  content: '2026-12-31T09:20:54.937Z'
 labels:
   - languages
   - gates
@@ -31,6 +31,9 @@ workflow_history:
     status: In Progress
   - at: '2026-12-30T11:28:31Z'
     checked: {ac: [1, 2, 3, 4, 5]}
+  - at: '2026-12-31T09:20:54Z'
+    from: In Progress
+    status: Done
 ---
 
 ## Description
@@ -78,3 +81,9 @@ Steps for the owner after the next update of the pilot: (1) let runs end before 
 
 make check passed on cda46f88 with all seven required suites. No recommended suite was skipped. Waits for the merge by the owner.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+A changed file that names packages of an ecosystem without a reader now fails the gate dependencies, and the approver sees the files that can change a build in .NET. Merged on 2026-12-30 with mstarch-dk/tada#220; make check passed on cda46f88. The steps for the owner after the next update of the pilot are in the notes.
+<!-- SECTION:FINAL_SUMMARY:END -->
