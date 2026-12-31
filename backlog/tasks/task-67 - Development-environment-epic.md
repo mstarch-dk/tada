@@ -1,12 +1,15 @@
 ---
 id: TASK-67
 title: Development environment (epic)
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@claude'
 created_date: '2026-12-31T07:47:06Z'
-updated_date: '2026-12-31T07:47:36Z'
+updated_date: '2026-12-31T09:40:09Z'
 field_updated_at:
   content: '2026-12-31T07:47:36.360Z'
+  status: '2026-12-31T09:40:09.736Z'
+  assignee: '2026-12-31T09:40:09.736Z'
 labels:
   - epic
 dependencies: []
@@ -16,6 +19,9 @@ ordinal: 182000
 workflow_history:
   - at: '2026-12-31T07:47:07Z'
     status: To Do
+  - at: '2026-12-31T09:40:09Z'
+    from: To Do
+    status: In Progress
 ---
 
 ## Description

@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Lint every chart with its own defaults and each environment's chart with each
 # values file, check that kind runs the same images as compose, that the chart
-# of tada refuses an image without a digest, and that only kind has the
-# development login.
+# of tada refuses an image without a digest, that only kind has the
+# development login, and that the services with git have an init process.
 # Usage: deploy/helm/lint.sh   (normally run as: make helm-lint)
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -68,6 +68,13 @@ if "$HELM" template sandboxes tada-sandboxes >/dev/null 2>&1; then
   exit 1
 fi
 echo "ok    sandboxes in staging and prod need gVisor"
+
+# git leaves processes behind when it fails; without tini nobody collects them.
+for service in integrations orchestrator-worker; do
+  grep -qF "command: [tini, --, $service]" <<<"$("$HELM" template tada tada --values values-kind.yaml "${own_image[@]}" --show-only "templates/$service.yaml")" ||
+    { echo "the first process of $service is not tini" >&2; exit 1; }
+done
+echo "ok    the services with git start with tini"
 
 # Only integrations may have a credential for GitHub (threat T20).
 app=(--set integrations.enabled=true --set integrations.github.appID=1 --set integrations.github.installation=1)

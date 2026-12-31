@@ -333,7 +333,7 @@ services:
     <<: *service
     image: ${WORKER_IMAGE:?deploy sets it}
     read_only: true
-    init: true # ends the processes of ssh
+    init: true # ends the processes of ssh, and those that git leaves behind
     tmpfs: ["/tmp:mode=1777"]
     depends_on:
       migrations: {condition: service_completed_successfully}
@@ -371,6 +371,7 @@ services:
     image: ${WORKER_IMAGE:?deploy sets it} # it needs git
     command: [integrations]
     read_only: true
+    init: true # ends the processes that git leaves behind when it fails
     tmpfs: ["/tmp:mode=1777"] # a clone of each repository
     depends_on:
       migrations: {condition: service_completed_successfully}

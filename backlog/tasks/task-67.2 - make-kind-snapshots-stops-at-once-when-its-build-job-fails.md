@@ -1,9 +1,15 @@
 ---
 id: TASK-67.2
 title: make kind-snapshots stops at once when its build job fails
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@claude'
 created_date: '2026-12-31T09:21:29Z'
+updated_date: '2026-12-31T09:40:12Z'
+field_updated_at:
+  status: '2026-12-31T09:40:12.048Z'
+  assignee: '2026-12-31T09:40:12.048Z'
+  content: '2026-12-31T09:40:12.048Z'
 labels: []
 dependencies: []
 references:
@@ -17,6 +23,9 @@ ordinal: 184000
 workflow_history:
   - at: '2026-12-31T09:21:30Z'
     status: To Do
+  - at: '2026-12-31T09:40:12Z'
+    from: To Do
+    status: In Progress
 ---
 
 ## Description
@@ -38,3 +47,12 @@ A job that reaches its own time limit is also a failure, and must end the wait t
 - [ ] #3 A job that succeeds, and one that takes several minutes, work as before
 - [ ] #4 A test or a trial written into the task shows the failure and the success
 <!-- AC:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+1. dev/kind/snapshots.sh reads the conditions of the job that are true, instead of the numbers of pods. Complete is a success. Failed is a failure, and so is FailureTarget: since Kubernetes 1.31 a job that reaches its time limit gets that one at once, and Failed only when its pod has ended, which can take 30 seconds.
+2. After a failure it prints the log if there is one, then the reason and the message of the condition, so that a time limit is named also when the log is gone.
+3. The limit of the wait, the lock and the rest stay as they are. dev/kind/e2e.sh and the chart need no change: e2e.sh ends when the script fails.
+4. Trial with the real script in a throwaway namespace of the cluster (DEPS_NAMESPACE), with a CronJob env-builder that fails, reaches its time limit, succeeds, and succeeds after some minutes. The times go into the notes.
+<!-- SECTION:PLAN:END -->

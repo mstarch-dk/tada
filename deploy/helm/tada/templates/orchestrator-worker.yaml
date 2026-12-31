@@ -25,7 +25,7 @@ spec:
         # until it polls.
         - name: orchestrator-worker
           image: {{ include "tada.workerImage" . }}
-          command: [orchestrator-worker]
+          command: [tini, --, orchestrator-worker] # collects what git leaves behind
           env:
             {{- with .Values.tracesEndpoint }}
             - {name: OTEL_EXPORTER_OTLP_ENDPOINT, value: {{ . | quote }}}
