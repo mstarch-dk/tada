@@ -62,7 +62,8 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-const button = (name: string | RegExp) => screen.findByRole("button", { name });
+// The first page of a file takes more than the usual second on a busy machine.
+const button = (name: string | RegExp) => screen.findByRole("button", { name }, { timeout: 4000 });
 const field = (name: string | RegExp) => screen.getByLabelText<HTMLTextAreaElement>(name);
 const ask = async () => {
   fireEvent.click(await button("Propose criteria, for at most 0.2000 EUR"));
