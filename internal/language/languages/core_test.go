@@ -208,6 +208,10 @@ func TestProviders(t *testing.T) {
 		if p.Sandbox != nil {
 			with, without := p.Sandbox(language.Place{Home: "/h", Mirror: true}), p.Sandbox(language.Place{Home: "/h"})
 			require.NotEqual(t, with, without, "%s: its tools have to know that there is no network", p.Name)
+			require.Equal(t, with.Files, without.Files, "%s: Prepare does not know which case it is", p.Name)
+			for name := range with.Files {
+				require.True(t, strings.HasPrefix(name, "/h/"), name)
+			}
 		}
 	}
 }

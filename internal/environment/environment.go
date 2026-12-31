@@ -31,8 +31,8 @@ func Prepare(ctx context.Context, provider sandbox.Provider, id string, snapshot
 	e := &Environment{provider: provider, id: id, snapshot: snapshot}
 	const marker = Workspace + "/.prepared"
 	unpack := "if test -e " + marker + "; then exit 0; fi; mkdir -p " + Checkout + " " + results +
-		"; tar -C " + Workspace + " -xf " + dependencies + "; touch " + marker
-	if err := e.shell(ctx, nil, nil, unpack); err != nil {
+		"; tar -C " + Workspace + " -xf " + dependencies + writeFiles + "; touch " + marker
+	if err := e.shell(ctx, nil, nil, unpack, files()...); err != nil {
 		return fmt.Errorf("unpack the dependencies: %w", err)
 	}
 	for _, service := range snapshot.Specification.Services {
@@ -196,8 +196,8 @@ func (e *Environment) Close(ctx context.Context) error {
 	return e.provider.Remove(ctx, e.id)
 }
 
-func (e *Environment) shell(ctx context.Context, stdin io.Reader, stdout io.Writer, script string) error {
-	return e.exec(ctx, stdin, stdout, "bash", "-euo", "pipefail", "-c", script)
+func (e *Environment) shell(ctx context.Context, stdin io.Reader, stdout io.Writer, script string, args ...string) error {
+	return e.exec(ctx, stdin, stdout, append([]string{"bash", "-euo", "pipefail", "-c", script, "bash"}, args...)...)
 }
 
 // exec runs a command that must succeed.

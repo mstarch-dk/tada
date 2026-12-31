@@ -133,7 +133,7 @@ func TestVersions(t *testing.T) {
 	for version, want := range map[string]string{"v1.2.3": "1", "12.0": "12", "1!2.0": "2", "0.1": "0", "2026": "2026", "x": ""} {
 		require.Equal(t, want, major(version), version)
 	}
-	for _, version := range []string{"npm 1.0.0-rc.1", "go v0.0.0-20240506185415-9bf2ced13842", "pypi 3.0.0rc0", "pypi 1.0.dev3", "pypi 1.0b2"} {
+	for _, version := range []string{"npm 1.0.0-rc.1", "nuget 4.4.3-dev-02525", "go v0.0.0-20240506185415-9bf2ced13842", "pypi 3.0.0rc0", "pypi 1.0.dev3", "pypi 1.0b2"} {
 		system, version, _ := strings.Cut(version, " ")
 		require.True(t, previewOf(languages.All.Registry(system))(version), version)
 	}
@@ -161,6 +161,9 @@ func TestDependencies(t *testing.T) {
 		"npm holes 1.0.0":                  known("MIT", "GHSA-1"),
 		"npm copyleft 1.0.0":               known("GPL-3.0-only"),
 		"npm good 1.0.0":                   known("GPL-3.0-only OR MIT"),
+		"nuget good 1.0.0":                 known("MIT"),
+		"nuget holes 1.0.0":                known("MIT", "GHSA-3"),
+		"nuget copyleft 1.0.0":             known("GPL-3.0-only"),
 		"pypi holes 1.0":                   known("MIT", "PYSEC-1"),
 		"pypi copyleft 1.0":                known("non-standard"),
 		"pypi good 1.0":                    known("MPL-2.0"),
@@ -175,40 +178,51 @@ func TestDependencies(t *testing.T) {
 	npm := func(line string) map[string]string {
 		return map[string]string{"package.json": `{"dependencies": {` + line + `}}`}
 	}
+	nuget := func(name, version string, more ...string) map[string]string {
+		return map[string]string{
+			"a/a.csproj":           `<Project Sdk="Microsoft.NET.Sdk"><ItemGroup><PackageReference Include="` + name + `" Version="` + version + `" /></ItemGroup>` + strings.Join(more, "") + `</Project>`,
+			"a/packages.lock.json": `{"version": 1, "dependencies": {"net10.0": {"` + name + `": {"type": "Direct", "requested": "[` + version + `, )", "resolved": "` + version + `", "contentHash": "x"}}}}`,
+		}
+	}
 	for name, test := range map[string]struct {
 		change map[string]string
 		says   string
 		fails  bool
 	}{
-		"no package":             {change: map[string]string{"main.go": "package main // x\n"}, says: "No new or changed packages."},
-		"go":                     {change: mod("(\n", "(\n\tgithub.com/google/uuid v1.6.0\n"), says: "go github.com/google/uuid v1.6.0 (new, BSD-3-Clause)"},
-		"go made-up name":        {change: mod("(\n", "(\n\tgithub.com/google/uuid v1.6.0\n\texample.com/holes/v2 v2.0.0\n"), says: "does not have these packages", fails: true},
-		"update without holes":   {change: mod("holes v1.0.0", "holes v1.3.0"), says: "(before v1.0.0, MIT)"},
-		"update with old holes":  {change: mod("holes v1.0.0", "holes v1.1.0"), says: "(before v1.0.0, MIT)"},
-		"update with a new hole": {change: mod("holes v1.0.0", "holes v1.2.0"), says: "go example.com/holes v1.2.0 (GO-2)", fails: true},
-		"same licence as main":   {change: mod("copyleft v1.0.0", "copyleft v1.1.0"), says: "AGPL-3.0-only"},
-		"another licence":        {change: mod("copyleft v1.0.0", "copyleft v1.2.0"), says: "go example.com/copyleft v1.2.0 (BUSL-1.1)", fails: true},
-		"npm":                    {change: npm(`"good": "1.0.0"`), says: "npm good 1.0.0 (new, GPL-3.0-only OR MIT)"},
-		"npm vulnerability":      {change: npm(`"holes": "1.0.0"`), says: "known vulnerabilities that main does not have. Take a version without them, or do without the package: npm holes 1.0.0 (GHSA-1)", fails: true},
-		"npm licence":            {change: npm(`"copyleft": "1.0.0"`), says: "npm copyleft 1.0.0 (GPL-3.0-only)", fails: true},
-		"npm made-up name":       {change: npm(`"does-not-exist": "1.0.0"`), says: "npm does-not-exist 1.0.0 (unknown)", fails: true},
-		"npm from git":           {change: npm(`"good": "git+https://evil.example/good"`), says: "do not come from the public registry", fails: true},
-		"npm range":              {change: npm(`"good": "^1.0.0"`), says: "does not fix a version", fails: true},
-		"python":                 {change: map[string]string{"requirements.txt": "good==1.0\n"}, says: "pypi good 1.0 (new, MPL-2.0)"},
-		"python vulnerability":   {change: map[string]string{"requirements.txt": "holes==1.0\n"}, says: "pypi holes 1.0 (PYSEC-1)", fails: true},
-		"python licence":         {change: map[string]string{"requirements.txt": "copyleft==1.0\n"}, says: "pypi copyleft 1.0 (unknown)", fails: true},
-		"another language":       {change: map[string]string{"Cargo.lock": "x"}, says: "cannot read the packages in these changed files: Cargo.lock", fails: true},
-		// A new package in a language that tada cannot read.
-		".NET project":  {change: map[string]string{"src/a/a.csproj": `<Project Sdk="Microsoft.NET.Sdk"><ItemGroup><PackageReference Include="Evil" Version="1.0.0" /></ItemGroup></Project>`}, says: "files: src/a/a.csproj", fails: true},
-		".NET versions": {change: map[string]string{"Directory.Packages.props": `<Project><ItemGroup><PackageVersion Include="Evil" Version="1.0.0" /></ItemGroup></Project>`}, says: "files: Directory.Packages.props", fails: true},
-		".NET tool":     {change: map[string]string{".config/dotnet-tools.json": `{"tools": {"evil": {"version": "1.0.0"}}}`}, says: "files: .config/dotnet-tools.json", fails: true},
-		"Rust":          {change: map[string]string{"Cargo.toml": "[dependencies]\nevil = \"1\"\n"}, says: "files: Cargo.toml", fails: true},
-		"PHP":           {change: map[string]string{"composer.json": `{"require": {"evil/evil": "1.0.0"}}`}, says: "files: composer.json", fails: true},
-		"Ruby":          {change: map[string]string{"a.gemspec": "s.add_dependency 'evil'\n"}, says: "files: a.gemspec", fails: true},
-		"Java":          {change: map[string]string{"settings.gradle.kts": "plugins { id(\"evil\") version \"1\" }\n"}, says: "files: settings.gradle.kts", fails: true},
-		"Swift":         {change: map[string]string{"Package.swift": ".package(url: \"https://evil.example/x\", from: \"1.0.0\")\n"}, says: "files: Package.swift", fails: true},
-		"Dart":          {change: map[string]string{"pubspec.yaml": "dependencies:\n  evil: 1.0.0\n"}, says: "files: pubspec.yaml", fails: true},
-		"Elixir":        {change: map[string]string{"mix.exs": "{:evil, \"1.0.0\"}\n"}, says: "files: mix.exs", fails: true},
+		"no package":                       {change: map[string]string{"main.go": "package main // x\n"}, says: "No new or changed packages."},
+		"go":                               {change: mod("(\n", "(\n\tgithub.com/google/uuid v1.6.0\n"), says: "go github.com/google/uuid v1.6.0 (new, BSD-3-Clause)"},
+		"go made-up name":                  {change: mod("(\n", "(\n\tgithub.com/google/uuid v1.6.0\n\texample.com/holes/v2 v2.0.0\n"), says: "does not have these packages", fails: true},
+		"update without holes":             {change: mod("holes v1.0.0", "holes v1.3.0"), says: "(before v1.0.0, MIT)"},
+		"update with old holes":            {change: mod("holes v1.0.0", "holes v1.1.0"), says: "(before v1.0.0, MIT)"},
+		"update with a new hole":           {change: mod("holes v1.0.0", "holes v1.2.0"), says: "go example.com/holes v1.2.0 (GO-2)", fails: true},
+		"same licence as main":             {change: mod("copyleft v1.0.0", "copyleft v1.1.0"), says: "AGPL-3.0-only"},
+		"another licence":                  {change: mod("copyleft v1.0.0", "copyleft v1.2.0"), says: "go example.com/copyleft v1.2.0 (BUSL-1.1)", fails: true},
+		"npm":                              {change: npm(`"good": "1.0.0"`), says: "npm good 1.0.0 (new, GPL-3.0-only OR MIT)"},
+		"npm vulnerability":                {change: npm(`"holes": "1.0.0"`), says: "known vulnerabilities that main does not have. Take a version without them, or do without the package: npm holes 1.0.0 (GHSA-1)", fails: true},
+		"npm licence":                      {change: npm(`"copyleft": "1.0.0"`), says: "npm copyleft 1.0.0 (GPL-3.0-only)", fails: true},
+		"npm made-up name":                 {change: npm(`"does-not-exist": "1.0.0"`), says: "npm does-not-exist 1.0.0 (unknown)", fails: true},
+		"npm from git":                     {change: npm(`"good": "git+https://evil.example/good"`), says: "do not come from the public registry", fails: true},
+		"npm range":                        {change: npm(`"good": "^1.0.0"`), says: "does not fix a version", fails: true},
+		"python":                           {change: map[string]string{"requirements.txt": "good==1.0\n"}, says: "pypi good 1.0 (new, MPL-2.0)"},
+		"python vulnerability":             {change: map[string]string{"requirements.txt": "holes==1.0\n"}, says: "pypi holes 1.0 (PYSEC-1)", fails: true},
+		"python licence":                   {change: map[string]string{"requirements.txt": "copyleft==1.0\n"}, says: "pypi copyleft 1.0 (unknown)", fails: true},
+		"another language":                 {change: map[string]string{"Cargo.lock": "x"}, says: "cannot read the packages in these changed files: Cargo.lock", fails: true},
+		"NuGet":                            {change: nuget("Good", "1.0.0"), says: "nuget good 1.0.0 (new, MIT)"},
+		"NuGet made-up name":               {change: nuget("Does.Not.Exist", "1.0.0"), says: "nuget does.not.exist 1.0.0 (unknown)", fails: true},
+		"NuGet licence":                    {change: nuget("Copyleft", "1.0.0"), says: "nuget copyleft 1.0.0 (GPL-3.0-only)", fails: true},
+		"NuGet vulnerability":              {change: nuget("Holes", "1.0.0"), says: "nuget holes 1.0.0 (GHSA-3)", fails: true},
+		"NuGet another source":             {change: nuget("Good", "1.0.0", "<PropertyGroup><RestoreAdditionalProjectSources>https://evil.example/v3/index.json</RestoreAdditionalProjectSources></PropertyGroup>"), says: "a/a.csproj: RestoreAdditionalProjectSources is https://evil.example/v3/index.json, which can bring packages", fails: true},
+		"NuGet version that no file fixes": {change: map[string]string{"a/a.csproj": nuget("Good", "1.*")["a/a.csproj"]}, says: "a/a.csproj: Good 1.* needs a packages.lock.json beside it", fails: true},
+		"NuGet old lock file":              {change: map[string]string{"a/a.csproj": nuget("Good", "2.0.0")["a/a.csproj"], "a/packages.lock.json": nuget("Good", "1.0.0")["a/packages.lock.json"]}, says: "Good 2.0.0 is not in packages.lock.json, which was not brought up to date", fails: true},
+		"NuGet tool":                       {change: map[string]string{".config/dotnet-tools.json": `{"tools": {"evil": {"version": "1.0.0"}}}`}, says: "nuget evil 1.0.0 (unknown)", fails: true},
+		"NuGet package.config":             {change: map[string]string{"packages.config": `<packages><package id="Good" version="1.0.0" /></packages>`}, says: "files: packages.config", fails: true},
+		"Rust":                             {change: map[string]string{"Cargo.toml": "[dependencies]\nevil = \"1\"\n"}, says: "files: Cargo.toml", fails: true},
+		"PHP":                              {change: map[string]string{"composer.json": `{"require": {"evil/evil": "1.0.0"}}`}, says: "files: composer.json", fails: true},
+		"Ruby":                             {change: map[string]string{"a.gemspec": "s.add_dependency 'evil'\n"}, says: "files: a.gemspec", fails: true},
+		"Java":                             {change: map[string]string{"settings.gradle.kts": "plugins { id(\"evil\") version \"1\" }\n"}, says: "files: settings.gradle.kts", fails: true},
+		"Swift":                            {change: map[string]string{"Package.swift": ".package(url: \"https://evil.example/x\", from: \"1.0.0\")\n"}, says: "files: Package.swift", fails: true},
+		"Dart":                             {change: map[string]string{"pubspec.yaml": "dependencies:\n  evil: 1.0.0\n"}, says: "files: pubspec.yaml", fails: true},
+		"Elixir":                           {change: map[string]string{"mix.exs": "{:evil, \"1.0.0\"}\n"}, says: "files: mix.exs", fails: true},
 	} {
 		t.Run(name, func(t *testing.T) {
 			w := newWorld(t)

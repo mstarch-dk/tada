@@ -65,7 +65,8 @@ func TestSnapshotLogin(t *testing.T) {
 	}
 	for node := range strings.FieldsSeq(nodes) {
 		if has(node) {
-			out, err := exec.Command("docker", "exec", node, "crictl", "rmi", snapshot.Image).CombinedOutput()
+			// It gives up after two seconds by itself, and an image has several hundred MB.
+			out, err := exec.Command("docker", "exec", node, "crictl", "--timeout", "60s", "rmi", snapshot.Image).CombinedOutput()
 			require.NoError(t, err, string(out))
 		}
 		require.False(t, has(node), "%s still has the snapshot", node)

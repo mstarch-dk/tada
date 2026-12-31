@@ -5,8 +5,8 @@ tada (Think, Architect, Develop, Assure) works on any kind of project. All that 
 | Provider | Today |
 | --- | --- |
 | [Go](../internal/language/golang/golang.go), [Python](../internal/language/python/python.go) | Reads packages and tests, and knows how a test is named in a report |
-| [Node](../internal/language/node/node.go) | Reads packages |
-| [.NET, Rust, Java and others](../internal/language/unread/unread.go) | Only recognised. A changed file that names packages does not pass |
+| [Node](../internal/language/node/node.go), [.NET](../internal/language/dotnet/dotnet.go) | Reads packages |
+| [Rust, Java and others](../internal/language/unread/unread.go) | Only recognised. A changed file that names packages does not pass |
 
 **A repository in a language without a provider works too:** its commands are in its [environment](../internal/environment/README.md#add-a-repository). tada then knows less about a change, and most of what it does not check it can only name.
 
@@ -16,7 +16,7 @@ Each part is optional. The fields are explained in [language.go](../internal/lan
 
 | Field | What it is for | Without it |
 | --- | --- | --- |
-| `Sandbox` | Caches of the tools, and how they are kept from the network | The tools use their own defaults, and can look for a network that is not there |
+| `Sandbox` | Caches and settings of the tools, as variables and files, and how they are kept from the network | The tools use their own defaults, and can look for a network that is not there |
 | `Report` | A format for the results of tests that is not JUnit | The tests must write JUnit |
 | `Tests` | How a test in the code is named in the results | The path of its file with dots, as most tools do |
 | `Tests.Reader` | Tells the tests in a file apart, and finds what they use, for `test_integrity` and `criteria` | `test_integrity` passes only new lines, and a changed test needs a person. `criteria` shows no criterion |
@@ -42,7 +42,7 @@ Nothing here builds, lints or tests. Those commands differ between two repositor
 2. **Fill `Words`** with the names of the language and its tools. A test then fails if the core has one of them, or a file from the lists.
 3. **Leave out what other projects use for something else,** such as `project.json`. The lists count in every repository.
 4. **Write the protected files into [common.txt](../definitions/protected-paths/common.txt) too,** and run `make codeowners`. The git hosts are set up from that file, so a server administrator must then [bring the rules of each installation up to date](runbooks/protected-paths.md).
-5. **For a reader of packages,** the package mirror needs the registry. Add cases to `TestCompare` in [packages_test.go](../internal/gates/packages/packages_test.go), also for an entry that has the name of a known package and the address of another. A reader returns an error for what it does not understand.
+5. **For a reader of packages,** the package mirror needs the registry. Add cases to `TestCompare` in [packages_test.go](../internal/gates/packages/packages_test.go), also for an entry that has the name of a known package and the address of another. When one file says too little, such as a project file whose lock file is beside it, compare them in `Together`. A reader returns an error for what it does not understand.
 6. **Run** `go test ./internal/language/... ./internal/gates/...`, and then `make check`.
 
 `/internal/language` is a protected path, because a provider decides whether a gate passes. So no agent changes one, and the owner approves each change.

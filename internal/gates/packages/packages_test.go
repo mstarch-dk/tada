@@ -204,7 +204,7 @@ func TestCompare(t *testing.T) {
 		"another language as before":   {before: texts{"a/a.csproj": "x"}, after: texts{"a/a.csproj": "x", "go.mod": "module x\n"}},
 		"another language, removed":    {before: texts{"a/a.csproj": "x", "a/packages.lock.json": "x", "b/b.csproj": "x"}, after: texts{"b/b.csproj": "x"}},
 		"its lock file deleted":        {before: texts{"Cargo.toml": "x", "Cargo.lock": "x"}, after: texts{"Cargo.toml": "x"}, unclear: "Cargo.lock was deleted, so nothing fixes the versions of Cargo.toml"},
-		"its versions deleted":         {before: texts{"src/Directory.Packages.props": "x", "src/a/a.csproj": "x"}, after: texts{"src/a/a.csproj": "x"}, unclear: "src/Directory.Packages.props was deleted"},
+		"its versions deleted":         {before: texts{"src/gradle/libs.versions.toml": "x", "src/gradle/a.gradle": "x"}, after: texts{"src/gradle/a.gradle": "x"}, unclear: "src/gradle/libs.versions.toml was deleted"},
 		"lock file of another place":   {before: texts{"a/Cargo.toml": "x", "a/Cargo.lock": "x", "ab/Cargo.toml": "x"}, after: texts{"ab/Cargo.toml": "x"}},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -241,8 +241,6 @@ func TestCompare(t *testing.T) {
 // and names that look like them.
 func TestIs(t *testing.T) {
 	for of, names := range map[string]string{
-		".NET": "src/a/a.csproj a.fsproj a.vbproj build.proj web.esproj A.CSPROJ a.csproj.user a.projitems Directory.Build.props directory.packages.props Directory.Build.targets " +
-			"eng/Versions.props packages.config packages.a.config packages.lock.json packages.a.lock.json .config/dotnet-tools.json a.nuspec paket.dependencies paket.references paket.lock",
 		"Rust":    "Cargo.toml crates/a/Cargo.toml Cargo.lock",
 		"PHP":     "composer.json composer.lock",
 		"Ruby":    "Gemfile Gemfile.lock gems.rb gems.locked a.gemspec gemfiles/rails_8.gemfile gemfiles/rails_8.gemfile.lock",
@@ -260,7 +258,17 @@ func TestIs(t *testing.T) {
 			require.Contains(t, found.Unreadable[0], name+": tada cannot read the packages of "+of)
 		}
 	}
-	for name := range strings.FieldsSeq("main.go go.sum a.py setup.py setup.cfg a.ts tsconfig.json vite.config.ts pnpm-workspace.yaml PACKAGE.json project.json global.json Makefile a.cs a.rs a.swift " +
+	// Known, and still nobody reads them.
+	for name := range strings.FieldsSeq("yarn.lock Pipfile packages.config packages.a.config a.nuspec paket.dependencies paket.references paket.lock PACKAGES.LOCK.JSON") {
+		found := Compare(languages.All, nil, texts{name: "x"}.bytes())
+		require.Len(t, found.Unreadable, 1, name)
+		require.Contains(t, found.Unreadable[0], name+": tada cannot read this kind of file")
+	}
+	for name := range strings.FieldsSeq("src/a/a.csproj a.fsproj a.vbproj build.proj web.esproj A.CSPROJ a.csproj.user a.projitems Directory.Build.props directory.packages.props Directory.Build.targets " +
+		"eng/Versions.props packages.lock.json packages.a.lock.json .config/dotnet-tools.json") {
+		require.Len(t, Compare(languages.All, nil, texts{name: "x"}.bytes()).Unreadable, 1, "%s: it is read, and this is not one", name)
+	}
+	for name := range strings.FieldsSeq("main.go go.sum a.py setup.py setup.cfg a.ts tsconfig.json vite.config.ts pnpm-workspace.yaml PACKAGE.json project.json Makefile a.cs a.rs a.swift " +
 		"web/props.ts props targets extensions.xml a.properties a.lockfile gemfile/a.go a.csproj/x.go a.proj.md App.xcodeproj/x.xcscheme README.md config.toml packages/config.ts") {
 		require.False(t, namesPackages(name), name)
 	}
