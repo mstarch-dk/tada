@@ -5,11 +5,11 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-29T19:46:30Z'
-updated_date: '2026-12-31T09:57:14Z'
+updated_date: '2026-12-31T09:57:26Z'
 field_updated_at:
   status: '2026-12-31T09:52:10.592Z'
   assignee: '2026-12-31T09:52:10.592Z'
-  content: '2026-12-31T09:57:14.664Z'
+  content: '2026-12-31T09:57:26.486Z'
 labels:
   - languages
   - gates
@@ -77,6 +77,15 @@ created: 2026-12-31T09:57:14Z
 ---
 
 The owner on 2026-12-31, before an answer to Q1 and Q2: a language provider should advertise its capabilities in a standardized way, one of them being levels of what tada can do with tests (running them, static analysis and finding changes, maybe others), so that this can be understood and also communicated, such as in the pages.
+
+---
+
+author: @claude
+created: 2026-12-31T09:57:26Z
+
+---
+
+The owner on 2026-12-31: ADRs should not collect specifics about languages. They describe capabilities and levels; which language has what is in docs/languages.md or comes from the providers.
 
 ---
 <!-- COMMENTS:END -->
