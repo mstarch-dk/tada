@@ -166,6 +166,11 @@ func TestPullRequestText(t *testing.T) {
 	require.NotContains(t, body, "Look first")
 	require.Contains(t, body, "in its tests: `(1): Price → Cost`\n\n| | |")
 	require.NotContains(t, body, "accepted this change")
+	c.Results[4] = db.ListResultsForTreeRow{Gate: "test_integrity", Outcome: "warned", Summary: "No other. These test files of main changed, and tada cannot tell the tests in them apart, so a person has to look at them (1): a.te`st.ts (deleted). Nobody has checked whether a test is weaker or gone. The environment"}
+	_, body = pullRequest(c)
+	require.Contains(t, body, "Look first at these test files of the product.")
+	require.Contains(t, body, "weaker or gone: `(1): a.te'st.ts (deleted)`\n\n| | |")
+	require.True(t, c.unreadTests(), "also without a record of what it had to show")
 	c.Open = []string{"lint", "reproduction"}
 	_, body = pullRequest(c)
 	require.Contains(t, body, "failed:** `lint`, `reproduction`. Reason of the approver: `the approver has to give one`")

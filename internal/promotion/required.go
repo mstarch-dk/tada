@@ -27,6 +27,9 @@ type Requirements struct {
 	NotDue bool `json:"not_due,omitempty"`
 	// ChangedTests is how many tests of main the change alters.
 	ChangedTests int `json:"changed_tests,omitempty"`
+	// UnreadTests is how many test files of main changed in a language in which tada
+	// cannot tell tests apart. Only a person can judge them, whatever a reviewer says.
+	UnreadTests int `json:"unread_tests,omitempty"`
 	// Reviews is how many reviews the change needs, and Reviewed how many looked at
 	// this tree and gave a usable answer. Reviews is 0 in a record from before
 	// TASK-21.13: then one is enough. More are only ever an addition.
@@ -230,6 +233,14 @@ func openText(open []string) string {
 // a person has to, in every mode (ADR-0039).
 func (r *Requirements) alteredUnseen() bool {
 	return r != nil && r.NotDue && r.ChangedTests > 0
+}
+
+// unreadTests: only a person can judge what the change does to tests of main. The
+// older pipeline has no record, and its gate says it in its result.
+func (c *Change) unreadTests() bool {
+	return c.required != nil && c.required.UnreadTests > 0 || slices.ContainsFunc(c.Results, func(r db.ListResultsForTreeRow) bool {
+		return r.Gate == string(gates.TestIntegrity) && gates.UnreadTests(r.Summary) != ""
+	})
 }
 
 // pullNotReviewed says that nobody but the gates has looked at the change.

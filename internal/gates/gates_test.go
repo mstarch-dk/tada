@@ -248,6 +248,12 @@ func repeat(t *testing.T, result Result) {
 	require.NoError(t, err)
 	good, err := pass.Passes(found.Elem().Interface())
 	require.NoError(t, err)
+	if UnreadTests(result.Summary) != "" { // the code warns, although the rule is met
+		require.Equal(t, Warned, result.Outcome)
+		require.NotEmpty(t, found.Interface().(*rule.TestIntegrity).Unread)
+		require.True(t, good)
+		return
+	}
 	require.Equal(t, result.Outcome.Good() && result.Outcome != Warned, good, result.Gate)
 }
 
@@ -645,9 +651,22 @@ test("ends", () => {
 	require.Equal(t, []Gate{Reproduction}, failed(report))
 	require.Contains(t, of(report, Reproduction).Summary, "did not come to an end")
 
-	report = l.past(l.patched(test, fix, "seeded-defects/deleted-test/diff"))
+	// Nothing reads these tests. One that is gone is still missing in the report.
+	report = l.judge(l.change(l.patched(test, fix, "seeded-defects/deleted-test/diff")))
 	require.Equal(t, []Gate{Tests}, failed(report))
+	require.Equal(t, Warned, of(report, TestIntegrity).Outcome)
 	require.Contains(t, of(report, Tests).Summary, "totals rounds tax once per invoice")
+
+	// One that is weaker costs no try, and goes to a person.
+	l.patched(test, fix)
+	content := l.git("show", "HEAD:test/invoice.test.ts")
+	const exact = "assert.deepEqual(totals(invoice), { net: 6100, tax: 1525, gross: 7625 });"
+	require.Contains(t, content, exact)
+	report = l.judge(l.change(l.commit(map[string]string{"test/invoice.test.ts": strings.Replace(content, exact, "assert.ok(totals(invoice));", 1) + "\n"})))
+	require.Empty(t, failed(report), report.Feedback())
+	require.Equal(t, Continue, report.Decide(1))
+	require.Equal(t, "(1): test/invoice.test.ts", UnreadTests(of(report, TestIntegrity).Summary))
+	require.Empty(t, report.Feedback())
 }
 
 // TestMemory uses more than the sandbox has. With gVisor the sandbox ends, and

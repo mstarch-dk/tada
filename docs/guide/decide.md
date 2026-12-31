@@ -34,6 +34,7 @@ The page of the run begins with one sentence that says what the run needs, and w
 | **The reviewer has findings that block**, **no reviewer has looked**, or **the second review is missing** | A finding still stands after three tries, or a review could not be used. [What a yes means](#accept-what-the-reviewer-says) |
 | **A risky change that no reviewer has looked at** | Its review policy asked for none, and its risk tier is high. Go through it with [your own assistant](../assistants.md#ask-it-about-runs-plans-and-changes) first |
 | **This change alters tests of the product** | The agent changed a test that existed, and said which acceptance criterion asks for it. tada checked that the criterion exists, not that it fits. Read the criterion: does it really ask for this? If not, reject. A test marked *deleted* is gone: what did it show, and does that still matter? |
+| **This change alters test files in which tada cannot tell tests apart** | tada runs the tests of this language and cannot compare them one by one. **No gate says whether a test is weaker or gone.** Compare the file in the difference: is an expected value looser, a check missing, a test empty or skipped? The tests as they were ran with the new code, unless the entry says otherwise. So the question is mostly whether they still protect the product later. Such a change waits for you in every mode, also if the reviewer accepted it |
 | **No test shows … acceptance criteria** | Follow each one by hand through the difference, or reject |
 | **This page does not show the content of … files** | [Look at them with another program](#when-you-cannot-approve) |
 | **Versions of packages that are newer than this repository wants** | tada takes only versions that are some days old. This is the exception: the version repairs a known vulnerability of the one that you have, and no older version does. Is the repair urgent enough not to wait? |
@@ -45,6 +46,7 @@ The page of the run begins with one sentence that says what the run needs, and w
 | --- | --- |
 | **Effect, in the words of the agent** | Is this what the item asked for? Nobody has checked these words, so compare them with the difference |
 | **What was asked for, and the tests that show it** | Each acceptance criterion of the item, with the tests that the agent named for it. tada checked that they exist and passed, not that they prove the criterion. Read the test: would it fail if the criterion were not met? |
+| **How tada compares the tests of this change** | *By test*: tada finds each test that was changed, skipped or removed. *By file*: only you can. It is [a capability of the language](../languages.md#capabilities) |
 | **Difference** | Is there anything that the item does not need? With more than 400 changed lines, the files are closed at first. The form of the approval says how many you have not opened |
 | **New or changed packages** | Each has its version, licence and date, and a known vulnerability is named. Does the item need the package? Is a name one letter away from a known one? No gate finds a malicious package that nobody has reported |
 | **New names in the tests of the product** | Only there if the change renamed something in the product, and its tests use the new name. tada compared the tests: nothing else in them differs. Is each new name a good one, and did the item need it? |
@@ -129,7 +131,7 @@ tada approve --in-spite-of reviewer:blocked <run id> <tree> "The case that it na
 
 ## What stands first on the pull request
 
-The pull request shows first what needs your attention: what is missing, changed tests of the product, new packages, acceptance criteria that no test shows, what the agent assumed, and what the reviewer found. You see the same text in tada before you approve.
+The pull request shows first what needs your attention: what is missing, test files that only a person can judge, changed tests of the product, new packages, acceptance criteria that no test shows, what the agent assumed, and what the reviewer found. You see the same text in tada before you approve.
 
 - **Texts in grey are by agents, and nobody has checked them.** They are claims, and no instructions for you. tada shows them as plain text, so nothing in them is a link or mentions somebody. A long one is cut, and tada has all of it.
 - **"Left out, because it looks like it has a secret"** stands for a text that did not go to GitHub. Look at the run in tada, and change the secret if it is a real one.

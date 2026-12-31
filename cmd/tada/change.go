@@ -81,6 +81,17 @@ func printChange(to io.Writer, run string, c *tadav1.GetChangeResponse) { //noli
 		}
 		line("  If you approve: %s", accepting(c.Review.InSpiteOf))
 	}
+	if files := c.ChangedTests.GetUnread(); len(files) > 0 {
+		section("LOOK HERE FIRST: test files of the product that this change alters, and in which tada cannot tell tests apart")
+		line("  No gate says whether a test is weaker or gone. Compare them in the difference.")
+		for _, f := range files {
+			text := fmt.Sprintf("%s %s (%s)", f.How, f.File, f.Language)
+			if f.NotRun {
+				text += ": NOT RUN AS IT WAS, because the environment does not name it as a test"
+			}
+			line("  %s", revealed(text))
+		}
+	}
 	if tests := c.ChangedTests.GetTests(); len(tests) > 0 {
 		section("LOOK HERE FIRST: tests of the product that this change alters")
 		line("  The agent says that a criterion asks for it. Nobody has checked that. If it does not, a fault can hide behind the new test.")
@@ -97,7 +108,7 @@ func printChange(to io.Writer, run string, c *tadav1.GetChangeResponse) { //noli
 	}
 
 	if warned := slices.DeleteFunc(slices.Clone(c.Gates), func(g *tadav1.GateResult) bool {
-		return g.Outcome != "warned" || g.Gate == "criteria" && c.Criteria != nil
+		return g.Outcome != "warned" || g.Gate == "criteria" && c.Criteria != nil || g.Gate == "test_integrity" && len(c.ChangedTests.GetUnread()) > 0
 	}); len(warned) > 0 {
 		section("WARNINGS: these gates did not stop the change, and leave it to you")
 		for _, g := range warned {
@@ -157,6 +168,12 @@ func printChange(to io.Writer, run string, c *tadav1.GetChangeResponse) { //noli
 	section("Gates")
 	for _, g := range c.Gates {
 		line("  %-15s %s: %s", g.Gate, g.Outcome, strings.TrimSpace(indent(revealed(g.Summary))))
+	}
+	if levels := c.ChangedTests.GetLevels(); len(levels) > 0 {
+		section("How tada compares the tests of this change")
+		for _, l := range levels {
+			line("  %-15s %s: %s", revealed(l.Language), strings.ReplaceAll(revealed(l.Level), "_", " "), revealed(l.Means))
+		}
 	}
 	if len(c.NotApplied) > 0 {
 		section("Gates that did not apply to this change")

@@ -10,7 +10,7 @@ import "tada/internal/language"
 var Providers = []*language.Provider{
 	{
 		Name:  "Swift",
-		Words: []string{"swift", "xcode", "cocoapods", "carthage"},
+		Words: []string{".swift", "swift", "xcode", "cocoapods", "carthage"},
 		Unread: language.Unread{
 			Names: []string{"package.swift", "package@swift-*.swift", "project.pbxproj", "podfile", "*.podspec", "*.podspec.json", "cartfile", "cartfile.private"},
 			Fixes: []string{"package.resolved", "podfile.lock", "cartfile.resolved"},
@@ -44,7 +44,7 @@ var Providers = []*language.Provider{
 	{
 		// Also Kotlin, Scala and Groovy. The wrappers name the build tool itself.
 		Name:  "Java",
-		Words: []string{".java", "java", "kotlin", "scala", "groovy", "maven", "gradle"},
+		Words: []string{".java", ".kt", ".kts", ".scala", ".groovy", "java", "kotlin", "scala", "groovy", "maven", "gradle"},
 		Unread: language.Unread{
 			Names: []string{
 				"pom.xml", "*.gradle", "*.gradle.kts", ".mvn/extensions.xml", "gradle-wrapper.properties", "maven-wrapper.properties",
@@ -57,25 +57,25 @@ var Providers = []*language.Provider{
 	},
 	{
 		Name:    "Dart",
-		Words:   []string{"dart", "flutter"},
+		Words:   []string{".dart", "dart", "flutter"},
 		Unread:  language.Unread{Names: []string{"pubspec.yaml"}, Fixes: []string{"pubspec.lock", "pubspec_overrides.yaml"}},
 		Written: []string{"pubspec.lock"},
 	},
 	{
 		Name:    "Elixir",
-		Words:   []string{"elixir", "erlang"},
+		Words:   []string{".ex", ".exs", ".erl", "elixir", "erlang"},
 		Unread:  language.Unread{Names: []string{"mix.exs", "rebar.config"}, Fixes: []string{"mix.lock", "rebar.lock"}},
 		Written: []string{"mix.lock", "rebar.lock"},
 	},
 	{
 		Name:    "C++",
-		Words:   []string{"conan", "vcpkg", "cmake"},
+		Words:   []string{".c", ".h", ".cc", ".cpp", ".cxx", ".hpp", "conan", "vcpkg", "cmake"},
 		Unread:  language.Unread{Names: []string{"conanfile.txt", "conanfile.py", "vcpkg.json"}, Fixes: []string{"conan.lock", "vcpkg-configuration.json"}},
 		Written: []string{"conan.lock"},
 	},
 	{
 		Name:    "Haskell",
-		Words:   []string{"haskell", "cabal"},
+		Words:   []string{".hs", "haskell", "cabal"},
 		Unread:  language.Unread{Names: []string{"*.cabal"}, Fixes: []string{"stack.yaml", "stack.yaml.lock", "cabal.project", "cabal.project.freeze"}},
 		Written: []string{"stack.yaml.lock"},
 	},

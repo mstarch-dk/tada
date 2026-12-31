@@ -329,6 +329,14 @@ func TestNotReviewed(t *testing.T) {
 		w.requireStates(t, c, "", "in_progress")
 		require.Empty(t, w.branches(t), "nothing of it is on the product")
 	}
+	// Only a person can judge these files, also when a reviewer has passed them.
+	store("always", func(r *Requirements) { r.UnreadTests, r.NotDue, r.Reviews, r.Reviewed = 1, false, 1, 1 })
+	w.exec(t, `UPDATE runs SET review = 'passed' WHERE id = $1`, c.run)
+	w.round(t)
+	require.Equal(t, []string{"it changes test files in which tada cannot tell tests apart, and a person must look at them"}, w.see(t, c).WithoutApproval.NeedsPerson)
+	w.requireStates(t, c, "", "in_progress")
+	require.Empty(t, w.branches(t), "nothing of it is on the product")
+
 	store("never", nothing)
 	require.Empty(t, w.see(t, c).WithoutApproval.NeedsPerson)
 	w.round(t)

@@ -42,9 +42,12 @@ type Change struct {
 type Result struct {
 	Changed []Change
 	// Unreadable are test files from before that lost or changed a line, or are
-	// gone, and in which nothing here can tell the tests apart.
+	// gone, and that should have been read: they are broken, or belong to no
+	// provider, so they can be data of tests that are read.
 	Unreadable []string
-	// OnlyAdded are such files that only have new lines.
+	// Unread are such files of a language whose provider cannot tell tests apart.
+	Unread []string
+	// OnlyAdded are files that nobody reads and that only have new lines.
 	OnlyAdded []string
 	// Ignored are files that did not change and cannot be read, so nobody knows
 	// what their tests use.
@@ -144,6 +147,8 @@ func Compare(all language.Set, before, after map[string][]byte, isTest func(stri
 			result.Changed = append(result.Changed, Change{File: name, How: Changed})
 		case there && onlyAdds(old, now):
 			result.OnlyAdded = append(result.OnlyAdded, name)
+		case ByFile(all, name):
+			result.Unread = append(result.Unread, name)
 		default:
 			result.Unreadable = append(result.Unreadable, name)
 		}
@@ -151,6 +156,13 @@ func Compare(all language.Set, before, after map[string][]byte, isTest func(stri
 	slices.SortFunc(result.Changed, byName)
 	slices.Sort(result.Unreadable)
 	return result
+}
+
+// ByFile says whether a test file is in a language whose provider cannot tell its
+// tests apart. A file that belongs to no provider is not.
+func ByFile(all language.Set, name string) bool {
+	p := all.Of(name)
+	return p != nil && p.Level(language.TestChanges) == language.ByFile && !data.MatchString(name)
 }
 
 func byName(a, b Change) int {

@@ -206,6 +206,31 @@ message ChangedTests {
   // Names of the product that the change replaced in its tests too. Nothing else
   // in those tests differs, unless the test is in the list above.
   repeated Rename renames = 2;
+  // Test files that lost or changed something, in a language in which tada cannot
+  // tell tests apart. A person has to look at them, in every mode.
+  repeated UnreadTestFile unread = 3;
+  // How tada compares the tests of the languages in the change.
+  repeated TestLevel levels = 4;
+}
+
+// UnreadTestFile existed before the change.
+message UnreadTestFile {
+  string file = 1;
+  // deleted or changed.
+  string how = 2;
+  string language = 3;
+  // The gate existing_tests does not run it as it was, because the environment of
+  // the repository does not name it as a test.
+  bool not_run = 4;
+}
+
+// TestLevel is a capability of the provider of a language.
+message TestLevel {
+  string language = 1;
+  // by_test or by_file.
+  string level = 2;
+  // What that means, in words.
+  string means = 3;
 }
 
 // Rename of something that the product declares.

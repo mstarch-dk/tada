@@ -51,6 +51,7 @@ tada unattended allow --exceptions-checked --token-checked <owner/name> "why"
 - the run was started before you gave the permission;
 - the item is not marked as public any more, in a public repository;
 - the change has a file that tada cannot show as text;
+- it changes or deletes a test file in a language in which tada [cannot tell tests apart](../languages.md#capabilities), whatever a reviewer says. Repositories with such tests wait for you more often;
 - no reviewer has looked at the change, and it alters a test that existed, or a gate warned;
 - somebody chose the [review policy](../guide/runs.md#choose-who-reviews-the-change) `by_hand` for it.
 

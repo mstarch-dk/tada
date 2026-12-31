@@ -125,6 +125,24 @@ test("a run shows its steps, cost, gates, findings, difference and what was not 
   screen.getByText("a new field");
 });
 
+test("test files in which tada cannot tell tests apart come first, with what the reviewer says", async () => {
+  const { container } = open(`/runs/${id}`, {
+    change: {
+      ...change,
+      gates: [{ gate: "test_integrity", outcome: "warned", summary: "The words of the gate", notChecked: [] }],
+      changedTests: {
+        unread: [{ file: "web/a.test.ts", how: "deleted", language: "Node", notRun: true }, { file: "web/b.test.ts", how: "changed", language: "Node" }],
+        levels: [{ language: "Node", level: "by_file", means: "A person looks at it" }],
+      },
+      review: { result: "passed", warnings: [{ gate: "test_integrity", answered: true, acceptable: true, explanation: "It was outdated" }] },
+    },
+  });
+  await screen.findByText("This change alters 2 test files in which tada cannot tell tests apart");
+  const text = container.textContent;
+  for (const part of ["deleted web/a.test.ts (Node)", "The old version did not run", "It was outdated", "How tada compares the tests of this change", "Node by file", "A person looks at it"]) expect(text).toContain(part);
+  expect(text).not.toContain("Warning of the gate test integrity");
+});
+
 test("the page tells no new packages from packages that nobody looked at", async () => {
   open(`/runs/${id}`, { change: { ...change, dependencies: {} } });
   await screen.findByText("None.");
@@ -443,7 +461,7 @@ test("text of an agent is only text", async () => {
     change: {
       ...change, product: attack, sourceUrl: `javascript:window.attacked=true//${attack}`, problems: [attack], explanation: markdownAttack, gates: [gate], closingNote: { done: markdownAttack, decided: attack, notChecked: attack },
       review: { result: "passed", summary: markdownAttack, findings: [{ title: attack, severity: attack, explanation: markdownAttack, file: attack }], warnings: [{ gate: attack, answered: true, explanation: markdownAttack }], notChecked: [attack] },
-      changedTests: { tests: [{ file: attack, name: attack, how: attack, cause: attack, reason: attack }], renames: [{ old: attack, new: attack, file: attack }] },
+      changedTests: { tests: [{ file: attack, name: attack, how: attack, cause: attack, reason: attack }], renames: [{ old: attack, new: attack, file: attack }], unread: [{ file: attack, how: attack, language: attack, notRun: true }], levels: [{ language: attack, level: attack, means: attack }] },
       criteria: { criteria: [{ number: 1, text: attack, why: attack, said: attack, tests: [{ file: attack, name: attack, result: attack, why: attack }], review: { explanation: attack } }] },
       dependencies: { packages: [{ system: attack, name: attack, version: attack, before: [attack], licence: attack, published: attack, vulnerabilities: [attack], repairs: [attack] }] },
       files: [{ path: attack, kind: "added", type: attack, notShown: attack, unseen: true }], diff: `diff --git a/x b/x\n@@ -0,0 +1,7 @@\n+${attack.replaceAll("\n", "\n+")}\n`,

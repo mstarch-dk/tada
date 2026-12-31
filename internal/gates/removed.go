@@ -34,7 +34,7 @@ func (j *job) removedTests(ctx context.Context) (removed []rule.ChangedTest, gon
 		return nil, nil, nil
 	}
 	// Nobody knows which tests are in a file that cannot be read.
-	for _, file := range slices.Concat(found.Unreadable, c.large) {
+	for _, file := range slices.Concat(found.Unreadable, c.large, c.Unread) {
 		for _, t := range removed {
 			there = append(there, integrity.Change{File: file, Name: t.Name})
 		}

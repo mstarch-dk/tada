@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-12-22
-- **Changed:** 2026-12-29, TASK-21.38
+- **Changed:** 2026-12-31, TASK-63.7
 - **Deciders:** Martin Starch
 
 ## Context
@@ -64,7 +64,7 @@ tada is no chat and no editor: the conversation is the one with the person's own
 | Situation | tada |
 | --- | --- |
 | Something in the item is unclear | Takes the most sensible reading and notes the assumption. If every reading could be badly wrong, the run ends with the question |
-| An existing test has to change | Allowed if the plan names the test and the criterion. Noted first. Without a review that passed, the change waits for a person |
+| An existing test has to change | Allowed if the plan names the test and the criterion. Noted first. Without a review that passed, the change waits for a person. If tada cannot tell the tests apart, the change always waits for a person |
 | A new package | The gate decides. Noted |
 | A criterion without a test | Noted as not shown |
 | The type does not fit | The checks of both types apply. Noted |

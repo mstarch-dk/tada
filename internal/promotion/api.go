@@ -20,6 +20,7 @@ import (
 	"tada/internal/definition"
 	"tada/internal/gen/db"
 	tadav1 "tada/internal/gen/proto/tada/v1"
+	"tada/internal/language"
 	"tada/internal/pg"
 	"tada/internal/redact"
 	"tada/internal/rpc"
@@ -114,6 +115,12 @@ func (a API) GetChange(ctx context.Context, req *connect.Request[tadav1.GetChang
 			}
 			for _, r := range found.Renames {
 				answer.ChangedTests.Renames = append(answer.ChangedTests.Renames, &tadav1.Rename{Old: r.Old, New: r.New, File: r.File})
+			}
+			for _, f := range found.Unread {
+				answer.ChangedTests.Unread = append(answer.ChangedTests.Unread, &tadav1.UnreadTestFile{File: f.File, How: f.How, Language: f.Language, NotRun: f.NotRun})
+			}
+			for _, l := range found.Levels {
+				answer.ChangedTests.Levels = append(answer.ChangedTests.Levels, &tadav1.TestLevel{Language: l.Language, Level: l.Level, Means: language.Means(language.TestChanges, language.Level(l.Level))})
 			}
 		}
 		answer.Criteria = criteriaMessage(c.mode(), evidence.Criteria)

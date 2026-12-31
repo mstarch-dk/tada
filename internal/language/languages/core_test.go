@@ -217,3 +217,26 @@ func TestProviders(t *testing.T) {
 		}
 	}
 }
+
+// TestCapabilities: each provider advertises the same abilities, each with a level
+// that has words, and Of finds it by the ending of a file.
+func TestCapabilities(t *testing.T) {
+	abilities := []language.Ability{language.TestResults, language.TestChanges, language.NewPackages, language.Offline}
+	for _, p := range slices.Concat(All, language.Set{{Name: "Quill"}}) {
+		var got []language.Ability
+		for _, c := range p.Capabilities() {
+			got = append(got, c.Ability)
+			require.NotEmpty(t, c.Means, "%s: %s %s", p.Name, c.Ability, c.Level)
+			require.Equal(t, c.Level, p.Level(c.Ability))
+		}
+		require.Equal(t, abilities, got, p.Name)
+	}
+	for _, p := range All {
+		require.True(t, slices.ContainsFunc(p.Words, func(w string) bool { return strings.HasPrefix(w, ".") && All.Of("a"+w) == p }), "%s: Words need the endings of its files", p.Name)
+	}
+	nothing := &language.Provider{Name: "Quill"}
+	require.Equal(t, language.ByFile, nothing.Level(language.TestChanges))
+	require.Equal(t, language.None, nothing.Level(language.NewPackages))
+	require.Nil(t, All.Of("tests/order.tmpl"))
+	require.Nil(t, All.Of("Makefile"))
+}

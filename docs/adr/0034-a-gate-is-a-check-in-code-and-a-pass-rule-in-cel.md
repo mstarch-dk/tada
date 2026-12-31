@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-12-22
-- **Changed:** 2026-12-30, TASK-21.40
+- **Changed:** 2026-12-31, TASK-63.7
 - **Deciders:** Martin Starch
 
 ## Context
@@ -30,7 +30,7 @@ pass: result.complete && size(result.found) == 0
 | `build` | The build commands succeed | All | Blocks |
 | `tests` | Every test of `main` reports, none is worse than on `main`, and new ones pass | All | Blocks |
 | `lint` | The linters find nothing. One that already fails on `main` does not count | All | A person can accept |
-| `test_integrity` | No test of `main` was weakened ([ADR-0045](0045-a-gate-on-the-tests-themselves-with-one-exception-from-the-plan.md)) | All | A person can accept |
+| `test_integrity` | No test of `main` was weakened ([ADR-0045](0045-a-gate-on-the-tests-themselves-with-one-exception-from-the-plan.md)) | All | A person can accept. Warns where tests cannot be told apart. That is code, so no definition can hide it |
 | `existing_tests` | The tests as they are on `main` pass with the new code | All | A person can accept |
 | `reproduction` | A new test fails on the old code | Bug fix | A person can accept |
 | `unchanged_tests` | No test of `main` changed | Refactoring | A person can accept |

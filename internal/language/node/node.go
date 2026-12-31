@@ -13,7 +13,7 @@ const system = "npm"
 // Provider for Node. Its tools write JUnit, and nothing here reads its tests.
 var Provider = &language.Provider{
 	Name:    "Node",
-	Words:   []string{".js", ".ts", ".tsx", "javascript", "typescript", "nodejs", "npm", "pnpm", "yarn", "bun", "deno", "jest", "vitest", "eslint", "playwright"},
+	Words:   []string{".js", ".jsx", ".mjs", ".cjs", ".ts", ".tsx", ".mts", ".cts", ".vue", ".svelte", "javascript", "typescript", "nodejs", "npm", "pnpm", "yarn", "bun", "deno", "jest", "vitest", "eslint", "playwright"},
 	Sandbox: setup,
 	Packages: &language.Packages{
 		System: system, Title: "npm",

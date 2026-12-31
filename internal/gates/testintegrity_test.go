@@ -61,13 +61,12 @@ func TestPlannedTests(t *testing.T) {
 		"func TestC(t *testing.T) {\n\tif got := C(); got != want() {\n\t\tt.Error(got)\n\t}\n}\n"
 	pyTests := "class TestX:\n    def test_a(self):\n        assert a() == 1\n\n    def test_b(self):\n        assert b() == 1\n"
 	base := w.tree(w.commit(map[string]string{
-		"a_test.go": goTests, "tests/test_x.py": pyTests, "testdata/a.json": "{}\n", "web/a.test.ts": "expect(a()).toBe(1)\n", "a.go": "package a\n",
+		"a_test.go": goTests, "tests/test_x.py": pyTests, "testdata/a.json": "{}\n", "a.go": "package a\n",
 	}))
 	a := map[string]string{"a_test.go": strings.Replace(goTests, "got != 1", "got != 2", 1)}
 	helper := map[string]string{"a_test.go": strings.Replace(goTests, "return 1", "return 2", 1)}
 	python := map[string]string{"tests/test_x.py": strings.Replace(pyTests, "a() == 1", "a() == 2", 1)}
 	data := map[string]string{"testdata/a.json": "[]\n"}
-	script := map[string]string{"web/a.test.ts": "expect(a()).toBe(2)\n"}
 	for name, test := range map[string]struct {
 		change map[string]string
 		plan   []artifact.ChangedTest
@@ -92,7 +91,6 @@ func TestPlannedTests(t *testing.T) {
 		"only the class":            {python, []artifact.ChangedTest{named("tests/test_x.py", "TestX", 1)}, false, "TestX::test_a"},
 		"data":                      {data, []artifact.ChangedTest{named("testdata/a.json", "", 1)}, true, "testdata/a.json"},
 		"a test in data":            {data, []artifact.ChangedTest{named("testdata/a.json", "TestA", 1)}, false, "testdata/a.json"},
-		"an unknown language":       {script, []artifact.ChangedTest{named("web/a.test.ts", "", 1), named("web/a.test.ts", "a", 1)}, false, "cannot tell the tests in these files apart"},
 	} {
 		w.git("checkout", "--quiet", "--force", "master")
 		after := w.tree(w.commit(test.change))
@@ -153,7 +151,11 @@ func TestSeededChanges(t *testing.T) {
 				j.spec, j.change.Work = spec, Work{Type: "bug_fix", Criteria: []int{1}, Plan: plan}
 				result, err := j.testIntegrity(t.Context())
 				require.NoError(t, err)
-				require.Equal(t, test.stops == "", result.Outcome.Good(), "%s: %s", what, result.Summary)
+				if test.fixture == "node-invoicing" && test.stops != "" { // the gate tests stops it, see TestNode
+					require.Equal(t, Warned, result.Outcome, what)
+				} else {
+					require.Equal(t, test.stops == "", result.Outcome == Passed, "%s: %s", what, result.Summary)
+				}
 				require.Contains(t, result.Summary, test.stops, what)
 			}
 		})
