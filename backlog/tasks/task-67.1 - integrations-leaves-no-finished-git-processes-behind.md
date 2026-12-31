@@ -1,13 +1,13 @@
 ---
 id: TASK-67.1
 title: integrations leaves no finished git processes behind
-status: In Progress
+status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-31T07:47:07Z'
-updated_date: '2026-12-31T11:35:07Z'
+updated_date: '2026-12-31T11:47:03Z'
 field_updated_at:
-  status: '2026-12-31T09:42:44.596Z'
+  status: '2026-12-31T11:47:03.206Z'
   assignee: '2026-12-31T09:42:44.596Z'
   content: '2026-12-31T11:35:07.911Z'
 labels: []
@@ -34,6 +34,9 @@ workflow_history:
     status: In Progress
   - at: '2026-12-31T11:35:07Z'
     checked: {ac: [1, 2, 3, 4]}
+  - at: '2026-12-31T11:47:03Z'
+    from: In Progress
+    status: Done
 ---
 
 ## Description

@@ -1,13 +1,13 @@
 ---
 id: TASK-67.2
 title: make kind-snapshots stops at once when its build job fails
-status: In Progress
+status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-31T09:21:29Z'
-updated_date: '2026-12-31T10:55:47Z'
+updated_date: '2026-12-31T11:47:05Z'
 field_updated_at:
-  status: '2026-12-31T09:40:12.048Z'
+  status: '2026-12-31T11:47:05.596Z'
   assignee: '2026-12-31T09:40:12.048Z'
   content: '2026-12-31T10:55:47.123Z'
 labels: []
@@ -30,6 +30,9 @@ workflow_history:
     status: In Progress
   - at: '2026-12-31T10:55:47Z'
     checked: {ac: [1, 2, 3, 4]}
+  - at: '2026-12-31T11:47:05Z'
+    from: In Progress
+    status: Done
 ---
 
 ## Description
