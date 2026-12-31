@@ -4,6 +4,9 @@ title: integrations leaves no finished git processes behind
 status: To Do
 assignee: []
 created_date: '2026-12-31T07:47:07Z'
+updated_date: '2026-12-31T07:51:00Z'
+field_updated_at:
+  content: '2026-12-31T07:51:00.064Z'
 labels: []
 dependencies: []
 references:
@@ -30,9 +33,9 @@ Measured on 2026-12-31 on the development machine:
 - Compose: 114 after 20 minutes, 126 after 22 minutes. Their parent is `air`, the first process of the container.
 - kind: 11 after 24 seconds, 62 after 2.5 minutes. Their parent is integrations itself, the first process of its container.
 
-Likely cause, not checked: `git` starts helper processes that outlive it. They pass to the first process of the container, and neither `air` nor integrations collects them. `internal/gitclone` already turns off the background work of `git` (`gc.auto`, `maintenance.auto`), so it is open which helpers these are.
+Cause, repeated in throwaway containers: every `git fetch` over HTTP that fails with "repository not found" leaves one process behind. `git` ends without waiting for its helper process, the helper passes to the first process of the container, and that one does not collect it. Five failed fetches left 5 with git 2.54.1 and with 2.56.1; five successful ones left none; five failed ones in a container with an init process (`docker run --init`) left none. In compose the fetches fail all the time, because the stand-in for GitHub does not have the repository mstarch-dk/tada. Not checked: that the zombies in kind come from the same failure, and whether other errors of git do the same.
 
-This may not be limited to development: in kind the service runs without `air`, and in `deploy/pilot/platform/compose.yaml` orchestrator-worker has `init: true`, but integrations does not. The pilot was not looked at.
+Pilot, checked on 2026-12-31, reading only: no zombies on either server. integrations had run for 5 hours, with much git work and no failed fetch in its log. The weakness is there too: its image has the same git 2.54.1, integrations is the first process, and in `deploy/pilot/platform/compose.yaml` only orchestrator-worker has `init: true`. It would show when a repository is deleted or renamed, or when the GitHub App loses access to it. The container may have 9273 processes, and it was restarted at 02:30 on both of the last two nights, which clears them.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
