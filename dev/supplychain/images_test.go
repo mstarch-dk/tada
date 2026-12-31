@@ -104,6 +104,8 @@ func TestProblems(t *testing.T) {
 	assert.Len(t, problems([]reference{{"a", 1, "x:1" + digest}, {"b", 2, "x:1" + other}}), 1, "two digests of one image")
 	assert.Len(t, problems([]reference{{"a", 1, "x:1.2" + digest}, {"b", 2, "x:1.3" + digest}}), 1, "two versions of one image")
 	assert.Empty(t, problems([]reference{{"a", 1, "x:1.2" + digest}, {"b", 2, "x:1.2-alpine" + other}}), "two variants of one image")
+	assert.Empty(t, problems([]reference{{"a", 1, "node:22.1.0-slim" + digest}, {"b", 2, "node:26.1.0-slim" + other}}), "two that stand side by side")
+	assert.Len(t, problems([]reference{{"a", 1, "node:22.1.0-slim" + digest}, {"b", 2, "node:22.2.0-slim" + other}}), 1, "two versions of the same line")
 	assert.Len(t, problems([]reference{
 		{"a", 1, "temporalio/server:1.2.3" + digest}, {"b", 2, "temporalio/admin-tools:1.2.4" + digest},
 	}), 1, "versions that do not fit together")

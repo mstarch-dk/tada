@@ -25,13 +25,15 @@ const usage = `usage: env-builder <command> [options] <name>
 
   build     build a snapshot of the default branch and print its image
   report    build a snapshot, run everything several times and write a report
+  toolchain build the image with the toolchains and system libraries of one or
+            more names, and print it; a cluster needs it in its registry
   publish   in a cluster: build snapshots of the default branches and publish
             them in the registry, for each name whose newest one is older
   withdraw  delete a snapshot of the registry, by its image; the newest of the
             others then takes its place
 
-The names are the files in definitions/environments. build and report use
-Docker; publish and withdraw are configured with variables (docs/environments.md).
+The names are the files in definitions/environments. build, report and
+toolchain use Docker; publish and withdraw are configured with variables (docs/environments.md).
 Options:
 `
 
@@ -55,9 +57,9 @@ func run(ctx context.Context, args []string) (err error) {
 		_, _ = fmt.Fprint(flags.Output(), usage)
 		flags.PrintDefaults()
 	}
-	if len(args) == 0 || !slices.Contains([]string{"build", "report", "publish", "withdraw"}, args[0]) {
+	if len(args) == 0 || !slices.Contains([]string{"build", "report", "toolchain", "publish", "withdraw"}, args[0]) {
 		flags.Usage()
-		return errors.New("want the command build, report, publish or withdraw")
+		return errors.New("want the command build, report, toolchain, publish or withdraw")
 	}
 	if err := flags.Parse(args[1:]); err != nil {
 		return err
@@ -65,6 +67,8 @@ func run(ctx context.Context, args []string) (err error) {
 	switch args[0] {
 	case "publish":
 		return publish(ctx, os.Getenv, flags.Args())
+	case "toolchain":
+		return toolchains(ctx, os.Getenv("SANDBOX_HOST"), flags.Args())
 	case "withdraw":
 		if flags.NArg() != 1 {
 			return errors.New("want one image")
@@ -139,4 +143,27 @@ func run(ctx context.Context, args []string) (err error) {
 		return err
 	}
 	return os.WriteFile(*out, []byte(report.Markdown()), 0o644)
+}
+
+// toolchains builds the images that snapshots begin with, each one once.
+func toolchains(ctx context.Context, host string, names []string) error {
+	if len(names) == 0 {
+		return errors.New("want one or more names")
+	}
+	seen := map[string]bool{}
+	for _, name := range names {
+		spec, err := environment.Load(name)
+		if err != nil {
+			return err
+		}
+		image, err := environment.Images{Host: host}.BuildToolchain(ctx, spec)
+		if err != nil {
+			return fmt.Errorf("%s: %w", name, err)
+		}
+		if !seen[image] {
+			fmt.Println(image)
+		}
+		seen[image] = true
+	}
+	return nil
 }

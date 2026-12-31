@@ -89,7 +89,7 @@
     <use href="#layers" x="10" y="9" width="22" height="22"/>
     <text class="name" x="36" y="25">images/</text>
   </g>
-  <text class="small" x="80" y="476">the agent, and toolchains for repositories</text>
+  <text class="small" x="80" y="476">the agent, and parts of toolchains</text>
   <g class="box" transform="translate(44 491)">
     <rect class="service" width="342" height="48" rx="10"/>
     <use href="#cloud" x="10" y="9" width="22" height="22"/>
@@ -192,7 +192,7 @@
     <use href="#layers" x="10" y="9" width="22" height="22"/>
     <text class="name" x="36" y="25">Environment snapshots</text>
     <text class="tech" x="12" y="46">made by env-builder</text>
-    <text class="small" x="12" y="64">toolchain and dependencies of a repository;</text>
+    <text class="small" x="12" y="64">toolchains, libraries and dependencies;</text>
     <text class="small" x="12" y="80">in a cluster published to a registry</text>
   </g>
   <g class="box" data-service="tada" transform="translate(854 550)">

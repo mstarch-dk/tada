@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-12-30
-- **Not built:** Toolchains are one fixed image for each combination (TASK-63.4)
+- **Changed:** 2026-12-30, TASK-63.4
 - **Deciders:** Martin Starch
 
 ## Context
@@ -17,7 +17,7 @@ tada (Think, Architect, Develop, Assure) works on any kind of project. To judge 
 | --- | --- | --- |
 | **Core** | Runs, sandboxes, gates, the comparison of results, approvals | tada changes |
 | **Provider,** in `internal/language` | Caches and offline settings, files that name packages, formats of reports, names of tests, and which files are risky, installed or generated | A language is added |
-| **Environment,** in `definitions/environments` | Toolchain, commands, services, limits | A repository is added |
+| **Environment,** in `definitions/environments` | Toolchains and their versions, system libraries, commands, services, limits | A repository is added |
 
 1. **A provider does not build, lint or test.** These commands differ between two repositories in the same language, so they are in the environment. The provider makes them work in a sandbox, and reads what they leave.
 2. **All providers count in every repository.** tada does not guess the language, so no file escapes because a language was not declared.

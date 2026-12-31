@@ -6,7 +6,7 @@
 !internal
 !definitions
 !images/*.go
-!images/*.Dockerfile
+!images/toolchains
 !deploy/package-mirror
 !web
 web/node_modules

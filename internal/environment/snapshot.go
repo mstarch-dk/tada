@@ -140,8 +140,8 @@ type Builder struct {
 
 // Store keeps toolchains and snapshots where sandboxes can start them.
 type Store interface {
-	// toolchain returns the image that a specification names.
-	toolchain(ctx context.Context, name string) (string, error)
+	// toolchain returns the image with the toolchains of a specification.
+	toolchain(ctx context.Context, spec Specification) (string, error)
 	// agent returns the image of the agent that each snapshot gets, or empty.
 	agent() string
 	// snapshot puts the file with the dependencies in a new image, which is
@@ -163,7 +163,7 @@ func (b Builder) Build(ctx context.Context, spec Specification, source *Source, 
 	if snapshot.Day, err = source.day(ctx, snapshot.Commit); err != nil {
 		return Snapshot{}, err
 	}
-	toolchain, err := b.Store.toolchain(ctx, spec.Toolchain)
+	toolchain, err := b.Store.toolchain(ctx, spec)
 	if err != nil {
 		return Snapshot{}, err
 	}

@@ -1,5 +1,5 @@
 repository: https://github.com/mstarch-dk/market-radar
-toolchain: python-node
+toolchains: {python: "3.14", node: "22"}
 # Old versions pass only on their own date (ADR-0014).
 date: commit
 install:

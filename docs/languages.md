@@ -30,6 +30,8 @@ Each part is optional. The fields are explained in [language.go](../internal/lan
 | `Hosts` | Registries that the package mirror does not have | A run finds out by itself that it cannot fetch from there |
 | `Elsewhere`, `Copies` | Places with packages that nothing reads | The approver is not told |
 
+**The tools themselves are not here:** they are a [part of the toolchains](../images/README.md#add-a-version-or-a-part), and an environment names it.
+
 Nothing here builds, lints or tests. Those commands differ between two repositories in the same language, so they are in the environment of the repository.
 
 **Do not write another reader of tests.** Go and Python have one of 850 and 2,000 lines, and the owner wants no more: that the old tests pass with the new code is checked in every language.

@@ -39,6 +39,9 @@ type dependency struct {
 	// apply writes the new version into the files; nil if a person must do it.
 	apply func(ctx context.Context, version string) error
 	hint  string // what else to do
+	// behind says that the repository has a newer major version next to this one,
+	// so another one is no news.
+	behind bool
 }
 
 // proposal is one update of a dependency.
@@ -128,7 +131,7 @@ func propose(ctx context.Context, d dependency, now time.Time) ([]proposal, erro
 		if isMajor(d.version, version) {
 			size = major
 		}
-		if has[size] {
+		if has[size] || size == major && d.behind {
 			continue
 		}
 		date, err := d.published(ctx, version)
@@ -218,7 +221,7 @@ const (
 
 func dependencies() ([]dependency, error) {
 	var list []dependency
-	for _, find := range []func() ([]dependency, error){images, modules, packages, tools, actions, others} {
+	for _, find := range []func() ([]dependency, error){images, downloads, modules, packages, tools, actions, others} {
 		found, err := find()
 		if err != nil {
 			return nil, err
@@ -248,7 +251,7 @@ func images() ([]dependency, error) {
 		}
 		seen[variant(name, tag)] = true
 		list = append(list, dependency{
-			kind: kindImage, name: name + "@" + digest, version: tag,
+			kind: kindImage, name: name + "@" + digest, version: tag, behind: newerBeside(refs, name, tag),
 			versions: func(ctx context.Context) ([]string, error) {
 				out, err := output(ctx, tool("crane"), "ls", name)
 				return strings.Fields(out), err
@@ -275,6 +278,62 @@ func images() ([]dependency, error) {
 				return replace(refs, ref.image, name+":"+version+"@"+strings.TrimSpace(digest))
 			},
 		})
+	}
+	return list, nil
+}
+
+// newerBeside says whether the repository has a newer major version of the same
+// variant of an image in sideBySide.
+func newerBeside(refs []reference, name, tag string) bool {
+	return slices.Contains(sideBySide, name) && slices.ContainsFunc(refs, func(r reference) bool {
+		other, otherTag, _, _ := split(r.image)
+		return other == name && len(newer(tag, []string{otherTag})) == 1 && isMajor(tag, otherTag)
+	})
+}
+
+const toolchains = "images/toolchains/*.Dockerfile"
+
+var (
+	pnpmPin   = regexp.MustCompile(`pnpm@(\d\S*)`)
+	pythonPin = regexp.MustCompile(`uv python install (\d\S*)`)
+)
+
+// downloads returns what the toolchains get without an image of its own.
+func downloads() ([]dependency, error) {
+	files, err := filepath.Glob(toolchains)
+	if err != nil {
+		return nil, err
+	}
+	var list []dependency
+	seen := map[string]bool{}
+	for _, file := range files {
+		content, err := os.ReadFile(file)
+		if err != nil {
+			return nil, err
+		}
+		if pin := pnpmPin.FindStringSubmatch(string(content)); pin != nil && !seen[pin[0]] {
+			seen[pin[0]] = true
+			d := npmPackage(kindTool, "pnpm", pin[1])
+			d.apply = func(_ context.Context, version string) error {
+				for _, file := range files {
+					if err := substitute(file, pin[0], "pnpm@"+version); err != nil {
+						return err
+					}
+				}
+				return nil
+			}
+			list = append(list, d)
+		}
+		if pin := pythonPin.FindStringSubmatch(string(content)); pin != nil {
+			d := gitHubTag(kindTool, "python/cpython", "v"+pin[1], "in "+file+", when the pinned uv knows it")
+			line := "v" + pin[1][:strings.LastIndex(pin[1], ".")+1] // another one is a file of its own
+			all := d.versions
+			d.versions = func(ctx context.Context) ([]string, error) {
+				versions, err := all(ctx)
+				return slices.DeleteFunc(versions, func(v string) bool { return !strings.HasPrefix(v, line) }), err
+			}
+			list = append(list, d)
+		}
 	}
 	return list, nil
 }
@@ -361,25 +420,31 @@ func packages() ([]dependency, error) {
 	var list []dependency
 	for _, group := range []map[string]string{file.Dependencies, file.DevDependencies} {
 		for _, name := range slices.Sorted(maps.Keys(group)) {
-			times := sync.OnceValues(func() (map[string]time.Time, error) { return npmTimes(name) })
-			list = append(list, dependency{
-				kind: kindPackage, name: name, version: group[name],
-				versions: func(context.Context) ([]string, error) {
-					all, err := times()
-					return slices.Collect(maps.Keys(all)), err
-				},
-				published: func(_ context.Context, version string) (time.Time, error) {
-					all, err := times()
-					return all[version], err
-				},
-				apply: func(ctx context.Context, version string) error {
-					_, err := output(ctx, "web/node.sh", "npm", "install", name+"@"+version)
-					return err
-				},
-			})
+			d := npmPackage(kindPackage, name, group[name])
+			d.apply = func(ctx context.Context, version string) error {
+				_, err := output(ctx, "web/node.sh", "npm", "install", name+"@"+version)
+				return err
+			}
+			list = append(list, d)
 		}
 	}
 	return list, nil
+}
+
+// npmPackage asks the npm registry.
+func npmPackage(kind, name, version string) dependency {
+	times := sync.OnceValues(func() (map[string]time.Time, error) { return npmTimes(name) })
+	return dependency{
+		kind: kind, name: name, version: version,
+		versions: func(context.Context) ([]string, error) {
+			all, err := times()
+			return slices.Collect(maps.Keys(all)), err
+		},
+		published: func(_ context.Context, version string) (time.Time, error) {
+			all, err := times()
+			return all[version], err
+		},
+	}
 }
 
 // npmTimes asks the registry when each version appeared.

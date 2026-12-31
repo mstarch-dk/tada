@@ -5,8 +5,6 @@ import (
 	"bytes"
 	"cmp"
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -16,8 +14,6 @@ import (
 	"regexp"
 	"strings"
 	"time"
-
-	"tada/images"
 )
 
 const (
@@ -115,33 +111,26 @@ func (i Images) At(ctx context.Context, name, commit string) (Snapshot, error) {
 
 func snapshotTag(name, commit string) string { return "tada-environment:" + name + "-" + commit[:12] }
 
-// toolchain builds the image that a specification names, and returns its tag.
-// The Dockerfile is tada's own, has no context, and downloads only what it
-// names with a version or digest.
-func (i Images) toolchain(ctx context.Context, name string) (string, error) {
-	tag, dockerfile, err := ToolchainTag(name)
+// toolchain implements Store.
+func (i Images) toolchain(ctx context.Context, spec Specification) (string, error) {
+	return i.BuildToolchain(ctx, spec)
+}
+
+// BuildToolchain builds the image with the toolchains and the system libraries
+// of a specification, and returns its name. This is the only moment at which
+// they are installed.
+func (i Images) BuildToolchain(ctx context.Context, spec Specification) (string, error) {
+	tag, dockerfile, err := ToolchainTag(spec)
 	if err != nil {
 		return "", err
 	}
-	tag = "tada-toolchain:" + tag
-	_, err = i.docker(ctx, bytes.NewReader(dockerfile), "build", "--quiet", "--provenance=false", "--tag", tag, "-")
-	return tag, err
+	name := "tada-toolchain:" + tag
+	_, err = i.docker(ctx, strings.NewReader(dockerfile), "build", "--quiet", "--provenance=false", "--tag", name, "-")
+	return name, err
 }
 
 // agent is the image of the agent that each snapshot gets, or empty.
 func (i Images) agent() string { return i.Agent }
-
-// ToolchainTag is the tag of a toolchain, which changes with its Dockerfile,
-// and that Dockerfile. A registry has the image under this tag in the
-// repository tada-toolchain, so that a cluster finds it.
-func ToolchainTag(name string) (string, []byte, error) {
-	dockerfile, err := images.Files.ReadFile(name + ".Dockerfile")
-	if err != nil {
-		return "", nil, err
-	}
-	hash := sha256.Sum256(dockerfile)
-	return name + "-" + hex.EncodeToString(hash[:6]), dockerfile, nil
-}
 
 // snapshot puts the file with the dependencies in an image. Nothing unpacks it
 // here: it is the work of code that tada does not trust (threat T19).
