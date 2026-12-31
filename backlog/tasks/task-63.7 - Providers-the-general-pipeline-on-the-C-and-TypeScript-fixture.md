@@ -5,11 +5,11 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-29T19:46:30Z'
-updated_date: '2026-12-31T09:52:12Z'
+updated_date: '2026-12-31T09:57:14Z'
 field_updated_at:
   status: '2026-12-31T09:52:10.592Z'
   assignee: '2026-12-31T09:52:10.592Z'
-  content: '2026-12-31T09:52:12.898Z'
+  content: '2026-12-31T09:57:14.664Z'
 labels:
   - languages
   - gates
@@ -64,7 +64,22 @@ First half:
 7. In the same pull request: the ADRs, internal/gates/README.md, internal/promotion/README.md, docs/languages.md, docs/guide/decide.md, the diagrams of the pipeline and promotion, and the threat model if it becomes untrue.
 
 Second half, after 63.6: the four types of work with scripted agents in C# and TypeScript, and the five seeded cheats.
+
+Proposed after the owner's remark on capabilities, and not accepted yet: the core has a fixed list of capabilities with levels. Each provider's levels are worked out from what it implements, so they cannot say more than it does. test_integrity asks for the level of a changed test file and not for a reader. The approver sees the level for the languages of the change. A view for each repository is a task of its own. ADR-0053 changes too.
 <!-- SECTION:PLAN:END -->
+
+## Comments
+
+<!-- COMMENTS:BEGIN -->
+author: @claude
+created: 2026-12-31T09:57:14Z
+
+---
+
+The owner on 2026-12-31, before an answer to Q1 and Q2: a language provider should advertise its capabilities in a standardized way, one of them being levels of what tada can do with tests (running them, static analysis and finding changes, maybe others), so that this can be understood and also communicated, such as in the pages.
+
+---
+<!-- COMMENTS:END -->
 
 ## Questions & answers
 
