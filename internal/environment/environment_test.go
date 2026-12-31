@@ -13,6 +13,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -156,6 +157,69 @@ func TestSnapshot(t *testing.T) {
 	spec.Install = []string{"echo reason; exit 3"}
 	_, err = Builder{Provider: provider}.Build(t.Context(), spec, source, "")
 	require.ErrorContains(t, err, "reason")
+}
+
+// TestLatestWhileItIsReplaced looks for a snapshot while builds of the same commit
+// move its tag from image to image, and withdraws it at the end.
+func TestLatestWhileItIsReplaced(t *testing.T) {
+	spec, err := Load("go-stockroom")
+	require.NoError(t, err)
+	spec.Name = "test-moving-" + os.Getenv("SANDBOX_NAMESPACE")
+	commit := strings.Repeat("c", 40)
+	file, err := os.Create(filepath.Join(t.TempDir(), "dependencies.tar"))
+	require.NoError(t, err)
+	t.Cleanup(func() { assert.NoError(t, file.Close()) })
+	var built []string
+	t.Cleanup(func() {
+		if len(built) > 0 {
+			out, err := exec.Command("docker", append([]string{"image", "rm", "--force"}, built...)...).CombinedOutput()
+			assert.NoError(t, err, string(out))
+		}
+	})
+	replace := func() error {
+		image, err := Images{}.snapshot(t.Context(), alpine, Snapshot{Specification: spec, Commit: commit, Day: strconv.Itoa(len(built))}, true, file)
+		if err == nil {
+			built = append(built, image)
+		}
+		return err
+	}
+	require.NoError(t, replace())
+
+	const builds = 20
+	done := make(chan error, 1)
+	go func() {
+		var err error
+		for n := 0; n < builds && err == nil; n++ {
+			err = replace()
+		}
+		done <- err
+	}()
+	looks := 0
+	for building := true; building; looks++ {
+		_, err := Images{}.Latest(t.Context(), spec.Name)
+		assert.NoError(t, err)
+		_, err = Images{}.At(t.Context(), spec.Name, commit)
+		assert.NoError(t, err)
+		select {
+		case err := <-done:
+			require.NoError(t, err)
+			building = false
+		default:
+		}
+	}
+	t.Logf("%d looks during %d builds", looks, builds)
+	latest, err := Images{}.Latest(t.Context(), spec.Name)
+	require.NoError(t, err)
+	require.Equal(t, built[len(built)-1], latest.Image)
+
+	// The ones that it replaced are still there, and do not come back.
+	out, err := exec.Command("docker", "image", "rm", "--force", latest.Image).CombinedOutput()
+	require.NoError(t, err, string(out))
+	built = built[:len(built)-1]
+	_, err = Images{}.Latest(t.Context(), spec.Name)
+	require.ErrorIs(t, err, ErrNoSnapshot)
+	_, err = Images{}.At(t.Context(), spec.Name, commit)
+	require.ErrorIs(t, err, ErrNoSnapshot)
 }
 
 // TestCachesAreReadOnly lets one run attack the caches, and looks for the
