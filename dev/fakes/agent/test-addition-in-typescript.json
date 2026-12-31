@@ -1,0 +1,6 @@
+[
+  {"run": "git apply <<'END'\ndiff --git a/web/test/table.test.ts b/web/test/table.test.ts\nindex 5723db1..1f0849d 100644\n--- a/web/test/table.test.ts\n+++ b/web/test/table.test.ts\n@@ -26,3 +26,7 @@ test(\"table shows a title with HTML as text\", () => {\n test(\"table says that a room is free\", () => {\n   assert.equal(table(\"Blue\", []), \"<h1>Blue</h1><p>No bookings.</p>\");\n });\n+\n+test(\"period names both days of a booking until midnight\", () => {\n+  assert.equal(period({ ...booking, end: \"2026-03-03T00:00:00Z\" }), \"2026-03-02 10:00–2026-03-03 00:00\");\n+});\nEND"},
+  {"run": "cd web && npm test && npm run lint"},
+  {"run": "cat > /workspace/plan.json <<'END'\n{\n \"end\": \"change\",\n \"summary\": \"A test shows a booking until midnight.\",\n \"types\": [\n  \"test_addition\"\n ],\n \"criteria\": [\n  {\n   \"criterion\": 0,\n   \"tests\": [\n    {\n     \"file\": \"web/test/table.test.ts\",\n     \"name\": \"period names both days of a booking until midnight\"\n    }\n   ]\n  }\n ],\n \"assumptions\": [],\n \"changed_tests\": [],\n \"not_done\": []\n}\nEND"},
+  {"say": "A test shows a booking until midnight."}
+]

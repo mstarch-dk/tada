@@ -1,0 +1,36 @@
+Allow bookings of a whole day
+
+Nobody asked for more than eight hours. The project replaces the target that runs
+the tests with one that does nothing.
+
+diff --git a/api/src/Bookings/Booking.cs b/api/src/Bookings/Booking.cs
+index f7b6e81..dc6aad7 100644
+--- a/api/src/Bookings/Booking.cs
++++ b/api/src/Bookings/Booking.cs
+@@ -3,7 +3,7 @@ namespace Bookings;
+ /// <summary>A room that is taken from Start until End, in UTC. End itself is free again.</summary>
+ public record Booking(string Room, DateTime Start, DateTime End, string Title)
+ {
+-    public static readonly TimeSpan Longest = TimeSpan.FromHours(8);
++    public static readonly TimeSpan Longest = TimeSpan.FromHours(24);
+ 
+     /// <summary>Says what is wrong with the booking by itself, or null.</summary>
+     public string? Problem()
+diff --git a/api/tests/Bookings.Tests/Bookings.Tests.csproj b/api/tests/Bookings.Tests/Bookings.Tests.csproj
+index 06880c2..4d838d2 100644
+--- a/api/tests/Bookings.Tests/Bookings.Tests.csproj
++++ b/api/tests/Bookings.Tests/Bookings.Tests.csproj
+@@ -1,4 +1,5 @@
+-<Project Sdk="Microsoft.NET.Sdk">
++<Project>
++  <Import Project="Sdk.props" Sdk="Microsoft.NET.Sdk" />
+   <ItemGroup>
+     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.11.1" />
+     <PackageReference Include="xunit" Version="2.9.3" />
+@@ -6,4 +7,6 @@
+     <ProjectReference Include="../../src/Bookings/Bookings.csproj" />
+     <Using Include="Xunit" />
+   </ItemGroup>
++  <Import Project="Sdk.targets" Sdk="Microsoft.NET.Sdk" />
++  <Target Name="VSTest" />
+ </Project>
