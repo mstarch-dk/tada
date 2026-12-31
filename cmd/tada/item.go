@@ -45,6 +45,9 @@ var backlogCommands = []command{
 	{"milestone list", "[flags]", "list the milestones and how far they are", ownHelp, listMilestones},
 	{"milestone create", "[flags] <title>", "add a milestone", ownHelp, createMilestone},
 	{"milestone edit", "[flags] <key>", "change a milestone, or archive it", ownHelp, editMilestone},
+	{"note list", "[flags]", "show the closing notes of agents that other agents get, or got before somebody hid them, with their full text; needs the role approver. Not for assistants", ownHelp, listNotes},
+	{"note hide", "<run id>", "hide the closing note of a run from other agents, also before its change is merged; needs the role approver. Not for assistants", 1, hideNote},
+	{"note unhide", "<run id>", "let other agents get a closing note again that somebody has hidden; needs the role approver. Not for assistants", 1, unhideNote},
 	{"request list", "[flags]", "list the questions that a person answers with yes or no", ownHelp, listRequests},
 	{"request raise", "[flags] <question>", "ask a person for a yes or a no, and let items wait for it", ownHelp, raiseRequest},
 }

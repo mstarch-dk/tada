@@ -104,7 +104,7 @@ Yellow boxes are people, red ones are agents in a sandbox. The ways from the gat
 
 **Runs do not wait for each other.** Each change is made and judged on the product's `main` alone, and has [its own pull request](promotion.md#each-change-stands-alone). At most ten are open in a repository; then no new item begins. After its run, the gates also test each change together with those that will be merged before it, in the [prepared row](promotion.md#the-prepared-row).
 
-**The closing note of the agent** stands beside the change: what it did, what it decided and why, and what it did not check. If there is none, the page says so. The approval also shows it to later agents; a rejection does not.
+**The closing note of the agent** stands beside the change: what it did, what it decided and why, and what it did not check. If there is none, the page says so. The pull request shows it too. The approval passes it on to later agents, and so does the merge of a pull request that showed it in full. A rejection, a closed pull request, a revert or an approver hides it.
 
 **A rejected approval goes to a person.** The change is withdrawn, its reason is stored, and the work item becomes `needs_person`. The agent does not try again by itself, because a person must first say what was wrong with the text or the result.
 

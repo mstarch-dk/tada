@@ -52,6 +52,7 @@ var (
 		{`INSERT INTO repositories`, []string{"INSERT INTO backlogs (repository_id, item_prefix) VALUES (NULL, '')"}},
 		{`\b(act_as|actor_id|current_actor)\(`, asActor},
 		{`UPDATE runs\b[^;]*\bwithdrawn_at = `, []string{"UPDATE run_notes SET approved_sha256 = NULL, approved_by = NULL, approved_at = NULL WHERE run_id IS NULL"}},
+		{`UPDATE outcome_metrics\b[^;]*\breverted_at = `, []string{"UPDATE run_notes SET reverted = NULL WHERE run_id IN (SELECT o.run_id FROM promotions o WHERE o.repository_id IS NULL AND o.pull_request_number IS NULL AND o.status IS NULL)"}},
 		{`UPDATE runs\b[^;]*\bended_at = `, []string{"UPDATE plan_rounds r SET outcome = NULL, outcome_reason = NULL, ended_at = NULL, faults_after = (SELECT jsonb_array_length(p.faults) FROM plans p WHERE p.epic_id = r.epic_id) WHERE r.run_id IS NULL"}},
 	}
 )

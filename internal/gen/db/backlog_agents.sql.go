@@ -38,6 +38,23 @@ func (q *Queries) ApproveNote(ctx context.Context, arg ApproveNoteParams) error 
 	return err
 }
 
+const findNotesOfRun = `-- name: FindNotesOfRun :one
+SELECT w.repository_id, w.id AS item_id FROM run_notes n JOIN work_items w ON w.id = n.item_id WHERE n.run_id = $1 LIMIT 1
+`
+
+type FindNotesOfRunRow struct {
+	RepositoryID pgtype.UUID
+	ItemID       pgtype.UUID
+}
+
+// The repository and the item of the notes of a run, which can be gone itself.
+func (q *Queries) FindNotesOfRun(ctx context.Context, runID pgtype.UUID) (FindNotesOfRunRow, error) {
+	row := q.db.QueryRow(ctx, findNotesOfRun, runID)
+	var i FindNotesOfRunRow
+	err := row.Scan(&i.RepositoryID, &i.ItemID)
+	return i, err
+}
+
 const findOpenPlan = `-- name: FindOpenPlan :one
 SELECT e.id, e.number FROM item_relations l JOIN work_items e ON e.id = l.item_id
 WHERE l.kind = 'discovered_from' AND l.other_id = $1 AND $2::text = ANY (e.labels)
@@ -220,6 +237,24 @@ func (q *Queries) GetPlannerRun(ctx context.Context, id pgtype.UUID) (GetPlanner
 	return i, err
 }
 
+const hideNotes = `-- name: HideNotes :execrows
+UPDATE run_notes SET hidden_at = now(), hidden_by = $1::uuid WHERE run_id = $2 AND hidden_at IS NULL
+`
+
+type HideNotesParams struct {
+	PersonID pgtype.UUID
+	RunID    pgtype.UUID
+}
+
+// Also before they are passed on.
+func (q *Queries) HideNotes(ctx context.Context, arg HideNotesParams) (int64, error) {
+	result, err := q.db.Exec(ctx, hideNotes, arg.PersonID, arg.RunID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const isPlanTouched = `-- name: IsPlanTouched :one
 SELECT EXISTS (SELECT FROM backlog_history h JOIN actors a ON a.id = h.actor_id JOIN work_items w ON w.id = h.item_id
 WHERE (w.parent_id = $1 OR w.id IN (SELECT c.item_id FROM backlog_history c JOIN actors r ON r.id = c.actor_id WHERE r.run_id = $2::uuid AND c.field = 'created'))
@@ -254,52 +289,6 @@ func (q *Queries) IsPlannedWithoutCriteria(ctx context.Context, id pgtype.UUID) 
 	return unfinished, err
 }
 
-const listApprovedNotes = `-- name: ListApprovedNotes :many
-SELECT n.step_id, n.run_id, n.done, n.decided, n.not_checked, p.login, n.approved_at
-FROM run_notes n JOIN people p ON p.id = n.approved_by
-WHERE n.item_id = $1 AND n.approved_sha256 = note_sha256(n.done, n.decided, n.not_checked)
-ORDER BY n.written_at, n.step_id
-`
-
-type ListApprovedNotesRow struct {
-	StepID     pgtype.UUID
-	RunID      pgtype.UUID
-	Done       string
-	Decided    string
-	NotChecked string
-	Login      string
-	ApprovedAt pgtype.Timestamptz
-}
-
-// As the view agent_items has them: not one that changed after its approval.
-func (q *Queries) ListApprovedNotes(ctx context.Context, itemID pgtype.UUID) ([]ListApprovedNotesRow, error) {
-	rows, err := q.db.Query(ctx, listApprovedNotes, itemID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []ListApprovedNotesRow
-	for rows.Next() {
-		var i ListApprovedNotesRow
-		if err := rows.Scan(
-			&i.StepID,
-			&i.RunID,
-			&i.Done,
-			&i.Decided,
-			&i.NotChecked,
-			&i.Login,
-			&i.ApprovedAt,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const listBlockersForAgent = `-- name: ListBlockersForAgent :many
 SELECT b.number, b.title, b.notes, b.final_summary
 FROM item_relations r JOIN agent_items b ON b.id = r.other_id AND b.readable AND b.state = 'done'
@@ -327,6 +316,66 @@ func (q *Queries) ListBlockersForAgent(ctx context.Context, itemID pgtype.UUID) 
 			&i.Title,
 			&i.Notes,
 			&i.FinalSummary,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listLinkedForAgent = `-- name: ListLinkedForAgent :many
+SELECT o.number, o.title, o.state, (min(l.kind))::text AS kind, (o.notes <> '' OR o.final_summary <> '')::boolean AS has_note, count(*) OVER ()::integer AS total
+FROM (
+    SELECT '1 the epic' AS kind, w.parent_id AS id FROM work_items w WHERE w.id = $1 AND w.parent_id IS NOT NULL
+    UNION ALL
+    SELECT CASE r.kind WHEN 'related' THEN '2 related' WHEN 'discovered_from' THEN '3 this item was found there' ELSE '' END, r.other_id FROM item_relations r WHERE r.item_id = $1 AND r.kind <> 'blocked_by'
+    UNION ALL
+    SELECT CASE r.kind WHEN 'related' THEN '2 related' WHEN 'discovered_from' THEN '4 found while working on this item' ELSE '5 waits for this item' END, r.item_id FROM item_relations r WHERE r.other_id = $1
+    UNION ALL
+    SELECT '6 part of the same epic', s.id FROM work_items w JOIN work_items s ON s.parent_id = w.parent_id AND s.id <> w.id WHERE w.id = $1
+) l JOIN agent_items o ON o.id = l.id AND o.readable
+WHERE NOT EXISTS (SELECT FROM item_relations b WHERE b.item_id = $1 AND b.kind = 'blocked_by' AND b.other_id = o.id AND o.state = 'done')
+GROUP BY o.id, o.number, o.title, o.state, o.notes, o.final_summary, o.updated_at
+ORDER BY min(l.kind), (o.notes <> '' OR o.final_summary <> '') DESC, o.updated_at DESC, o.id LIMIT $2
+`
+
+type ListLinkedForAgentParams struct {
+	ItemID pgtype.UUID
+	Most   int32
+}
+
+type ListLinkedForAgentRow struct {
+	Number  string
+	Title   string
+	State   string
+	Kind    string
+	HasNote bool
+	Total   int32
+}
+
+// The items that an item is linked to, and those of the same epic, as far as an
+// agent may read them. Without what it was blocked by: it gets these results
+// anyway. The closest come first, and of each kind those with a note.
+func (q *Queries) ListLinkedForAgent(ctx context.Context, arg ListLinkedForAgentParams) ([]ListLinkedForAgentRow, error) {
+	rows, err := q.db.Query(ctx, listLinkedForAgent, arg.ItemID, arg.Most)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListLinkedForAgentRow
+	for rows.Next() {
+		var i ListLinkedForAgentRow
+		if err := rows.Scan(
+			&i.Number,
+			&i.Title,
+			&i.State,
+			&i.Kind,
+			&i.HasNote,
+			&i.Total,
 		); err != nil {
 			return nil, err
 		}
@@ -376,6 +425,117 @@ func (q *Queries) ListLinksForAgent(ctx context.Context, itemID pgtype.UUID) ([]
 			&i.Number,
 			&i.Title,
 			&i.State,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listNotesOfRepository = `-- name: ListNotesOfRepository :many
+SELECT n.run_id, w.number AS item_number, w.title, n.done::text AS done, n.decided::text AS decided, n.not_checked::text AS not_checked, coalesce(p.login, '')::text AS approved_by,
+       n.passed_at::timestamptz AS passed_at, n.reverted, n.unmarked::boolean AS unmarked, n.hidden_at, coalesce(h.login, '')::text AS hidden_by,
+       coalesce((SELECT max(o.pull_request_number) FROM promotions o WHERE o.run_id = n.run_id), 0)::integer AS pull_request_number, count(*) OVER ()::integer AS total
+FROM passed_notes n JOIN work_items w ON w.id = n.item_id LEFT JOIN people p ON p.id = n.approved_by LEFT JOIN people h ON h.id = n.hidden_by
+WHERE w.repository_id = $1
+ORDER BY n.passed_at DESC, n.step_id LIMIT $2
+`
+
+type ListNotesOfRepositoryParams struct {
+	RepositoryID pgtype.UUID
+	Most         int32
+}
+
+type ListNotesOfRepositoryRow struct {
+	RunID             pgtype.UUID
+	ItemNumber        string
+	Title             string
+	Done              string
+	Decided           string
+	NotChecked        string
+	ApprovedBy        string
+	PassedAt          pgtype.Timestamptz
+	Reverted          bool
+	Unmarked          bool
+	HiddenAt          pgtype.Timestamptz
+	HiddenBy          string
+	PullRequestNumber int32
+	Total             int32
+}
+
+// For who may hide them, the newest first, also those that agents do not get.
+func (q *Queries) ListNotesOfRepository(ctx context.Context, arg ListNotesOfRepositoryParams) ([]ListNotesOfRepositoryRow, error) {
+	rows, err := q.db.Query(ctx, listNotesOfRepository, arg.RepositoryID, arg.Most)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListNotesOfRepositoryRow
+	for rows.Next() {
+		var i ListNotesOfRepositoryRow
+		if err := rows.Scan(
+			&i.RunID,
+			&i.ItemNumber,
+			&i.Title,
+			&i.Done,
+			&i.Decided,
+			&i.NotChecked,
+			&i.ApprovedBy,
+			&i.PassedAt,
+			&i.Reverted,
+			&i.Unmarked,
+			&i.HiddenAt,
+			&i.HiddenBy,
+			&i.PullRequestNumber,
+			&i.Total,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listPassedNotes = `-- name: ListPassedNotes :many
+SELECT n.run_id, n.done::text AS done, n.decided::text AS decided, n.not_checked::text AS not_checked, coalesce(p.login, '')::text AS approved_by, n.passed_at::timestamptz AS passed_at
+FROM passed_notes n LEFT JOIN people p ON p.id = n.approved_by
+WHERE n.item_id = $1 AND n.hidden_at IS NULL AND NOT n.reverted
+ORDER BY n.written_at, n.step_id
+`
+
+type ListPassedNotesRow struct {
+	RunID      pgtype.UUID
+	Done       string
+	Decided    string
+	NotChecked string
+	ApprovedBy string
+	PassedAt   pgtype.Timestamptz
+}
+
+// Of an item, those that nobody has hidden.
+func (q *Queries) ListPassedNotes(ctx context.Context, itemID pgtype.UUID) ([]ListPassedNotesRow, error) {
+	rows, err := q.db.Query(ctx, listPassedNotes, itemID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListPassedNotesRow
+	for rows.Next() {
+		var i ListPassedNotesRow
+		if err := rows.Scan(
+			&i.RunID,
+			&i.Done,
+			&i.Decided,
+			&i.NotChecked,
+			&i.ApprovedBy,
+			&i.PassedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -530,6 +690,18 @@ func (q *Queries) SearchForAgent(ctx context.Context, arg SearchForAgentParams) 
 		return nil, err
 	}
 	return items, nil
+}
+
+const unhideNotes = `-- name: UnhideNotes :execrows
+UPDATE run_notes SET hidden_at = NULL, hidden_by = NULL WHERE run_id = $1 AND hidden_at IS NOT NULL
+`
+
+func (q *Queries) UnhideNotes(ctx context.Context, runID pgtype.UUID) (int64, error) {
+	result, err := q.db.Exec(ctx, unhideNotes, runID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const writeNote = `-- name: WriteNote :execrows

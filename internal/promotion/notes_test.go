@@ -8,9 +8,11 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/stretchr/testify/require"
 
+	"tada/internal/backlog"
 	"tada/internal/gates"
 	"tada/internal/gen/db"
 )
@@ -125,6 +127,72 @@ func TestNotesWithASecret(t *testing.T) {
 	require.ErrorIs(t, err, broken)
 	_, err = NewNotes("abc", []Note{{Kind: NoteAssumption, Text: "x"}}, func([]string) ([]bool, error) { return []bool{false}, nil })
 	require.ErrorContains(t, err, "1 answers")
+}
+
+// TestClosingInThePull: criterion 2 of TASK-56.1. The note is there in full or not
+// at all, whatever the agent wrote, and only what is there can be passed on.
+func TestClosingInThePull(t *testing.T) {
+	step := uuid.New()
+	closing := func(done string, scan func([]string) ([]bool, error)) *Notes {
+		t.Helper()
+		n, err := NewNotesWith("abc", []Note{{Kind: NoteAssumption, Text: "ASSUMED"}}, &backlog.ClosingNote{Step: step, Done: done, Decided: "Late", NotChecked: "Speed"}, scan)
+		require.NoError(t, err)
+		data, err := n.Store()
+		require.NoError(t, err)
+		n, err = readNotes(data)
+		require.NoError(t, err)
+		return n
+	}
+	for text := range hostile {
+		n := closing(text, noHits)
+		shown := pullClosing(n, "abc", true, false, "")
+		require.Contains(t, shown, "nobody has checked them")
+		lines := strings.Split(strings.TrimSpace(shown), "\n")
+		require.Len(t, lines, 5, shown)
+		require.Regexp(t, "^- Done: `[^`]+`$", lines[2])
+		for _, bad := range []string{"@", "#", "://", "<", ">", "[", "]", "www."} {
+			require.NotContains(t, lines[2], bad)
+		}
+		require.Empty(t, itemLines(shown))
+		c := shownClosing(n, "abc", strings.ReplaceAll("before\n"+shown, "\n", "\r\n"))
+		require.NotNil(t, c)
+		require.Equal(t, step, c.Step)
+		require.Equal(t, "- Done: `"+c.Done+"`", lines[2], "exactly what was shown")
+	}
+
+	n := closing("Rounds", noHits)
+	require.Nil(t, shownClosing(n, "another", pullClosing(n, "abc", true, false, "")))
+	require.Nil(t, shownClosing(n, "abc", "somebody wrote another text"))
+	require.Empty(t, pullClosing(n, "another", true, false, ""))
+	require.Empty(t, pullClosing(nil, "abc", true, false, ""))
+	secret := closing("SECRET-VALUE", func(texts []string) (hits []bool, err error) {
+		for _, text := range texts {
+			hits = append(hits, strings.Contains(text, "SECRET-VALUE"))
+		}
+		return hits, nil
+	})
+	require.False(t, secret.Notes[0].LeftOut, "only the text that has it")
+	for why, shown := range map[string]string{
+		"not marked as public":  pullClosing(n, "abc", false, false, ""),
+		"looks like it has a":   pullClosing(secret, "abc", true, false, ""),
+		"does not fit here in ": pullClosing(n, "abc", true, false, strings.Repeat("é", mostText-100)),
+	} {
+		require.Contains(t, shown, why)
+		require.Contains(t, shown, "So later agents do not get it.")
+		require.NotContains(t, shown, "Rounds")
+		require.NotContains(t, shown, "SECRET")
+		require.Nil(t, shownClosing(n, "abc", shown))
+		require.Nil(t, shownClosing(secret, "abc", shown))
+	}
+	require.NotContains(t, pullClosing(n, "abc", false, true, ""), "do not get it", "the approval passes it on")
+
+	// The longest that there can be still leaves a text that GitHub takes.
+	huge := closing(strings.Repeat("\u200b", 4000), noHits)
+	c := Change{StagingTree: pgtype.Text{String: "abc", Valid: true}, NoteMayShow: true, notes: huge}
+	_, body := pullRequest(c)
+	require.Less(t, len([]rune(body)), 65536)
+	last := strings.Index(body, "The closing note of the agent")
+	require.Greater(t, last, strings.Index(body, "Please do not push"), "after what needs attention")
 }
 
 func leftOut(n *Notes) (out []bool) {

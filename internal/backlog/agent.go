@@ -17,13 +17,14 @@ import (
 
 // What the agents of runs read. The view agent_items decides which items and
 // texts these are, for the search too: released and finished items, without
-// notes that nobody approved.
+// notes that nobody has let go on.
 
 const (
 	mostFound    = 20
 	mostWords    = 10
 	mostQuery    = 500
 	mostBlockers = 20
+	mostLinked   = 30
 	// At the start of a step, an agent gets the first part of long texts. It can
 	// read the rest with its tools.
 	startText = 10000
@@ -110,8 +111,8 @@ func (b Backlog) ReadAsAgent(ctx context.Context, a Actor, repository uuid.UUID,
 
 // ForStart returns what an agent gets about an item at the start of each step,
 // next to its title and body: the criteria, the parent, the results of the items
-// that it was blocked by, and the answers to the requests and the questions about
-// it. It is empty if there is nothing. Whoever starts a run stores it in the run.
+// that it was blocked by, the numbers and titles of the others that it is linked
+// to, and the answers to the requests and the questions about it. It is empty if there is nothing. Whoever starts a run stores it in the run.
 func ForStart(ctx context.Context, q *db.Queries, item pgtype.UUID) (string, error) {
 	var parts []string
 	criteria, err := q.ListCriteria(ctx, item)
@@ -147,6 +148,25 @@ func ForStart(ctx context.Context, q *db.Queries, item pgtype.UUID) (string, err
 			result = "Nobody wrote down a result."
 		}
 		parts = append(parts, fmt.Sprintf("It waited for %s, %s, which is done. The result of %s:\n\n%s", r.Number, line(r.Title), r.Number, first(result)))
+	}
+	linked, err := q.ListLinkedForAgent(ctx, db.ListLinkedForAgentParams{ItemID: item, Most: mostLinked})
+	if err != nil {
+		return "", err
+	}
+	if len(linked) > 0 {
+		var b strings.Builder
+		b.WriteString("Other items that it is linked to. If what was done or decided there matters for this work, read the item with the tool backlog_read, if you have it, and follow its links in the same way:\n")
+		for _, l := range linked {
+			_, kind, _ := strings.Cut(l.Kind, " ")
+			fmt.Fprintf(&b, "\n- %s, %s, %s: %s", l.Number, line(l.Title), l.State, kind)
+			if l.HasNote {
+				b.WriteString(", has a note")
+			}
+		}
+		if more := int(linked[0].Total) - len(linked); more > 0 {
+			fmt.Fprintf(&b, "\n\n%d more are not here.", more)
+		}
+		parts = append(parts, b.String())
 	}
 	answers, err := q.ListAnswersForAgent(ctx, item)
 	if err != nil {

@@ -248,10 +248,8 @@ func printDetails(to io.Writer, d *tadav1.BacklogItemDetails) {
 	section("Changed files", strings.Join(d.ChangedFiles, "\n"))
 	section("Final summary", d.FinalSummary)
 	for _, n := range d.ClosingNotes {
-		line("\n== Closing note of the agent of run %s, approved by %s, %s", oneLine(n.RunId), oneLine(n.ApprovedBy), day(n.ApprovedAt.AsTime()))
-		for _, part := range [][2]string{{"Done", n.Done}, {"Decided, and why", n.Decided}, {"Not checked", n.NotChecked}} {
-			line("  %s:\n%s", part[0], indent(indent(revealed(part[1]))))
-		}
+		line("\n== Closing note of the agent of run %s, %s", oneLine(n.RunId), passedOn(n))
+		printNote(line, n)
 	}
 	if len(d.Similar) > 0 {
 		line("\n== Perhaps the same as")

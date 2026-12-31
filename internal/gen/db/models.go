@@ -442,6 +442,25 @@ type OutcomeWatch struct {
 	WatchedAt    pgtype.Timestamptz
 }
 
+// The closing notes that an approval or a merge passed on, and whether agents get them
+type PassedNote struct {
+	StepID     pgtype.UUID
+	RunID      pgtype.UUID
+	ItemID     pgtype.UUID
+	WrittenAt  pgtype.Timestamptz
+	Approved   interface{}
+	Done       interface{}
+	Decided    interface{}
+	NotChecked interface{}
+	ApprovedBy interface{}
+	PassedAt   interface{}
+	Reverted   bool
+	HiddenAt   pgtype.Timestamptz
+	HiddenBy   pgtype.UUID
+	Unmarked   pgtype.Bool
+	Readable   pgtype.Bool
+}
+
 // Who logged in, by the issuer and subject of their login
 type Person struct {
 	ID        pgtype.UUID
@@ -857,7 +876,7 @@ type RunMessage struct {
 	DeliveredAt pgtype.Timestamptz
 }
 
-// What an agent wrote at the end of its step: done, decided and why, not checked. Other agents read it only after a person approved exactly this text
+// What an agent wrote at the end of its step: done, decided and why, not checked. Other agents read it after a person approved exactly this text or merged a pull request that showed it
 type RunNote struct {
 	StepID         pgtype.UUID
 	RunID          pgtype.UUID
@@ -869,6 +888,14 @@ type RunNote struct {
 	ApprovedSha256 []byte
 	ApprovedBy     pgtype.UUID
 	ApprovedAt     pgtype.Timestamptz
+	// Done, decided and not checked, as the pull request showed them. NULL: it did not show the note
+	Shown []string
+	// When tada saw that a person had merged the pull request that showed it
+	PassedOnAt pgtype.Timestamptz
+	// The merged change was reverted, so agents do not get the note
+	Reverted bool
+	HiddenAt pgtype.Timestamptz
+	HiddenBy pgtype.UUID
 }
 
 type RunResult struct {

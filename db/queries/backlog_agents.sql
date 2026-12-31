@@ -57,12 +57,50 @@ SELECT done, decided, not_checked FROM run_notes WHERE step_id = $1;
 UPDATE run_notes SET approved_sha256 = note_sha256(@done::text, @decided::text, @not_checked::text), approved_by = @person_id::uuid, approved_at = now()
 WHERE step_id = @step_id AND run_id = @run_id;
 
--- name: ListApprovedNotes :many
--- As the view agent_items has them: not one that changed after its approval.
-SELECT n.step_id, n.run_id, n.done, n.decided, n.not_checked, p.login, n.approved_at
-FROM run_notes n JOIN people p ON p.id = n.approved_by
-WHERE n.item_id = $1 AND n.approved_sha256 = note_sha256(n.done, n.decided, n.not_checked)
+-- name: ListPassedNotes :many
+-- Of an item, those that nobody has hidden.
+SELECT n.run_id, n.done::text AS done, n.decided::text AS decided, n.not_checked::text AS not_checked, coalesce(p.login, '')::text AS approved_by, n.passed_at::timestamptz AS passed_at
+FROM passed_notes n LEFT JOIN people p ON p.id = n.approved_by
+WHERE n.item_id = $1 AND n.hidden_at IS NULL AND NOT n.reverted
 ORDER BY n.written_at, n.step_id;
+
+-- name: ListNotesOfRepository :many
+-- For who may hide them, the newest first, also those that agents do not get.
+SELECT n.run_id, w.number AS item_number, w.title, n.done::text AS done, n.decided::text AS decided, n.not_checked::text AS not_checked, coalesce(p.login, '')::text AS approved_by,
+       n.passed_at::timestamptz AS passed_at, n.reverted, n.unmarked::boolean AS unmarked, n.hidden_at, coalesce(h.login, '')::text AS hidden_by,
+       coalesce((SELECT max(o.pull_request_number) FROM promotions o WHERE o.run_id = n.run_id), 0)::integer AS pull_request_number, count(*) OVER ()::integer AS total
+FROM passed_notes n JOIN work_items w ON w.id = n.item_id LEFT JOIN people p ON p.id = n.approved_by LEFT JOIN people h ON h.id = n.hidden_by
+WHERE w.repository_id = @repository_id
+ORDER BY n.passed_at DESC, n.step_id LIMIT @most;
+
+-- name: FindNotesOfRun :one
+-- The repository and the item of the notes of a run, which can be gone itself.
+SELECT w.repository_id, w.id AS item_id FROM run_notes n JOIN work_items w ON w.id = n.item_id WHERE n.run_id = $1 LIMIT 1;
+
+-- name: HideNotes :execrows
+-- Also before they are passed on.
+UPDATE run_notes SET hidden_at = now(), hidden_by = @person_id::uuid WHERE run_id = @run_id AND hidden_at IS NULL;
+
+-- name: UnhideNotes :execrows
+UPDATE run_notes SET hidden_at = NULL, hidden_by = NULL WHERE run_id = @run_id AND hidden_at IS NOT NULL;
+
+-- name: ListLinkedForAgent :many
+-- The items that an item is linked to, and those of the same epic, as far as an
+-- agent may read them. Without what it was blocked by: it gets these results
+-- anyway. The closest come first, and of each kind those with a note.
+SELECT o.number, o.title, o.state, (min(l.kind))::text AS kind, (o.notes <> '' OR o.final_summary <> '')::boolean AS has_note, count(*) OVER ()::integer AS total
+FROM (
+    SELECT '1 the epic' AS kind, w.parent_id AS id FROM work_items w WHERE w.id = @item_id AND w.parent_id IS NOT NULL
+    UNION ALL
+    SELECT CASE r.kind WHEN 'related' THEN '2 related' WHEN 'discovered_from' THEN '3 this item was found there' ELSE '' END, r.other_id FROM item_relations r WHERE r.item_id = @item_id AND r.kind <> 'blocked_by'
+    UNION ALL
+    SELECT CASE r.kind WHEN 'related' THEN '2 related' WHEN 'discovered_from' THEN '4 found while working on this item' ELSE '5 waits for this item' END, r.item_id FROM item_relations r WHERE r.other_id = @item_id
+    UNION ALL
+    SELECT '6 part of the same epic', s.id FROM work_items w JOIN work_items s ON s.parent_id = w.parent_id AND s.id <> w.id WHERE w.id = @item_id
+) l JOIN agent_items o ON o.id = l.id AND o.readable
+WHERE NOT EXISTS (SELECT FROM item_relations b WHERE b.item_id = @item_id AND b.kind = 'blocked_by' AND b.other_id = o.id AND o.state = 'done')
+GROUP BY o.id, o.number, o.title, o.state, o.notes, o.final_summary, o.updated_at
+ORDER BY min(l.kind), (o.notes <> '' OR o.final_summary <> '') DESC, o.updated_at DESC, o.id LIMIT @most;
 
 -- name: FindProposal :one
 -- The same proposal of a run for the same item, such as from the try before.
