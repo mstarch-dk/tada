@@ -1,15 +1,15 @@
 ---
 id: TASK-63.4
 title: 'Providers: toolchains put together from parts, with system libraries'
-status: In Progress
+status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-29T19:46:22Z'
-updated_date: '2026-12-31T08:48:07Z'
+updated_date: '2026-12-31T09:20:58Z'
 field_updated_at:
-  status: '2026-12-30T20:48:08.640Z'
+  status: '2026-12-31T09:20:58.620Z'
   assignee: '2026-12-30T20:48:08.640Z'
-  content: '2026-12-31T08:48:07.967Z'
+  content: '2026-12-31T09:20:58.620Z'
 labels:
   - languages
   - environment
@@ -81,6 +81,9 @@ workflow_history:
     status: In Progress
   - at: '2026-12-31T08:48:07Z'
     checked: {ac: [1, 2, 3, 4, 5, 6]}
+  - at: '2026-12-31T09:20:58Z'
+    from: In Progress
+    status: Done
 ---
 
 ## Description
@@ -136,3 +139,9 @@ What the comparison found: the old image of Go had tools that came along with it
 
 Also corrected: make kind-snapshots failed when its job and the scheduled one ended at the same time, because the CronJob deleted it.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+An environment names reviewed toolchains with their versions and the system libraries it needs, and env-builder puts one image together from them. Merged on 2026-12-31 with mstarch-dk/tada#230, after make check had passed. The pilot keeps its snapshots until new ones are built, which needs a yes of the owner.
+<!-- SECTION:FINAL_SUMMARY:END -->
