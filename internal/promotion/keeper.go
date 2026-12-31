@@ -18,6 +18,7 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"tada/internal/backlog"
 	"tada/internal/gen/db"
 	"tada/internal/gitclone"
 	"tada/internal/pg"
@@ -28,14 +29,12 @@ import (
 // its copy on Forgejo has. A person must say what is right.
 var ErrProductRewritten = errors.New("the history of the product was rewritten")
 
-// ClosedOnGitHub is why a change is withdrawn that a person did not want: closing
-// is the rejection (ADR-0040). Every other reason of integrations is no judgement
-// of the change, and internal/scoreboard tells them apart by this text.
-const ClosedOnGitHub = "the pull request was closed on GitHub without a merge"
-
-// Rejected begins the reason of a change that a person rejected in tada, also
-// after an approval.
-const Rejected = "rejected: "
+// Why a change is withdrawn, if a person did not want it. internal/scoreboard tells
+// these from the other reasons, and the next run on the item gets them.
+const (
+	ClosedOnGitHub = backlog.ClosedOnGitHub
+	Rejected       = backlog.Rejected
+)
 
 // Keeper copies the product's main to Forgejo, where runs start, promotes what a
 // person approved or what may go without that, and follows the open pull requests. Each change stands alone.

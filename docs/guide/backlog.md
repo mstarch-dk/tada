@@ -198,6 +198,7 @@ tada plan acme/go-stockroom specification.md
    - **What is missing:** a description, the type of work, and for a feature its acceptance criteria. Without these, an item cannot be released.
    - **Work that tada does not do,** [see below](#work-that-tada-does-not-do).
    - **Likely duplicates,** by similar words. Declined items count too.
+   - **About earlier runs:** if tada has worked on the item before, how that ended, and why somebody rejected a change. The agent gets exactly this text, so a clear reason at a rejection helps the next run. A comment on a pull request that you closed on GitHub does not reach it: write into the item what was wrong.
 4. **Choose the type of work** of each item. [The checks go by it](runs.md#which-pipeline). A repository offers only bug fixes, or all four types if an administrator has [chosen the general pipeline](../runbooks/stop-runs.md#let-tada-start-released-items) for it.
 5. **Choose the mode,** for all items or for one: [where tada waits for you](runs.md#where-a-run-waits-for-you). The default of the repository is chosen already.
 6. **Choose who reviews the change,** if the policy of the repository does not fit: [the review policy](runs.md#choose-who-reviews-the-change). The page says what counts for the type that you chose.
