@@ -82,9 +82,10 @@ func setup(place language.Place) language.Setup {
 			"NUGET_CERT_REVOCATION_MODE":  "offline",
 			"DOTNET_CLI_TELEMETRY_OPTOUT": "1",
 			// A version means "this one or newer". Without this, a restore that does not
-			// find it takes a newer one, and the tests run with that. WarningsAsErrors
+			// find it takes a newer one, and the tests run with that. NuGet says
+			// NU1601 where a lock file is, and NU1603 where none is. WarningsAsErrors
 			// would not do: a project that sets it replaces the variable.
-			"MSBuildWarningsAsErrors": "NU1603",
+			"MSBuildWarningsAsErrors": "NU1601;NU1603",
 			// After a build, MSBuild and the compiler leave processes for the next one.
 			// They would hold memory until the sandbox ends, and an agent that works for
 			// hours has several.

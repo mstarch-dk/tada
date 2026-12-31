@@ -7,7 +7,7 @@ What an administrator does so that tada (Think, Architect, Develop, Assure) can 
 ## Does it fit?
 
 - [ ] **It is public on GitHub.** A private one does not work yet: nothing can clone it.
-- [ ] **Its tests run without a person,** pass, and can write their results as JSON of Go or as JUnit.
+- [ ] **Its tests run without a person,** pass, and can write their results as JSON of Go, as TRX of .NET or as JUnit.
 - [ ] **CI cannot reach a secret** in a pull request. Otherwise the report says "blocked".
 - [ ] **There is work of a [type that tada supports](../adr/0006-supported-and-refused-task-types-for-the-mvp.md#supported).** Today that is bugs that a test can show.
 

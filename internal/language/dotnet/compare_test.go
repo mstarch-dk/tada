@@ -2,6 +2,8 @@ package dotnet_test
 
 import (
 	"maps"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -190,6 +192,39 @@ func TestCompare(t *testing.T) {
 			}
 		})
 	}
+}
+
+// TestFixture reads what dotnet restore wrote for a real solution.
+func TestFixture(t *testing.T) {
+	const root = "../../../dev/fixtures/dotnet-node-bookings/repo"
+	all := texts{}
+	for _, name := range []string{
+		"api/Directory.Build.props", "api/src/Bookings/Bookings.csproj", "api/src/Bookings/packages.lock.json",
+		"api/tests/Bookings.Tests/Bookings.Tests.csproj", "api/tests/Bookings.Tests/packages.lock.json",
+		"api/tests/Bookings.Database.Tests/Bookings.Database.Tests.csproj", "api/tests/Bookings.Database.Tests/packages.lock.json",
+	} {
+		content, err := os.ReadFile(filepath.Join(root, name))
+		require.NoError(t, err)
+		all[name] = string(content)
+	}
+	found := packages.Compare(language.Set{dotnet.Provider}, nil, all.bytes())
+	require.Empty(t, found.Unreadable)
+	require.Empty(t, found.Unclear)
+	var direct []string
+	for _, c := range found.Changes {
+		if c.Direct {
+			direct = append(direct, c.Name)
+		}
+	}
+	require.ElementsMatch(t, []string{"npgsql", "microsoft.net.test.sdk", "xunit", "xunit.runner.visualstudio"}, direct)
+	require.Greater(t, len(found.Changes), len(direct), "and what they need")
+
+	const project = "api/src/Bookings/Bookings.csproj"
+	forgotten := all.with(texts{project: strings.Replace(all[project], `"Npgsql" Version="`, `"Npgsql" Version="9`, 1)})
+	require.NotEqual(t, all[project], forgotten[project])
+	found = packages.Compare(language.Set{dotnet.Provider}, all.bytes(), forgotten.bytes())
+	require.Len(t, found.Unclear, 1)
+	require.Contains(t, found.Unclear[0], "which was not brought up to date")
 }
 
 // FuzzCompare: files of a stranger never stop tada.

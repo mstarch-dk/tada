@@ -269,6 +269,9 @@ func TestTwoLanguages(t *testing.T) {
 		require.Equal(t, Passed, all[name], "%s in %v", name, all)
 	}
 
+	// Another version than the snapshot has cannot come, and no newer one takes its place.
+	require.False(t, succeeds(t, e, `cp -r api /tmp/api && cd /tmp/api && sed -i /TreatWarningsAsErrors/d Directory.Build.props && sed -i '/Npgsql/s/Version="[^"]*"/Version="10.0.2"/' src/Bookings/Bookings.csproj && dotnet restore`))
+
 	// One project crashes. The good report of the other does not hide it.
 	require.True(t, succeeds(t, e, `echo 'public class Ends { [Xunit.Fact] public void Early() => System.Environment.Exit(0); }' >api/tests/Bookings.Tests/Ends.cs`))
 	result, outcomes, err := e.Test(t.Context(), spec.Tests[0])
