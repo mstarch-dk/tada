@@ -136,6 +136,97 @@ func (q *Queries) GetItemNumber(ctx context.Context, id pgtype.UUID) (string, er
 	return number, err
 }
 
+const getLastRejectionForAgent = `-- name: GetLastRejectionForAgent :one
+SELECT r.id AS run_id, substr(r.withdrawn_reason, length($1::text) + 1)::text AS reason,
+       (r.title <> w.title OR r.body <> w.body OR EXISTS (
+           SELECT FROM backlog_history h WHERE h.item_id = w.id AND h.field LIKE 'acceptance.%' AND h.recorded_at > r.created_at
+             AND h.before->>'text' IS DISTINCT FROM h.after->>'text'))::boolean AS older,
+       (w.repository_id IN (SELECT o.repository_id FROM only_public_items o))::boolean AS hidden
+FROM runs r JOIN work_items w ON w.id = r.work_item_id
+WHERE r.work_item_id = $2 AND starts_with(r.withdrawn_reason, $1::text)
+ORDER BY r.withdrawn_at DESC, r.id DESC LIMIT 1
+`
+
+type GetLastRejectionForAgentParams struct {
+	Rejected string
+	ItemID   pgtype.UUID
+}
+
+type GetLastRejectionForAgentRow struct {
+	RunID  pgtype.UUID
+	Reason string
+	Older  bool
+	Hidden bool
+}
+
+// What the person wrote who last rejected a change of an item in tada. older: a
+// text that the run got has changed since. hidden: agents of the repository get
+// only what is marked as public, and nobody marked this.
+func (q *Queries) GetLastRejectionForAgent(ctx context.Context, arg GetLastRejectionForAgentParams) (GetLastRejectionForAgentRow, error) {
+	row := q.db.QueryRow(ctx, getLastRejectionForAgent, arg.Rejected, arg.ItemID)
+	var i GetLastRejectionForAgentRow
+	err := row.Scan(
+		&i.RunID,
+		&i.Reason,
+		&i.Older,
+		&i.Hidden,
+	)
+	return i, err
+}
+
+const getLastRunForAgent = `-- name: GetLastRunForAgent :one
+SELECT r.id, r.status, coalesce(r.end_kind, '')::text AS end_kind, r.too_hard, coalesce(r.review, '')::text AS review,
+       coalesce((SELECT a.reason FROM agent_runs a JOIN steps s ON s.id = a.step_id WHERE s.run_id = r.id ORDER BY s.started_at DESC, s.id DESC LIMIT 1), '')::text AS agent_end,
+       (CASE
+           WHEN r.staging_tree IS NULL OR r.status <> 'succeeded' THEN ''
+           WHEN promotion.status = 'merged' THEN 'merged'
+           WHEN starts_with(r.withdrawn_reason, $1::text) OR a.decision = 'rejected' THEN 'rejected'
+           WHEN r.withdrawn_reason = $2::text THEN 'closed'
+           WHEN r.withdrawn_at IS NOT NULL THEN 'withdrawn'
+           ELSE 'undecided' END)::text AS change
+FROM runs r
+LEFT JOIN approvals a ON a.run_id = r.id AND a.tree_hash = r.staging_tree
+LEFT JOIN LATERAL (SELECT m.status FROM promotions m WHERE m.run_id = r.id ORDER BY m.created_at DESC, m.id DESC LIMIT 1) promotion ON true
+WHERE r.work_item_id = $3 AND r.ended_at IS NOT NULL AND coalesce(r.settings->>'pipeline', '') NOT IN ('planner', 'rework')
+  AND (r.staging_tree IS NOT NULL OR NOT EXISTS (SELECT FROM pull_followups f WHERE f.run_id = r.id))
+ORDER BY r.created_at DESC, r.id DESC LIMIT 1
+`
+
+type GetLastRunForAgentParams struct {
+	Rejected string
+	Closed   string
+	ItemID   pgtype.UUID
+}
+
+type GetLastRunForAgentRow struct {
+	ID       pgtype.UUID
+	Status   string
+	EndKind  string
+	TooHard  bool
+	Review   string
+	AgentEnd string
+	Change   string
+}
+
+// How the last run on an item ended, only in values of tada: no reason, because
+// it can have words of an agent or of the repository. Without runs that only
+// planned, and follow-ups that left their pull request as it was. What became of
+// the change is as in ListRuns (overview.sql).
+func (q *Queries) GetLastRunForAgent(ctx context.Context, arg GetLastRunForAgentParams) (GetLastRunForAgentRow, error) {
+	row := q.db.QueryRow(ctx, getLastRunForAgent, arg.Rejected, arg.Closed, arg.ItemID)
+	var i GetLastRunForAgentRow
+	err := row.Scan(
+		&i.ID,
+		&i.Status,
+		&i.EndKind,
+		&i.TooHard,
+		&i.Review,
+		&i.AgentEnd,
+		&i.Change,
+	)
+	return i, err
+}
+
 const getNote = `-- name: GetNote :one
 SELECT done, decided, not_checked FROM run_notes WHERE step_id = $1
 `
@@ -328,6 +419,40 @@ func (q *Queries) ListBlockersForAgent(ctx context.Context, itemID pgtype.UUID) 
 			&i.Notes,
 			&i.FinalSummary,
 		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listFailedGatesForAgent = `-- name: ListFailedGatesForAgent :many
+SELECT g.gate, g.outcome FROM gate_results g
+WHERE g.outcome IN ('failed', 'error') AND g.step_id = (
+    SELECT s.id FROM steps s WHERE s.run_id = $1 AND EXISTS (SELECT FROM gate_results own WHERE own.step_id = s.id)
+    ORDER BY s.started_at DESC, s.attempt DESC LIMIT 1)
+ORDER BY g.created_at, g.id
+`
+
+type ListFailedGatesForAgentRow struct {
+	Gate    string
+	Outcome string
+}
+
+// Of the last checks of a run. Without the summary, which can have text of the repository.
+func (q *Queries) ListFailedGatesForAgent(ctx context.Context, runID pgtype.UUID) ([]ListFailedGatesForAgentRow, error) {
+	rows, err := q.db.Query(ctx, listFailedGatesForAgent, runID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListFailedGatesForAgentRow
+	for rows.Next() {
+		var i ListFailedGatesForAgentRow
+		if err := rows.Scan(&i.Gate, &i.Outcome); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

@@ -100,6 +100,14 @@ test("a person chooses items, reads them, gives each a type and releases them", 
   expect(button("Release 0 items").disabled).toBe(true);
 });
 
+test("the page shows what the agent gets about earlier runs, as plain text", async () => {
+  preview.items![0]!.earlierRuns = "A person rejected the change of the last run. <img src=x onerror=alert(1)>";
+  const { container } = open(`${page}?items=MR-1`);
+  await screen.findByText("About earlier runs");
+  expect(container.textContent).toContain("A person rejected the change of the last run. <img");
+  expect(container.querySelector("img")).toBeNull();
+});
+
 test("a text that changed meanwhile is not released before the person has read it", async () => {
   open(`${page}?items=MR-1`);
   await screen.findByText("Text of MR-1");
