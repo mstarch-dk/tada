@@ -26,8 +26,8 @@ func TestNoFinishedProcessesStay(t *testing.T) {
 				out, err := exec.CommandContext(ctx, command[0], append(command[1:], "sh", "-c", script)...).CombinedOutput()
 				return string(out), err
 			}
-			// Nothing listens on this port.
-			out, err := sh("for i in 1 2 3 4 5; do git ls-remote http://127.0.0.1:9/none.git; done 2>&1; true")
+			// Nothing listens on this port. In /src, git can refuse to start.
+			out, err := sh("cd /tmp; for i in 1 2 3 4 5; do git ls-remote http://127.0.0.1:9/none.git; done 2>&1; true")
 			require.NoError(t, err, out)
 			require.Equal(t, 5, strings.Count(out, "unable to access"), out)
 			// Those of its own work may be there for a moment.

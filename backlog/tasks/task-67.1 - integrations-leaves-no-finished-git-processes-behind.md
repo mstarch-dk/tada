@@ -5,11 +5,11 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-31T07:47:07Z'
-updated_date: '2026-12-31T09:42:44Z'
+updated_date: '2026-12-31T09:49:38Z'
 field_updated_at:
-  content: '2026-12-31T09:42:44.596Z'
   status: '2026-12-31T09:42:44.596Z'
   assignee: '2026-12-31T09:42:44.596Z'
+  content: '2026-12-31T09:49:38.699Z'
 labels: []
 dependencies: []
 references:
@@ -70,4 +70,8 @@ Cause, repeated on 2026-12-31 in throwaway containers whose first process collec
 A missing branch is normal in tada (ErrNoBranch), so the fault does not need a deleted repository.
 
 Who runs git: only integrations, orchestrator-worker and env-builder have git in their image. The image of the other services has no git and no shell. Sandboxes have tini already. env-builder is a job: its processes end with its pod.
+
+kind, 2026-12-31: the same fault, with another failure. Each minute integrations fetches the branch candidate (internal/promotion/row.go) of its three repositories. The branch does not exist there, which is normal and not logged, and each time one process stays: 3 zombies became 6 in one minute, and 9 after 3.4 minutes. So an installation gets them without any fault, for each repository without the branch candidate. In compose the missing repositories come on top.
+
+TestNoFinishedProcessesStay failed on the compose stack without the repair, for integrations and for orchestrator-worker.
 <!-- SECTION:NOTES:END -->
