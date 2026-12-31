@@ -5,11 +5,11 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-31T09:21:29Z'
-updated_date: '2026-12-31T09:40:12Z'
+updated_date: '2026-12-31T09:46:55Z'
 field_updated_at:
   status: '2026-12-31T09:40:12.048Z'
   assignee: '2026-12-31T09:40:12.048Z'
-  content: '2026-12-31T09:40:12.048Z'
+  content: '2026-12-31T09:46:55.497Z'
 labels: []
 dependencies: []
 references:
@@ -56,3 +56,17 @@ A job that reaches its own time limit is also a failure, and must end the wait t
 3. The limit of the wait, the lock and the rest stay as they are. dev/kind/e2e.sh and the chart need no change: e2e.sh ends when the script fails.
 4. Trial with the real script in a throwaway namespace of the cluster (DEPS_NAMESPACE), with a CronJob env-builder that fails, reaches its time limit, succeeds, and succeeds after some minutes. The times go into the notes.
 <!-- SECTION:PLAN:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Trial on 2026-12-31 with the real script, in throwaway namespaces of the kind cluster (Kubernetes 1.36.4), with a CronJob env-builder for each case:
+
+- The job fails after 3 s of work: exit 1 after 11 s in all, with its log and "BackoffLimitExceeded".
+- The job reaches a time limit of 20 s and ignores the stop signal: exit 1 after 21 s, so 1 s after the limit, with its log and "DeadlineExceeded". The job was FailureTarget then and not yet Failed, so waiting for Failed alone would have taken longer.
+- The same with a pod that never started, limit 15 s: exit 1 after 15 s. There is no log, and the error says "DeadlineExceeded".
+- The job succeeds after 3 s: exit 0 after 11 s, with its log.
+- The job succeeds after 150 s: exit 0, see the time below.
+
+e2e.sh and the chart needed no change. The wait still ends after 30 minutes, and says then that the job has not ended.
+<!-- SECTION:NOTES:END -->
