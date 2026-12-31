@@ -206,5 +206,6 @@ make bugfix-test RUN=TestWaits             # a run waits, the worker dies, and m
 make backlog-test RUN=TestWaiting          # places, versions, assistants and stops of a run that waits
 make backlog-test RUN=TestModels           # which models a run gets, and what is refused
 make bugfix-test RUN='TestWork|TestReview'  # each type of work, and what a reviewer can do to a run
+make bugfix-test RUN=TestWorkInOtherLanguages  # the same types in C# and TypeScript
 make backlog-test RUN=TestPlannerRun       # how a planner starts and ends, in the database; TestReworkRun for a round
 ```

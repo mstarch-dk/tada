@@ -1,0 +1,6 @@
+[
+  {"run": "git apply <<'END'\ndiff --git a/api/src/Bookings/Booking.cs b/api/src/Bookings/Booking.cs\nindex f7b6e81..ef01a23 100644\n--- a/api/src/Bookings/Booking.cs\n+++ b/api/src/Bookings/Booking.cs\n@@ -16,7 +16,8 @@ public record Booking(string Room, DateTime Start, DateTime End, string Title)\n         {\n             return \"The end must be after the start.\";\n         }\n-        return End - Start > Longest ? $\"A booking can last {Longest.TotalHours} hours.\" : null;\n+        var length = End - Start;\n+        return length > Longest ? $\"A booking can last {Longest.TotalHours} hours.\" : null;\n     }\n \n     /// <summary>Says whether both need the same room at the same time.</summary>\nEND"},
+  {"run": "cd api && dotnet test tests/Bookings.Tests && dotnet format --verify-no-changes"},
+  {"run": "cat > /workspace/plan.json <<'END'\n{\n \"end\": \"change\",\n \"summary\": \"The length of a booking has a name.\",\n \"types\": [\n  \"refactoring\"\n ],\n \"criteria\": [\n  {\n   \"criterion\": 0,\n   \"not_shown\": \"All tests from before show that nothing changed.\"\n  }\n ],\n \"assumptions\": [],\n \"changed_tests\": [],\n \"not_done\": []\n}\nEND"},
+  {"say": "The length of a booking has a name."}
+]

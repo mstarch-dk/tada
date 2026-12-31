@@ -1,0 +1,6 @@
+[
+  {"run": "git apply <<'END'\ndiff --git a/api/tests/Bookings.Tests/BookingTests.cs b/api/tests/Bookings.Tests/BookingTests.cs\nindex 76bd7e8..ab3192a 100644\n--- a/api/tests/Bookings.Tests/BookingTests.cs\n+++ b/api/tests/Bookings.Tests/BookingTests.cs\n@@ -34,6 +34,12 @@ public class BookingTests\n         Assert.Equal(expected, At(9, 9 + hours).Problem() is null);\n     }\n \n+    [Fact]\n+    public void Cannot_end_before_it_starts()\n+    {\n+        Assert.NotNull(At(11, 10).Problem());\n+    }\n+\n     [Fact(DisplayName = \"A booking needs a title\")]\n     public void Title()\n     {\nEND"},
+  {"run": "cd api && dotnet test tests/Bookings.Tests && dotnet format --verify-no-changes"},
+  {"run": "cat > /workspace/plan.json <<'END'\n{\n \"end\": \"change\",\n \"summary\": \"A test shows that a booking cannot end before it starts.\",\n \"types\": [\n  \"test_addition\"\n ],\n \"criteria\": [\n  {\n   \"criterion\": 0,\n   \"tests\": [\n    {\n     \"file\": \"api/tests/Bookings.Tests/BookingTests.cs\",\n     \"name\": \"Cannot_end_before_it_starts\"\n    }\n   ]\n  }\n ],\n \"assumptions\": [],\n \"changed_tests\": [],\n \"not_done\": []\n}\nEND"},
+  {"say": "A test shows that a booking cannot end before it starts."}
+]
