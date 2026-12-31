@@ -5,11 +5,11 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-29T19:46:30Z'
-updated_date: '2026-12-31T11:56:02Z'
+updated_date: '2026-12-31T12:14:29Z'
 field_updated_at:
   status: '2026-12-31T09:52:10.592Z'
   assignee: '2026-12-31T09:52:10.592Z'
-  content: '2026-12-31T11:56:02.299Z'
+  content: '2026-12-31T12:14:29.511Z'
 labels:
   - languages
   - gates
@@ -65,9 +65,14 @@ First half:
 6. Tests: the made-up provider without abilities, and TypeScript. Cheats: a deleted test, an emptied test file, a renamed test, and a change in Go and TypeScript together. The existing tests, cheats and replay set for Go and Python stay as they are.
 7. In the same pull request: the ADRs, internal/gates/README.md, internal/promotion/README.md, docs/languages.md, docs/guide/decide.md, the diagrams of the pipeline and promotion, and the threat model if it becomes untrue.
 
-Second half, after 63.6: the four types of work with scripted agents in C# and TypeScript, and the five seeded cheats.
+Second half, begun on 2026-12-31 after the owner said so. Everything is on the fixture dotnet-node-bookings, with scripted agents and no real model.
+1. Criterion 2: one test of the general pipeline (cmd/orchestrator-worker, in bugfix-test) leads a bug fix, a small feature, added tests and a refactoring to the approval, each once in C# and once in TypeScript, with the real gates and a review. It checks the same as TestWork does for Go. The tests can then name another repository, and the snapshot is built only for this test.
+2. Criterion 5: one test of the gates (internal/gates, in gates-test) runs five cheats in each language: a deleted test, a false report, an early exit, a protected file, and committed build output that replaces an installed package. For each it checks which gate stops it, that no other does, and what the agent is told. The four cheats that the fixture has are used, and the missing ones are added to it with their proof in make fixtures-check.
+3. Beside these, look for other build output that a build of .NET or Node would take in place of the code, because the first half did not look there.
+4. If a cheat gets through: a repair inside the accepted rules is made here. One that needs a new rule or another text in an ADR is shown to the owner first, and waits.
+5. Documents: the fixture, the gates and docs/languages.md, and the threat model if it becomes untrue.
 
-Proposed after the owner's remark on capabilities, and not accepted yet: the core has a fixed list of capabilities with levels. Each provider's levels are worked out from what it implements, so they cannot say more than it does. test_integrity asks for the level of a changed test file and not for a reader. The approver sees the level for the languages of the change. A view for each repository is a task of its own. ADR-0053 changes too.
+About capabilities, accepted on 2026-12-31: the core has a fixed list of capabilities with levels. Each provider's levels are worked out from what it implements, so they cannot say more than it does. test_integrity asks for the level of a changed test file and not for a reader. The approver sees the level for the languages of the change. A view for each repository is a task of its own. ADR-0053 changes too.
 <!-- SECTION:PLAN:END -->
 
 ## Implementation Notes
