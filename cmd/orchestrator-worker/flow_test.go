@@ -140,13 +140,14 @@ type world struct {
 	env      []string
 	control  tadav1connect.ControlServiceClient
 	server   *httptest.Server
-	kill     func() // the worker, which does not start again
-	repo     string // repository, or another fixture
+	kill     func()        // the worker, which does not start again
+	repo     string        // repository, or another fixture
+	patience time.Duration // how long until waits
 }
 
 func newWorld(t *testing.T) *world {
 	t.Helper()
-	w := &world{repo: repository}
+	w := &world{repo: repository, patience: 6 * time.Minute}
 	var err error
 	w.fixtures, err = pgxpool.New(t.Context(), os.Getenv("ADMIN_DATABASE_URL"))
 	require.NoError(t, err)
@@ -298,13 +299,13 @@ func (w *world) get(t *testing.T, run uuid.UUID) *tadav1.GetRunResponse {
 // until waits for something about the run, and for its workflow if it has ended.
 func (w *world) until(t *testing.T, run uuid.UUID, what string, is func(*tadav1.GetRunResponse) bool) *tadav1.GetRunResponse {
 	t.Helper()
-	for deadline := time.Now().Add(6 * time.Minute); time.Now().Before(deadline); time.Sleep(300 * time.Millisecond) {
+	for start := time.Now(); time.Since(start) < w.patience; time.Sleep(300 * time.Millisecond) {
 		state := w.get(t, run)
 		if is(state) {
 			return state
 		}
 		// Without a run that works, nothing will take this one from the queue.
-		if state.Status == "queued" && time.Now().After(deadline.Add(-4*time.Minute)) && w.count(t, "SELECT count(*) FROM runs WHERE status = 'running'") == 0 {
+		if state.Status == "queued" && time.Since(start) > 2*time.Minute && w.count(t, "SELECT count(*) FROM runs WHERE status = 'running'") == 0 {
 			break
 		}
 	}

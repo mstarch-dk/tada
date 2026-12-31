@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
@@ -20,7 +21,7 @@ import (
 func TestWorkInOtherLanguages(t *testing.T) {
 	w := newWorld(t)
 	w.reset(t)
-	w.repo = "acme/dotnet-node-bookings"
+	w.repo, w.patience = "acme/dotnet-node-bookings", 15*time.Minute // the first run also measures main, in four rounds
 	// Only this test needs the snapshot. SNAPSHOT_NAMESPACE is from with-stack.sh.
 	out, err := exec.CommandContext(t.Context(), "../../dev/environment/snapshot.sh", "dotnet-node-bookings").CombinedOutput()
 	require.NoError(t, err, string(out))
