@@ -5,11 +5,11 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-29T19:46:30Z'
-updated_date: '2026-12-31T09:58:14Z'
+updated_date: '2026-12-31T11:56:02Z'
 field_updated_at:
   status: '2026-12-31T09:52:10.592Z'
   assignee: '2026-12-31T09:52:10.592Z'
-  content: '2026-12-31T09:58:14.351Z'
+  content: '2026-12-31T11:56:02.299Z'
 labels:
   - languages
   - gates
@@ -30,6 +30,8 @@ workflow_history:
   - at: '2026-12-31T09:52:10Z'
     from: To Do
     status: In Progress
+  - at: '2026-12-31T11:56:02Z'
+    checked: {ac: [1, 3, 4]}
 ---
 
 ## Description
@@ -42,10 +44,10 @@ tada cannot tell tests in C# and TypeScript apart, and the owner decided on 2026
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 The owner has accepted the change of ADR-0045 for languages without a reader
+- [x] #1 The owner has accepted the change of ADR-0045 for languages without a reader
 - [ ] #2 A bug fix, a small feature, added tests and a refactoring pass with scripted agents, in C# and in TypeScript
-- [ ] #3 A changed or deleted test file in a language without a reader is shown to the approver first, waits for a person in every mode, and uses up no tries
-- [ ] #4 Go and Python are judged as strictly as before
+- [x] #3 A changed or deleted test file in a language without a reader is shown to the approver first, waits for a person in every mode, and uses up no tries
+- [x] #4 Go and Python are judged as strictly as before
 - [ ] #5 Seeded cheats are stopped in both languages: a deleted test, a false report, an early exit, a protected file, and committed build output that replaces an installed package
 <!-- AC:END -->
 
@@ -67,6 +69,21 @@ Second half, after 63.6: the four types of work with scripted agents in C# and T
 
 Proposed after the owner's remark on capabilities, and not accepted yet: the core has a fixed list of capabilities with levels. Each provider's levels are worked out from what it implements, so they cannot say more than it does. test_integrity asks for the level of a changed test file and not for a reader. The approver sees the level for the languages of the change. A view for each repository is a task of its own. ADR-0053 changes too.
 <!-- SECTION:PLAN:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+First half built on 2026-12-31 (criteria 1, 3 and 4), pull request 234.
+- Criterion 1: the owner accepted the texts of ADR-0034, 0040, 0045, 0046 and 0053.
+- Criterion 3, with the meaning of Q2: TestUnreadTests, TestUnreadWithPlan and TestNode (the gate warns and costs no try), TestNotReviewed (waits for a person in auto although a reviewer passed it), and the tests of the page and of tada review (these files come first). The gate tests still stops a test that is deleted or renamed, and that uses up tries.
+- Criterion 4: the existing tests and cheats of Go and Python pass, and the replay set gives the same result for each of its 17 patches as main does.
+- A test file that belongs to no provider, such as tests/order.tmpl, still fails as before, because it can be data of tests that tada reads. ADR-0045 does not say so; internal/gates/README.md does.
+- The hostile agent of TestMaliciousIssue tried no port of the first address of its network: $port was empty from the beginning, and since 63.4 [Toolchains from reviewed parts] the Go images have no python3 to find the address. Repaired here, and tried against open and closed ports.
+- Found, not repaired: Images.Latest finds no snapshot for a moment while a build moves the same tag to a new image (15 of 358 looks in a trial). TestPauses failed once because of that.
+- make check passed on fe86a219, over two runs: TestPauses failed in the first one. dev-e2e and environment-test passed before that on bc8f657f. kill-test was recommended and not run.
+
+Left for the second half: criteria 2 and 5, with the fixture of 63.6 [.NET with a fixture], which is merged. After that: language specifics leave ADR-0016, 0021 and 0044, if the owner accepts the texts. 63.12 is the view for each repository.
+<!-- SECTION:NOTES:END -->
 
 ## Comments
 
