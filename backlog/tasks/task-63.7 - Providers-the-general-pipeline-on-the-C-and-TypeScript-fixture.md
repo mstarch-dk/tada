@@ -1,15 +1,15 @@
 ---
 id: TASK-63.7
 title: 'Providers: the general pipeline on the C# and TypeScript fixture'
-status: In Progress
+status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-29T19:46:30Z'
-updated_date: '2026-12-31T13:10:42Z'
+updated_date: '2026-12-31T13:41:37Z'
 field_updated_at:
-  status: '2026-12-31T09:52:10.592Z'
+  status: '2026-12-31T13:41:37.249Z'
   assignee: '2026-12-31T09:52:10.592Z'
-  content: '2026-12-31T13:10:42.497Z'
+  content: '2026-12-31T13:41:37.249Z'
 labels:
   - languages
   - gates
@@ -34,6 +34,9 @@ workflow_history:
     checked: {ac: [1, 3, 4]}
   - at: '2026-12-31T13:10:42Z'
     checked: {ac: [2, 5]}
+  - at: '2026-12-31T13:41:37Z'
+    from: In Progress
+    status: Done
 ---
 
 ## Description
@@ -121,6 +124,12 @@ The owner on 2026-12-31: ADRs should not collect specifics about languages. They
 
 ---
 <!-- COMMENTS:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+The general pipeline works on C# and TypeScript, shown with scripted agents on dotnet-node-bookings (pull requests 234 and 235). Each language provider advertises its capabilities in levels. Where tada cannot tell tests apart, a changed or deleted test file is a warning that costs no try, comes first for the approver and waits for a person in every mode; Go and Python are judged as before. Bug fixes, small features, added tests and refactorings reach the approval in both languages, and five kinds of cheats are stopped in each.
+<!-- SECTION:FINAL_SUMMARY:END -->
 
 ## Questions & answers
 
