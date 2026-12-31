@@ -5,17 +5,19 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-31T09:21:29Z'
-updated_date: '2026-12-31T09:46:55Z'
+updated_date: '2026-12-31T10:55:47Z'
 field_updated_at:
   status: '2026-12-31T09:40:12.048Z'
   assignee: '2026-12-31T09:40:12.048Z'
-  content: '2026-12-31T09:46:55.497Z'
+  content: '2026-12-31T10:55:47.123Z'
 labels: []
 dependencies: []
 references:
   - dev/kind/snapshots.sh
   - dev/kind/e2e.sh
   - deploy/helm/tada/templates/env-builder.yaml
+modified_files:
+  - dev/kind/snapshots.sh
 parent_task_id: TASK-67
 priority: medium
 type: bug
@@ -26,6 +28,8 @@ workflow_history:
   - at: '2026-12-31T09:40:12Z'
     from: To Do
     status: In Progress
+  - at: '2026-12-31T10:55:47Z'
+    checked: {ac: [1, 2, 3, 4]}
 ---
 
 ## Description
@@ -42,10 +46,10 @@ A job that reaches its own time limit is also a failure, and must end the wait t
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 When the job fails, the script ends with an error within 15 seconds and shows the log of the job
-- [ ] #2 The same holds for a job that reaches its own time limit, whose log can be gone
-- [ ] #3 A job that succeeds, and one that takes several minutes, work as before
-- [ ] #4 A test or a trial written into the task shows the failure and the success
+- [x] #1 When the job fails, the script ends with an error within 15 seconds and shows the log of the job
+- [x] #2 The same holds for a job that reaches its own time limit, whose log can be gone
+- [x] #3 A job that succeeds, and one that takes several minutes, work as before
+- [x] #4 A test or a trial written into the task shows the failure and the success
 <!-- AC:END -->
 
 ## Implementation Plan
@@ -69,4 +73,12 @@ Trial on 2026-12-31 with the real script, in throwaway namespaces of the kind cl
 - The job succeeds after 150 s: exit 0, see the time below.
 
 e2e.sh and the chart needed no change. The wait still ends after 30 minutes, and says then that the job has not ended.
+
+The job that succeeds after 150 s: exit 0 after 158 s, with its log. make kind-e2e, which uses the script on the real job, passed on 2026-12-31.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+make kind-snapshots and make kind-e2e now end within seconds when the job env-builder fails or reaches its time limit, with the log if there is one and the reason. They waited 30 minutes before. Trials of failure, time limit, no log, and quick and slow success are in the notes. Pull request mstarch-dk/tada#232.
+<!-- SECTION:FINAL_SUMMARY:END -->

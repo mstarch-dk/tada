@@ -5,11 +5,11 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-31T07:47:07Z'
-updated_date: '2026-12-31T09:49:38Z'
+updated_date: '2026-12-31T10:55:32Z'
 field_updated_at:
   status: '2026-12-31T09:42:44.596Z'
   assignee: '2026-12-31T09:42:44.596Z'
-  content: '2026-12-31T09:49:38.699Z'
+  content: '2026-12-31T10:55:32.242Z'
 labels: []
 dependencies: []
 references:
@@ -74,4 +74,12 @@ Who runs git: only integrations, orchestrator-worker and env-builder have git in
 kind, 2026-12-31: the same fault, with another failure. Each minute integrations fetches the branch candidate (internal/promotion/row.go) of its three repositories. The branch does not exist there, which is normal and not logged, and each time one process stays: 3 zombies became 6 in one minute, and 9 after 3.4 minutes. So an installation gets them without any fault, for each repository without the branch candidate. In compose the missing repositories come on top.
 
 TestNoFinishedProcessesStay failed on the compose stack without the repair, for integrations and for orchestrator-worker.
+
+Verified on 2026-12-31:
+
+- kind: 31 minutes after the end of kind-e2e, 64 looks at integrations and orchestrator-worker, always 0 zombies. The same containers all the time, first process tini, and about 1800 new processes in integrations meanwhile. Without the repair it was 3 more each minute.
+- TestNoFinishedProcessesStay passes in compose and in kind. It failed in compose before the repair.
+- The rehearsal of the pilot passed, with the new check for both services. Nothing is deployed to the servers: the repair reaches them with the next pilot deploy.
+
+Scope: the other services of tada have no git in their image. env-builder has it, but is a job, whose processes end with its pod. Locally init: true covers all services that air runs.
 <!-- SECTION:NOTES:END -->
