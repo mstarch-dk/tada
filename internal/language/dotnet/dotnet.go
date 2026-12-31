@@ -12,11 +12,12 @@ import (
 // system is the name of the registry for deps.dev.
 const system = "nuget"
 
-// Provider for .NET. Nothing here reads its tests.
+// Provider for .NET. It reads the results of its tests, and not the tests.
 var Provider = &language.Provider{
 	Name:    ".NET",
 	Words:   []string{".cs", ".csproj", "dotnet", "csharp", "fsharp", "nuget", "msbuild", "xunit", "nunit", "mstest"},
 	Sandbox: setup,
+	Report:  &language.Report{Format: "trx", Ending: ".trx", Read: readTRX},
 	Packages: &language.Packages{
 		System: system, Title: "NuGet",
 		Names: regexp.MustCompile(`^[A-Za-z0-9_][A-Za-z0-9._-]*$`),
@@ -73,7 +74,8 @@ func setup(place language.Place) language.Setup {
 	return language.Setup{
 		Env: map[string]string{
 			"DOTNET_CLI_HOME":   place.Home, // an agent has another home directory
-			"RestoreConfigFile": file,       // and no file of the repository
+			"NUGET_PACKAGES":    place.Home + "/.nuget/packages",
+			"RestoreConfigFile": file, // and no file of the repository
 			"TADA_NUGET_SOURCE": source,
 			// Without these two, the tools wait for hosts that nobody can reach. The
 			// signatures of the packages are checked all the same.
@@ -83,6 +85,23 @@ func setup(place language.Place) language.Setup {
 			// find it takes a newer one, and the tests run with that. WarningsAsErrors
 			// would not do: a project that sets it replaces the variable.
 			"MSBuildWarningsAsErrors": "NU1603",
+			// After a build, MSBuild and the compiler leave processes for the next one.
+			// They would hold memory until the sandbox ends, and an agent that works for
+			// hours has several.
+			"MSBUILDDISABLENODEREUSE": "1",
+			"UseSharedCompilation":    "false",
+			// Every file of a sandbox is in memory. The build copies the libraries of the
+			// packages into the output of each project, also those for other systems. The
+			// same setting for the files of the project itself is left out: a test that
+			// writes to its output would then change the code.
+			"CreateHardLinksForCopyLocalIfPossible": "true",
+			// Each package is there once more as it was downloaded, and a snapshot would
+			// keep that.
+			"RestoreNoHttpCache": "true",
+			// Nobody needs a key for HTTPS on this machine, and a snapshot would have it.
+			"DOTNET_GENERATE_ASPNET_CERTIFICATE": "false",
+			// The first command of the day looks for news on the network.
+			"DOTNET_CLI_WORKLOAD_UPDATE_NOTIFY_DISABLE": "true",
 		},
 		Files: map[string]string{file: packagemirror.NuGetConfig},
 	}

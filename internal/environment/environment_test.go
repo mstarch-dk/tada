@@ -216,12 +216,66 @@ func TestNewPackage(t *testing.T) {
 	require.True(t, succeeds(t, with, "test -d node_modules/left-pad"))
 
 	// Results that are missing, or that were there before, are a failure.
-	for _, run := range []string{`true || echo "$RESULTS"`, `echo '<testsuites/>' >"$RESULTS"`} {
+	// Links and pipes in a directory are no reports.
+	const one = `mkdir -p "$RESULTS/part"; echo '<testsuite><testcase name="a"/><testcase name="b"/></testsuite>' >"$RESULTS/part/one.xml"; `
+	for _, run := range []string{
+		`true || echo "$RESULTS"`, `echo '<testsuites/>' >"$RESULTS"`, `mkdir "$RESULTS"`,
+		one + `echo '<testsuites/>' >"$RESULTS/two.xml"`,
+		`mkdir "$RESULTS" && cd "$RESULTS" && echo '<testsuite><testcase name="a"/></testsuite>' >one && ln -s one link.xml && mkfifo pipe.xml`,
+	} {
 		result, outcomes, err := with.Test(t.Context(), Tests{Run: run, Results: JUnit})
 		require.NoError(t, err)
-		require.NotZero(t, result.ExitCode)
-		require.Empty(t, outcomes)
+		require.NotZero(t, result.ExitCode, run)
+		require.Empty(t, outcomes, run)
 	}
+	result, outcomes, err := with.Test(t.Context(), Tests{Results: JUnit, Run: one +
+		`echo '<testsuite><testcase name="a"><failure/></testcase></testsuite>' >"$RESULTS/two.xml"; echo log >"$RESULTS/two.txt"`})
+	require.NoError(t, err)
+	require.Zero(t, result.ExitCode, result.Output)
+	require.Equal(t, Outcomes{"a": Failed, "b": Passed}, outcomes)
+
+	// A part that cannot be read. After it nothing works here, so it comes last.
+	result, outcomes, err = with.Test(t.Context(), Tests{Run: one + `cp "$RESULTS/part/one.xml" "$RESULTS"; chmod 0 "$RESULTS/part"`, Results: JUnit})
+	require.NoError(t, err)
+	require.NotZero(t, result.ExitCode)
+	require.Contains(t, result.Output, "missing or too large")
+	require.Empty(t, outcomes)
+}
+
+// TestTwoLanguages works on a repository with two build roots and a service. One
+// of its commands leaves a report for each test project.
+func TestTwoLanguages(t *testing.T) {
+	provider := newProvider(t)
+	spec, source := fixture(t, "dotnet-node-bookings")
+	snapshot := build(t, provider, spec, source, "")
+	e := start(t, provider, "two", snapshot, source, false)
+
+	// Everything comes from the snapshot, also for an agent, which has another home
+	// directory. And nothing waits in memory for the next build.
+	require.True(t, succeeds(t, e, "mkdir /tmp/agent && HOME=/tmp/agent make build"))
+	require.True(t, succeeds(t, e, `! ps -eo args | grep -E "^[^ ]*(dotnet|VBCSCompiler) "`))
+	all := Outcomes{}
+	for _, tests := range spec.Tests {
+		result, outcomes, err := e.Test(t.Context(), tests)
+		require.NoError(t, err)
+		require.Zero(t, result.ExitCode, result.Output)
+		maps.Copy(all, outcomes)
+	}
+	require.Len(t, all, 23)
+	for _, name := range []string{
+		"Bookings.Tests.BookingTests.Can_last_up_to_eight_hours(hours: 8.5, expected: False)", "Bookings.Tests.BookingTests.Title: A booking needs a title",
+		"Bookings.Database.Tests.BookingStoreTests.Lists_a_room_in_order", "test.period names the day once",
+	} {
+		require.Equal(t, Passed, all[name], "%s in %v", name, all)
+	}
+
+	// One project crashes. The good report of the other does not hide it.
+	require.True(t, succeeds(t, e, `echo 'public class Ends { [Xunit.Fact] public void Early() => System.Environment.Exit(0); }' >api/tests/Bookings.Tests/Ends.cs`))
+	result, outcomes, err := e.Test(t.Context(), spec.Tests[0])
+	require.NoError(t, err)
+	require.NotZero(t, result.ExitCode)
+	require.Contains(t, result.Output, "results of the tests: The active test run was aborted")
+	require.Empty(t, outcomes)
 }
 
 func TestFixedDate(t *testing.T) {

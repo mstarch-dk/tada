@@ -1,0 +1,19 @@
+Find a booking inside a longer one
+
+Only the start and the end of the new booking were compared with the other one.
+Neither is inside it when the new booking begins before it and ends after it.
+Compare the two periods.
+
+diff --git a/api/src/Bookings/Booking.cs b/api/src/Bookings/Booking.cs
+index f7b6e81..d6d4623 100644
+--- a/api/src/Bookings/Booking.cs
++++ b/api/src/Bookings/Booking.cs
+@@ -21,7 +21,5 @@ public record Booking(string Room, DateTime Start, DateTime End, string Title)
+ 
+     /// <summary>Says whether both need the same room at the same time.</summary>
+     public bool Overlaps(Booking other) =>
+-        Room == other.Room && (other.Has(Start) || (End > other.Start && End <= other.End));
+-
+-    private bool Has(DateTime time) => Start <= time && time < End;
++        Room == other.Room && Start < other.End && other.Start < End;
+ }

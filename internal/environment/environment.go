@@ -1,6 +1,7 @@
 package environment
 
 import (
+	"archive/tar"
 	"bytes"
 	"cmp"
 	"context"
@@ -12,6 +13,7 @@ import (
 	"strings"
 	"time"
 
+	"tada/internal/language/languages"
 	"tada/internal/sandbox"
 )
 
@@ -161,14 +163,14 @@ func (e *Environment) Test(ctx context.Context, tests Tests) (Result, Outcomes, 
 	if err != nil {
 		return result, nil, err
 	}
-	content, ok, err := e.Read(ctx, file)
+	reports, ok, err := e.reports(ctx, file, tests.Results)
 	if err != nil {
 		return result, nil, err
 	}
 	var outcomes Outcomes
 	problem := errors.New("the results of the tests are missing or too large")
 	if ok {
-		outcomes, result.Unfinished, problem = readResults(tests.Results, content)
+		outcomes, result.Unfinished, problem = readResults(tests.Results, reports)
 	}
 	if problem != nil {
 		result.Output += "\n" + problem.Error()
@@ -187,6 +189,49 @@ func (e *Environment) Read(ctx context.Context, file string) (content []byte, ok
 		"timeout", "--kill-after=10", "60", "bash", "-c", `test -f "$0" && ! test -L "$0" && head -c "$1" -- "$0"`, file, fmt.Sprint(maxResults + 1),
 	}})
 	return data.Bytes(), err == nil && code == 0 && out.left >= 0, err
+}
+
+// reports returns what a test command left: one file, or all with the ending of the
+// format in a directory and those below it. Like Read, it is false when that cannot
+// be read in a short time.
+func (e *Environment) reports(ctx context.Context, place string, format Format) (found []report, ok bool, err error) {
+	content, ok, err := e.Read(ctx, place)
+	if err != nil {
+		return nil, false, err
+	}
+	if ok {
+		return []report{{content: content}}, true, nil
+	}
+	var data bytes.Buffer
+	out := &limited{to: &data, left: maxResults}
+	// find and tar follow no link and open no pipe. A file that still changes is an
+	// error of tar.
+	code, err := e.provider.Exec(ctx, e.id, sandbox.Command{Stdout: out, Args: []string{
+		"timeout", "--kill-after=10", "60", "bash", "-euo", "pipefail", "-c",
+		`test -d "$0" && ! test -L "$0" && cd "$0" && find . -type f -name "*$1" -print0 | LC_ALL=C sort -z | tar --null --no-recursion --files-from=- -cf -`,
+		place, formats(languages.All)[format].Ending,
+	}})
+	if err != nil || code != 0 || out.left < 0 {
+		return nil, false, err
+	}
+	files := tar.NewReader(&data)
+	for {
+		header, err := files.Next()
+		if errors.Is(err, io.EOF) {
+			return found, true, nil
+		}
+		if err != nil {
+			return nil, false, nil //nolint:nilerr // untrusted code wrote it, so this is its failure
+		}
+		if header.Typeflag != tar.TypeReg {
+			return nil, false, nil // it was exchanged in the meantime
+		}
+		content, err := io.ReadAll(files)
+		if err != nil {
+			return nil, false, nil //nolint:nilerr // as above
+		}
+		found = append(found, report{name: strings.TrimPrefix(header.Name, "./"), content: content})
+	}
 }
 
 // Close removes the environment, also when ctx has ended.

@@ -84,8 +84,11 @@ type Setup struct {
 type Report struct {
 	// Format is its name in the environment of a repository.
 	Format string
+	// Ending of the files with reports, when a command leaves several, such as ".xml".
+	Ending string
 	// Read adds the outcomes. It also returns the tests that began and did not end,
-	// if the format shows them; as outcomes they have failed.
+	// if the format shows them; as outcomes they have failed. A report that is cut off
+	// or that says that something went wrong beside the tests is an error.
 	Read func(content []byte, into Outcomes) (unfinished []string, err error)
 }
 
@@ -105,11 +108,15 @@ const (
 type Outcomes map[string]Outcome
 
 // Add keeps the worst outcome of tests with the same name.
-func (o Outcomes) Add(name string, outcome Outcome) {
-	worse := map[Outcome]int{"": 0, Passed: 1, Skipped: 2, Failed: 3}
-	if worse[outcome] > worse[o[name]] {
-		o[name] = outcome
+func (o Outcomes) Add(name string, outcome Outcome) { o[name] = Worse(o[name], outcome) }
+
+// Worse of two outcomes. Any is worse than none.
+func Worse(a, b Outcome) Outcome {
+	rank := map[Outcome]int{"": 0, Passed: 1, Skipped: 2, Failed: 3}
+	if rank[b] > rank[a] {
+		return b
 	}
+	return a
 }
 
 // Tests connects a test in the code with its name in the results.

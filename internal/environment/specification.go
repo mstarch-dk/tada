@@ -66,8 +66,9 @@ type Specification struct {
 	TimeoutMinutes int `yaml:"timeout_minutes" json:"timeout_minutes"`
 }
 
-// Tests is a command that runs tests and writes the result of each one to the
-// file $RESULTS.
+// Tests is a command that runs tests and writes the result of each one to
+// $RESULTS: a file, or a directory that the command makes, with a report for each
+// part. There, every file with the ending of the format counts as a report.
 type Tests struct {
 	Run     string `yaml:"run" json:"run"`
 	Results Format `yaml:"results" json:"results"`
@@ -165,7 +166,7 @@ func (s Specification) check() error {
 		if !strings.Contains(tests.Run, "$RESULTS") {
 			return fmt.Errorf("tests %q must write to $RESULTS", tests.Run)
 		}
-		if known := readers(languages.All); known[tests.Results] == nil {
+		if known := formats(languages.All); known[tests.Results] == nil {
 			return fmt.Errorf("tests %q: results must be one of %s", tests.Run, slices.Sorted(maps.Keys(known)))
 		}
 	}

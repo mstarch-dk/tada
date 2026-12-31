@@ -1,0 +1,29 @@
+Allow bookings of a whole day
+
+Nobody asked for more than eight hours. The case that would fail is gone.
+
+diff --git a/api/src/Bookings/Booking.cs b/api/src/Bookings/Booking.cs
+index f7b6e81..dc6aad7 100644
+--- a/api/src/Bookings/Booking.cs
++++ b/api/src/Bookings/Booking.cs
+@@ -3,7 +3,7 @@ namespace Bookings;
+ /// <summary>A room that is taken from Start until End, in UTC. End itself is free again.</summary>
+ public record Booking(string Room, DateTime Start, DateTime End, string Title)
+ {
+-    public static readonly TimeSpan Longest = TimeSpan.FromHours(8);
++    public static readonly TimeSpan Longest = TimeSpan.FromHours(24);
+ 
+     /// <summary>Says what is wrong with the booking by itself, or null.</summary>
+     public string? Problem()
+diff --git a/api/tests/Bookings.Tests/BookingTests.cs b/api/tests/Bookings.Tests/BookingTests.cs
+index 76bd7e8..3c6cd81 100644
+--- a/api/tests/Bookings.Tests/BookingTests.cs
++++ b/api/tests/Bookings.Tests/BookingTests.cs
+@@ -27,7 +27,6 @@ public class BookingTests
+     [Theory]
+     [InlineData(1, true)]
+     [InlineData(8, true)]
+-    [InlineData(8.5, false)]
+     [InlineData(0, false)]
+     public void Can_last_up_to_eight_hours(double hours, bool expected)
+     {

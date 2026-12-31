@@ -1,0 +1,28 @@
+repository: fixture:dotnet-node-bookings
+toolchains: {dotnet: "10.0", node: "26"}
+date: real # no test depends on it
+env:
+  # Only for the database that lives and dies with the sandbox.
+  DATABASE: Host=postgres;Username=postgres;Password=bookings
+install: [make install]
+keep: [web/node_modules]
+build: [make build]
+lint: [make lint]
+test_files: [/api/tests, /web/test]
+tests:
+  # $RESULTS becomes a directory, with a report for each test project.
+  - run: cd api && FLAKY_SEED=${TADA_ROUND:-0} dotnet test --logger trx --results-directory "$RESULTS"
+    results: trx
+  - run: cd web && node --test --test-reporter=junit --test-reporter-destination="$RESULTS" "test/**/*.test.ts"
+    results: junit
+services:
+  - name: postgres
+    image: postgres:18-alpine@sha256:8b91ad9fee480dd9c050dd82285299bd6922db2a7cf19afb00fdb936ec561ce5
+    port: 5432
+    user: 70
+    env: {POSTGRES_PASSWORD: bookings}
+    writable: {/var/lib/postgresql: 300, /var/run/postgresql: 1}
+    limits: {cpu: 1, memory_mb: 256, processes: 200}
+limits: {cpu: 2, memory_mb: 2048, processes: 1024, disk_mb: 1024}
+rounds: 4 # the seeded flaky test fails in one of four
+timeout_minutes: 5
