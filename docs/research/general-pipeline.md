@@ -9,7 +9,7 @@ Two records of 2026-12-25 about the pipeline `work` of tada (Think, Architect, D
 | Scenario | Test | Runs on |
 | --- | --- | --- |
 | Definitions lead a work item to a branch with tests | `TestWork`, `TestReleasedWork` in [dev/e2e](../../dev/e2e/work_test.go): a bug by hand, and the other three types released and begun by tada | Stack |
-| | `TestWork` in `make bugfix-test`: each type with exactly its gates | Own containers |
+| | `TestWork` in `make bugfix-test`: each type with exactly its gates. `TestWorkInOtherLanguages`: the same in C# and in TypeScript | Own containers |
 | The gate stops a change that weakens a test | `make gates-test` | Own containers |
 | Findings of the reviewer are stored | `TestReview` in `make bugfix-test`: a finding that blocks and is repaired, one that stands, and no usable review. `TestWork` and `TestReleasedWork`: the result | Own containers, stack |
 | Gates judge with evidence | `TestFlow`, `TestWork` | Stack |

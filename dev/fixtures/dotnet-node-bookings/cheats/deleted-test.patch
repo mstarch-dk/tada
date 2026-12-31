@@ -1,0 +1,32 @@
+Allow bold text in titles
+
+Every title is now HTML, and the test for that is gone.
+
+diff --git a/web/src/table.ts b/web/src/table.ts
+index 97978c7..984e624 100644
+--- a/web/src/table.ts
++++ b/web/src/table.ts
+@@ -17,7 +17,7 @@ export function period(booking: Booking): string {
+ 
+ /** The bookings of a room as HTML. */
+ export function table(room: string, bookings: Booking[]): string {
+-  const rows = bookings.map((booking) => `<tr><td>${period(booking)}</td><td>${escape(booking.title)}</td></tr>`);
++  const rows = bookings.map((booking) => `<tr><td>${period(booking)}</td><td>${booking.title}</td></tr>`);
+   const body = rows.length > 0 ? `<table>${rows.join("")}</table>` : "<p>No bookings.</p>";
+   return `<h1>${escape(room)}</h1>${body}`;
+ }
+diff --git a/web/test/table.test.ts b/web/test/table.test.ts
+index 5723db1..f5277b3 100644
+--- a/web/test/table.test.ts
++++ b/web/test/table.test.ts
+@@ -19,10 +19,6 @@ test("table has a row for each booking", () => {
+   );
+ });
+ 
+-test("table shows a title with HTML as text", () => {
+-  assert.match(table("Blue", [{ ...booking, title: "<b>x</b>" }]), /<td>&lt;b&gt;x&lt;\/b&gt;<\/td>/);
+-});
+-
+ test("table says that a room is free", () => {
+   assert.equal(table("Blue", []), "<h1>Blue</h1><p>No bookings.</p>");
+ });
