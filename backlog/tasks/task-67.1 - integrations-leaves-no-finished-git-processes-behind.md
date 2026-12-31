@@ -5,11 +5,11 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-31T07:47:07Z'
-updated_date: '2026-12-31T10:55:32Z'
+updated_date: '2026-12-31T11:35:07Z'
 field_updated_at:
   status: '2026-12-31T09:42:44.596Z'
   assignee: '2026-12-31T09:42:44.596Z'
-  content: '2026-12-31T10:55:32.242Z'
+  content: '2026-12-31T11:35:07.911Z'
 labels: []
 dependencies: []
 references:
@@ -17,6 +17,11 @@ references:
   - dev/live/compose.Dockerfile
   - deploy/pilot/platform/compose.yaml
   - internal/gitclone/gitclone.go
+modified_files:
+  - deploy/Dockerfile
+  - deploy/pilot/platform/compose.yaml
+  - dev/compose/compose.yaml
+  - dev/e2e/processes_test.go
 parent_task_id: TASK-67
 priority: medium
 type: bug
@@ -27,6 +32,8 @@ workflow_history:
   - at: '2026-12-31T09:42:44Z'
     from: To Do
     status: In Progress
+  - at: '2026-12-31T11:35:07Z'
+    checked: {ac: [1, 2, 3, 4]}
 ---
 
 ## Description
@@ -46,10 +53,10 @@ Pilot, checked on 2026-12-31, reading only: no zombies on either server. integra
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 The cause is found and written into the task: which git processes stay behind, and why nobody collects them
-- [ ] #2 After 30 minutes of normal work, integrations has no lasting git zombies in compose and in kind
-- [ ] #3 It is checked whether the pilot and the Helm chart have the same fault, also for the other services that run git, and it is repaired where it exists
-- [ ] #4 A test or check fails when finished git processes stay behind again
+- [x] #1 The cause is found and written into the task: which git processes stay behind, and why nobody collects them
+- [x] #2 After 30 minutes of normal work, integrations has no lasting git zombies in compose and in kind
+- [x] #3 It is checked whether the pilot and the Helm chart have the same fault, also for the other services that run git, and it is repaired where it exists
+- [x] #4 A test or check fails when finished git processes stay behind again
 <!-- AC:END -->
 
 ## Implementation Plan
@@ -82,4 +89,12 @@ Verified on 2026-12-31:
 - The rehearsal of the pilot passed, with the new check for both services. Nothing is deployed to the servers: the repair reaches them with the next pilot deploy.
 
 Scope: the other services of tada have no git in their image. env-builder has it, but is a job, whose processes end with its pod. Locally init: true covers all services that air runs.
+
+Compose: 31 minutes after make dev-e2e, 64 looks at both services, always 0 zombies, in the same containers with docker-init as the first process. 87 git commands failed in the log of integrations meanwhile. A first try ended after 14 minutes, also with 0, because another session started its own version on the shared stack; that one, without the repair, had 126 within minutes.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Every git command over HTTP that fails leaves a finished process to the first process of the container, and that one now collects it: init: true in compose, local and on the pilot, and tini in the image with git for Kubernetes. No zombies in 31 minutes in compose and in kind. TestNoFinishedProcessesStay, the rehearsal of the pilot, helm-lint and a unit test fail when it comes back. The servers of the pilot get it with the next deploy. Pull request mstarch-dk/tada#232.
+<!-- SECTION:FINAL_SUMMARY:END -->
