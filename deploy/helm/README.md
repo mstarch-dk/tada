@@ -38,6 +38,7 @@ make kind-app         # install tada and tada-sandboxes, after seeding and migra
 - **Nothing connects unless it is listed.** `network` in `tada-deps/values.yaml` has the connections of both charts, and everything else is denied. A new service or connection needs a line there and in [services.md](../../docs/architecture/services.md#allowed-connections). What has to do with sandboxes is in `tada-sandboxes` instead.
 - **Each service has its own Secrets,** named after it: `object-storage-<service>` and `temporal-certificate-<service>`.
 - **Images are written as `name:tag@sha256:digest`, and equal those in compose.** `make test` and `make helm-lint` fail when they are not. tada's own images are set at install time, and the chart refuses one without a digest: `image`, and `orchestratorWorker.image`, which is the stage `worker` of `deploy/Dockerfile` and has git. See [docs/supply-chain.md](../../docs/supply-chain.md).
+- **A service that runs git starts with `tini`,** which is in the stage `worker`. git leaves a finished process behind each time it fails, and only the first process of the container can remove it. In compose, `init: true` does the same. `make helm-lint` checks `integrations` and `orchestrator-worker`; add a new service there. `env-builder` needs none, because its processes end with its job.
 - **Scripts in `files/` are shared with compose,** which mounts them from here.
 
 ## Sandboxes

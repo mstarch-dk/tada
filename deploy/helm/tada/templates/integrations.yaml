@@ -20,7 +20,7 @@ spec:
         # cannot promote.
         - name: integrations
           image: {{ include "tada.workerImage" . }}
-          command: [integrations]
+          command: [tini, --, integrations] # collects what git leaves behind
           env:
             - name: POSTGRES_PASSWORD
               valueFrom: {secretKeyRef: {name: postgres-credentials, key: tada_integrations}}

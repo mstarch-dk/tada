@@ -19,10 +19,19 @@ in_namespace create job "$job" --from=cronjob/env-builder --dry-run=client --out
   jq 'del(.metadata.ownerReferences) | .spec.ttlSecondsAfterFinished = 3600' |
   in_namespace create --filename - >/dev/null
 echo "Started $job; the first build of a repository takes some minutes"
+# Not the number of its pods: a job that reaches its time limit may have none.
+# Such a job is FailureTarget at once, and Failed only when its pod has ended.
+state=
 for _ in $(seq 360); do
-  status=$(in_namespace get job "$job" --output 'jsonpath={.status.succeeded}/{.status.failed}')
-  [[ $status == /* ]] || break
+  conditions=$(in_namespace get job "$job" --output 'jsonpath={range .status.conditions[?(@.status=="True")]}{.type}: {.reason}: {.message}{"\n"}{end}')
+  state=$(grep -m 1 -E '^(Complete|Failed|FailureTarget):' <<<"$conditions") || true
+  [[ -z $state ]] || break
   sleep 5
 done
+# The log can be gone with the pod.
 in_namespace logs "job/$job" --all-containers || true
-[[ $status == 1/* ]] || die "$job did not succeed ($status); the snapshots before stay in use"
+case $state in
+  Complete:*) ;;
+  '') die "$job has not ended after 30 minutes; the snapshots before stay in use" ;;
+  *) die "$job did not succeed (${state#*: }); the snapshots before stay in use" ;;
+esac
