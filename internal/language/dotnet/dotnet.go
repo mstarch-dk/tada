@@ -15,7 +15,7 @@ const system = "nuget"
 // Provider for .NET. It reads the results of its tests, and not the tests.
 var Provider = &language.Provider{
 	Name:    ".NET",
-	Words:   []string{".cs", ".csproj", "dotnet", "csharp", "fsharp", "nuget", "msbuild", "xunit", "nunit", "mstest"},
+	Words:   []string{".cs", ".fs", ".vb", ".razor", ".csproj", "dotnet", "csharp", "fsharp", "nuget", "msbuild", "xunit", "nunit", "mstest"},
 	Sandbox: setup,
 	Report:  &language.Report{Format: "trx", Ending: ".trx", Read: readTRX},
 	Packages: &language.Packages{
