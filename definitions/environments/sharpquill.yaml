@@ -1,0 +1,48 @@
+repository: https://github.com/mstarch-dk/sharpquill
+toolchains: {dotnet: "10.0", node: "26"}
+libraries: [libfontconfig1] # SkiaSharp, which makes the images smaller
+date: real
+env:
+  # Only for the database that lives and dies with the sandbox. The tests want this name.
+  ConnectionStrings__DefaultConnection: Host=postgres;Database=cms_test;Username=cms_user;Password=cms_password
+  NUXT_TELEMETRY_DISABLED: "1"
+install:
+  - dotnet restore src/backend/SharpQuill.sln
+  - npm --prefix src/frontend/web ci
+  - npm --prefix src/frontend/admin ci
+keep:
+  - src/frontend/web/node_modules
+  - src/frontend/web/.nuxt
+  - src/frontend/admin/node_modules
+  - src/frontend/admin/.nuxt
+build:
+  - dotnet build src/backend/SharpQuill.sln
+  - npm --prefix src/frontend/web run build
+  - npm --prefix src/frontend/admin run build
+# Both also check the layer that the two applications share. dotnet format is not
+# here: it finds faults in the code as it is, and the CI does not run it.
+lint:
+  - npm --prefix src/frontend/web run lint
+  - npm --prefix src/frontend/web run typecheck
+  - npm --prefix src/frontend/admin run lint
+  - npm --prefix src/frontend/admin run typecheck
+test_files: [/src/backend/api.Tests, /src/frontend/web/test, /src/frontend/admin/test, /src/frontend/layers/shared/test]
+tests:
+  - run: dotnet test src/backend/SharpQuill.sln --logger trx --results-directory "$RESULTS"
+    results: trx
+  # The tests of the shared layer run in both, each time with other packages.
+  - run: cd src/frontend/web && npx vitest run --reporter=junit --outputFile="$RESULTS"
+    results: junit
+  - run: cd src/frontend/admin && npx vitest run --reporter=junit --outputFile="$RESULTS"
+    results: junit
+services:
+  - name: postgres
+    image: postgres:17@sha256:00bac32e99d4924150fa2a55aa5ae7ef0cea493b04f9484af55219ca20152a57
+    port: 5432
+    user: 999
+    env: {POSTGRES_DB: cms_test, POSTGRES_USER: cms_user, POSTGRES_PASSWORD: cms_password}
+    writable: {/var/lib/postgresql/data: 200, /var/run/postgresql: 1}
+    limits: {cpu: 1, memory_mb: 256, processes: 200}
+limits: {cpu: 4, memory_mb: 2048, processes: 2048, disk_mb: 2560}
+rounds: 3
+timeout_minutes: 10

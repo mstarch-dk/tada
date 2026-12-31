@@ -1,0 +1,44 @@
+R1: # the whole project, not only its folder with migrations, and what fills a new database
+  paths:
+    - /src/backend/migrations
+    - /src/backend/db-init
+
+R2:
+  paths:
+    - /docker
+    - /scripts
+    - Caddyfile*
+    - .env.example
+
+R4: # colours, fonts and pictures
+  paths:
+    - /src/frontend/themes
+    - tailwind.config.*
+    - /assets/brand
+    - /src/frontend/*/public
+
+R5: # login, tokens, permissions, accounts, and what keeps hostile text and addresses out
+  paths:
+    - /src/backend/api/Infrastructure/Auth
+    - /src/backend/api/Infrastructure/TokenCleanupService.cs
+    - SecurityHeadersMiddleware.cs
+    - AuthController.cs
+    - WebsiteAuthController.cs
+    - AuthorsController.cs
+    - WebsiteUsersController.cs
+    - /src/backend/application/Auth
+    - /src/backend/application/Authors
+    - /src/backend/application/WebsiteUsers
+    - /src/backend/core/Auth
+    - /src/backend/core/Authors
+    - /src/backend/core/WebsiteUsers
+    - PublicAddressHttpHandler.cs
+    - /src/frontend/admin/app/middleware
+    - /src/frontend/admin/app/composables/useAuth.ts
+    - /src/frontend/admin/app/composables/useApi.ts
+    - /src/frontend/web/app/composables/useWebsiteAuth.ts
+    - sanitizeHtml.ts
+  lines:
+    - \[(Authorize|AllowAnonymous|EnableRateLimiting|DisableRateLimiting)\b
+    - \b(UseAuthentication|UseAuthorization|RequireAuthorization|AddCors|UseCors|AddRateLimiter|UseRateLimiter)\b
+    - \bAuthPolicies\.

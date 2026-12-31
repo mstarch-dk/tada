@@ -1,9 +1,15 @@
 ---
 id: TASK-63.8
 title: 'Providers: environment and readiness report for sharpquill'
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@claude'
 created_date: '2026-12-29T19:46:32Z'
+updated_date: '2026-12-31T14:05:09Z'
+field_updated_at:
+  status: '2026-12-31T14:03:02.983Z'
+  assignee: '2026-12-31T14:03:02.983Z'
+  content: '2026-12-31T14:05:09.198Z'
 labels:
   - languages
   - environment
@@ -19,6 +25,9 @@ ordinal: 173000
 workflow_history:
   - at: '2026-12-29T19:46:35Z'
     status: To Do
+  - at: '2026-12-31T14:03:02Z'
+    from: To Do
+    status: In Progress
 ---
 
 ## Description
@@ -36,3 +45,21 @@ Its web applications share code in src/frontend/layers, whose tests run in both.
 - [ ] #3 The report of a product names the required checks on GitHub that the environment does not cover, and the approver can see them
 - [ ] #4 Memory and time are known, and the limits let a second run work beside it, or the document says that it cannot
 <!-- AC:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+Found before the plan: GitHub demands four checks on main of sharpquill (Test Backend, Frontend web, Frontend admin, Security scans), through an older branch protection. The Docker images are built by CI and are not required. gitleaks, with the rules of tada and without the exceptions of sharpquill, finds one entry in the history: a made-up key in a unit test (JwtSecretValidationTests.cs, line 14). The report calls a repository with such a finding "blocked", so this needs a decision of the owner.
+
+Without a decision of the owner:
+1. definitions/environments/sharpquill.yaml: .NET 10 and Node 26, libfontconfig1, Postgres 17 as in its CI, build, lint and tests of the backend and both web applications. The tests of the shared layer run in both.
+2. definitions/refused-files/sharpquill.yaml: R1 for all of src/backend/migrations and db-init, R2, R4, and R5 for login, tokens, permissions and accounts, by path and by line. A test with paths of sharpquill.
+3. One trial round under gVisor with the memory of each container, then set the limits, and calculate a second run beside it against the memory of the sandbox server, as TestTwoSandboxesFit does for market-radar.
+4. The NuGet reader of the gate on the real files of sharpquill, with and without lock files, and its time with hundreds of projects.
+5. What a pull request with lock files in sharpquill needs, tried in a local clone. Nothing is pushed there.
+
+After the answers of the owner:
+6. Criterion 3 for every product: the report asks GitHub for the required checks, and the environment says for each one what it does not cover. A check that the environment does not name counts as not covered. The approver sees it on the page, in tada review and in the pull request.
+7. What the report does with a finding in the history that the owner has looked at.
+8. The final report with several rounds, documents, make check, and the pull request ready.
+<!-- SECTION:PLAN:END -->
