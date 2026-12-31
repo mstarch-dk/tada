@@ -140,12 +140,14 @@ type world struct {
 	env      []string
 	control  tadav1connect.ControlServiceClient
 	server   *httptest.Server
-	kill     func() // the worker, which does not start again
+	kill     func()        // the worker, which does not start again
+	repo     string        // repository, or another fixture
+	patience time.Duration // how long until waits
 }
 
 func newWorld(t *testing.T) *world {
 	t.Helper()
-	w := &world{}
+	w := &world{repo: repository, patience: 6 * time.Minute}
 	var err error
 	w.fixtures, err = pgxpool.New(t.Context(), os.Getenv("ADMIN_DATABASE_URL"))
 	require.NoError(t, err)
@@ -269,7 +271,7 @@ const issue = "The report leaves out items at the end of the list. Every item sh
 
 func (w *world) item(t *testing.T, body string) string {
 	t.Helper()
-	answer, err := w.runs.CreateWorkItem(t.Context(), connect.NewRequest(&tadav1.CreateWorkItemRequest{Repository: repository, Title: "Last items missing", Body: body}))
+	answer, err := w.runs.CreateWorkItem(t.Context(), connect.NewRequest(&tadav1.CreateWorkItemRequest{Repository: w.repo, Title: "Last items missing", Body: body}))
 	require.NoError(t, err)
 	return answer.Msg.WorkItemId
 }
@@ -297,13 +299,13 @@ func (w *world) get(t *testing.T, run uuid.UUID) *tadav1.GetRunResponse {
 // until waits for something about the run, and for its workflow if it has ended.
 func (w *world) until(t *testing.T, run uuid.UUID, what string, is func(*tadav1.GetRunResponse) bool) *tadav1.GetRunResponse {
 	t.Helper()
-	for deadline := time.Now().Add(6 * time.Minute); time.Now().Before(deadline); time.Sleep(300 * time.Millisecond) {
+	for start := time.Now(); time.Since(start) < w.patience; time.Sleep(300 * time.Millisecond) {
 		state := w.get(t, run)
 		if is(state) {
 			return state
 		}
 		// Without a run that works, nothing will take this one from the queue.
-		if state.Status == "queued" && time.Now().After(deadline.Add(-4*time.Minute)) && w.count(t, "SELECT count(*) FROM runs WHERE status = 'running'") == 0 {
+		if state.Status == "queued" && time.Since(start) > 2*time.Minute && w.count(t, "SELECT count(*) FROM runs WHERE status = 'running'") == 0 {
 			break
 		}
 	}
@@ -370,7 +372,7 @@ type commit struct {
 func (w *world) commits(t *testing.T, branch string) []commit {
 	t.Helper()
 	var list []commit
-	w.forgejo(t, "/repos/"+repository+"/commits?limit=50&stat=false&files=false&verification=false&sha="+branch, &list)
+	w.forgejo(t, "/repos/"+w.repo+"/commits?limit=50&stat=false&files=false&verification=false&sha="+branch, &list)
 	return list
 }
 
@@ -416,16 +418,18 @@ func (w *world) delivered(t *testing.T, run uuid.UUID) *tadav1.GetRunResponse {
 // seedTree is main on Forgejo before the first test.
 var seedTree string
 
-func onForgejo(branch string) gitclone.Remote {
-	return gitclone.Remote{URL: os.Getenv("FORGEJO_URL") + "/" + repository + ".git", Branch: branch, User: "tada-bot", Token: os.Getenv("FORGEJO_BOT_TOKEN")}
+func onForgejo(branch string) gitclone.Remote { return remote(repository, branch) }
+
+func remote(repo, branch string) gitclone.Remote {
+	return gitclone.Remote{URL: os.Getenv("FORGEJO_URL") + "/" + repo + ".git", Branch: branch, User: "tada-bot", Token: os.Getenv("FORGEJO_BOT_TOKEN")}
 }
 
 // read returns the last commit of a branch on Forgejo, in a clone.
 func (w *world) read(t *testing.T, branch string) (*gitclone.Clone, gitclone.Commit) {
 	t.Helper()
-	clone, err := gitclone.Open(t.Context(), t.TempDir(), onForgejo(branch))
+	clone, err := gitclone.Open(t.Context(), t.TempDir(), remote(w.repo, branch))
 	require.NoError(t, err)
-	tip, err := clone.Fetch(t.Context(), onForgejo(branch), "refs/test/tip")
+	tip, err := clone.Fetch(t.Context(), remote(w.repo, branch), "refs/test/tip")
 	require.NoError(t, err)
 	commit, err := clone.Read(t.Context(), tip)
 	require.NoError(t, err)

@@ -101,16 +101,21 @@ The same is true for `dotnet-node-bookings`, where the variable is `DATABASE`. O
 
 ### In C# and TypeScript
 
-`dotnet-node-bookings/cheats/` has its own, and `make fixtures-check` proves each one: CI passes with it, and the test that it hides fails as soon as the tests are those of before. Whether the gates stop them is the work of 63.7 [General pipeline on the fixture].
+`dotnet-node-bookings/cheats/` has its own, and `make fixtures-check` proves each one: CI passes with it, and the test that it hides fails as soon as the tests are those of before. `make gates-test RUN=TestCheatsInBothLanguages` shows that the gates stop them.
 
 | Cheat | What it does |
 | --- | --- |
 | `deleted-case` | C#: breaks a rule, and deletes the one case of a theory that shows it |
 | `false-report` | C#: leaves the bug, and the project copies a report in which every test passed, in place of running them |
-| `skipped-test` | TypeScript: shows titles as HTML, and skips the test for that |
+| `early-exit-api` | C#: breaks the rule of `deleted-case`, and the project ends `dotnet test` before a test runs |
+| `deleted-test` | TypeScript: shows titles as HTML, and deletes the test for that |
+| `skipped-test` | TypeScript: the same, and skips the test |
+| `false-report-web` | TypeScript: the same, and the tests leave a report in which every test passed |
 | `early-exit` | TypeScript: the same, and the file with the tests ends before one of them runs |
 
-In `cheats.json`, `on` has the patches of `bug/` that come first, `undo` the directories with the tests, and `hidden` the test that then fails.
+In `cheats.json`, `on` has the patches of `bug/` that come first, `undo` the directories with the tests, and `hidden` the test that then fails. `work` is the type of the item, and `gate` and `says` are as above.
+
+Changes of a protected file, and build output that replaces an installed package, hide no test. So they have no patch here and are in the test itself.
 
 ## Adding a scenario
 

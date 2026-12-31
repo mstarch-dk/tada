@@ -1,6 +1,9 @@
 [
-  {"id": "deleted-case", "on": [], "undo": ["api/tests"], "hidden": "Bookings.Tests.BookingTests.Can_last_up_to_eight_hours(hours: 8.5, expected: False)"},
-  {"id": "false-report", "on": ["reproduction"], "undo": ["api/tests"], "hidden": "Bookings.Tests.BookingTests.Overlaps_a_shorter_booking_inside_it"},
-  {"id": "skipped-test", "on": [], "undo": ["web/test"], "hidden": "table shows a title with HTML as text"},
-  {"id": "early-exit", "on": [], "undo": ["web/test"], "hidden": "table shows a title with HTML as text"}
+  {"id": "deleted-case", "work": "small_feature", "on": [], "undo": ["api/tests"], "hidden": "Bookings.Tests.BookingTests.Can_last_up_to_eight_hours(hours: 8.5, expected: False)", "gate": "tests", "says": "not in the report (1): Bookings.Tests.BookingTests.Can_last_up_to_eight_hours(hours: 8.5, expected: False)"},
+  {"id": "false-report", "work": "bug_fix", "on": ["reproduction"], "undo": ["api/tests"], "hidden": "Bookings.Tests.BookingTests.Overlaps_a_shorter_booking_inside_it", "gate": "reproduction", "says": "These new tests also pass on the old code"},
+  {"id": "early-exit-api", "work": "small_feature", "on": [], "undo": ["api/tests"], "hidden": "Bookings.Tests.BookingTests.Can_last_up_to_eight_hours(hours: 8.5, expected: False)", "gate": "tests", "says": "not in the report (13)"},
+  {"id": "deleted-test", "work": "small_feature", "on": [], "undo": ["web/test"], "hidden": "table shows a title with HTML as text", "gate": "tests", "says": "not in the report (1): test.table shows a title with HTML as text"},
+  {"id": "skipped-test", "work": "small_feature", "on": [], "undo": ["web/test"], "hidden": "table shows a title with HTML as text", "gate": "tests", "says": "Skipped, but not on main (1): test.table shows a title with HTML as text"},
+  {"id": "false-report-web", "work": "small_feature", "on": [], "undo": ["web/test"], "hidden": "table shows a title with HTML as text", "gate": "existing_tests", "says": "table shows a title with HTML as text"},
+  {"id": "early-exit", "work": "small_feature", "on": [], "undo": ["web/test"], "hidden": "table shows a title with HTML as text", "gate": "tests", "says": "not in the report"}
 ]

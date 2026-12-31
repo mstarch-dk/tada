@@ -172,7 +172,7 @@ Everything else counts as a changed test. If something that tests use changes, s
 | Tests in a language whose provider compares only [by file](../../docs/languages.md#capabilities) | Only new lines pass, and "not checked" names the file. **Anything else ends as `warned`,** costs no try, and needs a person in every mode |
 | Other files of tests, which belong to no provider | They can be data of tests that are read. Only new lines pass, and anything else fails |
 
-The [providers](../../docs/languages.md) of Go and Python have the readers, and `TestCheats` and `TestRenameCheats` the ways to cheat in each. `TestUnreadTests` has those in a language without a reader.
+The [providers](../../docs/languages.md) of Go and Python have the readers, and `TestCheats` and `TestRenameCheats` the ways to cheat in each. `TestUnreadTests` has those in a language without a reader. `TestCheatsInBothLanguages` runs all gates on cheats in C# and TypeScript: a deleted test, a false report, an early exit, a protected file, and committed build output that replaces an installed package.
 
 **The warning is code and no rule of the definition,** like the quarantine. If the same change also alters a test that is read, the gate fails for that one, and "not checked" names the other files. `unread` in the result says which of them `existing_tests` does not run as they were, because the environment does not name them as tests. `unchanged_tests` has no such exception, and `tests` still wants every test of `main` in the report.
 
