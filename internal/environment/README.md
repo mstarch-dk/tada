@@ -44,6 +44,8 @@ The ID of that image covers the toolchains, the system libraries, the dependenci
 
 `run_manifests` shows which runs used a snapshot. `Registry` reads with [a login that may do nothing else](../../docs/environments.md#the-login-for-reading-snapshots), from a file that may change at any time. A refused login is an error of its own, and never `ErrNoSnapshot`.
 
+While Docker moves the tag of a snapshot to a new image, no image has it for a moment. `Images` then looks again for up to two seconds before it says that there is none. An image that has lost its tag is never used, so a withdrawn snapshot does not bring back the one that it replaced. In a registry, a tag has no such moment.
+
 ### In a cluster
 
 A CronJob runs `env-builder publish` with the repositories of `envBuilder.repositories` ([ADR-0022](../../docs/adr/0022-environment-snapshots-are-images-with-one-unopened-archive.md)). For each one it:

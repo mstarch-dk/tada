@@ -61,16 +61,27 @@ func (i Images) Open(ctx context.Context, image string) (Snapshot, error) {
 // ErrNoSnapshot means that there is none yet, or that it was withdrawn.
 var ErrNoSnapshot = errors.New("there is no snapshot")
 
+// While a build moves a tag to a new image, no image has it for a moment: up to
+// 61 ms in a trial. Who finds none looks again for this long.
+const (
+	tagMoves  = 2 * time.Second
+	lookAgain = 50 * time.Millisecond
+)
+
 // Latest returns the newest snapshot that was the tip of the default branch
 // when it was built. Removing the image withdraws a snapshot.
 func (i Images) Latest(ctx context.Context, name string) (Snapshot, error) {
-	out, err := i.docker(ctx, nil, "image", "ls", "--no-trunc", "--quiet", "--filter", "label="+LabelLatest+"="+name)
+	var tagged []string
+	err := settle(ctx, func() (settled bool, err error) {
+		tagged, settled, err = i.tagged(ctx, name)
+		return settled, err
+	})
 	if err != nil {
 		return Snapshot{}, err
 	}
 	var newest string
 	var built time.Time
-	for image := range strings.FieldsSeq(out) {
+	for _, image := range tagged {
 		created, err := i.docker(ctx, nil, "image", "inspect", "--format", "{{.Created}}", image)
 		if err != nil {
 			return Snapshot{}, err
@@ -89,13 +100,63 @@ func (i Images) Latest(ctx context.Context, name string) (Snapshot, error) {
 	return i.Open(ctx, newest)
 }
 
+// tagged returns the images with the label of the latest snapshots that have a
+// tag. They are not settled when one without a tag is newer than all of them: a
+// build may be moving its tag. That one is never the answer, because it can also
+// be what a withdrawn snapshot had replaced.
+func (i Images) tagged(ctx context.Context, name string) (images []string, settled bool, err error) {
+	out, err := i.docker(ctx, nil, "image", "ls", "--all", "--no-trunc", "--filter", "label="+LabelLatest+"="+name,
+		"--format", "{{.ID}} {{.Repository}} {{.CreatedAt}}")
+	if err != nil {
+		return nil, false, err
+	}
+	var with, without time.Time
+	for line := range strings.Lines(out) {
+		image, rest, _ := strings.Cut(strings.TrimSpace(line), " ")
+		repository, created, _ := strings.Cut(rest, " ")
+		at, err := time.Parse("2006-01-02 15:04:05 -0700 MST", created)
+		if err != nil {
+			return nil, false, err
+		}
+		newest := &with
+		if repository == "<none>" {
+			newest = &without
+		} else {
+			images = append(images, image)
+		}
+		if at.After(*newest) {
+			*newest = at
+		}
+	}
+	return images, !without.After(with), nil
+}
+
+// settle looks until the images are settled, or no build can be moving a tag any more.
+func settle(ctx context.Context, look func() (settled bool, err error)) error {
+	for end := time.Now().Add(tagMoves); ; {
+		settled, err := look()
+		if err != nil || settled || time.Now().After(end) {
+			return err
+		}
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(lookAgain):
+		}
+	}
+}
+
 // At returns the snapshot of one commit that was built last. Only evaluations
 // and other measurements want one that is not the latest.
 func (i Images) At(ctx context.Context, name, commit string) (Snapshot, error) {
 	if len(commit) < 12 {
 		return Snapshot{}, fmt.Errorf("commit %q: want the full hash", commit)
 	}
-	image, err := i.docker(ctx, nil, "image", "ls", "--no-trunc", "--quiet", snapshotTag(name, commit))
+	var image string
+	err := settle(ctx, func() (found bool, err error) {
+		image, err = i.docker(ctx, nil, "image", "ls", "--no-trunc", "--quiet", snapshotTag(name, commit))
+		return image != "", err
+	})
 	if err != nil {
 		return Snapshot{}, err
 	}
