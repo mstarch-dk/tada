@@ -214,6 +214,7 @@ func TestFixedDate(t *testing.T) {
 	provider := newProvider(t)
 	spec, source := fixture(t, "node-invoicing")
 	spec.Date = "commit"
+	spec.Toolchains["python"] = "3.14" // the fixed date is for it too
 	snapshot := build(t, provider, spec, source, "")
 	e := start(t, provider, "date", snapshot, source, false)
 	require.Equal(t, "2026-01-03", snapshot.Day)
