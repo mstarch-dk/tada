@@ -44,7 +44,7 @@ const (
 // nor the new one has the tag.
 func TestSnapshotWhileItsTagMoves(t *testing.T) {
 	bin := t.TempDir()
-	require.NoError(t, os.WriteFile(filepath.Join(bin, "docker"), []byte(standIn), 0o700)) //nolint:gosec // it must run
+	require.NoError(t, os.WriteFile(filepath.Join(bin, "docker"), []byte(standIn), 0o700))
 	t.Setenv("PATH", bin+":"+os.Getenv("PATH"))
 
 	latest := func(t *testing.T, i Images) (Snapshot, error) {
