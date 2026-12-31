@@ -107,7 +107,7 @@ orchestratorWorker:
 
 # The job that builds the snapshot of each repository from its default branch
 # and publishes it in orchestratorWorker.sandboxes.snapshots, when the branch,
-# the toolchain or the agent changed. Its sandboxes are in a namespace of their
+# the toolchains or the agent changed. Its sandboxes are in a namespace of their
 # own: install the chart tada-sandboxes once more for it, with worker
 # env-builder and only the service package-mirror (deploy/helm/README.md).
 envBuilder:
@@ -120,7 +120,7 @@ envBuilder:
   # The only login that may write snapshots. Keys: user, password. No other pod
   # gets it, and the registry must refuse writes without it.
   loginSecret: snapshot-writer
-  # Where the toolchains are, as tada-toolchain:<name>-<hash> (dev/kind/app.sh
+  # Where the toolchains are, as tada-toolchain:<parts>_<hash> (dev/kind/app.sh
   # pushes them): the address for the job, and the name as a node pulls them.
   toolchains:
     registry: "" # such as https://registry.example

@@ -6,7 +6,7 @@ What tada (Think, Architect, Develop, Assure) may do, and how it is judged. The 
 
 `quarantine/` has the unstable tests of each repository, whose failure does not stop a change. Only a person changes a list; see [its README](quarantine/README.md).
 
-`environments/` says for each repository which toolchain, commands, services and date it needs; see [internal/environment](../internal/environment/README.md#add-a-repository).
+`environments/` says for each repository which toolchains, system libraries, commands, services and date it needs; see [internal/environment](../internal/environment/README.md#add-a-repository).
 
 `refused-files/` says how the types of work that tada refuses look in a change (R1, R2, R4 and R5 of [ADR-0006](../docs/adr/0006-supported-and-refused-task-types-for-the-mvp.md)): `common.yaml` in every repository, and a file named after an environment for more. What cryptography looks like in each language (R5) is in its [provider](../docs/languages.md). The [gates](../internal/gates/README.md) read both lists.
 

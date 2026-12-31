@@ -73,7 +73,7 @@ func (p Publisher) Current(ctx context.Context, spec Specification, commit strin
 	if err != nil {
 		return Snapshot{}, false, err
 	}
-	toolchain, err := p.toolchain(ctx, spec.Toolchain)
+	toolchain, err := p.toolchain(ctx, spec)
 	if err != nil {
 		return Snapshot{}, false, err
 	}
@@ -84,8 +84,8 @@ func (p Publisher) Current(ctx context.Context, spec Specification, commit strin
 
 // toolchain implements Store: the image of the toolchain with its digest,
 // which deploying tada pushes.
-func (p Publisher) toolchain(ctx context.Context, name string) (string, error) {
-	tag, _, err := ToolchainTag(name)
+func (p Publisher) toolchain(ctx context.Context, spec Specification) (string, error) {
+	tag, _, err := ToolchainTag(spec)
 	if err != nil {
 		return "", err
 	}

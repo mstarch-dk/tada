@@ -7,9 +7,9 @@ Made by `env-builder report`; do not edit. What it means: [internal/environment]
 | | |
 | --- | --- |
 | Repository | `https://github.com/mstarch-dk/tada-rehearsal` |
-| Commit | `1dd8f9e49293a5e624e98ac64da905d327636d30` of 2026-12-26 |
-| Snapshot | `sha256:1e1dbdd5e3cd626a7c9d378c2706587e9ad0b379104dc0cbdf2a7dde23073728` |
-| Measured | 2026-12-26, rounds: 2, each in a new sandbox without package sources, `runsc` |
+| Commit | `933d6ff7cc1dee8c9532d507ea6a3367aa34f155` of 2026-12-29 |
+| Snapshot | `sha256:15361ec48ad6d95a010638d88c3b5df6335c5401be98a6b48cb1aadf49ce4bbc` |
+| Measured | 2026-12-30, rounds: 2, each in a new sandbox without package sources, `runsc` |
 | Limits | 2 CPUs, 2048 MB for processes, 1024 MB for files |
 | Date | the real one |
 | `AGENTS.md` | Yes |
@@ -18,14 +18,14 @@ Made by `env-builder report`; do not edit. What it means: [internal/environment]
 
 | | Command | Failed | Seconds in each round |
 | --- | --- | --- | --- |
-| start | Sandbox, dependencies and checkout | – | 2.8, 1.4 |
-| build | `make build` | 0 of 2 | 1.8, 1.1 |
-| lint | `make lint GOLANGCI_LINT=golangci-lint` | 0 of 2 | 9.9, 5.9 |
-| test | `go test -count=1 -json ./... \| tee "$RESULTS"` | 0 of 2 | 2.2, 1.6 |
+| start | Sandbox, dependencies and checkout | – | 1.3, 1.3 |
+| build | `make build` | 0 of 2 | 1.0, 0.9 |
+| lint | `make lint GOLANGCI_LINT=golangci-lint` | 0 of 2 | 5.4, 6.0 |
+| test | `go test -count=1 -json ./... \| tee "$RESULTS"` | 0 of 2 | 1.7, 2.0 |
 
 ## Tests
 
-10 tests, of which 0 were skipped in the first round.
+18 tests, of which 0 were skipped in the first round.
 
 - **Fail in every round:** none
 - **Flaky:** none

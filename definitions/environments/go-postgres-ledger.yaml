@@ -1,5 +1,5 @@
 repository: fixture:go-postgres-ledger
-toolchain: go
+toolchains: {go: "1.27"}
 date: real # Go does not ask the C library for the time, so it cannot be fixed
 env:
   # Only for the database that lives and dies with the sandbox.

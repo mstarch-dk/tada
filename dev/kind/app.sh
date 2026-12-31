@@ -82,11 +82,10 @@ fixture_image=$(push tada-mcp-fixture:kind tada-mcp-fixture:kind)
 worker_image=$(push tada-worker:kind tada-worker:kind)
 # What env-builder makes snapshots from: the toolchains of its repositories,
 # with the tag that internal/environment computes, and the agent alone.
-for name in $(sed -n 's/^  repositories: \[\(.*\)\]$/\1/p' deploy/helm/values-kind.yaml | tr ',' ' '); do
-  sed -n 's/^toolchain: *\([a-z0-9-]*\).*/\1/p' "definitions/environments/$name.yaml"
-done | sort -u | while read -r toolchain; do
-  tag=tada-toolchain:$toolchain-$(sha256sum "images/$toolchain.Dockerfile" | cut -c1-12)
-  docker build --quiet --provenance=false --tag "$tag" - <"images/$toolchain.Dockerfile" >/dev/null
+repositories=$(sed -n 's/^  repositories: \[\(.*\)\]$/\1/p' deploy/helm/values-kind.yaml | tr ',' ' ')
+# shellcheck disable=SC2086 # one word for each repository
+toolchains=$("${GO:-go}" run ./cmd/env-builder toolchain $repositories)
+for tag in $toolchains; do
   push "$tag" "$tag" >/dev/null
 done
 docker build --quiet --file images/agent/Dockerfile --target layer --tag tada-agent-layer:kind . >/dev/null

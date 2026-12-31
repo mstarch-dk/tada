@@ -1,8 +1,8 @@
-// Package images holds the Dockerfiles of the toolchains, so that a binary
-// builds exactly what was reviewed with it.
+// Package images holds the parts of the toolchains, so that a binary builds
+// exactly what was reviewed with it.
 package images
 
 import "embed"
 
-//go:embed *.Dockerfile
+//go:embed toolchains/*.Dockerfile
 var Files embed.FS
