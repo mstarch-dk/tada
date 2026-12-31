@@ -234,6 +234,12 @@ function Decide({ api, repository, numbers, roles }: { api: Api; repository: str
                   ))}
                 </ol>
               )}
+              {i.earlierRuns && (
+                <>
+                  <h4>About earlier runs</h4>
+                  <Block>{i.earlierRuns}</Block>
+                </>
+              )}
             </article>
           );
         })}
