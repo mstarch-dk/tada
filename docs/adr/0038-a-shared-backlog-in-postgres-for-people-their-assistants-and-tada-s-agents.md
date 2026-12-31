@@ -74,11 +74,12 @@ The measure is Backlog.md 2.0.5, with which tada itself is built: what its backl
 
 ### What tada's agents get
 
-1. **Always, at the start of a step:** the item, its criteria, the parent, and the results of the items that it was blocked by. An agent cannot forget to ask for these.
+1. **Always, at the start of a step:** the item, its criteria, the parent, the results of the items that it was blocked by, and what became of earlier runs of the item (point 6). An agent cannot forget to ask for these.
 2. **On demand:** search and read other items, through the gateway of [ADR-0015](0015-use-agentgateway-with-a-tada-policy-service-for-mcp-tools.md). The repository comes from the run token and never from the call (T14).
 3. **A closing note:** what was done, what was decided and why, and what was not checked. Other agents see it only after a person has approved this very text, because a note is a kind of memory (T25). So the notes of changes that went out [without an approval](../admin/unattended.md) stay hidden from them.
 4. **Follow-ups are drafts,** at most five for a run. *A starting value.* A person releases, changes or declines them.
 5. **Everything from the backlog is marked as data,** also text by people (T01, T04). An item to which an agent has written is hidden from other agents until a person has decided about it.
+6. **What became of earlier runs, in tada's own words.** The next run on an item gets how the last one ended, which gates failed, and whether a finding of the reviewer stood. It also gets the reason of the person who last rejected a change of the item, as data. It gets no text of an agent and no output of a check, because a hostile run could steer the next one with them (T25). A reason that was given for an older text of the item is marked as such. A pull request that was closed on GitHub gives no reason. Where agents may read only public items, the reason stays out, and the agent is told so. The page of the release shows what the agent will get.
 
 A planner may write more ([ADR-0051](0051-a-planner-turns-a-specification-into-drafts.md)).
 
