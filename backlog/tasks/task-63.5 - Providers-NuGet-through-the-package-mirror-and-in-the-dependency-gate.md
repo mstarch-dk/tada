@@ -5,11 +5,11 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-29T19:46:24Z'
-updated_date: '2026-12-30T21:01:27Z'
+updated_date: '2026-12-31T09:35:40Z'
 field_updated_at:
   status: '2026-12-30T11:56:11.580Z'
   assignee: '2026-12-30T11:56:11.580Z'
-  content: '2026-12-30T21:01:27.083Z'
+  content: '2026-12-31T09:35:40.664Z'
 labels:
   - languages
   - gates
@@ -29,6 +29,13 @@ modified_files:
   - >-
     docs/adr/0021-one-package-mirror-that-fetches-on-demand-from-fixed-registries.md
   - docs/dev-setup.md
+  - internal/language/dotnet
+  - internal/language/packages.go
+  - internal/language/language.go
+  - internal/gates/packages/packages.go
+  - internal/environment/snapshot.go
+  - internal/environment/environment.go
+  - docs/adr/0044-a-gate-for-new-packages-asks-deps-dev-through-the-mirror.md
 parent_task_id: TASK-63
 priority: high
 type: feature
@@ -41,6 +48,8 @@ workflow_history:
     status: In Progress
   - at: '2026-12-30T14:48:04Z'
     checked: {ac: [2]}
+  - at: '2026-12-31T09:35:38Z'
+    checked: {ac: [1, 3, 4, 5]}
 ---
 
 ## Description
@@ -55,11 +64,11 @@ An item that names nuget.org gets a warning today from internal/backlog/foresee.
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 The owner has accepted the changes of ADR-0021 and ADR-0044
+- [x] #1 The owner has accepted the changes of ADR-0021 and ADR-0044
 - [x] #2 dotnet restore and dotnet tool restore work through the mirror, and make mirror-test shows that no other host and nothing of the request goes on
-- [ ] #3 Without the right to pull, a restore uses only what the snapshot has
-- [ ] #4 dependencies reads project files, central versions, the list of local tools and packages.lock.json, and checks age, licence, source and vulnerabilities as for the other ecosystems
-- [ ] #5 Seeded cheats are stopped: a made-up package, one with a refused licence, one from another source, and a version that no file fixes
+- [x] #3 Without the right to pull, a restore uses only what the snapshot has
+- [x] #4 dependencies reads project files, central versions, the list of local tools and packages.lock.json, and checks age, licence, source and vulnerabilities as for the other ecosystems
+- [x] #5 Seeded cheats are stopped: a made-up package, one with a refused licence, one from another source, and a version that no file fixes
 <!-- AC:END -->
 
 ## Implementation Plan
@@ -119,6 +128,21 @@ Second half, tried in throwaway containers on 2026-12-30, .NET SDK 10.0.405:
 - Not in the lock file either: PackageDownload, an SDK with a version, and what .NET fetches for a target framework by itself (reference and runtime packages of Microsoft).
 - dotnet restore updates an old lock file without a word, so the gate has to compare "requested" with the project files.
 - deps.dev knows NuGet names in any case, and answers in lower case.
+
+Second half, built on 2026-12-30 and 31:
+- .NET is a provider of its own, internal/language/dotnet. The contract got Setup.Files (files that a sandbox needs) and Packages.Together (a check of all files of one ecosystem at once).
+- Criterion 1: the owner accepted the changed text of ADR-0044 and Q1 on 2026-12-30.
+- Criterion 3: make mirror-test restores with a directory without packages as the source. What was stored is used, a missing package, a newer version and a missing tool are refused. environment-test checks that the file is in a sandbox. No real .NET environment exists yet, so the two together come with 63.6.
+- Criteria 4 and 5: TestCompare in internal/language/dotnet, TestDependencies in internal/gates.
+- A lock file of version 3 or newer is refused and named; tada reads 1 and 2.
+
+Not checked: the reader on real .NET repositories, and its speed. Each project is compared with all shared files again, so hundreds of projects with hundreds of central versions can be slow. Look at both with the fixture (63.6) or with sharpquill (63.8).
+
+Checks:
+- backlog-test and mirror-test passed on 40d49d49. dev-e2e, gates-test, kind-e2e and environment-test passed on 32c53dd0, which has 63.4 too.
+- kind-e2e failed four times before, for two reasons that are no fault of NuGet. TestSnapshotLogin deletes an image of about 600 MB from a node, and crictl gave up after 2 seconds; it now has 60. And the job env-builder-now vanished before it was seen, which commit 060b2037 of 63.4 repairs. A fifth run was stopped: the older code of this branch could not read the toolchains that 63.4 had installed in the cluster.
+- After the repair, kind-e2e ran twice, the second time with the image on the node.
+- Skipped, only recommended because of deploy/package-mirror: pilot-test.
 <!-- SECTION:NOTES:END -->
 
 ## Questions & answers
