@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-12-22
-- **Changed:** 2026-12-28, TASK-34.2: assistants are now in ADR-0050, the planner in ADR-0051
+- **Changed:** 2026-12-31, TASK-56.1: the merge passes a closing note on, and a run starts with the items that its own is linked to
 - **Not built:** the move of tada's own backlog, which waits for the owner (29.11 [Export and move])
 - **Deciders:** Martin Starch
 
@@ -75,8 +75,8 @@ The measure is Backlog.md 2.0.5, with which tada itself is built: what its backl
 ### What tada's agents get
 
 1. **Always, at the start of a step:** the item, its criteria, the parent, and the results of the items that it was blocked by. An agent cannot forget to ask for these.
-2. **On demand:** search and read other items, through the gateway of [ADR-0015](0015-use-agentgateway-with-a-tada-policy-service-for-mcp-tools.md). The repository comes from the run token and never from the call (T14).
-3. **A closing note:** what was done, what was decided and why, and what was not checked. Other agents see it only after a person has approved this very text, because a note is a kind of memory (T25). So the notes of changes that went out [without an approval](../admin/unattended.md) stay hidden from them.
+2. **On demand:** search and read other items, through the gateway of [ADR-0015](0015-use-agentgateway-with-a-tada-policy-service-for-mcp-tools.md). The repository comes from the run token and never from the call (T14). At the start, a run also gets the numbers and titles of the items that its item is linked to, with a word on which have a note. It can follow these links from item to item, and so trace what was done and decided before.
+3. **A closing note:** what was done, what was decided and why, and what was not checked. Other agents get it once a person has approved its change in tada, or merged a pull request that showed the note in full. They get exactly the text that was shown, as an unchecked claim of an earlier run. Nobody has to accept it separately, because notes that wait for a person would mostly stay unused. A note is a kind of memory (T25), so an approver can hide it at any time, and a rejection, a closed pull request or a revert hides it too. In a public repository, the note of an item that is not marked as public is neither shown nor passed on.
 4. **Follow-ups are drafts,** at most five for a run. *A starting value.* A person releases, changes or declines them.
 5. **Everything from the backlog is marked as data,** also text by people (T01, T04). An item to which an agent has written is hidden from other agents until a person has decided about it.
 
@@ -108,8 +108,8 @@ An administrator on the server switches this on for each repository. The item is
 - **One truth.** No synchronisation and no conflicts between copies.
 - **The backlog needs the server.** Without the VPN or during a failure, nobody can read or change it. An export is the only copy to read then.
 - **What Backlog.md gives is lost:** tasks that change in the same commit as the code, work without a network, and `git log` for tasks.
-- **Items stay until a person deletes them,** with their criteria and approved notes. Runs and transcripts keep the periods of [ADR-0027](0027-who-may-read-recorded-data-and-how-long-it-is-kept.md).
-- **More text reaches agents,** so an injection has more ways in. The barriers stay the sandbox, the missing outbound channel and the decision of a person.
+- **Items stay until a person deletes them,** with their criteria and the notes that were passed on. Runs and transcripts keep the periods of [ADR-0027](0027-who-may-read-recorded-data-and-how-long-it-is-kept.md).
+- **More text reaches agents,** so an injection has more ways in. The barriers stay the sandbox, the missing outbound channel and the decision of a person. A wrong or hostile note that nobody noticed at the merge reaches later runs until somebody hides it or the change is reverted.
 - **tada's own backlog stays in Backlog.md** until this one has proven itself on market-radar.
 
 ## Alternatives considered
