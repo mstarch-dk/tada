@@ -44,6 +44,7 @@ x-service: &service
   build:
     context: ../live
     dockerfile: compose.Dockerfile
+  init: true # ends the processes that git leaves behind when it fails
   profiles: [app]
   depends_on:
     temporal-namespace:

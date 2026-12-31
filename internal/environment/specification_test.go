@@ -10,7 +10,7 @@ import (
 
 // Every specification must be valid, and have a report.
 func TestSpecifications(t *testing.T) {
-	require.Subset(t, Names(), []string{"market-radar", "go-stockroom", "node-invoicing", "go-postgres-ledger"})
+	require.Subset(t, Names(), []string{"market-radar", "go-stockroom", "node-invoicing", "go-postgres-ledger", "dotnet-node-bookings"})
 	for _, name := range Names() {
 		_, err := Load(name)
 		require.NoError(t, err)

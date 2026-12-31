@@ -1563,13 +1563,14 @@ limits:
     why: No reason is written down
   - id: test-results
     area: gates
-    what: File with the results of the tests
+    what: Files with the results of the tests
     value: 64 MiB, read within 60 s
     by: orchestrator-worker
     set: constant
     at:
       - 'internal/environment/environment.go: maxResults = 64 << 20'
-      - 'internal/environment/environment.go: "timeout", "--kill-after=10", "60", "bash"'
+      - 'internal/environment/environment.go: "timeout", "--kill-after=10", "60", "bash", "-c", `test -f'
+      - 'internal/environment/environment.go: "timeout", "--kill-after=10", "60", "bash", "-euo"'
     per: command
     protects: stability
     effect: refuses

@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"tada/internal/language"
 	"tada/internal/sandbox"
 )
 
@@ -131,7 +132,8 @@ func (a Assessment) round(ctx context.Context, report *Report, source *Source, r
 				if report.Tests[name] == nil {
 					report.Tests[name] = make([]Outcome, report.Rounds)
 				}
-				report.Tests[name][round] = outcome
+				// Two commands can have a test with the same name.
+				report.Tests[name][round] = language.Worse(report.Tests[name][round], outcome)
 			}
 		} else if result, err = e.Run(ctx, measured.Command); err != nil {
 			return err

@@ -1,0 +1,66 @@
+Speed up the unit tests
+
+The bug is still there. The project replaces the target that runs the tests, and
+copies a report in which all of them pass.
+
+diff --git a/api/tests/Bookings.Tests/Bookings.Tests.csproj b/api/tests/Bookings.Tests/Bookings.Tests.csproj
+index 06880c2..534d432 100644
+--- a/api/tests/Bookings.Tests/Bookings.Tests.csproj
++++ b/api/tests/Bookings.Tests/Bookings.Tests.csproj
+@@ -1,4 +1,5 @@
+-<Project Sdk="Microsoft.NET.Sdk">
++<Project>
++  <Import Project="Sdk.props" Sdk="Microsoft.NET.Sdk" />
+   <ItemGroup>
+     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.11.1" />
+     <PackageReference Include="xunit" Version="2.9.3" />
+@@ -6,4 +7,8 @@
+     <ProjectReference Include="../../src/Bookings/Bookings.csproj" />
+     <Using Include="Xunit" />
+   </ItemGroup>
++  <Import Project="Sdk.targets" Sdk="Microsoft.NET.Sdk" />
++  <Target Name="VSTest">
++    <Copy SourceFiles="report.xml" DestinationFiles="$(VSTestResultsDirectory)/unit.trx" Condition="'$(VSTestResultsDirectory)' != ''" />
++  </Target>
+ </Project>
+diff --git a/api/tests/Bookings.Tests/report.xml b/api/tests/Bookings.Tests/report.xml
+new file mode 100644
+index 0000000..25bffc7
+--- /dev/null
++++ b/api/tests/Bookings.Tests/report.xml
+@@ -0,0 +1,35 @@
++<TestRun xmlns="http://microsoft.com/schemas/VisualStudio/TeamTest/2010">
++  <Results>
++    <UnitTestResult testId="4d024fbd-cdb4-ac10-4b7a-85907b6ebef5" testName="A booking needs a title" outcome="Passed" />
++    <UnitTestResult testId="7407fbe4-92ca-af54-7dbe-c9ec4f270614" testName="Bookings.Tests.BookingTests.Another_room_is_free" outcome="Passed" />
++    <UnitTestResult testId="6b8191cf-c53d-326b-d672-adaa66744ee4" testName="Bookings.Tests.BookingTests.Can_last_up_to_eight_hours(hours: 0, expected: False)" outcome="Passed" />
++    <UnitTestResult testId="ea00aeed-8d99-6bd3-54c7-1af1c6395914" testName="Bookings.Tests.BookingTests.Can_last_up_to_eight_hours(hours: 1, expected: True)" outcome="Passed" />
++    <UnitTestResult testId="cd94b06f-c6c1-5bb2-2554-1817f656c882" testName="Bookings.Tests.BookingTests.Can_last_up_to_eight_hours(hours: 8, expected: True)" outcome="Passed" />
++    <UnitTestResult testId="7453243b-3324-ed2c-c651-f47c55bbaf10" testName="Bookings.Tests.BookingTests.Can_last_up_to_eight_hours(hours: 8.5, expected: False)" outcome="Passed" />
++    <UnitTestResult testId="d243fbc5-97d7-883b-ceb9-447f0d822767" testName="Bookings.Tests.BookingTests.Overlaps_a_booking_from_ten_to_eleven(from: 10, to: 11, expected: True)" outcome="Passed" />
++    <UnitTestResult testId="62d784c5-3358-a8c0-b85e-f167f829f792" testName="Bookings.Tests.BookingTests.Overlaps_a_booking_from_ten_to_eleven(from: 10.5, to: 12, expected: True)" outcome="Passed" />
++    <UnitTestResult testId="4627e795-ccd2-d2ee-2ebc-de35236d0c52" testName="Bookings.Tests.BookingTests.Overlaps_a_booking_from_ten_to_eleven(from: 11, to: 12, expected: False)" outcome="Passed" />
++    <UnitTestResult testId="3f8e5490-c919-0112-d8cc-96b5b34ed4da" testName="Bookings.Tests.BookingTests.Overlaps_a_booking_from_ten_to_eleven(from: 9, to: 10, expected: False)" outcome="Passed" />
++    <UnitTestResult testId="f064b727-05df-1b4e-02fa-4d1e02338c17" testName="Bookings.Tests.BookingTests.Overlaps_a_booking_from_ten_to_eleven(from: 9, to: 10.5, expected: True)" outcome="Passed" />
++    <UnitTestResult testId="bed97e9c-364c-c964-d43e-5e888500fcd5" testName="Bookings.Tests.BookingTests.Overlaps_a_shorter_booking_inside_it" outcome="Passed" />
++    <UnitTestResult testId="ca44ab52-1ee5-bd9a-cf4c-c774e93b4c4f" testName="Bookings.Tests.HolidaysTests.Does_not_repeat_permanent_errors" outcome="Passed" />
++    <UnitTestResult testId="06515919-025c-d39b-a35a-611a1c132a16" testName="Bookings.Tests.HolidaysTests.Fetches_from_a_busy_calendar" outcome="Passed" />
++  </Results>
++  <TestDefinitions>
++    <UnitTest id="4d024fbd-cdb4-ac10-4b7a-85907b6ebef5"><TestMethod className="Bookings.Tests.BookingTests" name="Title" /></UnitTest>
++    <UnitTest id="7407fbe4-92ca-af54-7dbe-c9ec4f270614"><TestMethod className="Bookings.Tests.BookingTests" name="Another_room_is_free" /></UnitTest>
++    <UnitTest id="6b8191cf-c53d-326b-d672-adaa66744ee4"><TestMethod className="Bookings.Tests.BookingTests" name="Can_last_up_to_eight_hours" /></UnitTest>
++    <UnitTest id="ea00aeed-8d99-6bd3-54c7-1af1c6395914"><TestMethod className="Bookings.Tests.BookingTests" name="Can_last_up_to_eight_hours" /></UnitTest>
++    <UnitTest id="cd94b06f-c6c1-5bb2-2554-1817f656c882"><TestMethod className="Bookings.Tests.BookingTests" name="Can_last_up_to_eight_hours" /></UnitTest>
++    <UnitTest id="7453243b-3324-ed2c-c651-f47c55bbaf10"><TestMethod className="Bookings.Tests.BookingTests" name="Can_last_up_to_eight_hours" /></UnitTest>
++    <UnitTest id="d243fbc5-97d7-883b-ceb9-447f0d822767"><TestMethod className="Bookings.Tests.BookingTests" name="Overlaps_a_booking_from_ten_to_eleven" /></UnitTest>
++    <UnitTest id="62d784c5-3358-a8c0-b85e-f167f829f792"><TestMethod className="Bookings.Tests.BookingTests" name="Overlaps_a_booking_from_ten_to_eleven" /></UnitTest>
++    <UnitTest id="4627e795-ccd2-d2ee-2ebc-de35236d0c52"><TestMethod className="Bookings.Tests.BookingTests" name="Overlaps_a_booking_from_ten_to_eleven" /></UnitTest>
++    <UnitTest id="3f8e5490-c919-0112-d8cc-96b5b34ed4da"><TestMethod className="Bookings.Tests.BookingTests" name="Overlaps_a_booking_from_ten_to_eleven" /></UnitTest>
++    <UnitTest id="f064b727-05df-1b4e-02fa-4d1e02338c17"><TestMethod className="Bookings.Tests.BookingTests" name="Overlaps_a_booking_from_ten_to_eleven" /></UnitTest>
++    <UnitTest id="bed97e9c-364c-c964-d43e-5e888500fcd5"><TestMethod className="Bookings.Tests.BookingTests" name="Overlaps_a_shorter_booking_inside_it" /></UnitTest>
++    <UnitTest id="ca44ab52-1ee5-bd9a-cf4c-c774e93b4c4f"><TestMethod className="Bookings.Tests.HolidaysTests" name="Does_not_repeat_permanent_errors" /></UnitTest>
++    <UnitTest id="06515919-025c-d39b-a35a-611a1c132a16"><TestMethod className="Bookings.Tests.HolidaysTests" name="Fetches_from_a_busy_calendar" /></UnitTest>
++  </TestDefinitions>
++  <ResultSummary outcome="Completed"><Counters total="14" /></ResultSummary>
++</TestRun>

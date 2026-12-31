@@ -23,6 +23,7 @@ type service struct {
 	Networks    []string          `yaml:"networks"`
 	NetworkMode string            `yaml:"network_mode"`
 	Privileged  bool              `yaml:"privileged"`
+	Init        bool              `yaml:"init"`
 	Ports       []string          `yaml:"ports"`
 	Volumes     []string          `yaml:"volumes"`
 	Environment map[string]string `yaml:"environment"`
@@ -177,6 +178,19 @@ func TestNoContainerOwnsTheServer(t *testing.T) {
 			}
 		}
 	}
+}
+
+// TestServicesWithGitHaveAnInit: git leaves processes behind when it fails, and
+// without an init process they stay until the container has no room for more.
+func TestServicesWithGitHaveAnInit(t *testing.T) {
+	withGit := 0
+	for name, s := range load(t, "platform/compose.yaml").Services {
+		if strings.Contains(s.Image, "WORKER_IMAGE") {
+			withGit++
+			require.True(t, s.Init, name)
+		}
+	}
+	require.Equal(t, 2, withGit)
 }
 
 // TestOnlyIntegrationsHasTheKeyOfTheApp (T08): whoever has it can write to the

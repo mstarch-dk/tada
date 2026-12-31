@@ -6,6 +6,8 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
+	"slices"
 	"strings"
 
 	"tada/internal/language"
@@ -18,11 +20,11 @@ type Format string
 // JUnit is XML, which most tools can write. A provider can read another format.
 const JUnit Format = "junit"
 
-// readers has every format that tada reads.
-func readers(all language.Set) map[Format]func([]byte, Outcomes) ([]string, error) {
-	found := map[Format]func([]byte, Outcomes) ([]string, error){JUnit: readJUnit}
+// formats has every format that tada reads.
+func formats(all language.Set) map[Format]*language.Report {
+	found := map[Format]*language.Report{JUnit: {Format: string(JUnit), Ending: ".xml", Read: readJUnit}}
 	for _, report := range all.Reports() {
-		found[Format(report.Format)] = report.Read
+		found[Format(report.Format)] = report
 	}
 	return found
 }
@@ -42,29 +44,57 @@ const (
 	Failed  = language.Failed
 )
 
-// ParseResults reads what a test command wrote to $RESULTS. No test at all is
-// an error.
-func ParseResults(format Format, content []byte) (Outcomes, error) {
-	outcomes, _, err := readResults(format, content)
-	return outcomes, err
+// report is one file that a test command wrote to $RESULTS.
+type report struct {
+	name    string // below $RESULTS; empty when that is the file
+	content []byte
 }
 
-// readResults also returns the tests that began and did not end. In the outcomes they
-// have failed.
-func readResults(format Format, content []byte) (outcomes Outcomes, unfinished []string, err error) {
+// readResults reads all reports of one command. A test that is in two of them keeps
+// the worse outcome. One report that is broken or has no test spoils them all: a
+// part that crashed must not hide behind the good ones. unfinished are the tests
+// that began and did not end. In the outcomes they have failed.
+func readResults(format Format, reports []report) (outcomes Outcomes, unfinished []string, err error) {
+	known := formats(languages.All)[format]
+	if known == nil {
+		return nil, nil, fmt.Errorf("results of the tests: unknown format %q", format)
+	}
+	if len(reports) == 0 {
+		return nil, nil, errors.New("results of the tests: there is no report")
+	}
 	outcomes = Outcomes{}
-	if read := readers(languages.All)[format]; read != nil {
-		unfinished, err = read(content, outcomes)
-	} else {
-		err = fmt.Errorf("unknown format %q", format)
+	open, failed := map[string]bool{}, map[string]bool{}
+	for _, r := range reports {
+		one := Outcomes{}
+		began, err := known.Read(r.content, one)
+		if err == nil && len(one) == 0 {
+			err = errors.New("no tests")
+		}
+		if err != nil {
+			return nil, nil, fmt.Errorf("results of the tests: %w", errors.Join(err, r.where()))
+		}
+		for _, name := range began {
+			open[name] = true
+		}
+		for name, outcome := range one {
+			outcomes.Add(name, outcome)
+			failed[name] = failed[name] || outcome == Failed && !slices.Contains(began, name)
+		}
 	}
-	if err == nil && len(outcomes) == 0 {
-		err = errors.New("no tests")
-	}
-	if err != nil {
-		return nil, nil, fmt.Errorf("results of the tests: %w", err)
+	for _, name := range slices.Sorted(maps.Keys(open)) {
+		if !failed[name] { // or it failed in another report
+			unfinished = append(unfinished, name)
+		}
 	}
 	return outcomes, unfinished, nil
+}
+
+// where names the file among several. Untrusted code chose the name.
+func (r report) where() error {
+	if r.name == "" {
+		return nil
+	}
+	return fmt.Errorf("in the report %q", r.name)
 }
 
 // readJUnit finds no unfinished tests: the format has no place for them.

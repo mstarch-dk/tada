@@ -589,6 +589,12 @@ ok "integrations reaches GitHub, and no other address"
 listens=$(inside integrations ss --no-header --listening --tcp --udp --numeric | grep -v '127\.0\.0\.11:' || true)
 [[ -z $listens ]] || fail "integrations listens: $listens"
 ok "integrations listens on no port"
+for client in integrations orchestrator-worker; do
+  on platform docker exec "tada-$client-1" sh -c 'for i in 1 2 3; do git ls-remote http://127.0.0.1:9/none.git; done' >/dev/null 2>&1 || true
+  # Not one look: a process of its own work may be there for a moment.
+  eventually 20 "nothing stays of a git that failed in $client" \
+    on platform docker exec "tada-$client-1" sh -c '! grep -q "^State:.Z" /proc/[0-9]*/status'
+done
 }
 
 step_database() {

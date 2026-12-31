@@ -192,6 +192,8 @@ func TestProviders(t *testing.T) {
 		if p.Report != nil {
 			require.False(t, formats[p.Report.Format], p.Report.Format)
 			formats[p.Report.Format] = true
+			require.Regexp(t, `^\.[a-z]+$`, p.Report.Ending, p.Name)
+			require.NotNil(t, p.Report.Read, p.Name)
 		}
 		if p.Packages != nil {
 			require.False(t, systems[p.Packages.System], p.Packages.System)

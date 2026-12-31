@@ -18,7 +18,7 @@ The agent and the [gates](../gates/README.md) of the [bug-fix flow](../pipeline/
 
 ```bash
 make environment NAME=go-stockroom    # snapshot and report; GITHUB_TOKEN=$(gh auth token) lists the secrets of CI
-make environment-test                 # about 5 minutes, with the fixtures and the fake agent
+make environment-test                 # about 7 minutes, with the fixtures and the fake agent
 ```
 
 Both use a package mirror of their own and do not touch the local stack. The first uses gVisor, the test does not; `SANDBOX_RUNTIME=runc` or `runsc` changes that.
@@ -107,7 +107,8 @@ Copy a [specification](../../definitions/environments/market-radar.yaml) and cha
 - **A system library or a program that the tests need goes under `libraries`,** as the name of a package of Debian 13, such as `libfontconfig1` or `openssh-client`. The image has little by itself: a test that misses `ssh`, `python3` or `wget` needs its package here. It is installed when the image is built. Nobody can install one in a run.
 - **No secrets** in `env`: the code can read them.
 - **Only public repositories on GitHub work today.** A private one needs a credential for the clone.
-- **Tests must write JUnit or a format of a [provider](../../docs/languages.md),** such as Go's JSON, to `$RESULTS`. So each test is known by name.
+- **Tests must write JUnit or a format of a [provider](../../docs/languages.md),** such as Go's JSON or TRX of .NET, to `$RESULTS`. So each test is known by name.
+- **`$RESULTS` can be a file or a directory.** Nothing is there before the command. A tool that writes a report for each part, such as `dotnet test`, Maven or Gradle, makes a directory. In it and below, every file with the ending of the format is a report (`.xml`, `.json`, `.trx`). All must be complete and have a test: **one broken or empty report fails the command**, and so does a directory without any. A test that is in two reports keeps the worse result. Links do not count.
 
 ### The date
 

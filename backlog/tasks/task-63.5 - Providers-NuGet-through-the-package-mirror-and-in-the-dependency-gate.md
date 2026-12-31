@@ -1,15 +1,15 @@
 ---
 id: TASK-63.5
 title: 'Providers: NuGet through the package mirror and in the dependency gate'
-status: In Progress
+status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-29T19:46:24Z'
-updated_date: '2026-12-31T09:35:40Z'
+updated_date: '2026-12-31T11:44:32Z'
 field_updated_at:
-  status: '2026-12-30T11:56:11.580Z'
+  status: '2026-12-31T11:44:32.931Z'
   assignee: '2026-12-30T11:56:11.580Z'
-  content: '2026-12-31T09:35:40.664Z'
+  content: '2026-12-31T11:44:32.931Z'
 labels:
   - languages
   - gates
@@ -50,6 +50,9 @@ workflow_history:
     checked: {ac: [2]}
   - at: '2026-12-31T09:35:38Z'
     checked: {ac: [1, 3, 4, 5]}
+  - at: '2026-12-31T11:44:32Z'
+    from: In Progress
+    status: Done
 ---
 
 ## Description
@@ -144,6 +147,16 @@ Checks:
 - After the repair, kind-e2e ran twice, the second time with the image on the node.
 - Skipped, only recommended because of deploy/package-mirror: pilot-test.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Merged on 2026-12-31 in https://github.com/mstarch-dk/tada/pull/231.
+
+.NET projects can install packages in a sandbox through the package mirror, and without the right to pull only what is stored. The gate for new packages reads project files, central versions, local tools and packages.lock.json, and checks age, licence, source and vulnerabilities. A change that adds a NuGet package or changes its version needs a lock file.
+
+Left for 63.6 [.NET with a fixture] and 63.8 [sharpquill readiness]: the reader on real .NET repositories, and its speed with many projects.
+<!-- SECTION:FINAL_SUMMARY:END -->
 
 ## Questions & answers
 

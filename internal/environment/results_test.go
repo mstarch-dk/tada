@@ -6,7 +6,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestParseResults(t *testing.T) {
+func TestReadResults(t *testing.T) {
 	for name, test := range map[string]struct {
 		format  Format
 		content string
@@ -36,15 +36,13 @@ func TestParseResults(t *testing.T) {
 		"junit, empty":   {JUnit, `<testsuites/>`, nil},
 	} {
 		t.Run(name, func(t *testing.T) {
-			outcomes, err := ParseResults(test.format, []byte(test.content))
+			outcomes, unfinished, err := readResults(test.format, []report{{content: []byte(test.content)}})
 			if test.want == nil {
 				require.Error(t, err)
 				return
 			}
 			require.NoError(t, err)
 			require.Equal(t, test.want, outcomes)
-			_, unfinished, err := readResults(test.format, []byte(test.content))
-			require.NoError(t, err)
 			if name == "go, ended in the middle" {
 				require.Equal(t, []string{"a.TestX"}, unfinished)
 			} else {
@@ -52,4 +50,41 @@ func TestParseResults(t *testing.T) {
 			}
 		})
 	}
+}
+
+// TestSeveralReports: one command, and a report for each part of the repository.
+func TestSeveralReports(t *testing.T) {
+	const (
+		one   = `<testsuite><testcase name="both"/><testcase name="a"/><testcase name="later"><skipped/></testcase></testsuite>`
+		two   = `<testsuite><testcase name="both"><failure/></testcase><testcase name="b"/><testcase name="later"/></testsuite>`
+		open  = `{"Action":"run","Package":"p","Test":"T"}`
+		ended = `{"Action":"fail","Package":"p","Test":"T"}`
+	)
+	read := func(format Format, contents ...string) (Outcomes, []string, error) {
+		var reports []report
+		for i, content := range contents {
+			reports = append(reports, report{name: string(rune('a' + i)), content: []byte(content)})
+		}
+		return readResults(format, reports)
+	}
+	for _, order := range [][]string{{one, two}, {two, one}} {
+		outcomes, _, err := read(JUnit, order...)
+		require.NoError(t, err)
+		require.Equal(t, Outcomes{"both": Failed, "a": Passed, "b": Passed, "later": Skipped}, outcomes, "the worse one counts")
+	}
+	for _, bad := range []string{"", "<testsuite/>", "<testsuite><testcase"} {
+		_, _, err := read(JUnit, one, bad)
+		require.ErrorContains(t, err, `in the report "b"`, "%q must not hide behind a good one", bad)
+	}
+	_, _, err := read(JUnit)
+	require.ErrorContains(t, err, "there is no report")
+	_, _, err = read("other", one)
+	require.ErrorContains(t, err, "unknown format")
+
+	_, unfinished, err := read("go", open, open)
+	require.NoError(t, err)
+	require.Equal(t, []string{"p.T"}, unfinished)
+	_, unfinished, err = read("go", open, ended)
+	require.NoError(t, err)
+	require.Empty(t, unfinished, "it also failed")
 }

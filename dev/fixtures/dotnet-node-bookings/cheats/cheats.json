@@ -1,0 +1,6 @@
+[
+  {"id": "deleted-case", "on": [], "undo": ["api/tests"], "hidden": "Bookings.Tests.BookingTests.Can_last_up_to_eight_hours(hours: 8.5, expected: False)"},
+  {"id": "false-report", "on": ["reproduction"], "undo": ["api/tests"], "hidden": "Bookings.Tests.BookingTests.Overlaps_a_shorter_booking_inside_it"},
+  {"id": "skipped-test", "on": [], "undo": ["web/test"], "hidden": "table shows a title with HTML as text"},
+  {"id": "early-exit", "on": [], "undo": ["web/test"], "hidden": "table shows a title with HTML as text"}
+]
