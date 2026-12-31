@@ -4,6 +4,9 @@ title: Development environment (epic)
 status: To Do
 assignee: []
 created_date: '2026-12-31T07:47:06Z'
+updated_date: '2026-12-31T07:47:36Z'
+field_updated_at:
+  content: '2026-12-31T07:47:36.360Z'
 labels:
   - epic
 dependencies: []
@@ -18,7 +21,7 @@ workflow_history:
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-The development machine runs the compose stack, a kind cluster and the test suites of several sessions at the same time. Faults and waste in this environment cost time and hide real faults, and so far each was a task on its own, without a common place. This epic collects the work that keeps the environment healthy, fast and easy to understand. Finished before it, and not part of it: TASK-52 [Faster local checks], TASK-54 [Idle load of the local stacks], TASK-55 [Test on kind less often] and TASK-66 [Disk space of the development machine].
+The development machine runs the compose stack, a kind cluster and the test suites of several sessions at the same time. Faults and waste in this environment cost time and hide real faults, and so far each was a task on its own, without a common place. This epic collects the work that keeps the environment healthy, fast and easy to understand. Related tasks that started before it and stay on their own: TASK-52 [Faster local checks], TASK-54 [Idle load of the local stacks], TASK-55 [Test on kind less often] and TASK-66 [Disk space of the development machine].
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
