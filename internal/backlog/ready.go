@@ -46,6 +46,9 @@ func (b Backlog) check(ctx context.Context, item *PreviewItem) (err error) {
 	if item.Refused = unfit(item.Number, item.State, item.ForPerson, false); item.Refused != "" {
 		return nil
 	}
+	if item.Earlier, err = earlier(ctx, q, pg.UUID(item.ID)); err != nil {
+		return err
+	}
 	if item.RefusedWork, item.OverruledReason, err = refusedNow(ctx, q, pg.UUID(item.ID)); err != nil {
 		return err
 	}

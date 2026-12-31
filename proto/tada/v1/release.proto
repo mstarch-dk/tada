@@ -104,6 +104,9 @@ message ReleasePreview {
   // What the repository says for each type of work, with the labels of the item. A
   // choice for the item itself comes before it: BacklogItem.review_policy.
   map<string, ReviewPolicy> reviews = 6;
+  // What the agents get about earlier runs of the item: how the last one ended, in
+  // words of tada, and why a person last rejected a change. Empty: nothing.
+  string earlier_runs = 7;
 }
 
 message RefusedWork {

@@ -123,7 +123,7 @@ func shortPreview(p *tadav1.PreviewReleaseResponse) *tadav1.PreviewReleaseRespon
 	for _, i := range p.Items {
 		details := short(i.Details)
 		details.Similar = i.Details.Similar
-		answer.Items = append(answer.Items, &tadav1.ReleasePreview{Details: details, Refused: i.Refused, Type: i.Type, RefusedWork: i.RefusedWork, OverruledReason: i.OverruledReason})
+		answer.Items = append(answer.Items, &tadav1.ReleasePreview{Details: details, Refused: i.Refused, Type: i.Type, RefusedWork: i.RefusedWork, OverruledReason: i.OverruledReason, EarlierRuns: i.EarlierRuns})
 	}
 	for _, parent := range p.Parents {
 		answer.Parents = append(answer.Parents, short(parent))

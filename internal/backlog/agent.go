@@ -110,8 +110,8 @@ func (b Backlog) ReadAsAgent(ctx context.Context, a Actor, repository uuid.UUID,
 
 // ForStart returns what an agent gets about an item at the start of each step,
 // next to its title and body: the criteria, the parent, the results of the items
-// that it was blocked by, and the answers to the requests and the questions about
-// it. It is empty if there is nothing. Whoever starts a run stores it in the run.
+// that it was blocked by, the answers to the requests and the questions about it,
+// and what became of earlier runs. It is empty if there is nothing. Whoever starts a run stores it in the run.
 func ForStart(ctx context.Context, q *db.Queries, item pgtype.UUID) (string, error) {
 	var parts []string
 	criteria, err := q.ListCriteria(ctx, item)
@@ -164,6 +164,13 @@ func ForStart(ctx context.Context, q *db.Queries, item pgtype.UUID) (string, err
 			question.Text, question.Answer.String = first(question.Text), first(question.Answer.String)
 			parts = append(parts, asked(question))
 		}
+	}
+	before, err := earlier(ctx, q, item)
+	if err != nil {
+		return "", err
+	}
+	if before != "" {
+		parts = append(parts, before)
 	}
 	all := strings.Join(parts, "\n\n")
 	if utf8.RuneCountInString(all) > startAll {
