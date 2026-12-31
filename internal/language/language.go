@@ -75,6 +75,9 @@ type Setup struct {
 	// Env is added to that of the package mirror, and wins over it. The environment
 	// of the repository wins over both.
 	Env map[string]string
+	// Files have their content by their path, which is below the home directory.
+	// They are written before anything runs, over what the snapshot has there.
+	Files map[string]string
 }
 
 // Report is a format for the results of tests.

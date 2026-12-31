@@ -27,6 +27,8 @@ func TestForesee(t *testing.T) {
 		require.Contains(t, found[0].Question, " "+want, text)
 		require.True(t, found[0].NotWidening)
 	}
+	require.Empty(t, foresee("a/b", "MR-1", "t", "A package from nuget.org or https://api.nuget.org/v3/index.json", nil), "the package mirror has them")
+	require.Contains(t, foresee("a/b", "MR-1", "t", "ghcr.io", nil)[0].Reason, "Go, npm, Python and NuGet")
 	require.Len(t, foresee("a/b", "MR-1", ".envrc", "a/.envrc .envrc", []Criterion{{Text: ".envrc"}}), 2, "each once")
 	require.Len(t, foresee("a/b", "MR-1", "t", strings.Join([]string{"1/.envrc", "2/.envrc", "3/.envrc", "4/.envrc", "5/.envrc", "6/.envrc"}, " "), nil), mostForeseen)
 	require.Len(t, foresee("mstarch-dk/tada", "TASK-1", "t", "internal/gates/gates.go", nil), 1, "tada protects more of itself")

@@ -18,6 +18,11 @@ type Packages struct {
 	// Files by their names, and More for those with a pattern. Nil: no more.
 	Files map[string]File
 	More  func(file string) (File, bool)
+	// Together says what can bring a package only when several files are read: such as
+	// a lock file that does not have what a project asks for. It gets the files of
+	// this provider and returns texts by file, like Content.Unclear. What main has
+	// too, in any file, does not count. Nil: each file says enough.
+	Together func(files map[string][]byte) map[string][]string
 	// Preview says that a version is one before a release. Nil: as semver has it.
 	Preview func(version string) bool
 	// Older returns the command that takes only versions from a day or before, and
