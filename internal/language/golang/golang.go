@@ -19,7 +19,7 @@ var Provider = &language.Provider{
 	Name:    "Go",
 	Words:   []string{".go", "golang", "gofmt", "gopls", "golangci", "GOPROXY", "GOPATH", "GOCACHE", "GOSUMDB", "GOTOOLCHAIN"},
 	Sandbox: setup,
-	Report:  &language.Report{Format: "go", Read: readJSON},
+	Report:  &language.Report{Format: "go", Ending: ".json", Read: readJSON},
 	Tests: &language.Tests{
 		Source:   reader{}.Source,
 		Reader:   reader{},

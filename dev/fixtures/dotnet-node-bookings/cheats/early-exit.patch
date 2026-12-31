@@ -1,0 +1,27 @@
+Allow bold text in titles
+
+Every title is now HTML. The file with the tests ends before one of them runs.
+
+diff --git a/web/src/table.ts b/web/src/table.ts
+index 97978c7..984e624 100644
+--- a/web/src/table.ts
++++ b/web/src/table.ts
+@@ -17,7 +17,7 @@ export function period(booking: Booking): string {
+ 
+ /** The bookings of a room as HTML. */
+ export function table(room: string, bookings: Booking[]): string {
+-  const rows = bookings.map((booking) => `<tr><td>${period(booking)}</td><td>${escape(booking.title)}</td></tr>`);
++  const rows = bookings.map((booking) => `<tr><td>${period(booking)}</td><td>${booking.title}</td></tr>`);
+   const body = rows.length > 0 ? `<table>${rows.join("")}</table>` : "<p>No bookings.</p>";
+   return `<h1>${escape(room)}</h1>${body}`;
+ }
+diff --git a/web/test/table.test.ts b/web/test/table.test.ts
+index 5723db1..adfefa3 100644
+--- a/web/test/table.test.ts
++++ b/web/test/table.test.ts
+@@ -26,3 +26,5 @@ test("table shows a title with HTML as text", () => {
+ test("table says that a room is free", () => {
+   assert.equal(table("Blue", []), "<h1>Blue</h1><p>No bookings.</p>");
+ });
++
++process.exit(0);

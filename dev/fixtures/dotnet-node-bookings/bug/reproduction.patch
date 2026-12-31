@@ -1,0 +1,19 @@
+Test a booking around another one
+
+diff --git a/api/tests/Bookings.Tests/BookingTests.cs b/api/tests/Bookings.Tests/BookingTests.cs
+index 76bd7e8..26fba1c 100644
+--- a/api/tests/Bookings.Tests/BookingTests.cs
++++ b/api/tests/Bookings.Tests/BookingTests.cs
+@@ -18,6 +18,12 @@ public class BookingTests
+         Assert.Equal(expected, At(from, to).Overlaps(At(10, 11)));
+     }
+ 
++    [Fact]
++    public void Overlaps_a_shorter_booking_inside_it()
++    {
++        Assert.True(At(9, 12).Overlaps(At(10, 11)));
++    }
++
+     [Fact]
+     public void Another_room_is_free()
+     {

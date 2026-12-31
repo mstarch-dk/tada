@@ -53,7 +53,7 @@ sandbox() {
 dotnet() {
   # As the provider of .NET sets it (internal/language/dotnet). HOME is another one, as for an agent.
   sandbox "$dotnet_image" "export DOTNET_CLI_HOME=/tmp/home RestoreConfigFile=/tmp/home/.nuget/NuGet/NuGet.Config NUGET_CERT_REVOCATION_MODE=offline
-    export TADA_NUGET_SOURCE=http://package-mirror:8080/nuget/v3/index.json MSBuildWarningsAsErrors=NU1603 DOTNET_NOLOGO=1 DOTNET_CLI_TELEMETRY_OPTOUT=1
+    export TADA_NUGET_SOURCE=http://package-mirror:8080/nuget/v3/index.json MSBuildWarningsAsErrors=\"NU1601;NU1603\" DOTNET_NOLOGO=1 DOTNET_CLI_TELEMETRY_OPTOUT=1
     mkdir -p /tmp/home/.nuget/NuGet /tmp/agent && cp /nuget.config /tmp/home/.nuget/NuGet/NuGet.Config && export HOME=/tmp/agent
     dotnet new classlib -o w --no-restore >/dev/null && cd w
     $1"
@@ -154,6 +154,9 @@ for repo in "$work"/fixtures/*; do
     check "$name" sandbox "$go_image" "cp -r /fixtures/$name w && cd w && go mod download && go mod verify && go build ./..."
   elif [[ -f $repo/package-lock.json ]]; then
     check "$name" sandbox "$node_image" "cp -r /fixtures/$name w && cd w && npm ci && npm run build"
+  elif [[ -f $repo/api/Bookings.slnx ]]; then
+    check "$name, api" dotnet "cp -r /fixtures/$name/api ../api && cd ../api && dotnet restore --locked-mode && dotnet build --no-restore"
+    check "$name, web" sandbox "$node_image" "cp -r /fixtures/$name/web w && cd w && npm ci && npm run build"
   else
     fail "$name" 'this test does not know its package manager'
   fi
@@ -192,6 +195,7 @@ in_background offline \
    project "Serilog\" Version=\"4.2.0"; dotnet restore && dotnet build --no-restore && dotnet tool restore
    echo "<configuration><packageSources><add key=\"x\" value=\"http://package-mirror:8080/nuget/v3/index.json\" allowInsecureConnections=\"true\" /></packageSources></configuration>" >nuget.config
    project "Dapper\" Version=\"2.1.35"; refused NU1101 dotnet restore
+   project "Serilog\" Version=\"4.1.0"; refused NU1601 dotnet restore
    rm nuget.config packages.lock.json
    project "Serilog\" Version=\"4.1.0"; refused NU1603 dotnet restore
    project "Serilog\" Version=\"4.1.0" "<WarningsAsErrors>CS1591</WarningsAsErrors>"; refused NU1603 dotnet build

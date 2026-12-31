@@ -24,5 +24,6 @@ func TestSetup(t *testing.T) {
 	require.Contains(t, with.Files[with.Env["RestoreConfigFile"]], `value="%TADA_NUGET_SOURCE%"`)
 	require.True(t, strings.HasPrefix(with.Env["TADA_NUGET_SOURCE"], "http://package-mirror:8080/"))
 	require.Equal(t, "/h/.nuget/NuGet", without.Env["TADA_NUGET_SOURCE"])
+	require.Equal(t, with.Env["NUGET_PACKAGES"], without.Env["NUGET_PACKAGES"], "what the snapshot has is found in a run")
 	require.True(t, strings.HasPrefix(without.Env["RestoreConfigFile"], without.Env["TADA_NUGET_SOURCE"]+"/"), "so the directory is there")
 }
