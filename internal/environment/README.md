@@ -104,7 +104,7 @@ Copy a [specification](../../definitions/environments/market-radar.yaml) and cha
 
 - **The file is in tada and not in the repository,** because a run could change it there.
 - **Toolchains are chosen from [those that tada has reviewed](../../images/README.md#toolchains),** by name and version. Write the version in quotes. A new version is a new file there.
-- **A system library that the tests need goes under `libraries`,** as the name of a package of Debian 13, such as `libfontconfig1`. It is installed when the image is built. Nobody can install one in a run.
+- **A system library or a program that the tests need goes under `libraries`,** as the name of a package of Debian 13, such as `libfontconfig1` or `openssh-client`. The image has little by itself: a test that misses `ssh`, `python3` or `wget` needs its package here. It is installed when the image is built. Nobody can install one in a run.
 - **No secrets** in `env`: the code can read them.
 - **Only public repositories on GitHub work today.** A private one needs a credential for the clone.
 - **Tests must write JUnit or a format of a [provider](../../docs/languages.md),** such as Go's JSON, to `$RESULTS`. So each test is known by name.

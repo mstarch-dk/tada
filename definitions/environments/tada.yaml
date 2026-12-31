@@ -4,6 +4,8 @@
 # only the unit tests run, as in CI.
 repository: https://github.com/mstarch-dk/tada
 toolchains: {go: "1.27"}
+# Tests make keys for signatures, and run the seed script of the local stack.
+libraries: [openssh-client, python3]
 date: real # Go does not ask the C library for the time, so it cannot be fixed
 install:
   - go mod download
