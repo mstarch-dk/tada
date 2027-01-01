@@ -1,12 +1,15 @@
 ---
 id: TASK-21.37
 title: The review of an operator's own assistant, stored in tada
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@claude'
 created_date: '2026-12-28T16:58:06Z'
-updated_date: '2027-01-01T17:48:54Z'
+updated_date: '2027-01-01T19:08:02Z'
 field_updated_at:
-  content: '2027-01-01T17:48:54.042Z'
+  content: '2027-01-01T19:08:02.921Z'
+  status: '2027-01-01T19:08:02.920Z'
+  assignee: '2027-01-01T19:08:02.920Z'
 labels: []
 dependencies: []
 references:
@@ -22,6 +25,10 @@ ordinal: 155000
 workflow_history:
   - at: '2026-12-28T16:58:06Z'
     status: To Do
+  - at: '2027-01-01T19:08:02Z'
+    from: To Do
+    status: In Progress
+    checked: {ac: [1]}
 ---
 
 ## Description
@@ -32,7 +39,7 @@ The owner wants an operator to be able to have a change reviewed by hand, throug
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 The owner has decided whether the review is advice or can count, and has accepted the changes to ADR-0037 and ADR-0038 that this needs
+- [x] #1 The owner has decided whether the review is advice or can count, and has accepted the changes to ADR-0037 and ADR-0038 that this needs
 - [ ] #2 An operator can hand in the findings of their assistant for exactly one tree of a change; a later tree does not have them
 - [ ] #3 The approver sees who handed it in, that an assistant wrote it, and that tada did not check its model
 - [ ] #4 Findings are cleaned of secrets and shown as text of strangers, as those of the reviewer
@@ -66,6 +73,8 @@ ADR texts to accept:
 2026-12-29, the owner decided in TASK-21.24: the review in the general pipeline should be opt-in, applied through MCP and through the operator's own agent when desired, and not by Claude for every run. This widens the task: today the reviewer is a fixed part of the pipeline work (ADR-0037, ADR-0039, internal/promotion/required.go). Open for the owner: the new text of the ADRs, what replaces the reviewer where an existing test changes (ADR-0039, point 4, and ADR-0045), whether a pull request without an approval may go without a review, and whether a review that somebody asked for can block.
 
 2027-01-01: the owner decided that the review is advice. That also settles, for this task, the open points of 2026-12-29: it replaces no reviewer where a test changes, lets no pull request go without a review that is due, and cannot block.
+
+2027-01-01: the owner accepted the texts of ADR-0037 and ADR-0050 ("Accept, build it").
 <!-- SECTION:NOTES:END -->
 
 ## Questions & answers
