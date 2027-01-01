@@ -5,11 +5,11 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-29T16:39:35Z'
-updated_date: '2027-01-01T14:17:44Z'
+updated_date: '2027-01-01T16:43:00Z'
 field_updated_at:
   status: '2027-01-01T13:41:50.295Z'
   assignee: '2027-01-01T13:41:50.295Z'
-  content: '2027-01-01T14:17:44.006Z'
+  content: '2027-01-01T16:43:00.638Z'
 labels: []
 dependencies:
   - TASK-21.38
@@ -25,6 +25,8 @@ workflow_history:
     status: In Progress
   - at: '2027-01-01T14:17:44Z'
     checked: {ac: [1]}
+  - at: '2027-01-01T16:43:00Z'
+    checked: {ac: [2, 3, 4, 5, 6, 7]}
 ---
 
 ## Description
@@ -36,12 +38,12 @@ Part of the opt-in review that the owner decided on 2026-12-29 (TASK-21.24): whe
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
 - [x] #1 The owner has accepted the changes of ADR-0039 and ADR-0050
-- [ ] #2 A person can start a review round for a change that waits, on the page and on the command line, and sees the highest price first
-- [ ] #3 A setting on the installation, the repository, the type of work and the item says whether an assistant may ask for a review; without one it may not, and only a person changes it
-- [ ] #4 A finding that blocks goes to the worker, and the change that comes out waits for a person in every mode
-- [ ] #5 A review counts only for the tree that it saw, one change gets at most two rounds, and a round that fails leaves the old change as it was
-- [ ] #6 The data level and the family of the model are checked before anything is sent
-- [ ] #7 The audit log says who asked, and whether it was an assistant
+- [x] #2 A person can start a review round for a change that waits, on the page and on the command line, and sees the highest price first
+- [x] #3 A setting on the installation, the repository, the type of work and the item says whether an assistant may ask for a review; without one it may not, and only a person changes it
+- [x] #4 A finding that blocks goes to the worker, and the change that comes out waits for a person in every mode
+- [x] #5 A review counts only for the tree that it saw, one change gets at most two rounds, and a round that fails leaves the old change as it was
+- [x] #6 The data level and the family of the model are checked before anything is sent
+- [x] #7 The audit log says who asked, and whether it was an assistant
 <!-- AC:END -->
 
 ## Implementation Plan
@@ -112,7 +114,15 @@ Owner, 2027-01-01, after the answer to question 1: "there might be cases where a
 Owner, 2027-01-01: the setting is also for a type of task.
 
 Owner, 2027-01-01: the texts of ADR-0039 and ADR-0050 in the plan are accepted ("accept, build it").
+
+Differences from the plan: the setting of an item has its own command, tada item askers, and not a flag of tada item edit. The setting of the installation is only on the page Limits. Assistants get a tool of their own, review_change. On the command line, the login of a person counts as the person; the token of an assistant, and everything through tada mcp, counts as an assistant. Also refused: the change of a follow-up, and a run that was a replay.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+A person can let tada's reviewer look at a change that waits for a decision, on the page of the run or with tada review --ask, and sees the model, the provider and the highest price first. The round is a new run that begins with the change as it stands. Findings that block go to the agent, and the result always waits for a person. A round that fails leaves the old change, and a decision about the old change stops the round. At most two rounds for each change. Who may ask is a setting of the item, the type of work, the repository and the installation: only a person, unless a person allows assistants. It covers the stricter review policy too. Evidence: make check passed on 36df33a6, with TestReviewRound, TestAskers and TestAskForReview. Not done: kind-e2e and kill-test, and no look at the pages in a browser.
+<!-- SECTION:FINAL_SUMMARY:END -->
 
 ## Questions & answers
 
