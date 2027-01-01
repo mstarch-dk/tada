@@ -45,12 +45,12 @@ Only a person changes the list. Removing a line needs the reason in the pull req
 
 | Who | Rights |
 | --- | --- |
-| The user of a run, `run-<id>-<number>` ([ADR-0019](0019-dex-for-people-and-own-credentials-for-each-run.md)); locally also `tada-agent` | Pushes code to the branch of the run. Can open a pull request in Forgejo, which nothing in tada reads, and cannot merge. No account on GitHub |
+| The user of a run, `run-<id>-<number>` ([ADR-0019](0019-dex-for-people-and-own-credentials-for-each-run.md)); locally also `tada-agent` | Pushes code to the branch of the run, or only reads if tada takes no change from its agent. Can open a pull request in Forgejo if it may push, which nothing in tada reads, and cannot merge. No account on GitHub |
 | `tada-bot`, tada's services | Makes and merges branches. Cannot change branch rules |
 | `tada-run-admin`, whose token only `orchestrator-worker` holds | Makes and removes the rule of a run |
 
 1. **One rule for all branches (`**`) and tags:** only `tada-bot` and administrators push, and only `tada-bot` merges.
-2. **One rule per run, with the exact name of its branch,** which wins over `**`: only the user of the run pushes, and protected files are refused. tada makes the branch first and the rule second, because of property 2.
+2. **One rule per run that may push, with the exact name of its branch,** which wins over `**`: only the user of the run pushes, and protected files are refused. tada makes the branch first and the rule second, because of property 2.
 3. **`diff.renames = false`** in every Forgejo that tada uses.
 4. **`platform-config`,** the repository of the definitions, refuses pushes to `main`. Only the owner approves and merges, and tada's services only read. What counts is the owner's signature on each version ([ADR-0036](0036-the-owner-signs-each-version-of-the-definitions.md)).
 
