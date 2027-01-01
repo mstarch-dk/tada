@@ -2,7 +2,7 @@
 
 Study of 2027-01-01, at commit adb0d85c. It asks what tada (Think, Architect, Develop, Assure) needs in order to deliver finished work to another git host than GitHub, such as GitLab, Gitea, Forgejo or Azure DevOps.
 
-**The design below is a proposal.** The epic 68 [Product hosts] turns it into tasks, and each change of an ADR still needs the owner's yes.
+**The design below is a proposal.** The epic 68 [Product hosts] turns it into tasks, and each change of an ADR still needs the owner's yes. [A trial on a real Forgejo](product-hosts-forgejo-trial.md) followed on the same day, and its results are marked here.
 
 *Product host* means the git host of the real repository, which tada calls the *product*. It is both ends of the work: runs start from its `main`, and finished work goes back to it as a pull request.
 
@@ -25,7 +25,7 @@ Decided by the owner on 2027-01-01:
 | Source | How it was used |
 | --- | --- |
 | The code of tada | Read |
-| The API of Forgejo 15.0.14 | The description that the local stand-in gives of itself, and the source for two calls |
+| The API of Forgejo 15.0.14 | The description that the local stand-in gives of itself, and the source for two calls. Then [tried by hand](product-hosts-forgejo-trial.md) |
 | GitLab, Gitea and Azure DevOps | **Only their documentation was read. Nothing was tried** |
 
 ## Where tada is tied to GitHub
@@ -47,11 +47,13 @@ Decided by the owner on 2027-01-01:
 
 ## Why a real Forgejo does not work yet
 
+[The trial](product-hosts-forgejo-trial.md) found a way for points 1 to 3: a second account whose token can only read. It waits for the owner's yes.
+
 1. **tada cannot ask who may write.** A comment counts only from somebody who may push. Forgejo answers that question only to an administrator of the repository, and to a person about themself ([source](https://codeberg.org/forgejo/forgejo/raw/branch/v15.0/forgejo/routers/api/v1/repo/collaborators.go)). [The tests](../../internal/promotion/without_forgejo_test.go) put the token of an administrator into that one call.
 2. **tada cannot read the rules.** Forgejo shows them only to an administrator ([source](https://codeberg.org/forgejo/forgejo/raw/branch/v15.0/forgejo/routers/api/v1/api.go)), and an account with that right could also change them. A token for chosen repositories [can do nothing of an administrator](https://forgejo.org/docs/v15.0/user/token-scope/).
 3. **So the hard minimum cannot be seen by the service that depends on it.** On the pilot, [another check](../../cmd/protection/main.go) with a token of its own compares the rules already. It could tell `integrations` what it saw. The trial has to settle this.
 4. **Work without an approval is always refused there,** because `look.go` takes every Forgejo for the stand-in.
-5. **Signing works differently.** The API of Forgejo has no call to make a commit from a tree, which tada uses at GitHub. Its server can sign [changes of files through the API](https://forgejo.org/docs/v15.0/admin/advanced/signing/).
+5. **Signing works differently.** The API of Forgejo has no call to make a commit from a tree, which tada uses at GitHub. Its server can sign [changes of files through the API](https://forgejo.org/docs/v15.0/admin/advanced/signing/). In the trial, a commit that tada signed with a GPG key of its own counted as verified.
 6. **CI gives a state and no log.** The API of 15.0.14 has runs and tasks, but no address for the log of a job. tada can say that a check failed, and not why.
 
 ## The hosts compared
@@ -145,7 +147,5 @@ Forgejo resembles GitHub, so it proves the contract only in part. On paper, thes
 
 ## Not known yet
 
-- How does tada learn who may write at Forgejo, and that the rules are in place, without a right to change them?
-- Do all rules of Forgejo hold against tada's account, as `make github-contract-test` shows for GitHub?
-- Do the workflows of Forgejo give their secrets to a branch of tada? The pages that were read do not say it.
+- Does tada work in a fork at Forgejo? [The trial](product-hosts-forgejo-trial.md#working-from-a-fork) recommends it, because workflows on a branch in the product get all secrets.
 - Can Azure DevOps refuse a merge into `main` to one account that may push elsewhere? If not, tada has to refuse it.
