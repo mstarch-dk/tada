@@ -1,13 +1,13 @@
 ---
 id: TASK-21.39
 title: Ask tada's reviewer about a finished change
-status: In Progress
+status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-29T16:39:35Z'
-updated_date: '2027-01-01T16:43:00Z'
+updated_date: '2027-01-01T17:35:17Z'
 field_updated_at:
-  status: '2027-01-01T13:41:50.295Z'
+  status: '2027-01-01T17:35:17.054Z'
   assignee: '2027-01-01T13:41:50.295Z'
   content: '2027-01-01T16:43:00.638Z'
 labels: []
@@ -27,6 +27,9 @@ workflow_history:
     checked: {ac: [1]}
   - at: '2027-01-01T16:43:00Z'
     checked: {ac: [2, 3, 4, 5, 6, 7]}
+  - at: '2027-01-01T17:35:17Z'
+    from: In Progress
+    status: Done
 ---
 
 ## Description
