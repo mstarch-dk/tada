@@ -144,7 +144,7 @@ For 21.24 [Review of the general pipeline]. State on 2026-12-29. It covers the p
 | --- | --- | --- | --- |
 | Medium | The findings of a reviewer were stored as it wrote them | A password in the code could stand in the database, in object storage and on the page of the change. The text for GitHub had a scan of its own | Repaired: known forms of secrets, and the tokens of the run, are removed before anything is stored |
 | Low | Six names of files that instruct agents, such as `.cursorrules`, were not on the list of protected paths | An agent could change one, and only the person who approves would notice | Repaired, also in the rules on Forgejo and in `CODEOWNERS` of both products, since 2026-12-29 |
-| Low | Planner and reworker get a login for git that they do not need | They can push to the branch of their own run. Nothing reads it | The threat model says so now. 21.36 [No git login for planner and reworker] takes the login away |
+| Low | Planner and reworker get a login for git that they do not need | They can push to the branch of their own run. Nothing reads it | Repaired by 21.36 [No git login for planner and reworker]: their login can only read the repository |
 | Built, on the pilot since 2026-12-29 | A run follows the version that you signed, and not the definitions in the binary of tada | What an agent is told needs your signature | 21.34 [Runs follow the signed version]. Version 2 is in use |
 
 ### What the tests show

@@ -1,6 +1,6 @@
 // Package runcreds gives each run credentials of its own, and ends them with
 // the run (ADR-0019, threat T14): a signed token for tada's services, and a
-// Forgejo user that can push only to the branch of the run.
+// Forgejo user that can push only to the branch of the run, or to nothing.
 package runcreds
 
 import (
@@ -71,7 +71,7 @@ type Credentials struct {
 	// Empty after Renew.
 	ForgejoUser  string
 	ForgejoToken string // the password for git over HTTP
-	Branch       string // the only one that the user can push to
+	Branch       string // the only one that the user can push to; after IssueReadOnly, not even this one
 }
 
 // MarshalJSON always fails.
@@ -92,6 +92,16 @@ func Branch(run uuid.UUID) string { return "run/" + run.String() }
 //
 // It makes the branch of the run from its base commit, if there is none yet.
 func (k *Keeper) Issue(ctx context.Context, claims runtoken.Claims, lifetime time.Duration) (Credentials, error) {
+	return k.issue(ctx, claims, lifetime, true)
+}
+
+// IssueReadOnly is Issue for an agent whose change nobody takes, such as a
+// planner: its Forgejo user can fetch the repository and push nothing.
+func (k *Keeper) IssueReadOnly(ctx context.Context, claims runtoken.Claims, lifetime time.Duration) (Credentials, error) {
+	return k.issue(ctx, claims, lifetime, false)
+}
+
+func (k *Keeper) issue(ctx context.Context, claims runtoken.Claims, lifetime time.Duration, push bool) (Credentials, error) {
 	c, run, err := k.sign(ctx, claims, lifetime)
 	if err != nil {
 		return Credentials{}, err
@@ -117,9 +127,9 @@ func (k *Keeper) Issue(ctx context.Context, claims runtoken.Claims, lifetime tim
 		if _, err := k.allBranches(ctx, run.StagingName); err != nil {
 			return err
 		}
-		token, err := k.Admin.create(ctx, u, run.StagingName)
+		token, err := k.Admin.create(ctx, u, run.StagingName, push)
 		c.ForgejoToken = token
-		if err == nil {
+		if err == nil && push {
 			err = k.Admin.open(ctx, u, run.StagingName, c.Branch)
 		}
 		return err

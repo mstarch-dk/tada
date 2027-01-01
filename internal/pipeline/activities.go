@@ -583,7 +583,11 @@ type issuer struct {
 func (i issuer) Credentials(ctx context.Context, step uuid.UUID) (agentrun.Credentials, error) {
 	claims := i.settings.claims(i.run, step)
 	claims.Tools = i.tools
-	c, err := i.keeper.Issue(ctx, claims, i.lifetime)
+	issue := i.keeper.Issue
+	if plans(i.settings.Pipeline) { // tada takes no change from this agent
+		issue = i.keeper.IssueReadOnly
+	}
+	c, err := issue(ctx, claims, i.lifetime)
 	return agentrun.Credentials{ModelToken: c.ModelToken, ToolToken: c.ToolToken, GitUser: c.ForgejoUser, GitToken: c.ForgejoToken}, err
 }
 

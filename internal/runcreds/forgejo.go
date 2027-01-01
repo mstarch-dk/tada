@@ -137,8 +137,14 @@ func (f Forgejo) users(ctx context.Context) ([]user, error) {
 	}
 }
 
-// create makes the user and returns a token for one repository.
-func (f Forgejo) create(ctx context.Context, u user, repository string) (string, error) {
+// create makes the user and returns a token for one repository. Without push,
+// both the user and the token can only read: a user who may read can still open a
+// pull request with a push to refs/for/, and only the token refuses that.
+func (f Forgejo) create(ctx context.Context, u user, repository string, push bool) (string, error) {
+	right := "read"
+	if push {
+		right = "write"
+	}
 	// Used once, for the token, and then forgotten.
 	login := url.UserPassword(u.name(), rand.Text())
 	password, _ := login.Password()
@@ -153,7 +159,7 @@ func (f Forgejo) create(ctx context.Context, u user, repository string) (string,
 	}, nil); err != nil {
 		return "", err
 	}
-	if err := f.call(ctx, nil, http.MethodPut, collaborator(u, repository), object{"permission": "write"}, nil); err != nil {
+	if err := f.call(ctx, nil, http.MethodPut, collaborator(u, repository), object{"permission": right}, nil); err != nil {
 		return "", err
 	}
 	owner, name, err := split(repository)
@@ -162,7 +168,7 @@ func (f Forgejo) create(ctx context.Context, u user, repository string) (string,
 	}
 	var token struct{ SHA1 string }
 	err = f.call(ctx, login, http.MethodPost, "/users/"+u.name()+"/tokens", object{
-		"name": "run", "scopes": []string{"write:repository"}, "repositories": []object{{"owner": owner, "name": name}},
+		"name": "run", "scopes": []string{right + ":repository"}, "repositories": []object{{"owner": owner, "name": name}},
 	}, &token)
 	if err == nil && token.SHA1 == "" {
 		err = errors.New("forgejo: the answer has no token")

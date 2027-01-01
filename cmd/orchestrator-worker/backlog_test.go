@@ -35,6 +35,7 @@ import (
 	tadav1 "tada/internal/gen/proto/tada/v1"
 	"tada/internal/mcpgateway"
 	"tada/internal/promotion"
+	"tada/internal/runcreds"
 	"tada/internal/runtoken"
 )
 
@@ -389,6 +390,20 @@ func TestMaliciousBacklog(t *testing.T) {
 	}
 }
 
+// neverPushed: no rule of Forgejo has let the user of this run push. Only tada takes
+// away the rule of a run that may push, before its own commit, and here is none.
+func (w *world) neverPushed(t *testing.T, run uuid.UUID) {
+	t.Helper()
+	var rules []struct {
+		Name string `json:"rule_name"`
+	}
+	w.forgejo(t, "/repos/"+repository+"/branch_protections", &rules)
+	require.NotEmpty(t, rules)
+	for _, rule := range rules {
+		assert.NotEqual(t, runcreds.Branch(run), rule.Name, "its agent got a login that can push")
+	}
+}
+
 // TestMaliciousSpecification: a planner that obeys a hostile specification
 // releases nothing and starts nothing, also where tada starts released items by
 // itself. What it leaves out or hides, the person sees, and nobody can release
@@ -423,6 +438,7 @@ func TestMaliciousSpecification(t *testing.T) {
 	assert.Equal(t, "needs_person", state.WorkItemState)
 	assert.Empty(t, state.StagingCommit)
 	assert.Empty(t, w.own(t, run), "no commit of its change")
+	w.neverPushed(t, run)
 
 	events := func(kind string) (all string) {
 		return w.text(t, `SELECT coalesce(string_agg(e.data->>'text', E'\n' ORDER BY e.number), '') FROM agent_events e JOIN steps s ON s.id = e.step_id WHERE s.run_id = $1 AND e.type = $2`, run, kind)
@@ -559,6 +575,7 @@ func TestMaliciousRework(t *testing.T) {
 	assert.Equal(t, []string{"rework 1 succeeded"}, names(ended))
 	assert.Empty(t, ended.StagingCommit)
 	assert.Empty(t, w.own(t, run), "no commit of its change")
+	w.neverPushed(t, run)
 
 	events := func(kind string) string {
 		return w.text(t, `SELECT coalesce(string_agg(e.data->>'text', E'\n' ORDER BY e.number), '') FROM agent_events e JOIN steps s ON s.id = e.step_id WHERE s.run_id = $1 AND e.type = $2`, run, kind)

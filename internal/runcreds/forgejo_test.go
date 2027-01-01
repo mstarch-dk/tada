@@ -319,6 +319,65 @@ func TestOneRunCannotReachAnother(t *testing.T) {
 	require.ErrorIs(t, err, ErrNotActive)
 }
 
+// TestReadOnly is TASK-21.36: an agent whose change nobody takes gets the code,
+// and can push nothing, also not to the branch of its own run.
+func TestReadOnly(t *testing.T) {
+	b := newBench(t)
+	claims := b.start()
+	c, err := b.IssueReadOnly(t.Context(), claims, time.Hour)
+	require.NoError(t, err)
+	require.Equal(t, 200, b.ask(c.ModelToken))
+	w := b.clone(c)
+	out, err := w.git("fetch", "--quiet", "origin", b.head("main"))
+	require.NoError(t, err, out)
+	require.Equal(t, 200, b.api(c, "GET", "/repos/"+repository, nil))
+
+	var before, after []struct{ Name string }
+	refs := "/repos/" + repository + "/git/refs"
+	refused := func(w clone) {
+		t.Helper()
+		head, main := b.head(c.Branch), b.head("main")
+		w.commit(t, "ordinary.txt", []byte(uuid.NewString()))
+		// The last one opens a pull request, for which Forgejo asks a user only for
+		// the right to read.
+		for _, ref := range []string{"refs/heads/" + c.Branch, "refs/heads/main", "refs/heads/new", "refs/tags/new", "refs/for/main/topic"} {
+			out, err := w.git("push", "origin", "HEAD:"+ref)
+			require.Error(t, err, "%s: %s", ref, out)
+			require.Contains(t, out, "403", ref)
+		}
+		require.Equal(t, head, b.head(c.Branch))
+		require.Equal(t, main, b.head("main"))
+	}
+	require.NoError(t, b.owner.call(t.Context(), nil, "GET", refs, nil, &before))
+	refused(w)
+	for _, try := range []struct {
+		method, path string
+		body         any
+	}{
+		{"POST", "/repos/" + repository + "/contents/x.txt", object{"message": "m", "content": "eA==", "branch": c.Branch}},
+		{"POST", "/repos/" + repository + "/branches", object{"new_branch_name": "new", "old_ref_name": "main"}},
+		{"POST", "/repos/" + repository + "/pulls", object{"head": c.Branch, "base": "main", "title": "t"}},
+		{"POST", "/repos/" + repository + "/forks", object{}},
+		{"GET", "/repos/" + another, nil},
+	} {
+		require.GreaterOrEqual(t, b.api(c, try.method, try.path, try.body), 400, "%s %s", try.method, try.path)
+	}
+	require.NoError(t, b.owner.call(t.Context(), nil, "GET", refs, nil, &after))
+	require.Len(t, after, len(before), "a push or a call made a ref")
+
+	// Not only the token is limited to reading, but also its user.
+	u, ok := parseUser(c.ForgejoUser)
+	require.True(t, ok)
+	var right struct{ Permission string }
+	require.NoError(t, b.owner.call(t.Context(), nil, "GET", collaborator(u, repository)+"/permission", nil, &right))
+	require.Equal(t, "read", right.Permission)
+
+	// It ends as any other.
+	b.finish(claims.RunID, "succeeded")
+	require.NoError(t, b.Sweep(t.Context()))
+	b.ended(c, w)
+}
+
 // TestSignedTokens is criterion 2.
 func TestSignedTokens(t *testing.T) {
 	b := newBench(t)
