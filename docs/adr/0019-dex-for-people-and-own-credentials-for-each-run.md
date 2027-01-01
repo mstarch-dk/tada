@@ -86,7 +86,7 @@ The package mirror gets no token. The network decides which run reaches it ([ADR
 **Forgejo 15 does not know these tokens.** Its own token has no expiry and cannot delete itself, but blocking its user stops it at once. So:
 
 1. **A new user for each run,** `run-<id>-<number>`, made with a random password that is used once, to make a token for one repository, and then forgotten.
-2. The user becomes a collaborator of that repository and is named in the rule of the run's branch (ADR-0016).
+2. The user becomes a collaborator of that repository and is named in the rule of the run's branch (ADR-0016). If tada takes no change from the agent, as with a planner, the user and its token can only read, and no rule names the user.
 3. **At the end, also after a crash, the user first loses access to the repository and is then blocked.** Blocking alone does not end a push that is under way. A check every 15 seconds does this for every such user without an active run. This replaces the missing expiry.
 4. Blocked users are kept as long as the run's data ([ADR-0027](0027-who-may-read-recorded-data-and-how-long-it-is-kept.md)), so that Forgejo still shows who pushed.
 5. The administrator that makes them, `tada-run-admin`, is a user of its own, and its token has only the scopes for users, repositories and issues.
