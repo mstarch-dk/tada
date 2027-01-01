@@ -1,15 +1,15 @@
 ---
 id: TASK-21.12
 title: Dependency and licence gate
-status: In Progress
+status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-22T07:39:35Z'
-updated_date: '2026-12-24T08:54:52Z'
+updated_date: '2027-01-01T20:20:22Z'
 field_updated_at:
-  status: '2026-12-24T07:35:28.172Z'
+  status: '2027-01-01T20:20:22.041Z'
   assignee: '2026-12-24T07:35:28.172Z'
-  content: '2026-12-24T08:54:52.968Z'
+  content: '2027-01-01T20:20:22.041Z'
 labels:
   - phase-2
   - gates
@@ -33,6 +33,9 @@ workflow_history:
     status: In Progress
   - at: '2026-12-24T08:54:52Z'
     checked: {ac: [1, 2, 3, 4]}
+  - at: '2027-01-01T20:20:22Z'
+    from: In Progress
+    status: Done
 ---
 
 ## Description
@@ -65,7 +68,15 @@ A run may add dependencies, and ADR-0021 approves them only at promotion until a
 2026-12-23: the owner decided that this gate is required before the mode auto, because there the checks decide about a new package (ADR-0040). So 30.2 depends on it, and 21.23 no longer does.
 
 2026-12-24: built (ADR-0044), pull request 120. make check was stopped at the owner's request on feec1f7: ten required suites passed, pilot-test was interrupted and environment-test did not run. Both are still to do.
+
+2027-01-01: the two suites that were still to do have passed on a commit with this gate: pilot-test and environment-test on 66db1da6 (2026-12-24), and again on adb0d85c and 198845f3 (2027-01-01).
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+The gate dependencies lists each new or changed package of a diff for Go, npm and Python, and fails for a known vulnerability or a licence outside the list (ADR-0044). The approver sees the packages. Pull request 120.
+<!-- SECTION:FINAL_SUMMARY:END -->
 
 ## Questions & answers
 
