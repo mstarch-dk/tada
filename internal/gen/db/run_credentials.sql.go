@@ -13,12 +13,12 @@ import (
 
 const getRunForCredentials = `-- name: GetRunForCredentials :one
 SELECT (r.status = 'running' AND s.status = 'running')::boolean AS active, r.base_commit, p.staging_name,
-       coalesce(f.head_commit, r.base_commit, '')::text AS branch_commit -- the branch of a follow-up begins at the end of its pull request
+       coalesce(f.head_commit, d.head_commit, r.base_commit, '')::text AS branch_commit -- a follow-up begins at the end of its pull request, and a round of a review with its change
 FROM steps s
 JOIN runs r ON r.id = s.run_id
 JOIN work_items w ON w.id = r.work_item_id
 JOIN repositories p ON p.id = w.repository_id
-LEFT JOIN pull_followups f ON f.run_id = r.id
+LEFT JOIN pull_followups f ON f.run_id = r.id LEFT JOIN review_rounds d ON d.run_id = r.id
 WHERE s.id = $1 AND r.id = $2
 `
 

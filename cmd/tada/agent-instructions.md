@@ -54,6 +54,8 @@ tada item view MR-12
 | Work that nothing else frees | `read_flow`, under `stuck` | `tada item flow` |
 | Pauses, and runs that wait | `read_status` | `tada status` |
 
+"Let tada review this change." Only when your person asks for it, because it costs money: `review_change` starts a review of a change that waits for a decision, and `ask_for_review` makes the policy of an item stricter. tada refuses both where only a person may ask. Then give them the address of the run or the item, and do not look for another way.
+
 "Why did this run fail?" `read_run` has the reason and the results of the gates, and `read_gate` has what one gate stored. The command is `tada show <run id>`.
 
 "Go through this change with me." Compare the difference in `read_change` with the criteria in `read_item`, one by one, and do it yourself. Say what the change does, which criterion is shown by what, what the gates did not check, and what speaks against a yes, with file and line.

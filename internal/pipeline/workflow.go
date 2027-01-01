@@ -37,6 +37,9 @@ type Plan struct {
 	// Head is the end of the pull request, where the agent of a follow-up begins. Nil
 	// in every other run: it begins at Base.
 	Head *Point `json:",omitempty"`
+	// Change is the change with which a round of a review begins (round.go). Nil in
+	// every other run. The run has made it, as far as its steps can tell.
+	Change *Point `json:",omitempty"`
 	// Conflict are the files in which the pull request and Base, the main of now, did
 	// not fit together. Then Head is the merge of both, with the marks of git.
 	Conflict []string `json:",omitempty"`

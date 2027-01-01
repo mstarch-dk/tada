@@ -26,6 +26,9 @@ service ReleaseService {
   // it. For a run it counts until its gates have passed. Only a person who may
   // release makes it less strict.
   rpc ChangeReview(ChangeReviewRequest) returns (ChangeReviewResponse) {}
+  // ChangeReviewAskers says for one item who may ask for a review: only a person, or
+  // also their assistant (ADR-0039). Only a person does it.
+  rpc ChangeReviewAskers(ChangeReviewAskersRequest) returns (ChangeReviewAskersResponse) {}
   // EndRelease takes a release back. A run that has begun goes on.
   rpc EndRelease(EndReleaseRequest) returns (EndReleaseResponse) {}
 }
@@ -198,6 +201,10 @@ message ChangeReviewRequest {
   // Refuse everything that is not stricter than now, also to a person. For a client
   // that is no place for that decision, such as the command line.
   bool only_stricter = 5;
+  // Refuse it unless an assistant may ask for a review, also to a person. For a
+  // client that an assistant uses with the login of its person. The token of an
+  // assistant is always asked.
+  bool for_assistant = 6;
 }
 
 message ChangeReviewResponse {
@@ -211,5 +218,18 @@ message EndReleaseRequest {
 }
 
 message EndReleaseResponse {
+  BacklogItem item = 1;
+}
+
+message ChangeReviewAskersRequest {
+  string repository = 1;
+  string number = 2;
+  // The version that the caller has read.
+  int32 version = 3;
+  // person, assistant, or repository, which takes the choice back.
+  string askers = 4;
+}
+
+message ChangeReviewAskersResponse {
   BacklogItem item = 1;
 }

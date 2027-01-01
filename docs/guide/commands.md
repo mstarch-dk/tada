@@ -57,7 +57,8 @@ TADA_CONFIRM_SECRET=<code> tada item create "Example of a key" -d -
 | `tada item delete --yes <number>` | Removes an item and its history for good | admin |
 | `tada item mode <plan or manual> <number>...` | Lets tada wait for a person more often at released items, [also while it works on them](runs.md#change-the-mode). Fewer stops: on the page of the item | operator |
 | `tada item review <high_risk or always> <number>` | Lets tada's reviewer look at the change of an item [more often than now](runs.md#choose-who-reviews-the-change). Less often, or by hand: on the page of the item | operator |
-| `tada item settings` | Shows the prefix of new numbers, the default definition of done, the default mode and the [review policies](../admin/repositories.md#choose-when-the-reviewer-works). Changing them needs admin | viewer |
+| `tada item askers <person, assistant or repository> <number>` | Says [who may ask for a review](runs.md#choose-who-may-ask-for-a-review) of an item: only a person, also an assistant, or whom the repository allows. Not for assistants | operator |
+| `tada item settings` | Shows the prefix of new numbers, the default definition of done, the default mode, the [review policies](../admin/repositories.md#choose-when-the-reviewer-works) and who may ask for a review. Changing them needs admin | viewer |
 | `tada item <owner/name> <file>` | Stores a bug from a file. Its first line is the title | operator |
 
 Commands that read have `--json` for programs.
@@ -112,6 +113,7 @@ Commands that read have `--json` for programs.
 | Command | What it does | Role |
 | --- | --- | --- |
 | `tada review <run id>` | Shows a change, and everything that you need to decide about it | viewer |
+| `tada review --ask [--yes] <run id>` | Shows what [a look of the reviewer](decide.md#let-a-reviewer-look) at a change that waits can cost. `--yes` starts it | operator |
 | `tada file <run id> <number> <new file>` | Saves a file of a change that the difference does not show. `tada review` has the numbers | viewer |
 | `tada approve [--unseen <number>] [--not-shown <number>] [--in-spite-of <name,name>] <run id> <tree> [reason]` | Lets tada open a pull request for exactly this tree. `--unseen` confirms the files that the difference does not show, and `--not-shown` the acceptance criteria that no test shows. `--in-spite-of` [accepts checks that failed](decide.md#accept-a-check-that-failed), [a finding of the reviewer, or a missing review](decide.md#accept-what-the-reviewer-says), and then needs a reason | approver |
 | `tada reject <run id> <tree> <reason>` | Withdraws the change, or takes an approval back | approver |

@@ -88,7 +88,10 @@ type BacklogItem struct {
 	ReviewPolicy string `protobuf:"bytes,34,opt,name=review_policy,json=reviewPolicy,proto3" json:"review_policy,omitempty"`
 	// What counts for a released item, and what decided it: item, repository, or a
 	// rule such as "label legacy". Empty if it is not released.
-	Review        *ReviewPolicy `protobuf:"bytes,35,opt,name=review,proto3" json:"review,omitempty"`
+	Review *ReviewPolicy `protobuf:"bytes,35,opt,name=review,proto3" json:"review,omitempty"`
+	// Who may ask for a review of this item, if a person chose that: person or
+	// assistant. Empty: the repository decides.
+	ReviewAskers  string `protobuf:"bytes,36,opt,name=review_askers,json=reviewAskers,proto3" json:"review_askers,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -368,13 +371,20 @@ func (x *BacklogItem) GetReview() *ReviewPolicy {
 	return nil
 }
 
+func (x *BacklogItem) GetReviewAskers() string {
+	if x != nil {
+		return x.ReviewAskers
+	}
+	return ""
+}
+
 // ReviewPolicy says when tada's reviewer looks at a change (ADR-0039).
 type ReviewPolicy struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// never, high_risk (if its risk tier is high), always, or by_hand: a person looks
 	// at it with their own assistant.
 	Policy string `protobuf:"bytes,1,opt,name=policy,proto3" json:"policy,omitempty"`
-	// item, run (chosen at its start), repository, "type <type of work>" or
+	// item, run (chosen at its start), asked (a review round), repository, "type <type of work>" or
 	// "label <label>".
 	From          string `protobuf:"bytes,2,opt,name=from,proto3" json:"from,omitempty"`
 	unknownFields protoimpl.UnknownFields
@@ -4374,9 +4384,16 @@ type BacklogSettings struct {
 	// it stays.
 	ReviewPolicy string `protobuf:"bytes,5,opt,name=review_policy,json=reviewPolicy,proto3" json:"review_policy,omitempty"`
 	// A change replaces them all.
-	ReviewRules   []*ReviewRule `protobuf:"bytes,6,rep,name=review_rules,json=reviewRules,proto3" json:"review_rules,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	ReviewRules []*ReviewRule `protobuf:"bytes,6,rep,name=review_rules,json=reviewRules,proto3" json:"review_rules,omitempty"`
+	// Who may ask for a review here: person or assistant. Empty: as in the
+	// installation.
+	ReviewAskers string `protobuf:"bytes,7,opt,name=review_askers,json=reviewAskers,proto3" json:"review_askers,omitempty"`
+	// The same for a type of work, which wins. A change replaces them all.
+	ReviewAskerRules []*ReviewAskerRule `protobuf:"bytes,8,rep,name=review_asker_rules,json=reviewAskerRules,proto3" json:"review_asker_rules,omitempty"`
+	// What the installation says. Only to read: ControlService changes it.
+	InstallationReviewAskers string `protobuf:"bytes,9,opt,name=installation_review_askers,json=installationReviewAskers,proto3" json:"installation_review_askers,omitempty"`
+	unknownFields            protoimpl.UnknownFields
+	sizeCache                protoimpl.SizeCache
 }
 
 func (x *BacklogSettings) Reset() {
@@ -4451,6 +4468,81 @@ func (x *BacklogSettings) GetReviewRules() []*ReviewRule {
 	return nil
 }
 
+func (x *BacklogSettings) GetReviewAskers() string {
+	if x != nil {
+		return x.ReviewAskers
+	}
+	return ""
+}
+
+func (x *BacklogSettings) GetReviewAskerRules() []*ReviewAskerRule {
+	if x != nil {
+		return x.ReviewAskerRules
+	}
+	return nil
+}
+
+func (x *BacklogSettings) GetInstallationReviewAskers() string {
+	if x != nil {
+		return x.InstallationReviewAskers
+	}
+	return ""
+}
+
+type ReviewAskerRule struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// As in ReviewRule. There are no rules for labels, which an assistant can change.
+	Type string `protobuf:"bytes,1,opt,name=type,proto3" json:"type,omitempty"`
+	// person, or assistant: also the assistant of a person.
+	Askers        string `protobuf:"bytes,2,opt,name=askers,proto3" json:"askers,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ReviewAskerRule) Reset() {
+	*x = ReviewAskerRule{}
+	mi := &file_tada_v1_backlog_proto_msgTypes[59]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ReviewAskerRule) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ReviewAskerRule) ProtoMessage() {}
+
+func (x *ReviewAskerRule) ProtoReflect() protoreflect.Message {
+	mi := &file_tada_v1_backlog_proto_msgTypes[59]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ReviewAskerRule.ProtoReflect.Descriptor instead.
+func (*ReviewAskerRule) Descriptor() ([]byte, []int) {
+	return file_tada_v1_backlog_proto_rawDescGZIP(), []int{59}
+}
+
+func (x *ReviewAskerRule) GetType() string {
+	if x != nil {
+		return x.Type
+	}
+	return ""
+}
+
+func (x *ReviewAskerRule) GetAskers() string {
+	if x != nil {
+		return x.Askers
+	}
+	return ""
+}
+
 type GetBacklogSettingsRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Repository    string                 `protobuf:"bytes,1,opt,name=repository,proto3" json:"repository,omitempty"`
@@ -4460,7 +4552,7 @@ type GetBacklogSettingsRequest struct {
 
 func (x *GetBacklogSettingsRequest) Reset() {
 	*x = GetBacklogSettingsRequest{}
-	mi := &file_tada_v1_backlog_proto_msgTypes[59]
+	mi := &file_tada_v1_backlog_proto_msgTypes[60]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4472,7 +4564,7 @@ func (x *GetBacklogSettingsRequest) String() string {
 func (*GetBacklogSettingsRequest) ProtoMessage() {}
 
 func (x *GetBacklogSettingsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_tada_v1_backlog_proto_msgTypes[59]
+	mi := &file_tada_v1_backlog_proto_msgTypes[60]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4485,7 +4577,7 @@ func (x *GetBacklogSettingsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetBacklogSettingsRequest.ProtoReflect.Descriptor instead.
 func (*GetBacklogSettingsRequest) Descriptor() ([]byte, []int) {
-	return file_tada_v1_backlog_proto_rawDescGZIP(), []int{59}
+	return file_tada_v1_backlog_proto_rawDescGZIP(), []int{60}
 }
 
 func (x *GetBacklogSettingsRequest) GetRepository() string {
@@ -4504,7 +4596,7 @@ type GetBacklogSettingsResponse struct {
 
 func (x *GetBacklogSettingsResponse) Reset() {
 	*x = GetBacklogSettingsResponse{}
-	mi := &file_tada_v1_backlog_proto_msgTypes[60]
+	mi := &file_tada_v1_backlog_proto_msgTypes[61]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4516,7 +4608,7 @@ func (x *GetBacklogSettingsResponse) String() string {
 func (*GetBacklogSettingsResponse) ProtoMessage() {}
 
 func (x *GetBacklogSettingsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_tada_v1_backlog_proto_msgTypes[60]
+	mi := &file_tada_v1_backlog_proto_msgTypes[61]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4529,7 +4621,7 @@ func (x *GetBacklogSettingsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetBacklogSettingsResponse.ProtoReflect.Descriptor instead.
 func (*GetBacklogSettingsResponse) Descriptor() ([]byte, []int) {
-	return file_tada_v1_backlog_proto_rawDescGZIP(), []int{60}
+	return file_tada_v1_backlog_proto_rawDescGZIP(), []int{61}
 }
 
 func (x *GetBacklogSettingsResponse) GetSettings() *BacklogSettings {
@@ -4550,7 +4642,7 @@ type ChangeBacklogSettingsRequest struct {
 
 func (x *ChangeBacklogSettingsRequest) Reset() {
 	*x = ChangeBacklogSettingsRequest{}
-	mi := &file_tada_v1_backlog_proto_msgTypes[61]
+	mi := &file_tada_v1_backlog_proto_msgTypes[62]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4562,7 +4654,7 @@ func (x *ChangeBacklogSettingsRequest) String() string {
 func (*ChangeBacklogSettingsRequest) ProtoMessage() {}
 
 func (x *ChangeBacklogSettingsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_tada_v1_backlog_proto_msgTypes[61]
+	mi := &file_tada_v1_backlog_proto_msgTypes[62]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4575,7 +4667,7 @@ func (x *ChangeBacklogSettingsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ChangeBacklogSettingsRequest.ProtoReflect.Descriptor instead.
 func (*ChangeBacklogSettingsRequest) Descriptor() ([]byte, []int) {
-	return file_tada_v1_backlog_proto_rawDescGZIP(), []int{61}
+	return file_tada_v1_backlog_proto_rawDescGZIP(), []int{62}
 }
 
 func (x *ChangeBacklogSettingsRequest) GetRepository() string {
@@ -4600,7 +4692,7 @@ type ChangeBacklogSettingsResponse struct {
 
 func (x *ChangeBacklogSettingsResponse) Reset() {
 	*x = ChangeBacklogSettingsResponse{}
-	mi := &file_tada_v1_backlog_proto_msgTypes[62]
+	mi := &file_tada_v1_backlog_proto_msgTypes[63]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4612,7 +4704,7 @@ func (x *ChangeBacklogSettingsResponse) String() string {
 func (*ChangeBacklogSettingsResponse) ProtoMessage() {}
 
 func (x *ChangeBacklogSettingsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_tada_v1_backlog_proto_msgTypes[62]
+	mi := &file_tada_v1_backlog_proto_msgTypes[63]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4625,14 +4717,14 @@ func (x *ChangeBacklogSettingsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ChangeBacklogSettingsResponse.ProtoReflect.Descriptor instead.
 func (*ChangeBacklogSettingsResponse) Descriptor() ([]byte, []int) {
-	return file_tada_v1_backlog_proto_rawDescGZIP(), []int{62}
+	return file_tada_v1_backlog_proto_rawDescGZIP(), []int{63}
 }
 
 var File_tada_v1_backlog_proto protoreflect.FileDescriptor
 
 const file_tada_v1_backlog_proto_rawDesc = "" +
 	"\n" +
-	"\x15tada/v1/backlog.proto\x12\atada.v1\x1a\x1cgoogle/protobuf/struct.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xb5\t\n" +
+	"\x15tada/v1/backlog.proto\x12\atada.v1\x1a\x1cgoogle/protobuf/struct.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xda\t\n" +
 	"\vBacklogItem\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x16\n" +
 	"\x06number\x18\x02 \x01(\tR\x06number\x12\x18\n" +
@@ -4672,7 +4764,8 @@ const file_tada_v1_backlog_proto_rawDesc = "" +
 	"\x11finished_blockers\x18  \x03(\tR\x10finishedBlockers\x12\x16\n" +
 	"\x06public\x18! \x01(\bR\x06public\x12#\n" +
 	"\rreview_policy\x18\" \x01(\tR\freviewPolicy\x12-\n" +
-	"\x06review\x18# \x01(\v2\x15.tada.v1.ReviewPolicyR\x06reviewB\a\n" +
+	"\x06review\x18# \x01(\v2\x15.tada.v1.ReviewPolicyR\x06review\x12#\n" +
+	"\rreview_askers\x18$ \x01(\tR\freviewAskersB\a\n" +
 	"\x05_rank\":\n" +
 	"\fReviewPolicy\x12\x16\n" +
 	"\x06policy\x18\x01 \x01(\tR\x06policy\x12\x12\n" +
@@ -5054,14 +5147,20 @@ const file_tada_v1_backlog_proto_rawDesc = "" +
 	"\x06number\x18\x02 \x01(\x05R\x06number\x12\x18\n" +
 	"\aversion\x18\x03 \x01(\x05R\aversion\x12\x16\n" +
 	"\x06reason\x18\x04 \x01(\tR\x06reason\"\x18\n" +
-	"\x16WithdrawAnswerResponse\"\xe8\x01\n" +
+	"\x16WithdrawAnswerResponse\"\x93\x03\n" +
 	"\x0fBacklogSettings\x12\x16\n" +
 	"\x06prefix\x18\x01 \x01(\tR\x06prefix\x12#\n" +
 	"\rdone_defaults\x18\x02 \x03(\tR\fdoneDefaults\x12\x18\n" +
 	"\aversion\x18\x03 \x01(\x05R\aversion\x12!\n" +
 	"\fdefault_mode\x18\x04 \x01(\tR\vdefaultMode\x12#\n" +
 	"\rreview_policy\x18\x05 \x01(\tR\freviewPolicy\x126\n" +
-	"\freview_rules\x18\x06 \x03(\v2\x13.tada.v1.ReviewRuleR\vreviewRules\";\n" +
+	"\freview_rules\x18\x06 \x03(\v2\x13.tada.v1.ReviewRuleR\vreviewRules\x12#\n" +
+	"\rreview_askers\x18\a \x01(\tR\freviewAskers\x12F\n" +
+	"\x12review_asker_rules\x18\b \x03(\v2\x18.tada.v1.ReviewAskerRuleR\x10reviewAskerRules\x12<\n" +
+	"\x1ainstallation_review_askers\x18\t \x01(\tR\x18installationReviewAskers\"=\n" +
+	"\x0fReviewAskerRule\x12\x12\n" +
+	"\x04type\x18\x01 \x01(\tR\x04type\x12\x16\n" +
+	"\x06askers\x18\x02 \x01(\tR\x06askers\";\n" +
 	"\x19GetBacklogSettingsRequest\x12\x1e\n" +
 	"\n" +
 	"repository\x18\x01 \x01(\tR\n" +
@@ -5110,7 +5209,7 @@ func file_tada_v1_backlog_proto_rawDescGZIP() []byte {
 	return file_tada_v1_backlog_proto_rawDescData
 }
 
-var file_tada_v1_backlog_proto_msgTypes = make([]protoimpl.MessageInfo, 64)
+var file_tada_v1_backlog_proto_msgTypes = make([]protoimpl.MessageInfo, 65)
 var file_tada_v1_backlog_proto_goTypes = []any{
 	(*BacklogItem)(nil),                   // 0: tada.v1.BacklogItem
 	(*ReviewPolicy)(nil),                  // 1: tada.v1.ReviewPolicy
@@ -5171,18 +5270,19 @@ var file_tada_v1_backlog_proto_goTypes = []any{
 	(*WithdrawAnswerRequest)(nil),         // 56: tada.v1.WithdrawAnswerRequest
 	(*WithdrawAnswerResponse)(nil),        // 57: tada.v1.WithdrawAnswerResponse
 	(*BacklogSettings)(nil),               // 58: tada.v1.BacklogSettings
-	(*GetBacklogSettingsRequest)(nil),     // 59: tada.v1.GetBacklogSettingsRequest
-	(*GetBacklogSettingsResponse)(nil),    // 60: tada.v1.GetBacklogSettingsResponse
-	(*ChangeBacklogSettingsRequest)(nil),  // 61: tada.v1.ChangeBacklogSettingsRequest
-	(*ChangeBacklogSettingsResponse)(nil), // 62: tada.v1.ChangeBacklogSettingsResponse
-	nil,                                   // 63: tada.v1.ItemChange.AnswersEntry
-	(*timestamppb.Timestamp)(nil),         // 64: google.protobuf.Timestamp
-	(*structpb.Value)(nil),                // 65: google.protobuf.Value
+	(*ReviewAskerRule)(nil),               // 59: tada.v1.ReviewAskerRule
+	(*GetBacklogSettingsRequest)(nil),     // 60: tada.v1.GetBacklogSettingsRequest
+	(*GetBacklogSettingsResponse)(nil),    // 61: tada.v1.GetBacklogSettingsResponse
+	(*ChangeBacklogSettingsRequest)(nil),  // 62: tada.v1.ChangeBacklogSettingsRequest
+	(*ChangeBacklogSettingsResponse)(nil), // 63: tada.v1.ChangeBacklogSettingsResponse
+	nil,                                   // 64: tada.v1.ItemChange.AnswersEntry
+	(*timestamppb.Timestamp)(nil),         // 65: google.protobuf.Timestamp
+	(*structpb.Value)(nil),                // 66: google.protobuf.Value
 }
 var file_tada_v1_backlog_proto_depIdxs = []int32{
-	64, // 0: tada.v1.BacklogItem.taken_at:type_name -> google.protobuf.Timestamp
-	64, // 1: tada.v1.BacklogItem.created_at:type_name -> google.protobuf.Timestamp
-	64, // 2: tada.v1.BacklogItem.updated_at:type_name -> google.protobuf.Timestamp
+	65, // 0: tada.v1.BacklogItem.taken_at:type_name -> google.protobuf.Timestamp
+	65, // 1: tada.v1.BacklogItem.created_at:type_name -> google.protobuf.Timestamp
+	65, // 2: tada.v1.BacklogItem.updated_at:type_name -> google.protobuf.Timestamp
 	1,  // 3: tada.v1.BacklogItem.review:type_name -> tada.v1.ReviewPolicy
 	0,  // 4: tada.v1.BacklogItemDetails.item:type_name -> tada.v1.BacklogItem
 	14, // 5: tada.v1.BacklogItemDetails.acceptance_criteria:type_name -> tada.v1.Criterion
@@ -5194,23 +5294,23 @@ var file_tada_v1_backlog_proto_depIdxs = []int32{
 	11, // 11: tada.v1.BacklogItemDetails.work:type_name -> tada.v1.ItemWork
 	4,  // 12: tada.v1.BacklogItemDetails.closing_notes:type_name -> tada.v1.ApprovedNote
 	10, // 13: tada.v1.BacklogItemDetails.similar:type_name -> tada.v1.SimilarItem
-	64, // 14: tada.v1.ApprovedNote.approved_at:type_name -> google.protobuf.Timestamp
+	65, // 14: tada.v1.ApprovedNote.approved_at:type_name -> google.protobuf.Timestamp
 	7,  // 15: tada.v1.ListNotesResponse.notes:type_name -> tada.v1.PassedNote
 	4,  // 16: tada.v1.PassedNote.note:type_name -> tada.v1.ApprovedNote
 	12, // 17: tada.v1.ItemWork.runs:type_name -> tada.v1.ItemRun
 	13, // 18: tada.v1.ItemWork.pull_requests:type_name -> tada.v1.ItemPull
-	64, // 19: tada.v1.ItemRun.created_at:type_name -> google.protobuf.Timestamp
-	64, // 20: tada.v1.ItemRun.ended_at:type_name -> google.protobuf.Timestamp
-	64, // 21: tada.v1.ItemPull.merged_at:type_name -> google.protobuf.Timestamp
-	64, // 22: tada.v1.ItemQuestion.asked_at:type_name -> google.protobuf.Timestamp
-	64, // 23: tada.v1.ItemQuestion.answered_at:type_name -> google.protobuf.Timestamp
-	64, // 24: tada.v1.ItemComment.created_at:type_name -> google.protobuf.Timestamp
+	65, // 19: tada.v1.ItemRun.created_at:type_name -> google.protobuf.Timestamp
+	65, // 20: tada.v1.ItemRun.ended_at:type_name -> google.protobuf.Timestamp
+	65, // 21: tada.v1.ItemPull.merged_at:type_name -> google.protobuf.Timestamp
+	65, // 22: tada.v1.ItemQuestion.asked_at:type_name -> google.protobuf.Timestamp
+	65, // 23: tada.v1.ItemQuestion.answered_at:type_name -> google.protobuf.Timestamp
+	65, // 24: tada.v1.ItemComment.created_at:type_name -> google.protobuf.Timestamp
 	0,  // 25: tada.v1.ListItemsResponse.items:type_name -> tada.v1.BacklogItem
 	3,  // 26: tada.v1.GetItemResponse.details:type_name -> tada.v1.BacklogItemDetails
 	24, // 27: tada.v1.GetItemHistoryResponse.entries:type_name -> tada.v1.HistoryEntry
-	65, // 28: tada.v1.HistoryEntry.before:type_name -> google.protobuf.Value
-	65, // 29: tada.v1.HistoryEntry.after:type_name -> google.protobuf.Value
-	64, // 30: tada.v1.HistoryEntry.changed_at:type_name -> google.protobuf.Timestamp
+	66, // 28: tada.v1.HistoryEntry.before:type_name -> google.protobuf.Value
+	66, // 29: tada.v1.HistoryEntry.after:type_name -> google.protobuf.Value
+	65, // 30: tada.v1.HistoryEntry.changed_at:type_name -> google.protobuf.Timestamp
 	27, // 31: tada.v1.GetFlowResponse.steps:type_name -> tada.v1.FlowStep
 	0,  // 32: tada.v1.GetFlowResponse.stuck:type_name -> tada.v1.BacklogItem
 	0,  // 33: tada.v1.FlowStep.items:type_name -> tada.v1.BacklogItem
@@ -5228,7 +5328,7 @@ var file_tada_v1_backlog_proto_depIdxs = []int32{
 	30, // 45: tada.v1.ItemChange.final_summary:type_name -> tada.v1.TextChange
 	31, // 46: tada.v1.ItemChange.acceptance_criteria:type_name -> tada.v1.ChecklistChange
 	31, // 47: tada.v1.ItemChange.definition_of_done:type_name -> tada.v1.ChecklistChange
-	63, // 48: tada.v1.ItemChange.answers:type_name -> tada.v1.ItemChange.AnswersEntry
+	64, // 48: tada.v1.ItemChange.answers:type_name -> tada.v1.ItemChange.AnswersEntry
 	28, // 49: tada.v1.CreateItemRequest.change:type_name -> tada.v1.ItemChange
 	0,  // 50: tada.v1.CreateItemResponse.item:type_name -> tada.v1.BacklogItem
 	35, // 51: tada.v1.EditItemsRequest.items:type_name -> tada.v1.ItemVersion
@@ -5238,55 +5338,56 @@ var file_tada_v1_backlog_proto_depIdxs = []int32{
 	41, // 55: tada.v1.ListMilestonesResponse.milestones:type_name -> tada.v1.Milestone
 	42, // 56: tada.v1.CreateMilestoneRequest.change:type_name -> tada.v1.MilestoneChange
 	42, // 57: tada.v1.EditMilestoneRequest.change:type_name -> tada.v1.MilestoneChange
-	64, // 58: tada.v1.BacklogRequest.asked_at:type_name -> google.protobuf.Timestamp
-	64, // 59: tada.v1.BacklogRequest.answered_at:type_name -> google.protobuf.Timestamp
+	65, // 58: tada.v1.BacklogRequest.asked_at:type_name -> google.protobuf.Timestamp
+	65, // 59: tada.v1.BacklogRequest.answered_at:type_name -> google.protobuf.Timestamp
 	49, // 60: tada.v1.ListRequestsResponse.requests:type_name -> tada.v1.BacklogRequest
 	2,  // 61: tada.v1.BacklogSettings.review_rules:type_name -> tada.v1.ReviewRule
-	58, // 62: tada.v1.GetBacklogSettingsResponse.settings:type_name -> tada.v1.BacklogSettings
-	58, // 63: tada.v1.ChangeBacklogSettingsRequest.settings:type_name -> tada.v1.BacklogSettings
-	18, // 64: tada.v1.BacklogService.ListItems:input_type -> tada.v1.ListItemsRequest
-	20, // 65: tada.v1.BacklogService.GetItem:input_type -> tada.v1.GetItemRequest
-	22, // 66: tada.v1.BacklogService.GetItemHistory:input_type -> tada.v1.GetItemHistoryRequest
-	25, // 67: tada.v1.BacklogService.GetFlow:input_type -> tada.v1.GetFlowRequest
-	32, // 68: tada.v1.BacklogService.CreateItem:input_type -> tada.v1.CreateItemRequest
-	34, // 69: tada.v1.BacklogService.EditItems:input_type -> tada.v1.EditItemsRequest
-	37, // 70: tada.v1.BacklogService.TakeItem:input_type -> tada.v1.TakeItemRequest
-	39, // 71: tada.v1.BacklogService.DeleteItem:input_type -> tada.v1.DeleteItemRequest
-	43, // 72: tada.v1.BacklogService.ListMilestones:input_type -> tada.v1.ListMilestonesRequest
-	45, // 73: tada.v1.BacklogService.CreateMilestone:input_type -> tada.v1.CreateMilestoneRequest
-	47, // 74: tada.v1.BacklogService.EditMilestone:input_type -> tada.v1.EditMilestoneRequest
-	50, // 75: tada.v1.BacklogService.ListRequests:input_type -> tada.v1.ListRequestsRequest
-	52, // 76: tada.v1.BacklogService.RaiseRequest:input_type -> tada.v1.RaiseRequestRequest
-	54, // 77: tada.v1.BacklogService.AnswerRequest:input_type -> tada.v1.AnswerRequestRequest
-	56, // 78: tada.v1.BacklogService.WithdrawAnswer:input_type -> tada.v1.WithdrawAnswerRequest
-	5,  // 79: tada.v1.BacklogService.ListNotes:input_type -> tada.v1.ListNotesRequest
-	8,  // 80: tada.v1.BacklogService.HideNote:input_type -> tada.v1.HideNoteRequest
-	59, // 81: tada.v1.BacklogService.GetBacklogSettings:input_type -> tada.v1.GetBacklogSettingsRequest
-	61, // 82: tada.v1.BacklogService.ChangeBacklogSettings:input_type -> tada.v1.ChangeBacklogSettingsRequest
-	19, // 83: tada.v1.BacklogService.ListItems:output_type -> tada.v1.ListItemsResponse
-	21, // 84: tada.v1.BacklogService.GetItem:output_type -> tada.v1.GetItemResponse
-	23, // 85: tada.v1.BacklogService.GetItemHistory:output_type -> tada.v1.GetItemHistoryResponse
-	26, // 86: tada.v1.BacklogService.GetFlow:output_type -> tada.v1.GetFlowResponse
-	33, // 87: tada.v1.BacklogService.CreateItem:output_type -> tada.v1.CreateItemResponse
-	36, // 88: tada.v1.BacklogService.EditItems:output_type -> tada.v1.EditItemsResponse
-	38, // 89: tada.v1.BacklogService.TakeItem:output_type -> tada.v1.TakeItemResponse
-	40, // 90: tada.v1.BacklogService.DeleteItem:output_type -> tada.v1.DeleteItemResponse
-	44, // 91: tada.v1.BacklogService.ListMilestones:output_type -> tada.v1.ListMilestonesResponse
-	46, // 92: tada.v1.BacklogService.CreateMilestone:output_type -> tada.v1.CreateMilestoneResponse
-	48, // 93: tada.v1.BacklogService.EditMilestone:output_type -> tada.v1.EditMilestoneResponse
-	51, // 94: tada.v1.BacklogService.ListRequests:output_type -> tada.v1.ListRequestsResponse
-	53, // 95: tada.v1.BacklogService.RaiseRequest:output_type -> tada.v1.RaiseRequestResponse
-	55, // 96: tada.v1.BacklogService.AnswerRequest:output_type -> tada.v1.AnswerRequestResponse
-	57, // 97: tada.v1.BacklogService.WithdrawAnswer:output_type -> tada.v1.WithdrawAnswerResponse
-	6,  // 98: tada.v1.BacklogService.ListNotes:output_type -> tada.v1.ListNotesResponse
-	9,  // 99: tada.v1.BacklogService.HideNote:output_type -> tada.v1.HideNoteResponse
-	60, // 100: tada.v1.BacklogService.GetBacklogSettings:output_type -> tada.v1.GetBacklogSettingsResponse
-	62, // 101: tada.v1.BacklogService.ChangeBacklogSettings:output_type -> tada.v1.ChangeBacklogSettingsResponse
-	83, // [83:102] is the sub-list for method output_type
-	64, // [64:83] is the sub-list for method input_type
-	64, // [64:64] is the sub-list for extension type_name
-	64, // [64:64] is the sub-list for extension extendee
-	0,  // [0:64] is the sub-list for field type_name
+	59, // 62: tada.v1.BacklogSettings.review_asker_rules:type_name -> tada.v1.ReviewAskerRule
+	58, // 63: tada.v1.GetBacklogSettingsResponse.settings:type_name -> tada.v1.BacklogSettings
+	58, // 64: tada.v1.ChangeBacklogSettingsRequest.settings:type_name -> tada.v1.BacklogSettings
+	18, // 65: tada.v1.BacklogService.ListItems:input_type -> tada.v1.ListItemsRequest
+	20, // 66: tada.v1.BacklogService.GetItem:input_type -> tada.v1.GetItemRequest
+	22, // 67: tada.v1.BacklogService.GetItemHistory:input_type -> tada.v1.GetItemHistoryRequest
+	25, // 68: tada.v1.BacklogService.GetFlow:input_type -> tada.v1.GetFlowRequest
+	32, // 69: tada.v1.BacklogService.CreateItem:input_type -> tada.v1.CreateItemRequest
+	34, // 70: tada.v1.BacklogService.EditItems:input_type -> tada.v1.EditItemsRequest
+	37, // 71: tada.v1.BacklogService.TakeItem:input_type -> tada.v1.TakeItemRequest
+	39, // 72: tada.v1.BacklogService.DeleteItem:input_type -> tada.v1.DeleteItemRequest
+	43, // 73: tada.v1.BacklogService.ListMilestones:input_type -> tada.v1.ListMilestonesRequest
+	45, // 74: tada.v1.BacklogService.CreateMilestone:input_type -> tada.v1.CreateMilestoneRequest
+	47, // 75: tada.v1.BacklogService.EditMilestone:input_type -> tada.v1.EditMilestoneRequest
+	50, // 76: tada.v1.BacklogService.ListRequests:input_type -> tada.v1.ListRequestsRequest
+	52, // 77: tada.v1.BacklogService.RaiseRequest:input_type -> tada.v1.RaiseRequestRequest
+	54, // 78: tada.v1.BacklogService.AnswerRequest:input_type -> tada.v1.AnswerRequestRequest
+	56, // 79: tada.v1.BacklogService.WithdrawAnswer:input_type -> tada.v1.WithdrawAnswerRequest
+	5,  // 80: tada.v1.BacklogService.ListNotes:input_type -> tada.v1.ListNotesRequest
+	8,  // 81: tada.v1.BacklogService.HideNote:input_type -> tada.v1.HideNoteRequest
+	60, // 82: tada.v1.BacklogService.GetBacklogSettings:input_type -> tada.v1.GetBacklogSettingsRequest
+	62, // 83: tada.v1.BacklogService.ChangeBacklogSettings:input_type -> tada.v1.ChangeBacklogSettingsRequest
+	19, // 84: tada.v1.BacklogService.ListItems:output_type -> tada.v1.ListItemsResponse
+	21, // 85: tada.v1.BacklogService.GetItem:output_type -> tada.v1.GetItemResponse
+	23, // 86: tada.v1.BacklogService.GetItemHistory:output_type -> tada.v1.GetItemHistoryResponse
+	26, // 87: tada.v1.BacklogService.GetFlow:output_type -> tada.v1.GetFlowResponse
+	33, // 88: tada.v1.BacklogService.CreateItem:output_type -> tada.v1.CreateItemResponse
+	36, // 89: tada.v1.BacklogService.EditItems:output_type -> tada.v1.EditItemsResponse
+	38, // 90: tada.v1.BacklogService.TakeItem:output_type -> tada.v1.TakeItemResponse
+	40, // 91: tada.v1.BacklogService.DeleteItem:output_type -> tada.v1.DeleteItemResponse
+	44, // 92: tada.v1.BacklogService.ListMilestones:output_type -> tada.v1.ListMilestonesResponse
+	46, // 93: tada.v1.BacklogService.CreateMilestone:output_type -> tada.v1.CreateMilestoneResponse
+	48, // 94: tada.v1.BacklogService.EditMilestone:output_type -> tada.v1.EditMilestoneResponse
+	51, // 95: tada.v1.BacklogService.ListRequests:output_type -> tada.v1.ListRequestsResponse
+	53, // 96: tada.v1.BacklogService.RaiseRequest:output_type -> tada.v1.RaiseRequestResponse
+	55, // 97: tada.v1.BacklogService.AnswerRequest:output_type -> tada.v1.AnswerRequestResponse
+	57, // 98: tada.v1.BacklogService.WithdrawAnswer:output_type -> tada.v1.WithdrawAnswerResponse
+	6,  // 99: tada.v1.BacklogService.ListNotes:output_type -> tada.v1.ListNotesResponse
+	9,  // 100: tada.v1.BacklogService.HideNote:output_type -> tada.v1.HideNoteResponse
+	61, // 101: tada.v1.BacklogService.GetBacklogSettings:output_type -> tada.v1.GetBacklogSettingsResponse
+	63, // 102: tada.v1.BacklogService.ChangeBacklogSettings:output_type -> tada.v1.ChangeBacklogSettingsResponse
+	84, // [84:103] is the sub-list for method output_type
+	65, // [65:84] is the sub-list for method input_type
+	65, // [65:65] is the sub-list for extension type_name
+	65, // [65:65] is the sub-list for extension extendee
+	0,  // [0:65] is the sub-list for field type_name
 }
 
 func init() { file_tada_v1_backlog_proto_init() }
@@ -5305,7 +5406,7 @@ func file_tada_v1_backlog_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_tada_v1_backlog_proto_rawDesc), len(file_tada_v1_backlog_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   64,
+			NumMessages:   65,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

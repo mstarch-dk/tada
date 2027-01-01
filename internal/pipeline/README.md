@@ -102,6 +102,17 @@ The last step of both pipelines, `pr_followup`, belongs to other runs ([followup
 - **It takes a place, costs money and counts like every run.** It gets the settings of the run before, and starts only if the person who started that one still may, and if a real model still may work there.
 - **Nobody can start another run on an item** while its pull request is open.
 
+## A review of a change that waits
+
+A person, or an assistant where that is allowed, asks the reviewer about a change that waits for a decision ([round.go](round.go), [picture](../../docs/architecture/pipeline.md#when-somebody-asks-for-a-review)). Such a round is a new run on the same item, with a row in `review_rounds`.
+
+- **`roundOf` decides whether one can begin,** for `PreviewReview` and again under the locks for `AskForReview`: in the order `run_controls`, backlog, run, so no decision and no other round comes in between.
+- **`Plan.Change` is the change of the run before,** and `Plan.Base` its base. The step `take_up` puts it on the branch of the round and hands over the difference, the words of the agent, its plan and its closing note. `Progress.Skip` then lets the agent do nothing, as after a takeover. Older histories have no `Plan.Change`, so they still replay.
+- **The agents keep their models, and the reviewer gets the one that is set now.** Its review is always due, whatever the policy says.
+- **The change before is replaced in the transaction that ends the round with a change** (`endRound` in [internal/runcontrol](../runcontrol/runcontrol.go)). If the round ends in another way, nothing happens to it, and the item stays `in_progress`.
+- **A decision about the change before stops the round** (`StopRound`), in the transaction of the decision.
+- **Who may ask** is in [internal/backlog](../backlog/askers.go). [internal/promotion](../promotion/README.md) makes the result wait for a person.
+
 ## A run that waits for a person
 
 `runs.mode` says where a run waits ([wait.go](wait.go)): `auto`, `plan` or `manual`, as in [ADR-0040](../../docs/adr/0040-tada-works-unattended-a-person-releases-the-work-and-merges-on-github.md). It is only a column that the activity `Wait` reads at each point, so whoever changes it changes what the run does from then on. The step `ask` of the definition, an `await_input`, is the place. `StartRun`, the release and `backlog.ChangeMode` set it; a run that changes no code has none. The gates never read it, and `TestSameGatesInEachMode` compares them.

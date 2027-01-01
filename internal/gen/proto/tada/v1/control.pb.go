@@ -1750,6 +1750,167 @@ func (*SetLimitsResponse) Descriptor() ([]byte, []int) {
 	return file_tada_v1_control_proto_rawDescGZIP(), []int{24}
 }
 
+type GetReviewAskersRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetReviewAskersRequest) Reset() {
+	*x = GetReviewAskersRequest{}
+	mi := &file_tada_v1_control_proto_msgTypes[25]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetReviewAskersRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetReviewAskersRequest) ProtoMessage() {}
+
+func (x *GetReviewAskersRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_tada_v1_control_proto_msgTypes[25]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetReviewAskersRequest.ProtoReflect.Descriptor instead.
+func (*GetReviewAskersRequest) Descriptor() ([]byte, []int) {
+	return file_tada_v1_control_proto_rawDescGZIP(), []int{25}
+}
+
+type GetReviewAskersResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// person, or assistant: also the assistant of a person.
+	Askers        string `protobuf:"bytes,1,opt,name=askers,proto3" json:"askers,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetReviewAskersResponse) Reset() {
+	*x = GetReviewAskersResponse{}
+	mi := &file_tada_v1_control_proto_msgTypes[26]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetReviewAskersResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetReviewAskersResponse) ProtoMessage() {}
+
+func (x *GetReviewAskersResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_tada_v1_control_proto_msgTypes[26]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetReviewAskersResponse.ProtoReflect.Descriptor instead.
+func (*GetReviewAskersResponse) Descriptor() ([]byte, []int) {
+	return file_tada_v1_control_proto_rawDescGZIP(), []int{26}
+}
+
+func (x *GetReviewAskersResponse) GetAskers() string {
+	if x != nil {
+		return x.Askers
+	}
+	return ""
+}
+
+type SetReviewAskersRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Askers        string                 `protobuf:"bytes,1,opt,name=askers,proto3" json:"askers,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SetReviewAskersRequest) Reset() {
+	*x = SetReviewAskersRequest{}
+	mi := &file_tada_v1_control_proto_msgTypes[27]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetReviewAskersRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetReviewAskersRequest) ProtoMessage() {}
+
+func (x *SetReviewAskersRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_tada_v1_control_proto_msgTypes[27]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetReviewAskersRequest.ProtoReflect.Descriptor instead.
+func (*SetReviewAskersRequest) Descriptor() ([]byte, []int) {
+	return file_tada_v1_control_proto_rawDescGZIP(), []int{27}
+}
+
+func (x *SetReviewAskersRequest) GetAskers() string {
+	if x != nil {
+		return x.Askers
+	}
+	return ""
+}
+
+type SetReviewAskersResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SetReviewAskersResponse) Reset() {
+	*x = SetReviewAskersResponse{}
+	mi := &file_tada_v1_control_proto_msgTypes[28]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetReviewAskersResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetReviewAskersResponse) ProtoMessage() {}
+
+func (x *SetReviewAskersResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_tada_v1_control_proto_msgTypes[28]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetReviewAskersResponse.ProtoReflect.Descriptor instead.
+func (*SetReviewAskersResponse) Descriptor() ([]byte, []int) {
+	return file_tada_v1_control_proto_rawDescGZIP(), []int{28}
+}
+
 var File_tada_v1_control_proto protoreflect.FileDescriptor
 
 const file_tada_v1_control_proto_rawDesc = "" +
@@ -1913,7 +2074,13 @@ const file_tada_v1_control_proto_rawDesc = "" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\x01R\x05value\x12\x16\n" +
 	"\x06before\x18\x03 \x01(\x01R\x06before\"\x13\n" +
-	"\x11SetLimitsResponse2\x80\x04\n" +
+	"\x11SetLimitsResponse\"\x18\n" +
+	"\x16GetReviewAskersRequest\"1\n" +
+	"\x17GetReviewAskersResponse\x12\x16\n" +
+	"\x06askers\x18\x01 \x01(\tR\x06askers\"0\n" +
+	"\x16SetReviewAskersRequest\x12\x16\n" +
+	"\x06askers\x18\x01 \x01(\tR\x06askers\"\x19\n" +
+	"\x17SetReviewAskersResponse2\xb0\x05\n" +
 	"\x0eControlService\x12D\n" +
 	"\tGetStatus\x12\x19.tada.v1.GetStatusRequest\x1a\x1a.tada.v1.GetStatusResponse\"\x00\x125\n" +
 	"\x04Stop\x12\x14.tada.v1.StopRequest\x1a\x15.tada.v1.StopResponse\"\x00\x12;\n" +
@@ -1921,7 +2088,9 @@ const file_tada_v1_control_proto_rawDesc = "" +
 	"\x0fAllowUnattended\x12\x1f.tada.v1.AllowUnattendedRequest\x1a .tada.v1.AllowUnattendedResponse\"\x00\x12P\n" +
 	"\rEndUnattended\x12\x1d.tada.v1.EndUnattendedRequest\x1a\x1e.tada.v1.EndUnattendedResponse\"\x00\x12D\n" +
 	"\tGetLimits\x12\x19.tada.v1.GetLimitsRequest\x1a\x1a.tada.v1.GetLimitsResponse\"\x00\x12D\n" +
-	"\tSetLimits\x12\x19.tada.v1.SetLimitsRequest\x1a\x1a.tada.v1.SetLimitsResponse\"\x00B\x80\x01\n" +
+	"\tSetLimits\x12\x19.tada.v1.SetLimitsRequest\x1a\x1a.tada.v1.SetLimitsResponse\"\x00\x12V\n" +
+	"\x0fGetReviewAskers\x12\x1f.tada.v1.GetReviewAskersRequest\x1a .tada.v1.GetReviewAskersResponse\"\x00\x12V\n" +
+	"\x0fSetReviewAskers\x12\x1f.tada.v1.SetReviewAskersRequest\x1a .tada.v1.SetReviewAskersResponse\"\x00B\x80\x01\n" +
 	"\vcom.tada.v1B\fControlProtoP\x01Z&tada/internal/gen/proto/tada/v1;tadav1\xa2\x02\x03TXX\xaa\x02\aTada.V1\xca\x02\aTada\\V1\xe2\x02\x13Tada\\V1\\GPBMetadata\xea\x02\bTada::V1b\x06proto3"
 
 var (
@@ -1937,7 +2106,7 @@ func file_tada_v1_control_proto_rawDescGZIP() []byte {
 }
 
 var file_tada_v1_control_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_tada_v1_control_proto_msgTypes = make([]protoimpl.MessageInfo, 25)
+var file_tada_v1_control_proto_msgTypes = make([]protoimpl.MessageInfo, 29)
 var file_tada_v1_control_proto_goTypes = []any{
 	(EndedRun_Result)(0),            // 0: tada.v1.EndedRun.Result
 	(*Everything)(nil),              // 1: tada.v1.Everything
@@ -1965,7 +2134,11 @@ var file_tada_v1_control_proto_goTypes = []any{
 	(*SetLimitsRequest)(nil),        // 23: tada.v1.SetLimitsRequest
 	(*LimitChange)(nil),             // 24: tada.v1.LimitChange
 	(*SetLimitsResponse)(nil),       // 25: tada.v1.SetLimitsResponse
-	(*timestamppb.Timestamp)(nil),   // 26: google.protobuf.Timestamp
+	(*GetReviewAskersRequest)(nil),  // 26: tada.v1.GetReviewAskersRequest
+	(*GetReviewAskersResponse)(nil), // 27: tada.v1.GetReviewAskersResponse
+	(*SetReviewAskersRequest)(nil),  // 28: tada.v1.SetReviewAskersRequest
+	(*SetReviewAskersResponse)(nil), // 29: tada.v1.SetReviewAskersResponse
+	(*timestamppb.Timestamp)(nil),   // 30: google.protobuf.Timestamp
 }
 var file_tada_v1_control_proto_depIdxs = []int32{
 	13, // 0: tada.v1.GetStatusResponse.pauses:type_name -> tada.v1.Pause
@@ -1977,12 +2150,12 @@ var file_tada_v1_control_proto_depIdxs = []int32{
 	5,  // 6: tada.v1.GetStatusResponse.row:type_name -> tada.v1.RowPlace
 	4,  // 7: tada.v1.GetStatusResponse.ended:type_name -> tada.v1.EndedRun
 	0,  // 8: tada.v1.EndedRun.result:type_name -> tada.v1.EndedRun.Result
-	26, // 9: tada.v1.EndedRun.ended_at:type_name -> google.protobuf.Timestamp
-	26, // 10: tada.v1.Unattended.allowed_at:type_name -> google.protobuf.Timestamp
+	30, // 9: tada.v1.EndedRun.ended_at:type_name -> google.protobuf.Timestamp
+	30, // 10: tada.v1.Unattended.allowed_at:type_name -> google.protobuf.Timestamp
 	7,  // 11: tada.v1.AllowUnattendedResponse.unattended:type_name -> tada.v1.Unattended
-	26, // 12: tada.v1.AskingRun.since:type_name -> google.protobuf.Timestamp
-	26, // 13: tada.v1.Pause.since:type_name -> google.protobuf.Timestamp
-	26, // 14: tada.v1.ActiveRun.since:type_name -> google.protobuf.Timestamp
+	30, // 12: tada.v1.AskingRun.since:type_name -> google.protobuf.Timestamp
+	30, // 13: tada.v1.Pause.since:type_name -> google.protobuf.Timestamp
+	30, // 14: tada.v1.ActiveRun.since:type_name -> google.protobuf.Timestamp
 	1,  // 15: tada.v1.StopRequest.everything:type_name -> tada.v1.Everything
 	1,  // 16: tada.v1.ResumeRequest.everything:type_name -> tada.v1.Everything
 	22, // 17: tada.v1.GetLimitsResponse.limits:type_name -> tada.v1.Limit
@@ -1994,15 +2167,19 @@ var file_tada_v1_control_proto_depIdxs = []int32{
 	10, // 23: tada.v1.ControlService.EndUnattended:input_type -> tada.v1.EndUnattendedRequest
 	20, // 24: tada.v1.ControlService.GetLimits:input_type -> tada.v1.GetLimitsRequest
 	23, // 25: tada.v1.ControlService.SetLimits:input_type -> tada.v1.SetLimitsRequest
-	3,  // 26: tada.v1.ControlService.GetStatus:output_type -> tada.v1.GetStatusResponse
-	17, // 27: tada.v1.ControlService.Stop:output_type -> tada.v1.StopResponse
-	19, // 28: tada.v1.ControlService.Resume:output_type -> tada.v1.ResumeResponse
-	9,  // 29: tada.v1.ControlService.AllowUnattended:output_type -> tada.v1.AllowUnattendedResponse
-	11, // 30: tada.v1.ControlService.EndUnattended:output_type -> tada.v1.EndUnattendedResponse
-	21, // 31: tada.v1.ControlService.GetLimits:output_type -> tada.v1.GetLimitsResponse
-	25, // 32: tada.v1.ControlService.SetLimits:output_type -> tada.v1.SetLimitsResponse
-	26, // [26:33] is the sub-list for method output_type
-	19, // [19:26] is the sub-list for method input_type
+	26, // 26: tada.v1.ControlService.GetReviewAskers:input_type -> tada.v1.GetReviewAskersRequest
+	28, // 27: tada.v1.ControlService.SetReviewAskers:input_type -> tada.v1.SetReviewAskersRequest
+	3,  // 28: tada.v1.ControlService.GetStatus:output_type -> tada.v1.GetStatusResponse
+	17, // 29: tada.v1.ControlService.Stop:output_type -> tada.v1.StopResponse
+	19, // 30: tada.v1.ControlService.Resume:output_type -> tada.v1.ResumeResponse
+	9,  // 31: tada.v1.ControlService.AllowUnattended:output_type -> tada.v1.AllowUnattendedResponse
+	11, // 32: tada.v1.ControlService.EndUnattended:output_type -> tada.v1.EndUnattendedResponse
+	21, // 33: tada.v1.ControlService.GetLimits:output_type -> tada.v1.GetLimitsResponse
+	25, // 34: tada.v1.ControlService.SetLimits:output_type -> tada.v1.SetLimitsResponse
+	27, // 35: tada.v1.ControlService.GetReviewAskers:output_type -> tada.v1.GetReviewAskersResponse
+	29, // 36: tada.v1.ControlService.SetReviewAskers:output_type -> tada.v1.SetReviewAskersResponse
+	28, // [28:37] is the sub-list for method output_type
+	19, // [19:28] is the sub-list for method input_type
 	19, // [19:19] is the sub-list for extension type_name
 	19, // [19:19] is the sub-list for extension extendee
 	0,  // [0:19] is the sub-list for field type_name
@@ -2029,7 +2206,7 @@ func file_tada_v1_control_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_tada_v1_control_proto_rawDesc), len(file_tada_v1_control_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   25,
+			NumMessages:   29,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

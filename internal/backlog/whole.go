@@ -83,7 +83,7 @@ func ReadWhole(ctx context.Context, q *db.Queries, repository uuid.UUID) (Whole,
 	if err != nil {
 		return w, missing(err, "repository")
 	}
-	w.Settings = Settings{Prefix: settings.ItemPrefix, DoneDefaults: settings.DoneDefaults, DefaultMode: settings.DefaultMode, ReviewPolicy: settings.ReviewPolicy, Version: settings.Version}
+	w.Settings = Settings{Prefix: settings.ItemPrefix, DoneDefaults: settings.DoneDefaults, DefaultMode: settings.DefaultMode, ReviewPolicy: settings.ReviewPolicy, Version: settings.Version, Askers: settings.ReviewAskers.String}
 	if w.Settings.ReviewRules, err = storedRules(settings.ReviewRules); err != nil {
 		return w, err
 	}

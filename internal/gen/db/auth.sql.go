@@ -161,13 +161,13 @@ func (q *Queries) EndAssistantToken(ctx context.Context, arg EndAssistantTokenPa
 }
 
 const getTiesToRun = `-- name: GetTiesToRun :one
-SELECT (r.started_by = $1)::boolean AS started,
-       EXISTS (SELECT FROM events e WHERE e.run_id = r.id AND e.person_id = $1
+SELECT EXISTS (SELECT FROM runs m WHERE m.id = ANY (made.by) AND m.started_by = $1)::boolean AS started,
+       EXISTS (SELECT FROM events e WHERE e.run_id = ANY (made.by) AND e.person_id = $1
                   AND e.type = ANY($2::text[])) AS steered,
        EXISTS (SELECT FROM role_bindings b JOIN people other ON other.id = b.person_id
                 WHERE b.role IN ('approver', 'admin') AND other.id <> $1
                   AND other.issuer = (SELECT me.issuer FROM people me WHERE me.id = $1)) AS others
-FROM runs r
+FROM runs r CROSS JOIN LATERAL (SELECT r.id || ARRAY(SELECT unnest(ARRAY[d.of_run_id, d.first_run_id]) FROM review_rounds d WHERE d.run_id = r.id) AS by) made
 WHERE r.id = $3
 `
 
@@ -185,6 +185,7 @@ type GetTiesToRunRow struct {
 
 // What a person had to do with a run that they want to approve, and whether
 // somebody else could approve it.
+// A round of a review goes on with the change of other runs, so those count too.
 func (q *Queries) GetTiesToRun(ctx context.Context, arg GetTiesToRunParams) (GetTiesToRunRow, error) {
 	row := q.db.QueryRow(ctx, getTiesToRun, arg.PersonID, arg.Steering, arg.RunID)
 	var i GetTiesToRunRow

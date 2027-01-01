@@ -75,6 +75,7 @@ erDiagram
   pull_watch
   pull_followups
   pull_feedback
+  review_rounds
   people ||--o{ role_bindings : "person_id, granted_by"
   people |o--o{ work_items : "created_by, released_by"
   people ||--o{ runs : "started_by"
@@ -96,6 +97,7 @@ erDiagram
   people ||--o{ unattended_permissions : "allowed_by"
   people ||--o{ run_holds : "asked_by"
   people ||--o{ criteria_questions : "person_id"
+  people ||--o{ review_rounds : "asked_by"
   repositories ||--o{ work_items : "repository_id"
   repositories ||--o{ promotions : "repository_id"
   repositories |o--o{ events : "repository_id"
@@ -143,6 +145,7 @@ erDiagram
   runs ||--o{ row_checks : "run_id"
   runs ||--o| run_holds : "run_id"
   runs ||--o{ pull_followups : "run_id, of_run_id"
+  runs ||--o{ review_rounds : "run_id, of_run_id"
   steps ||--o| run_manifests : "step_id"
   steps |o--o{ model_calls : "step_id"
   steps ||--o{ recorded_activities : "step_id"
@@ -197,7 +200,7 @@ erDiagram
 | `people` | Who logged in, by the issuer and subject of their login | **id**, issuer, subject, login, created_at |
 | `role_bindings` | What a person may do. Without a row: nothing | **person_id** → people, **role**, granted_by → people, created_at |
 | `repositories` | A repository on staging and product, and which model providers may see its code | **id**, staging_name, product_name, data_level, data_level_set_by, data_level_set_at, data_level_reason, created_at, paused_at, paused_reason, failures_count_from, start_settings, side_by_side_at, real_model_in_work, real_model_set_by, real_model_set_at, real_model_reason |
-| `work_items` | The backlog: what somebody asked for, its place in the plan, its state, and whether a person released it to tada | **id**, repository_id → item_numbers, type, state, title, body, source_url, created_by → people, created_at, updated_at, number, version, parent_id → work_items, milestone_id → milestones, for_person, labels, priority, rank, due_date, plan, notes, final_summary, references, documentation, decisions, changed_files, decline_reason, taken_by → actors, taken_at, released_at, released_by → people, release_type, release_mode, planned, public, rule_wrong, review_policy, release_review, release_review_from |
+| `work_items` | The backlog: what somebody asked for, its place in the plan, its state, and whether a person released it to tada | **id**, repository_id → item_numbers, type, state, title, body, source_url, created_by → people, created_at, updated_at, number, version, parent_id → work_items, milestone_id → milestones, for_person, labels, priority, rank, due_date, plan, notes, final_summary, references, documentation, decisions, changed_files, decline_reason, taken_by → actors, taken_at, released_at, released_by → people, release_type, release_mode, planned, public, rule_wrong, review_policy, release_review, release_review_from, review_askers |
 | `runs` | One way from a work item to a promotion, with its text and cost limit | **id**, work_item_id → work_items, status, title, body, base_commit, cost_limit_microeuro, started_by → people, end_reason, created_at, ended_at, settings, staging_commit, staging_tree, withdrawn_at, withdrawn_reason, admitted_at, deadline, step_limit, try_seconds, quiet_seconds, transcript_deleted_at, backlog, pull_packages, end_kind, work_type, review, requirements, mode, reads_elsewhere, without_approval, notes, too_hard, tier, review_policy, review_from, review_skipped_at |
 | `steps` | One attempt at one step of a run. Each new sandbox is a new attempt | **id**, run_id → runs, name, attempt, status, end_reason, started_at, ended_at, untrusted, cost_limit_microeuro, call_limit, only_plan |
 | `run_manifests` | Everything that decided how an agent step behaved: versions, model, hashes | **step_id** → steps, tada_version, executor, executor_version, model, gateway_mode, data_level, image_digest, environment_sha256, prompt_sha256, agents_md_sha256, tool_versions, created_at, definitions |
@@ -212,7 +215,7 @@ erDiagram
 | `sessions` | Who is logged in. internal/auth/sessions.go says how long a session lasts | **token_sha256**, person_id → people, logged_in_at, last_used_at |
 | `agent_runs` | How far the agent of a step was followed, and why it stopped | **step_id** → steps, executor, position, event_count, sandbox_created_at, interrupt_requested_at, reason, detail, patch_artifact_id → artifacts, ended_at, progress_at, output_file, output_tool, ended_with, for_pause |
 | `agent_events` | What an agent said and did, shortened. Claims of the agent, not evidence | **step_id** → agent_runs, **number**, type, occurred_at, data |
-| `run_controls` | One row with the limits for runs, and the pause of everything. Whoever lets a run begin locks it | **one**, run_cost_microeuro, unusual_cost_microeuro, day_cost_microeuro, runs_at_once, step_limit, try_seconds, quiet_seconds, run_seconds, lost_seconds, failures_in_a_row, paused_at, paused_reason, planning_cost_microeuro, open_changes, day_cost_ceiling_microeuro, planning_cost_ceiling_microeuro, runs_at_once_ceiling, open_changes_ceiling |
+| `run_controls` | One row with the limits for runs, and the pause of everything. Whoever lets a run begin locks it | **one**, run_cost_microeuro, unusual_cost_microeuro, day_cost_microeuro, runs_at_once, step_limit, try_seconds, quiet_seconds, run_seconds, lost_seconds, failures_in_a_row, paused_at, paused_reason, planning_cost_microeuro, open_changes, day_cost_ceiling_microeuro, planning_cost_ceiling_microeuro, runs_at_once_ceiling, open_changes_ceiling, review_askers |
 | `data_rules` | Who may read the transcripts of a repository, and after how many days transcripts and runs are deleted | repository_id → repositories, transcript_role, transcript_days, run_days |
 | `outcome_signals` | Reverts and blames found on the product, with the promotion they are linked to; no text of them | **id**, repository_id → repositories, kind, commit_sha, pull_request_number, commits, target_commits, target_pulls, author, author_can_write, occurred_at, event_id → events, link, link_reason, promotion_id → promotions |
 | `outcome_watch` | Up to which commit and time integrations has read the main branch and the pull requests of a product | **repository_id** → repositories, main_commit, pulls_until, watched_at |
@@ -224,7 +227,7 @@ erDiagram
 | `step_inputs` | What the definition of a step lets it read, and which artifact it got. Nothing else can be read | **step_id** → steps, **type**, artifact_id → artifacts |
 | `definition_versions` | The definitions from platform-config as the owner released them. Never changed; the highest version is the current one | **version**, sha256, commit_sha, files, signed, created_at |
 | `actors` | Who did something in the backlog: a person, the assistant of one, a run, tada, or a name from an import | **id**, kind, person_id → people, run_id, name |
-| `backlogs` | The settings of the backlog of a repository. Whoever changes numbers or relations holds its row | **repository_id** → repositories, item_prefix, done_defaults, version, default_mode, review_policy, review_rules |
+| `backlogs` | The settings of the backlog of a repository. Whoever changes numbers or relations holds its row | **repository_id** → repositories, item_prefix, done_defaults, version, default_mode, review_policy, review_rules, review_askers, review_asker_rules |
 | `item_numbers` | Every number that an item has or had. None is used again | **repository_id** → repositories, **number** |
 | `milestones` | Items that belong to one goal | **id**, repository_id → repositories, key, title, body, due_date, archived_at, version |
 | `item_relations` | Links between items of one repository. The parent is in work_items | repository_id → repositories, **item_id** → work_items, **kind**, **other_id** → work_items |
@@ -261,6 +264,7 @@ erDiagram
 | `pull_watch` | How far integrations has read an open pull request of tada | **repository_id** → repositories, **pull_request_number**, counts_from, read_until, head_commit, checks_commit, checks_seen_at, exhausted_at |
 | `pull_followups` | The runs that answer what was said about an open pull request, one after the other | **run_id** → runs, of_run_id → runs, repository_id → repositories, pull_request_number, number, rounds, head_commit, conflict_files, created_at, commented_at |
 | `pull_feedback` | Comments of people with write access, failed checks and conflicts with main on an open pull request of tada, as they were first read. The text is data and never an instruction of tada | **id**, repository_id → repositories, pull_request_number, kind, source_id, counts, author, about, text, commit_sha, seen_at, followup_run_id → pull_followups |
+| `review_rounds` | Runs that begin with a change that waited for a decision, because somebody asked for a review of it. Their change always waits for a person | **run_id** → runs, of_run_id → runs, first_run_id, number, head_commit, asked_by → people, assistant, created_at, replaced_at |
 
 **Bold** columns are the primary key, and an arrow names the table that a column points to. Types, limits and rules are in [db/migrations/](../../db/migrations/README.md).
 

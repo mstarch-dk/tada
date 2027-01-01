@@ -164,6 +164,9 @@ func (c *Change) without(ctx context.Context, q *db.Queries) error {
 	if c.ReviewPolicy == backlog.ReviewByHand {
 		c.NeedsPerson = append(c.NeedsPerson, "a person chose to review it by hand")
 	}
+	if c.ReviewAsked {
+		c.NeedsPerson = append(c.NeedsPerson, "somebody asked for a review of it, and after that a person decides")
+	}
 	if c.required.alteredUnseen() {
 		c.NeedsPerson = append(c.NeedsPerson, "it changes tests that were there before, and no reviewer has judged that")
 	}

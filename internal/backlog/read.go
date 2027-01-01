@@ -39,6 +39,7 @@ type Item struct {
 	Released             bool
 	ReleaseType          string
 	ReleaseMode          string
+	ReviewAskers         string // as ReviewPolicy: who may ask for a review
 	ReviewPolicy         string // chosen for the item; empty: the repository decides
 	Review               Review // what counts while it is released
 
@@ -136,7 +137,7 @@ func items(ctx context.Context, q *db.Queries, repository, id pgtype.UUID, f Fil
 			Priority: r.Priority.String, Due: day(r.DueDate), ForPerson: r.ForPerson, Public: r.Public, Labels: r.Labels, Assignees: r.Assignees,
 			Milestone: r.Milestone, Parent: r.Parent, DeclineReason: r.DeclineReason.String, CreatedAt: r.CreatedAt.Time, UpdatedAt: r.UpdatedAt.Time,
 			TakenBy: Who(r.TakenKind, r.TakenLogin, r.TakenName, r.TakenRun), TakenAt: r.TakenAt.Time,
-			Released: r.ReleasedAt.Valid, ReleaseType: r.ReleaseType.String, ReleaseMode: r.ReleaseMode.String, ReviewPolicy: r.ReviewPolicy.String,
+			Released: r.ReleasedAt.Valid, ReleaseType: r.ReleaseType.String, ReleaseMode: r.ReleaseMode.String, ReviewPolicy: r.ReviewPolicy.String, ReviewAskers: r.ReviewAskers.String,
 			Criteria: r.Criteria, CriteriaMet: r.CriteriaMet, OpenQuestions: r.OpenQuestions,
 			Blockers: r.Blockers, Finished: r.FinishedBlockers, WaitsFor: r.WaitsFor, Children: r.Children, Blocked: r.Blocked, Ready: r.Ready, Startable: r.Startable,
 		}

@@ -39,6 +39,7 @@ CROSS JOIN LATERAL (SELECT CASE
     WHEN r.staging_tree IS NULL OR r.status <> 'succeeded' THEN ''
     WHEN promotion.status = 'merged' THEN 'merged'
     WHEN a.decision = 'rejected' THEN 'rejected'
+    WHEN r.withdrawn_at IS NOT NULL AND EXISTS (SELECT FROM review_rounds d WHERE d.of_run_id = r.id AND d.replaced_at IS NOT NULL) THEN 'replaced'
     WHEN r.withdrawn_at IS NOT NULL THEN 'withdrawn'
     WHEN promotion.status IS NOT NULL THEN promotion.status
     WHEN a.decision = 'approved' THEN 'approved'
