@@ -25,7 +25,7 @@ func repositoryService() (tadav1connect.RepositoryServiceClient, error) {
 
 func listRepositories(ctx context.Context, args []string) error {
 	if len(args) > 0 {
-		return errors.New("want tada repositories, tada repositories add, tada repositories level or tada repositories real-model")
+		return errors.New("want tada repositories, tada repositories add, tada repositories checks, tada repositories level or tada repositories real-model")
 	}
 	c, err := repositoryService()
 	if err != nil {

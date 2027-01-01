@@ -33,5 +33,5 @@ ON CONFLICT (repository_id) DO UPDATE SET commit_sha = @commit_sha, counted_at =
 
 -- name: GetRepositoryLanguages :one
 -- Only for people to read: what decides about a change never asks for it (ADR-0053).
-SELECT r.staging_name, r.product_name, l.commit_sha, l.counted_at, l.files
+SELECT r.product_name, l.commit_sha, l.counted_at, l.files
 FROM repositories r LEFT JOIN repository_languages l ON l.repository_id = r.id WHERE r.staging_name = $1;

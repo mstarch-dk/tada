@@ -1,6 +1,7 @@
 import { ConnectError } from "@connectrpc/connect";
 import { useRef, useState } from "react";
 import { useLoad, type Api } from "./api";
+import { checksAddress } from "./checks";
 import { Choice } from "./edit";
 import type { BacklogItemDetails } from "./gen/tada/v1/backlog_pb";
 import type { ForeseenRequest, PreviewReleaseResponse, ReleasePreview } from "./gen/tada/v1/release_pb";
@@ -24,6 +25,9 @@ export function ReleasePage({ api, repository, query, roles }: { api: Api; repos
         </Link>
       </p>
       <h1>Release items to tada</h1>
+      <p className="note">
+        Before you do: <Link to={checksAddress(repository)}>what tada can check in this repository</Link>, and what it leaves to you.
+      </p>
       {!mayChange(roles) ? (
         <p>You need the role operator to release items.</p>
       ) : numbers.length === 0 ? (

@@ -3,6 +3,7 @@ syntax = "proto3";
 package tada.v1;
 
 import "google/protobuf/timestamp.proto";
+import "tada/v1/change.proto";
 
 // RepositoryService says which repositories tada knows, and which model providers
 // may see the code of each (ADR-0004). Each change has an entry in the audit log.
@@ -66,6 +67,9 @@ message GetCapabilitiesResponse {
   // that means. The means is empty if there are none.
   repeated FileEnding others = 5;
   string others_mean = 6;
+  // What GitHub demands and tada does not check. Not set: tada has no environment
+  // for the repository, so it cannot work there yet.
+  RequiredChecks required_checks = 7;
 }
 
 // LanguageCapabilities is what tada can do with one language. All texts come from

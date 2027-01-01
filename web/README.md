@@ -44,6 +44,7 @@ Nobody has to install Node: [node.sh](node.sh) runs npm in the pinned image. `ap
 | [plan.ts](src/plan.ts) | No page, only functions: in which group an item is and why, where the map draws it, and the numbers for an order by hand |
 | [run.tsx](src/run.tsx), [change.tsx](src/change.tsx) | One run, folded: what it needs now with the decision, what to look at first, what changed, checks and record. `attention` in `change.tsx` is the list of what to look at: a new thing that a person must not miss belongs there, and nowhere in a fold only |
 | [evidence.tsx](src/evidence.tsx), [diff.tsx](src/diff.tsx) | What a gate stored; the difference |
+| [checks.tsx](src/checks.tsx) | What tada can check in a repository: each language with its capabilities, and the required checks of GitHub that can still fail, which the page of a run has too. All words about a language come from `api` |
 | [decision.tsx](src/decision.tsx) | Approval and rejection |
 | [scoreboard.tsx](src/scoreboard.tsx) | Which models did which work, how much of it was accepted, and what that cost |
 | [limits.tsx](src/limits.tsx) | The limits of runs. An administrator changes those with a ceiling |

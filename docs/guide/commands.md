@@ -150,6 +150,7 @@ Commands that read have `--json` for programs.
 | `tada unattended allow --exceptions-checked --token-checked <owner/name> <reason>` | Allows it, for runs in the modes `auto` and `plan` that are started from then on. You confirm two things that you looked up on GitHub | admin |
 | `tada unattended end <owner/name> <reason>` | Lets every change need an approval again | operator |
 | `tada repositories` | The repositories that tada knows, which model providers may see the code of each, and where a real model may work in the general pipeline | viewer |
+| `tada repositories checks <owner/name>` | [What tada can check in a repository](runs.md#what-tada-can-check), for each language in it, and which required checks of GitHub it does not cover | viewer |
 | `tada repositories add [--forgejo <owner/name>] <owner/name on GitHub>` | [Makes a repository known](../admin/repositories.md#5-tell-tada-about-it), at the data level `none` | admin |
 | `tada repositories level <owner/name> <none, eu or standard> <reason>` | [Sets who may see its code](../admin/repositories.md#6-decide-who-may-see-its-code), from the next call of a model on | admin |
 | `tada repositories real-model <owner/name> <allow or refuse> <reason>` | [Says whether a real model may work](../admin/repositories.md#a-real-model-in-the-general-pipeline) in the general pipeline, from the next run on | admin |

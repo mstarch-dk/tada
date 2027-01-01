@@ -9,6 +9,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
+	"tada/internal/environment"
 	"tada/internal/gen/db"
 	tadav1 "tada/internal/gen/proto/tada/v1"
 	"tada/internal/language"
@@ -27,16 +28,33 @@ func (a API) GetCapabilities(ctx context.Context, req *connect.Request[tadav1.Ge
 	if err != nil {
 		return nil, failure(err)
 	}
-	if !row.CommitSha.Valid {
-		return connect.NewResponse(&tadav1.GetCapabilitiesResponse{}), nil
+	answer := &tadav1.GetCapabilitiesResponse{}
+	if row.CommitSha.Valid {
+		var files present.Files
+		if err := json.Unmarshal(row.Files, &files); err != nil {
+			return nil, failure(err)
+		}
+		answer = capabilities(files)
+		answer.Commit, answer.CountedAt = row.CommitSha.String, timestamppb.New(row.CountedAt.Time)
 	}
-	var files present.Files
-	if err := json.Unmarshal(row.Files, &files); err != nil {
+	if answer.RequiredChecks, err = requiredChecks(row.ProductName); err != nil {
 		return nil, failure(err)
 	}
-	answer := capabilities(files)
-	answer.Commit, answer.CountedAt = row.CommitSha.String, timestamppb.New(row.CountedAt.Time)
 	return connect.NewResponse(answer), nil
+}
+
+// requiredChecks are nil without an environment.
+func requiredChecks(product string) (*tadav1.RequiredChecks, error) {
+	spec, ok, err := environment.Of(product)
+	if err != nil || !ok {
+		return nil, err
+	}
+	checks, compared := spec.Uncovered()
+	all := &tadav1.RequiredChecks{Compared: compared}
+	for _, check := range checks {
+		all.NotCovered = append(all.NotCovered, &tadav1.RequiredCheck{Name: check.Name, Missing: check.NotCovered})
+	}
+	return all, nil
 }
 
 func capabilities(files present.Files) *tadav1.GetCapabilitiesResponse {

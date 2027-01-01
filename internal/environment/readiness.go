@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"tada/internal/language"
+	"tada/internal/language/present"
 	"tada/internal/sandbox"
 )
 
@@ -42,6 +43,7 @@ type Report struct {
 	// missing there.
 	Tests     map[string][]Outcome
 	AgentsMD  bool
+	Files     present.Files // for people: all providers count, whatever was found
 	CI        CI
 	Committed []string // secrets in the history
 	Harmless  []string // findings there that the owner of tada has looked at, with why
@@ -89,6 +91,11 @@ func (a Assessment) Assess(ctx context.Context, snapshot Snapshot, source *Sourc
 		return Report{}, err
 	}
 	report.AgentsMD = len(agents) > 0
+	names, err := source.files(ctx, snapshot.Commit)
+	if err != nil {
+		return Report{}, err
+	}
+	report.Files = countFiles(names)
 
 	for _, command := range snapshot.Specification.Build {
 		report.Commands = append(report.Commands, Measured{Kind: "build", Command: command})
@@ -283,6 +290,7 @@ func (r Report) Markdown() string {
 	if len(r.CI.Elsewhere) > 0 {
 		r.list(line, "Only in workflows that no branch or pull request of tada can start", r.CI.Elsewhere, false)
 	}
+	r.capabilities(line)
 	r.checks(line)
 	for _, command := range r.Commands {
 		if command.Failures > 0 {

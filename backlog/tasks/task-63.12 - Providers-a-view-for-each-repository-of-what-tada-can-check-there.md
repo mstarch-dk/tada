@@ -5,11 +5,11 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-31T09:58:14Z'
-updated_date: '2027-01-01T15:46:53Z'
+updated_date: '2027-01-01T17:32:16Z'
 field_updated_at:
   status: '2027-01-01T15:40:41.776Z'
   assignee: '2027-01-01T15:40:41.776Z'
-  content: '2027-01-01T15:46:53.620Z'
+  content: '2027-01-01T17:32:16.087Z'
 labels:
   - languages
   - ui
@@ -74,11 +74,19 @@ Asked 2027-01-01T15:46:45Z by @claude
 
 > May ADR-0053 change in three places? (a) Decision 2 gets this at its end: "Which languages a repository has is only shown to people, and no gate asks for it." (b) Decision 3, last sentence: "Gates decide by the level, and people see it for each repository and with the change." (c) The alternative "Finding out the language of a repository." becomes "Letting gates decide by the languages found in a repository.", with the same text after it. Recommended: yes, because the ADR says today that tada does not find out languages, and after this task it counts them for people.
 
+Answered 2027-01-01T17:32:06Z by @martin
+
+> Yes (owner, 2027-01-01), as recommended.
+
 ### Q2
 
 Asked 2027-01-01T15:46:48Z by @claude
 
 > Where is the page? There is none for a repository itself. Recommended: a page "What tada can check" beside "Reviews" of the backlog of the repository, with a link on the page where items are released. On the command line: tada repositories checks <owner/name>.
+
+Answered 2027-01-01T17:32:08Z by @martin
+
+> Yes (owner, 2027-01-01), as recommended.
 
 ### Q3
 
@@ -86,9 +94,17 @@ Asked 2027-01-01T15:46:50Z by @claude
 
 > Should the page and the command also show the required checks on GitHub that tada does not do, which 63.8 adds to the readiness report? Recommended: yes, as a second part, because it answers the same question before the work begins. It needs only what 63.8 stores already.
 
+Answered 2027-01-01T17:32:12Z by @martin
+
+> Yes (owner, 2027-01-01), as recommended.
+
 ### Q4
 
 Asked 2027-01-01T15:46:53Z by @claude
 
 > Which readiness reports are made again with the new section? Recommended: only that of dotnet-node-bookings, which has two languages and is quick. The others get the section when they are next made, so the heavy tests of market-radar and sharpquill do not run for it.
+
+Answered 2027-01-01T17:32:16Z by @martin
+
+> Yes (owner, 2027-01-01), as recommended.
 <!-- SECTION:QUESTIONS:END -->

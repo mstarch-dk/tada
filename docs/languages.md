@@ -21,8 +21,8 @@ A provider advertises what it can do in one list, the same for each language ([c
 | `offline_tools`: tada sets the tools up for a sandbox without a network | `full`, `none` | `full`: Go, Python, Node, .NET |
 
 - **With `by_file`, a person looks at each test file that lost or changed something,** in every mode, and sees it first. An agent can add tests there, and not remove or rename one ([ADR-0045](adr/0045-a-gate-on-the-tests-themselves-with-one-exception-from-the-plan.md)).
-- **People see the level with a change,** on its page and in `tada review`.
-- **To add a capability,** give it a constant, words for each level, and a line in `Capabilities`. Leave out one that nothing uses yet.
+- **People see the level with a change,** on its page and in `tada review`, and [for each repository](guide/runs.md#what-tada-can-check) before the work begins: on a page, with `tada repositories checks`, and in the readiness report. There, [present](../internal/language/present/present.go) counts the languages by the names of the files. **Nothing that decides about a change may use that.** A test and the rights in Postgres see to it.
+- **To add a capability,** give it a constant, a title, words for each level, what a lower level means for the work, and a line in `Capabilities`. Every page and command then shows it. Leave out one that nothing uses yet.
 
 **A repository in a language without a provider works too:** its commands are in its [environment](../internal/environment/README.md#add-a-repository). tada then knows less about a change, and most of what it does not check it can only name.
 

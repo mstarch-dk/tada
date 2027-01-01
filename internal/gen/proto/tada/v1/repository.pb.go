@@ -289,10 +289,13 @@ type GetCapabilitiesResponse struct {
 	Languages []*LanguageCapabilities `protobuf:"bytes,4,rep,name=languages,proto3" json:"languages,omitempty"`
 	// The most frequent endings of files that belong to no language here, and what
 	// that means. The means is empty if there are none.
-	Others        []*FileEnding `protobuf:"bytes,5,rep,name=others,proto3" json:"others,omitempty"`
-	OthersMean    string        `protobuf:"bytes,6,opt,name=others_mean,json=othersMean,proto3" json:"others_mean,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Others     []*FileEnding `protobuf:"bytes,5,rep,name=others,proto3" json:"others,omitempty"`
+	OthersMean string        `protobuf:"bytes,6,opt,name=others_mean,json=othersMean,proto3" json:"others_mean,omitempty"`
+	// What GitHub demands and tada does not check. Not set: tada has no environment
+	// for the repository, so it cannot work there yet.
+	RequiredChecks *RequiredChecks `protobuf:"bytes,7,opt,name=required_checks,json=requiredChecks,proto3" json:"required_checks,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *GetCapabilitiesResponse) Reset() {
@@ -365,6 +368,13 @@ func (x *GetCapabilitiesResponse) GetOthersMean() string {
 		return x.OthersMean
 	}
 	return ""
+}
+
+func (x *GetCapabilitiesResponse) GetRequiredChecks() *RequiredChecks {
+	if x != nil {
+		return x.RequiredChecks
+	}
+	return nil
 }
 
 // LanguageCapabilities is what tada can do with one language. All texts come from
@@ -908,7 +918,7 @@ var File_tada_v1_repository_proto protoreflect.FileDescriptor
 
 const file_tada_v1_repository_proto_rawDesc = "" +
 	"\n" +
-	"\x18tada/v1/repository.proto\x12\atada.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\x96\x03\n" +
+	"\x18tada/v1/repository.proto\x12\atada.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x14tada/v1/change.proto\"\x96\x03\n" +
 	"\n" +
 	"Repository\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x18\n" +
@@ -931,7 +941,7 @@ const file_tada_v1_repository_proto_rawDesc = "" +
 	"\x16GetCapabilitiesRequest\x12\x1e\n" +
 	"\n" +
 	"repository\x18\x01 \x01(\tR\n" +
-	"repository\"\x8d\x02\n" +
+	"repository\"\xcf\x02\n" +
 	"\x17GetCapabilitiesResponse\x12\x16\n" +
 	"\x06commit\x18\x01 \x01(\tR\x06commit\x129\n" +
 	"\n" +
@@ -940,7 +950,8 @@ const file_tada_v1_repository_proto_rawDesc = "" +
 	"\tlanguages\x18\x04 \x03(\v2\x1d.tada.v1.LanguageCapabilitiesR\tlanguages\x12+\n" +
 	"\x06others\x18\x05 \x03(\v2\x13.tada.v1.FileEndingR\x06others\x12\x1f\n" +
 	"\vothers_mean\x18\x06 \x01(\tR\n" +
-	"othersMean\"\x93\x01\n" +
+	"othersMean\x12@\n" +
+	"\x0frequired_checks\x18\a \x01(\v2\x17.tada.v1.RequiredChecksR\x0erequiredChecks\"\x93\x01\n" +
 	"\x14LanguageCapabilities\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x14\n" +
 	"\x05files\x18\x02 \x01(\x05R\x05files\x12\x18\n" +
@@ -1024,6 +1035,7 @@ var file_tada_v1_repository_proto_goTypes = []any{
 	(*SetRealModelRequest)(nil),      // 12: tada.v1.SetRealModelRequest
 	(*SetRealModelResponse)(nil),     // 13: tada.v1.SetRealModelResponse
 	(*timestamppb.Timestamp)(nil),    // 14: google.protobuf.Timestamp
+	(*RequiredChecks)(nil),           // 15: tada.v1.RequiredChecks
 }
 var file_tada_v1_repository_proto_depIdxs = []int32{
 	14, // 0: tada.v1.Repository.set_at:type_name -> google.protobuf.Timestamp
@@ -1032,24 +1044,25 @@ var file_tada_v1_repository_proto_depIdxs = []int32{
 	14, // 3: tada.v1.GetCapabilitiesResponse.counted_at:type_name -> google.protobuf.Timestamp
 	5,  // 4: tada.v1.GetCapabilitiesResponse.languages:type_name -> tada.v1.LanguageCapabilities
 	7,  // 5: tada.v1.GetCapabilitiesResponse.others:type_name -> tada.v1.FileEnding
-	6,  // 6: tada.v1.LanguageCapabilities.capabilities:type_name -> tada.v1.Capability
-	0,  // 7: tada.v1.AddRepositoryResponse.repository:type_name -> tada.v1.Repository
-	0,  // 8: tada.v1.SetDataLevelResponse.repository:type_name -> tada.v1.Repository
-	1,  // 9: tada.v1.RepositoryService.ListRepositories:input_type -> tada.v1.ListRepositoriesRequest
-	3,  // 10: tada.v1.RepositoryService.GetCapabilities:input_type -> tada.v1.GetCapabilitiesRequest
-	8,  // 11: tada.v1.RepositoryService.AddRepository:input_type -> tada.v1.AddRepositoryRequest
-	10, // 12: tada.v1.RepositoryService.SetDataLevel:input_type -> tada.v1.SetDataLevelRequest
-	12, // 13: tada.v1.RepositoryService.SetRealModel:input_type -> tada.v1.SetRealModelRequest
-	2,  // 14: tada.v1.RepositoryService.ListRepositories:output_type -> tada.v1.ListRepositoriesResponse
-	4,  // 15: tada.v1.RepositoryService.GetCapabilities:output_type -> tada.v1.GetCapabilitiesResponse
-	9,  // 16: tada.v1.RepositoryService.AddRepository:output_type -> tada.v1.AddRepositoryResponse
-	11, // 17: tada.v1.RepositoryService.SetDataLevel:output_type -> tada.v1.SetDataLevelResponse
-	13, // 18: tada.v1.RepositoryService.SetRealModel:output_type -> tada.v1.SetRealModelResponse
-	14, // [14:19] is the sub-list for method output_type
-	9,  // [9:14] is the sub-list for method input_type
-	9,  // [9:9] is the sub-list for extension type_name
-	9,  // [9:9] is the sub-list for extension extendee
-	0,  // [0:9] is the sub-list for field type_name
+	15, // 6: tada.v1.GetCapabilitiesResponse.required_checks:type_name -> tada.v1.RequiredChecks
+	6,  // 7: tada.v1.LanguageCapabilities.capabilities:type_name -> tada.v1.Capability
+	0,  // 8: tada.v1.AddRepositoryResponse.repository:type_name -> tada.v1.Repository
+	0,  // 9: tada.v1.SetDataLevelResponse.repository:type_name -> tada.v1.Repository
+	1,  // 10: tada.v1.RepositoryService.ListRepositories:input_type -> tada.v1.ListRepositoriesRequest
+	3,  // 11: tada.v1.RepositoryService.GetCapabilities:input_type -> tada.v1.GetCapabilitiesRequest
+	8,  // 12: tada.v1.RepositoryService.AddRepository:input_type -> tada.v1.AddRepositoryRequest
+	10, // 13: tada.v1.RepositoryService.SetDataLevel:input_type -> tada.v1.SetDataLevelRequest
+	12, // 14: tada.v1.RepositoryService.SetRealModel:input_type -> tada.v1.SetRealModelRequest
+	2,  // 15: tada.v1.RepositoryService.ListRepositories:output_type -> tada.v1.ListRepositoriesResponse
+	4,  // 16: tada.v1.RepositoryService.GetCapabilities:output_type -> tada.v1.GetCapabilitiesResponse
+	9,  // 17: tada.v1.RepositoryService.AddRepository:output_type -> tada.v1.AddRepositoryResponse
+	11, // 18: tada.v1.RepositoryService.SetDataLevel:output_type -> tada.v1.SetDataLevelResponse
+	13, // 19: tada.v1.RepositoryService.SetRealModel:output_type -> tada.v1.SetRealModelResponse
+	15, // [15:20] is the sub-list for method output_type
+	10, // [10:15] is the sub-list for method input_type
+	10, // [10:10] is the sub-list for extension type_name
+	10, // [10:10] is the sub-list for extension extendee
+	0,  // [0:10] is the sub-list for field type_name
 }
 
 func init() { file_tada_v1_repository_proto_init() }
@@ -1057,6 +1070,7 @@ func file_tada_v1_repository_proto_init() {
 	if File_tada_v1_repository_proto != nil {
 		return
 	}
+	file_tada_v1_change_proto_init()
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{

@@ -37,6 +37,7 @@ func TestOnlyForPeople(t *testing.T) {
 		"internal/promotion/languages.go":      true, // counts them
 		"internal/repositories/languages.go":   true, // for the page and the command
 		"internal/environment/languages.go":    true, // for the readiness report
+		"internal/environment/readiness.go":    true, // keeps the numbers for it
 		"internal/language/present/present.go": true,
 	}
 	root := "../../.."

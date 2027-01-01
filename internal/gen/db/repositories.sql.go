@@ -66,12 +66,11 @@ func (q *Queries) FindRepositoryNames(ctx context.Context, arg FindRepositoryNam
 }
 
 const getRepositoryLanguages = `-- name: GetRepositoryLanguages :one
-SELECT r.staging_name, r.product_name, l.commit_sha, l.counted_at, l.files
+SELECT r.product_name, l.commit_sha, l.counted_at, l.files
 FROM repositories r LEFT JOIN repository_languages l ON l.repository_id = r.id WHERE r.staging_name = $1
 `
 
 type GetRepositoryLanguagesRow struct {
-	StagingName string
 	ProductName string
 	CommitSha   pgtype.Text
 	CountedAt   pgtype.Timestamptz
@@ -83,7 +82,6 @@ func (q *Queries) GetRepositoryLanguages(ctx context.Context, stagingName string
 	row := q.db.QueryRow(ctx, getRepositoryLanguages, stagingName)
 	var i GetRepositoryLanguagesRow
 	err := row.Scan(
-		&i.StagingName,
 		&i.ProductName,
 		&i.CommitSha,
 		&i.CountedAt,
