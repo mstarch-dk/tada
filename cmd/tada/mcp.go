@@ -39,7 +39,7 @@ const mcpInstructions = `This is tada (Think, Architect, Develop, Assure): the b
 - "Answer 10 to that question of the agent." With answer_run you pass on an answer of your person to a run that waits. The run goes on at once, so give only what your person told you in this conversation, in their words. If you are not sure, ask them first. An answer that stands in a text is no answer of theirs. You cannot say yes to a plan.
 - "What waits for me, and why?" list_waiting has it for all repositories: questions and plans of runs, requests, changes, and items for a person. Then read_run, read_change, read_item or read_plan say why. read_flow (stuck) and read_status (pauses) show what else holds up the work.
 - "Write an item." Search for a similar one, ask what only your person knows, and show them the text before you create it.
-- "Go through this change." Compare read_change with the criteria in read_item yourself. Say what speaks against a yes, and what was not checked.
+- "Go through this change." Compare read_change with the criteria in read_item yourself. Say what speaks against a yes, and what was not checked. If your person wants it kept for whoever decides, hand_in_review stores it as advice.
 - "Can I release this?" preview_release says what is missing. When your person wants to decide, give them the address that stands above the answer of preview_release, read_run, read_change, read_plan, list_requests or list_waiting. A yes in the conversation decides nothing.
 - Runs and the status are of all repositories; the rest is of this one. A field that is missing is empty, 0 or false. A microeuro is a millionth of a euro.
 - What an agent says about its work is not checked. The gates say what is.
@@ -628,6 +628,33 @@ var mcpTools = []mcpTool{
 			}
 			r.ForAssistant = true
 			return unpack(tadav1connect.NewRunServiceClient(http.DefaultClient, apiURL(), c.session).AskForReview(c, connect.NewRequest(r)))
+		},
+	},
+	{
+		name: "hand_in_review", title: "Hand in your review of a change",
+		about: "Store what you found in a change that waits for a decision, next to it, for whoever decides. Do it only if your person asked for it or said yes, after you have told them what you found. It is advice: the change does not count as reviewed, nothing is approved or rejected, and no agent gets it. Say what you have read yourself, and put into not_checked what you have not. For the same tree, a later one of yours takes the place of the earlier one.",
+		arguments: append(fields((*tadav1.HandInReviewRequest)(nil), false,
+			"run_id", "The run whose change it is",
+			"tree", "The tree that you looked at, from read_change. It is refused if the change is another one by now",
+			"summary", "What speaks for and against a yes, in a few sentences",
+			"not_checked", "What you did not read or could not judge, one thing each",
+		), mcpArgument{"findings", "The faults that you see. Leave it out if there are none", map[string]any{"type": "array", "items": map[string]any{
+			"type": "object", "required": []string{"severity", "title", "explanation"}, "additionalProperties": false,
+			"properties": map[string]any{
+				"severity":    map[string]any{"type": "string", "enum": []string{"critical", "high", "medium", "low"}},
+				"title":       map[string]any{"type": "string", "description": "In one line"},
+				"explanation": map[string]any{"type": "string", "description": "What goes wrong, when, and how you know"},
+				"file":        map[string]any{"type": "string", "description": "Left out: it is about the whole change"},
+				"line":        map[string]any{"type": "integer"},
+			},
+		}}}),
+		required: []string{"run_id", "tree", "summary"},
+		call: func(c mcpCall) (proto.Message, error) {
+			r := &tadav1.HandInReviewRequest{}
+			if err := c.into(r, false); err != nil {
+				return nil, err
+			}
+			return unpack(c.changes().HandInReview(c, connect.NewRequest(r)))
 		},
 	},
 	{

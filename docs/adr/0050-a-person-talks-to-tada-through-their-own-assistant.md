@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-12-22
-- **Changed:** 2027-01-01, TASK-21.39: asking for a review
+- **Changed:** 2027-01-01, TASK-21.37: handing in a review
 - **Deciders:** Martin Starch
 
 ## Context
@@ -22,6 +22,7 @@ People who develop software mostly work with an assistant already, such as Claud
    | Pass on the answer of its person to a question of a run | Say yes to the plan of a run |
    | Change a mode towards more stops ([ADR-0040](0040-tada-works-unattended-a-person-releases-the-work-and-merges-on-github.md)) | Change it towards fewer |
    | Ask for a review, where the setting of [ADR-0039](0039-one-general-pipeline-the-agent-chooses-how-to-work-tada-chooses-the-checks.md#when-a-reviewer-looks) allows it | Change that setting |
+   | Hand in its review of a change that waits, as advice | Make it count as a review, or send it to an agent |
    | Prepare a decision, and hand over the address of the page | Start a run other than a review round, steer, pause, take over or stop a run, approve or reject a change or a plan, change settings |
 
 2. **A "yes" in the conversation decides nothing.** The person decides on the page or with their own command line.

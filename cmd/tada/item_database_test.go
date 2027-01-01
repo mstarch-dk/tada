@@ -34,6 +34,7 @@ import (
 	"tada/internal/promotion"
 	"tada/internal/recordeddata"
 	"tada/internal/repositories"
+	"tada/internal/review"
 	"tada/internal/runcontrol"
 	scores "tada/internal/scoreboard"
 )
@@ -80,7 +81,7 @@ func newCLI(t *testing.T) *cli {
 	mux.Handle(tadav1connect.NewSessionServiceHandler(auth.SessionAPI{Sessions: sessions}, options))
 	mux.Handle(tadav1connect.NewAssistantServiceHandler(auth.AssistantAPI{Sessions: sessions}, options))
 	mux.Handle(tadav1connect.NewControlServiceHandler(runcontrol.API{Pool: pool}, options))
-	mux.Handle(tadav1connect.NewChangeServiceHandler(promotion.API{Pool: pool}, options))
+	mux.Handle(tadav1connect.NewChangeServiceHandler(review.ChangeAPI{ChangeServiceHandler: promotion.API{Pool: pool}, Pool: pool}, options))
 	mux.Handle(tadav1connect.NewBacklogServiceHandler(backlog.API{Backlog: backlog.Backlog{Pool: pool, Service: "api"}}, options))
 	mux.Handle(tadav1connect.NewReleaseServiceHandler(backlog.ReleaseAPI{API: backlog.API{Backlog: backlog.Backlog{Pool: pool, Service: "api"}}}, options))
 	mux.Handle(tadav1connect.NewPlanServiceHandler(backlog.PlanAPI{API: backlog.API{Backlog: backlog.Backlog{Pool: pool, Service: "api"}}}, options))

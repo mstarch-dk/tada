@@ -1,7 +1,7 @@
 import { type ReactNode, useMemo, useState } from "react";
 import type { Api } from "./api";
 import { AnswerRun } from "./answer";
-import { attention, Changed, ChangeRecord, gateName, listed, many, outcomes, reviewed, Reviewer, tierText } from "./change";
+import { attention, Changed, ChangeRecord, gateName, HandedIn, listed, many, outcomes, reviewed, Reviewer, tierText } from "./change";
 import { Decision } from "./decision";
 import { openAtFirst, parseDiff } from "./diff";
 import { Evidence } from "./evidence";
@@ -231,6 +231,7 @@ function Body({ api, id, run, change, roles, busy, reload }: { api: Api; id: str
       {!ready && <Steps run={run} open />}
       <h2>Checks</h2>
       {ready && <Reviewer change={change} />}
+      {ready && <HandedIn change={change} />}
       <Gates api={api} run={run} change={change} open={!ready} />
       <NotChecked run={run} change={change} />
       {ready && <RequiredChecks checks={change.requiredChecks} />}

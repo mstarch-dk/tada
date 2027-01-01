@@ -42,8 +42,9 @@ func interval(d time.Duration) pgtype.Interval {
 // later. Think of a misled assistant before you add one (threat T32). AnswerRun is the
 // decision of the owner: the answer goes on to the agent as data, and the gates and
 // the merge come after it. AskForReview is refused once more by internal/backlog where
-// the setting does not allow it, and the result always waits for a person.
-var assistantMay = []Action{See, ChangeBacklog, AnswerRun, AskForReview}
+// the setting does not allow it, and the result always waits for a person. HandInReview
+// is advice: only the approver sees it, and it changes nothing that tada does.
+var assistantMay = []Action{See, ChangeBacklog, AnswerRun, AskForReview, HandInReview}
 
 // notForAssistants refuses what only the person may do.
 func notForAssistants(action Action) error {

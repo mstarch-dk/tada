@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-12-22
-- **Changed:** 2026-12-29, TASK-21.38
+- **Changed:** 2027-01-01, TASK-21.37: the review of a person's own assistant
 - **Deciders:** Martin Starch
 
 ## Context
@@ -22,6 +22,7 @@ The reviewer reads text of whoever wrote the change. That text can try to talk i
 5. **An answer without a usable form is no review, and never a pass.**
 6. **Findings are untrusted text.** tada shows them with control characters written out. The code that writes to GitHub cannot read them, and a test guards that. It gets only a short extract, which `orchestrator-worker` has cleaned, limited and scanned for secrets. The pull request shows it as plain text, marked as written by an agent.
 7. **It must be of another family than the implementer.** The start checks the models that the run will really use ([ADR-0043](0043-the-owner-sets-a-model-for-each-role-and-the-start-fixes-them-for-the-run.md)). The definition proposes `claude-sonnet-5-5`, because Mistral wrote nearly all patches so far.
+8. **The review of a person's own assistant is advice, and not this review.** It is kept for the tree that it saw and shown to the approver with the name of the person. It blocks nothing, and a change that only an assistant has looked at counts as not reviewed: tada cannot check which model wrote it or what it read.
 
 [internal/review](../../internal/review/README.md) has the code. A recording of the public suite runs in `make test`, without a sandbox or costs.
 

@@ -46,6 +46,10 @@ The task names each gate that ended as `warned`, and the agent says whether what
 | `/workspace/run` | Runs a command with the date that the repository needs |
 | `/workspace/review-findings.json` | What the agent writes. Nothing else is kept |
 
+## Advice of an assistant
+
+[handed_in.go](handed_in.go) stores what a person's own assistant found in a change that waits, and `GetChange` shows it for exactly that tree ([ADR-0037](../../docs/adr/0037-the-independent-reviewer-is-an-agent-on-the-code-before-the-change.md), point 8). **It must never decide anything.** So it has a table of its own, which only the service `api` may read, and a message without a field for blocking. `internal/promotion`, which writes to GitHub, does not know it.
+
 ## Tests
 
-`make test` covers the task, the check of the answer and the safe text here, and replays the recording of the public suite in [internal/evals](../evals/agent_test.go). `make dev-e2e` runs the agent in a real sandbox with scripts (`TestEval`), and `make bugfix-test RUN='TestWork|TestReview'` as a step of a run.
+`make test` covers the task, the check of the answer and the safe text here, and replays the recording of the public suite in [internal/evals](../evals/agent_test.go). `make dev-e2e` runs the agent in a real sandbox with scripts (`TestEval`), and `make bugfix-test RUN='TestWork|TestReview'` as a step of a run. `make backlog-test RUN=TestHandInReview` tests the advice of an assistant, with the tool and the command.

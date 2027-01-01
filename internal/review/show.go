@@ -62,8 +62,14 @@ type ChangeAPI struct {
 // GetChange implements tadav1connect.ChangeServiceHandler.
 func (a ChangeAPI) GetChange(ctx context.Context, req *connect.Request[tadav1.GetChangeRequest]) (*connect.Response[tadav1.GetChangeResponse], error) {
 	answer, err := a.ChangeServiceHandler.GetChange(ctx, req)
-	if err != nil || !looked(answer.Msg.Review) {
+	if err != nil {
 		return answer, err
+	}
+	if err := a.addHandedIn(ctx, req.Msg.RunId, answer.Msg); err != nil {
+		return nil, rpc.Internal("changes: the handed in reviews of run "+req.Msg.RunId, err)
+	}
+	if !looked(answer.Msg.Review) {
+		return answer, nil
 	}
 	found, err := a.read(ctx, req.Msg.RunId, answer.Msg.Tree)
 	if err != nil {

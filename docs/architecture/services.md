@@ -116,7 +116,7 @@ In a cluster, these are the only connections between the services. Network polic
 
 | From | To | Why |
 | --- | --- | --- |
-| `api` | `postgres:5432` | people, roles, sessions, the tokens of assistants, the repositories and their data levels, the backlog, runs, transcripts, approvals and the signed versions of the definitions |
+| `api` | `postgres:5432` | people, roles, sessions, the tokens of assistants, the repositories and their data levels, the backlog, runs, transcripts, approvals, the advice of assistants and the signed versions of the definitions |
 | `api` | `minio:9000` | what an approver sees of a change |
 | `orchestrator-worker` | `temporal:7233` | get work |
 | `orchestrator-worker` | `postgres:5432` | tada's data |

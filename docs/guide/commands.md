@@ -114,6 +114,7 @@ Commands that read have `--json` for programs.
 | --- | --- | --- |
 | `tada review <run id>` | Shows a change, and everything that you need to decide about it | viewer |
 | `tada review --ask [--yes] <run id>` | Shows what [a look of the reviewer](decide.md#let-a-reviewer-look) at a change that waits can cost. `--yes` starts it | operator |
+| `tada review --hand-in <file> <run id>` | Stores what your own assistant found in a change that waits, as [advice](decide.md#advice-from-an-assistant) for whoever decides | operator |
 | `tada file <run id> <number> <new file>` | Saves a file of a change that the difference does not show. `tada review` has the numbers | viewer |
 | `tada approve [--unseen <number>] [--not-shown <number>] [--in-spite-of <name,name>] <run id> <tree> [reason]` | Lets tada open a pull request for exactly this tree. `--unseen` confirms the files that the difference does not show, and `--not-shown` the acceptance criteria that no test shows. `--in-spite-of` [accepts checks that failed](decide.md#accept-a-check-that-failed), [a finding of the reviewer, or a missing review](decide.md#accept-what-the-reviewer-says), and then needs a reason | approver |
 | `tada reject <run id> <tree> <reason>` | Withdraws the change, or takes an approval back | approver |

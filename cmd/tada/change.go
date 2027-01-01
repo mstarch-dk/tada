@@ -13,6 +13,7 @@ import (
 	"strings"
 
 	"connectrpc.com/connect"
+	"google.golang.org/protobuf/encoding/protojson"
 
 	tadav1 "tada/internal/gen/proto/tada/v1"
 	"tada/internal/gen/proto/tada/v1/tadav1connect"
@@ -32,11 +33,15 @@ func reviewChange(ctx context.Context, args []string) error {
 	f.SetOutput(stderr)
 	ask := f.Bool("ask", false, "instead, show what a review by tada's reviewer would be: its model, its provider and the highest price")
 	yes := f.Bool("yes", false, "with --ask: start it")
+	handIn := f.String("hand-in", "", "instead, hand in what your own assistant found, as advice for the approver: a file with JSON, or - for the input. It has tree, summary, findings (severity, title, explanation, file, line) and not_checked")
 	if err := f.Parse(args); err != nil {
 		return helped(err)
 	}
-	if args = f.Args(); len(args) != 1 || *yes && !*ask {
-		return errors.New("usage: tada review [--ask [--yes]] <run id>")
+	if args = f.Args(); len(args) != 1 || *yes && !*ask || *ask && *handIn != "" {
+		return errors.New("usage: tada review [--ask [--yes] | --hand-in <file>] <run id>")
+	}
+	if *handIn != "" {
+		return handInReview(ctx, args[0], *handIn)
 	}
 	if *ask {
 		return askForReview(ctx, args[0], *yes)
@@ -81,6 +86,76 @@ func askForReview(ctx context.Context, run string, yes bool) error {
 	say("run %s", started.Msg.RunId)
 	say("to follow it: tada follow %s", started.Msg.RunId)
 	return nil
+}
+
+// handInReview stores what an assistant found in a change, as advice. The file names
+// the tree that the assistant looked at, so that it cannot be about another one.
+func handInReview(ctx context.Context, run, file string) error {
+	from := io.Reader(os.Stdin)
+	if file != "-" {
+		f, err := os.Open(file)
+		if err != nil {
+			return err
+		}
+		defer func() { _ = f.Close() }()
+		from = f
+	}
+	const most = 1 << 20 // as api
+	data, err := io.ReadAll(io.LimitReader(from, most+1))
+	if err != nil {
+		return err
+	}
+	if len(data) > most {
+		return errors.New("the review is larger than 1 MB")
+	}
+	r := &tadav1.HandInReviewRequest{}
+	if err := protojson.Unmarshal(data, r); err != nil {
+		return errors.New("the review does not have the right form: tada review --help has its fields")
+	}
+	if r.RunId != "" && r.RunId != run {
+		return fmt.Errorf("the review is about the run %s", oneLine(r.RunId))
+	}
+	r.RunId = run
+	client, err := changes()
+	if err != nil {
+		return err
+	}
+	if _, err := client.HandInReview(ctx, connect.NewRequest(r)); err != nil {
+		return err
+	}
+	say("Handed in, as advice for whoever decides. The change does not count as reviewed.")
+	return nil
+}
+
+// printHandedIn shows the reviews of assistants, apart from that of tada.
+func printHandedIn(line func(string, ...any), all []*tadav1.HandedInReview) {
+	for _, r := range all {
+		name := "no name given"
+		if r.Assistant != "" {
+			name = revealed(r.Assistant)
+		}
+		line("  The assistant of %s (%s), %s:", revealed(r.Person), name, r.HandedInAt.AsTime().Local().Format("2006-01-02 15:04"))
+		line("  %s", strings.TrimSpace(indent(revealed(r.Summary))))
+		if len(r.Findings) == 0 {
+			line("  It names no finding.")
+		}
+		for _, f := range r.Findings {
+			line("  [%s] %s (%s)\n    %s", revealed(f.Severity), revealed(f.Title), revealed(place(f.File, f.Line)), strings.TrimSpace(indent(indent(revealed(f.Explanation)))))
+		}
+		for _, text := range r.NotChecked {
+			line("  It did not check: %s", strings.TrimSpace(indent(indent(revealed(text)))))
+		}
+	}
+}
+
+func place(file string, line int32) string {
+	switch {
+	case file == "":
+		return "the whole change"
+	case line > 0:
+		return fmt.Sprintf("%s:%d", file, line)
+	}
+	return file
 }
 
 // printChange begins with the effect and ends with the decision. Most of the
@@ -162,6 +237,10 @@ func printChange(to io.Writer, run string, c *tadav1.GetChangeResponse) { //noli
 	if c.Review != nil {
 		section("The reviewer, an agent that did not make the change. Nobody has checked its words")
 		printReview(line, c.Review)
+	}
+	if len(c.HandedIn) > 0 {
+		section("Advice from the assistants of people. It decides nothing, and tada did not check which model wrote it or what it read")
+		printHandedIn(line, c.HandedIn)
 	}
 
 	section("What was asked for, and the tests that show it")
@@ -409,13 +488,7 @@ func printFindings(line func(string, ...any), r *tadav1.Review, onlyBlocking boo
 		if onlyBlocking && !f.Blocks {
 			continue
 		}
-		about, blocks := "the whole change", ""
-		if f.File != "" {
-			about = f.File
-			if f.Line > 0 {
-				about += fmt.Sprintf(":%d", f.Line)
-			}
-		}
+		about, blocks := place(f.File, f.Line), ""
 		if f.Blocks {
 			blocks = ", BLOCKS"
 		}

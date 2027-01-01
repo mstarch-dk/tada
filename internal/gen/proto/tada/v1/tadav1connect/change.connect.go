@@ -44,6 +44,9 @@ const (
 	// ChangeServiceRejectChangeProcedure is the fully-qualified name of the ChangeService's
 	// RejectChange RPC.
 	ChangeServiceRejectChangeProcedure = "/tada.v1.ChangeService/RejectChange"
+	// ChangeServiceHandInReviewProcedure is the fully-qualified name of the ChangeService's
+	// HandInReview RPC.
+	ChangeServiceHandInReviewProcedure = "/tada.v1.ChangeService/HandInReview"
 )
 
 // ChangeServiceClient is a client for the tada.v1.ChangeService service.
@@ -60,6 +63,10 @@ type ChangeServiceClient interface {
 	// RejectChange takes the change out of staging and gives the work item to a
 	// person.
 	RejectChange(context.Context, *connect.Request[v1.RejectChangeRequest]) (*connect.Response[v1.RejectChangeResponse], error)
+	// HandInReview stores what the assistant of a person found in a change that
+	// waits. It is advice for the approver: no gate, no agent and no pull request
+	// gets it, and the change does not count as reviewed.
+	HandInReview(context.Context, *connect.Request[v1.HandInReviewRequest]) (*connect.Response[v1.HandInReviewResponse], error)
 }
 
 // NewChangeServiceClient constructs a client for the tada.v1.ChangeService service. By default, it
@@ -97,6 +104,12 @@ func NewChangeServiceClient(httpClient connect.HTTPClient, baseURL string, opts 
 			connect.WithSchema(changeServiceMethods.ByName("RejectChange")),
 			connect.WithClientOptions(opts...),
 		),
+		handInReview: connect.NewClient[v1.HandInReviewRequest, v1.HandInReviewResponse](
+			httpClient,
+			baseURL+ChangeServiceHandInReviewProcedure,
+			connect.WithSchema(changeServiceMethods.ByName("HandInReview")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -106,6 +119,7 @@ type changeServiceClient struct {
 	getChangedFile *connect.Client[v1.GetChangedFileRequest, v1.GetChangedFileResponse]
 	approveChange  *connect.Client[v1.ApproveChangeRequest, v1.ApproveChangeResponse]
 	rejectChange   *connect.Client[v1.RejectChangeRequest, v1.RejectChangeResponse]
+	handInReview   *connect.Client[v1.HandInReviewRequest, v1.HandInReviewResponse]
 }
 
 // GetChange calls tada.v1.ChangeService.GetChange.
@@ -128,6 +142,11 @@ func (c *changeServiceClient) RejectChange(ctx context.Context, req *connect.Req
 	return c.rejectChange.CallUnary(ctx, req)
 }
 
+// HandInReview calls tada.v1.ChangeService.HandInReview.
+func (c *changeServiceClient) HandInReview(ctx context.Context, req *connect.Request[v1.HandInReviewRequest]) (*connect.Response[v1.HandInReviewResponse], error) {
+	return c.handInReview.CallUnary(ctx, req)
+}
+
 // ChangeServiceHandler is an implementation of the tada.v1.ChangeService service.
 type ChangeServiceHandler interface {
 	// GetChange returns everything that a person needs for the decision.
@@ -142,6 +161,10 @@ type ChangeServiceHandler interface {
 	// RejectChange takes the change out of staging and gives the work item to a
 	// person.
 	RejectChange(context.Context, *connect.Request[v1.RejectChangeRequest]) (*connect.Response[v1.RejectChangeResponse], error)
+	// HandInReview stores what the assistant of a person found in a change that
+	// waits. It is advice for the approver: no gate, no agent and no pull request
+	// gets it, and the change does not count as reviewed.
+	HandInReview(context.Context, *connect.Request[v1.HandInReviewRequest]) (*connect.Response[v1.HandInReviewResponse], error)
 }
 
 // NewChangeServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -175,6 +198,12 @@ func NewChangeServiceHandler(svc ChangeServiceHandler, opts ...connect.HandlerOp
 		connect.WithSchema(changeServiceMethods.ByName("RejectChange")),
 		connect.WithHandlerOptions(opts...),
 	)
+	changeServiceHandInReviewHandler := connect.NewUnaryHandler(
+		ChangeServiceHandInReviewProcedure,
+		svc.HandInReview,
+		connect.WithSchema(changeServiceMethods.ByName("HandInReview")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/tada.v1.ChangeService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case ChangeServiceGetChangeProcedure:
@@ -185,6 +214,8 @@ func NewChangeServiceHandler(svc ChangeServiceHandler, opts ...connect.HandlerOp
 			changeServiceApproveChangeHandler.ServeHTTP(w, r)
 		case ChangeServiceRejectChangeProcedure:
 			changeServiceRejectChangeHandler.ServeHTTP(w, r)
+		case ChangeServiceHandInReviewProcedure:
+			changeServiceHandInReviewHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -208,4 +239,8 @@ func (UnimplementedChangeServiceHandler) ApproveChange(context.Context, *connect
 
 func (UnimplementedChangeServiceHandler) RejectChange(context.Context, *connect.Request[v1.RejectChangeRequest]) (*connect.Response[v1.RejectChangeResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("tada.v1.ChangeService.RejectChange is not implemented"))
+}
+
+func (UnimplementedChangeServiceHandler) HandInReview(context.Context, *connect.Request[v1.HandInReviewRequest]) (*connect.Response[v1.HandInReviewResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("tada.v1.ChangeService.HandInReview is not implemented"))
 }

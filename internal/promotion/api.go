@@ -20,6 +20,7 @@ import (
 	"tada/internal/definition"
 	"tada/internal/gen/db"
 	tadav1 "tada/internal/gen/proto/tada/v1"
+	"tada/internal/gen/proto/tada/v1/tadav1connect"
 	"tada/internal/language"
 	"tada/internal/pg"
 	"tada/internal/redact"
@@ -31,6 +32,9 @@ import (
 // API implements tada.v1.ChangeService. internal/auth refuses people without the
 // right before it is called.
 type API struct {
+	// For HandInReview: this package writes to GitHub, so it never gets what an
+	// assistant found. review.ChangeAPI has it.
+	tadav1connect.UnimplementedChangeServiceHandler
 	Pool    *pgxpool.Pool
 	Objects Objects
 }
