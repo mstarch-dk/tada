@@ -5,11 +5,11 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-29T19:46:32Z'
-updated_date: '2026-12-31T14:11:51Z'
+updated_date: '2027-01-01T17:07:02Z'
 field_updated_at:
   status: '2026-12-31T14:03:02.983Z'
   assignee: '2026-12-31T14:03:02.983Z'
-  content: '2026-12-31T14:11:51.740Z'
+  content: '2027-01-01T17:07:02.243Z'
 labels:
   - languages
   - environment
@@ -28,6 +28,8 @@ workflow_history:
   - at: '2026-12-31T14:03:02Z'
     from: To Do
     status: In Progress
+  - at: '2027-01-01T17:07:02Z'
+    checked: {ac: [1, 2, 3, 4]}
 ---
 
 ## Description
@@ -40,10 +42,10 @@ Its web applications share code in src/frontend/layers, whose tests run in both.
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 definitions/environments has sharpquill with backend, both web applications and Postgres, and what ADR-0006 refuses there is in definitions/refused-files
-- [ ] #2 The readiness report says ready, or names known failures that the owner accepts
-- [ ] #3 The report of a product names the required checks on GitHub that the environment does not cover, and the approver can see them
-- [ ] #4 Memory and time are known, and the limits let a second run work beside it, or the document says that it cannot
+- [x] #1 definitions/environments has sharpquill with backend, both web applications and Postgres, and what ADR-0006 refuses there is in definitions/refused-files
+- [x] #2 The readiness report says ready, or names known failures that the owner accepts
+- [x] #3 The report of a product names the required checks on GitHub that the environment does not cover, and the approver can see them
+- [x] #4 Memory and time are known, and the limits let a second run work beside it, or the document says that it cannot
 <!-- AC:END -->
 
 ## Implementation Plan
@@ -63,6 +65,24 @@ After the answers of the owner:
 7. What the report does with a finding in the history that the owner has looked at.
 8. The final report with several rounds, documents, make check, and the pull request ready.
 <!-- SECTION:PLAN:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Result: sharpquill is ready (docs/readiness/sharpquill.md): commit 811e798, three rounds, 1172 tests, none skipped, failing or flaky, and no known failures. The one accepted finding in the history is listed there.
+
+Required checks: the report asks GitHub for them, and definitions/environments says what tada does not do for each. For sharpquill these are the minimums of coverage (Test Backend, Frontend web, Frontend admin) and the critical advisories (Security scans). They are shown on the change page, in tada review and on the pull request, and block nothing. The reports of tada and tada-rehearsal were made again and have nothing uncovered. The report of market-radar was not made again, because its tests are heavy: it lists the checks when it is next made, and its approver sees them already.
+
+Memory and time: a sandbox peaked at 4,144 of its 5,504 MiB, Postgres used 212 MiB, and a round takes 6 to 9 minutes. Two runs need 14,226 of the 14,336 MiB of the sandbox server. That is calculated from the limits (TestTwoSandboxesFit), not tried with two runs at once. An agent at work in sharpquill is not measured either.
+
+make check passed on 198845f. Its first run, on dcdd9c0, failed twice: a test still expected a finding of the secret scan as text (fixed), and the computer slept for 55 minutes during pilot-test (passed when repeated). main was merged after that; unit tests, lint, generate-check and web-test passed on the combination. kill-test was recommended and not run.
+<!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+sharpquill has an environment with backend, both web applications and Postgres, a list of what tada refuses there, and a report that says ready. For every product, the approver sees which required checks of GitHub tada does not do. The limits let two runs fit beside each other, by calculation.
+<!-- SECTION:FINAL_SUMMARY:END -->
 
 ## Questions & answers
 
