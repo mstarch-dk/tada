@@ -4,9 +4,9 @@ title: Unattended work with modes (epic)
 status: To Do
 assignee: []
 created_date: '2026-12-22T21:07:51Z'
-updated_date: '2027-01-01T12:38:34Z'
+updated_date: '2027-01-01T17:40:02Z'
 field_updated_at:
-  content: '2027-01-01T12:38:34.393Z'
+  content: '2027-01-01T17:40:02.971Z'
 labels:
   - pipeline
   - git-layer
@@ -90,4 +90,10 @@ Plan for the trial night (2027-01-01), for criteria 1 to 4. 30.5 [Sound directio
 
 <!-- SECTION:NOTES:BEGIN -->
 2026-12-23: 12.18 [Pilot: ten tasks] is cancelled by the owner. This epic no longer waits for it.
+
+2027-01-01, step A1 of the plan: `make github-contract-test` passed on tada-promotion-test at d99324b4, both the part about pull requests and the part about tags.
+- With the owner's approval and a green check, GitHub refused the merge by the app only because updates of main are restricted. It also refused the app's own approval, a push to main, a workflow, a ruleset, and making, moving or deleting a tag.
+- Auto-merge was refused because the test repository does not allow it at all. That shows nothing about a repository that does.
+- Pull request 10 is closed and not merged, main did not move, and no branch, tag or release is left.
+- Not covered: the test opens no draft and reads no check, although A1 names both as the reason to repeat it. For the checks, run `integrations check` on the pilot after step A2. A draft is first seen in the night, unless the test gets a step for it.
 <!-- SECTION:NOTES:END -->
