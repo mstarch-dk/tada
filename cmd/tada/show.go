@@ -34,6 +34,20 @@ func askedBy(r *tadav1.ReviewRound) string {
 	return r.Person
 }
 
+// printRounds says what reviews somebody asked for, of this change or of the one before.
+func printRounds(line func(string, ...any), run *tadav1.GetRunResponse) {
+	if r := run.ReviewRound; r != nil {
+		of := "a run that is deleted"
+		if r.RunId != "" {
+			of = "the run " + r.RunId
+		}
+		line("It is a review of the change of %s, which %s asked for", of, oneLine(askedBy(r)))
+	}
+	for _, r := range run.ReviewRounds {
+		line("%s asked for a review of its change: the run %s, %s", oneLine(askedBy(r)), r.RunId, oneLine(r.Status))
+	}
+}
+
 // printRun says what became of a run: why it ended, what it cost, and where
 // its change, its transcript and the results of its gates are.
 func printRun(to io.Writer, id string, run *tadav1.GetRunResponse) {
@@ -59,16 +73,7 @@ func printRun(to io.Writer, id string, run *tadav1.GetRunResponse) {
 		line("%s %s%s. It stops as soon as its work is safe; tada resume run %s takes that back", oneLine(p.AskedBy), what, because(p.Reason), id)
 	}
 	printPolicy(line, "", run.Review)
-	if r := run.ReviewRound; r != nil {
-		of := "a run that is deleted"
-		if r.RunId != "" {
-			of = "the run " + r.RunId
-		}
-		line("It is a review of the change of %s, which %s asked for", of, oneLine(askedBy(r)))
-	}
-	for _, r := range run.ReviewRounds {
-		line("%s asked for a review of its change: the run %s, %s", oneLine(askedBy(r)), r.RunId, oneLine(r.Status))
-	}
+	printRounds(line, run)
 	line("Cost: %s for the calls of the model", euro(run.CostMicroeuro))
 
 	if run.Wait != nil {
