@@ -129,11 +129,12 @@ func TestWithoutApproval(t *testing.T) {
 	for _, pull := range pulls {
 		require.Contains(t, pull.Body, "Nobody has looked at it in tada")
 		require.NotContains(t, pull.Body, "person approved")
+		require.Contains(t, pull.Body, "- Done: `Rounds once`\n- Decided, and why: `Late, for the cents`\n- Not checked: `Other currencies`\n")
 	}
 	require.Equal(t, first.Tree, w.tip(t, first)[1])
 	require.Equal(t, rowOf([]string{w.itemNumber(t, first), w.itemNumber(t, second), w.itemNumber(t, waits)}, "testing", "testing", "testing"), strings.Replace(w.inRow(t), " passed", " testing", 1),
 		"the pull requests come first, although the other change is older than one of them")
-	require.Empty(t, w.noteForAgents(t, first), "nobody has read the note")
+	require.Empty(t, w.noteForAgents(t, first), "nobody has merged it")
 
 	// The permission ends. What is open stays, and a person decides on GitHub.
 	w.end(t)
@@ -143,9 +144,11 @@ func TestWithoutApproval(t *testing.T) {
 	w.merge(t, w.see(t, first).Promotion.PullRequestNumber)
 	w.round(t)
 	w.requireStates(t, first, "merged", "done")
+	require.Contains(t, w.noteForAgents(t, first), "Nobody has checked what it claims.]\n\nDone: Rounds once\n", "the merge passes on what the pull request showed")
 	w.reject(t, second)
 	w.round(t)
 	w.requireStates(t, second, "closed", "needs_person")
+	require.Empty(t, w.noteForAgents(t, second))
 }
 
 // TestNeedsPerson: whatever is missing, the change waits, and an approval still

@@ -90,6 +90,8 @@ var rules = map[string]Action{
 	tadav1connect.BacklogServiceRaiseRequestProcedure:          ChangeBacklog,
 	tadav1connect.BacklogServiceAnswerRequestProcedure:         AnswerRequest,
 	tadav1connect.BacklogServiceWithdrawAnswerProcedure:        AnswerRequest,
+	tadav1connect.BacklogServiceListNotesProcedure:             HideNote,
+	tadav1connect.BacklogServiceHideNoteProcedure:              HideNote,
 	tadav1connect.BacklogServiceGetBacklogSettingsProcedure:    See,
 	tadav1connect.BacklogServiceChangeBacklogSettingsProcedure: ChangeRepositories,
 

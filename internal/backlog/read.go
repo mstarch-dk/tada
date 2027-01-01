@@ -222,7 +222,7 @@ type Details struct {
 	Requests                                           []Request // that it waits for, or waited for
 	Questions                                          []Question
 	Comments                                           []Comment
-	ClosingNotes                                       []ApprovedNote // of agents, the oldest first
+	ClosingNotes                                       []PassedNote // of agents, the oldest first
 	Work                                               Work
 	Similar                                            []Similar // likely duplicates, of a draft and in the preview of a release
 }
@@ -330,7 +330,7 @@ func details(ctx context.Context, q *db.Queries, id pgtype.UUID) (Details, error
 	for _, r := range comments {
 		d.Comments = append(d.Comments, Comment{Number: r.Number, Text: r.Text, Author: Who(r.Kind, r.Login, r.Name, r.RunID), At: r.CreatedAt.Time})
 	}
-	d.ClosingNotes, err = approvedNotes(ctx, q, id)
+	d.ClosingNotes, err = passedNotes(ctx, q, id)
 	return d, err
 }
 

@@ -115,11 +115,145 @@ func TestClosingNote(t *testing.T) {
 	require.NoError(t, w.edit(w.operator, host, Change{FinalSummary: Text{Set: new("personsummary")}}))
 	item, err := w.ReadAsAgent(t.Context(), Run(reader), w.repository, w.get(host).Number)
 	require.NoError(t, err)
-	require.Regexp(t, `(?s)^personsummary\n\nDone: closingnote .*\n\nDecided, and why: because\n\nNot checked: nothing left$`, item.FinalSummary)
+	require.Regexp(t, `(?s)^personsummary\n\n\[tada: [^]]*Nobody has checked[^]]*\]\n\nDone: closingnote .*\n\nDecided, and why: because\n\nNot checked: nothing left$`, item.FinalSummary)
+
+	// A person hides it, and shows it again.
+	for name, a := range map[string]Actor{"operator": w.operator, "assistant": AssistantOf(approver.caller, "a"), "agent": Run(run), "tada": Tada()} {
+		require.ErrorIs(t, w.HideNote(t.Context(), a, run, false), ErrForbidden, name)
+		_, _, err := w.Notes(t.Context(), a, w.repository)
+		require.ErrorIs(t, err, ErrForbidden, name)
+	}
+	require.ErrorIs(t, w.HideNote(t.Context(), approver, uuid.New(), false), ErrNotFound)
+	require.ErrorIs(t, w.HideNote(t.Context(), approver, run, true), ErrRefused, "nobody has hidden it")
+	require.NoError(t, w.HideNote(t.Context(), approver, run, false))
+	require.False(t, visible())
+	require.ErrorIs(t, w.HideNote(t.Context(), approver, run, false), ErrRefused)
+	listed, total, err := w.Notes(t.Context(), approver, w.repository)
+	require.NoError(t, err)
+	require.Equal(t, 1, total)
+	require.Equal(t, approver.caller.Login+" hid it", listed[0].HiddenBecause)
+	require.Equal(t, seen.Done, listed[0].Done)
+	require.NoError(t, w.HideNote(t.Context(), approver, run, true))
+	require.True(t, visible())
+	for _, event := range []string{"note.hidden", "note.shown"} {
+		require.Equal(t, 1, w.count("events WHERE type = $1 AND person_id = $2 AND work_item_id = $3 AND data->>'of_run' = $4", event, approver.caller.ID, host, run.String()), event)
+	}
 
 	// The change leaves staging, in whichever way: a rejection, or a closed pull request.
 	w.exec("UPDATE runs SET withdrawn_at = now(), withdrawn_reason = 'rejected' WHERE id = $1", run)
 	require.False(t, visible())
+}
+
+// TestNotePassedOn: criteria 3, 4 and 6 of TASK-56.1 in the database. The merge
+// passes on what the pull request showed, and nothing else.
+func TestNotePassedOn(t *testing.T) {
+	w := newWorld(t)
+	host := w.item("Host", Change{})
+	run, reader := w.run(host), w.run(w.item("other work", Change{}))
+	next := w.item("Next", Change{BlockedBy: List{Add: []string{w.get(host).Number}}})
+	step, q := w.step(run, 1), db.New(w.Pool)
+	require.NoError(t, w.note(run, step, "Rounds #1"))
+	w.exec("UPDATE steps SET status = 'succeeded', ended_at = now() WHERE id = $1", step)
+	w.exec("UPDATE runs SET status = 'succeeded', ended_at = now(), base_commit = repeat('a', 40), staging_commit = repeat('b', 40), staging_tree = repeat('c', 40), mode = 'auto' WHERE id = $1", run)
+	w.exec("UPDATE work_items SET state = 'done' WHERE id = $1", host)
+	promotion, permission := uuid.New(), uuid.New()
+	w.exec("INSERT INTO unattended_permissions (id, repository_id, allowed_by, reason, private) VALUES ($1, $2, $3, 'nights', true)", permission, w.repository, w.admin.caller.ID)
+	look := func(private bool) {
+		w.exec("INSERT INTO product_looks (repository_id, looked_at, private) VALUES ($1, now(), $2) ON CONFLICT (repository_id) DO UPDATE SET private = excluded.private", w.repository, private)
+	}
+	look(true)
+	w.exec(`INSERT INTO promotions (id, run_id, permission_id, tree_hash, staging_commit, repository_id, status, pull_request_number)
+		VALUES ($1, $2, $3, repeat('c', 40), repeat('b', 40), $4, 'open', 7)`, promotion, run, permission, w.repository)
+	text := func() string {
+		t.Helper()
+		item, err := w.ReadAsAgent(t.Context(), Run(reader), w.repository, w.get(host).Number)
+		require.NoError(t, err)
+		start, err := ForStart(t.Context(), q, pg.UUID(next))
+		require.NoError(t, err)
+		require.Equal(t, item.FinalSummary != "", strings.Contains(start, "Done: "))
+		if item.FinalSummary != "" {
+			require.Contains(t, start, item.FinalSummary)
+		}
+		require.Equal(t, item.FinalSummary != "", len(w.found(reader, "SHOWN")) == 1)
+		return item.FinalSummary
+	}
+	merge := func() {
+		w.exec("UPDATE promotions SET status = 'merged', merged_at = now(), merge_commits = ARRAY[repeat('d', 40)] WHERE id = $1", promotion)
+		w.exec("INSERT INTO outcome_metrics (promotion_id) VALUES ($1) ON CONFLICT DO NOTHING", promotion)
+		require.NoError(t, q.PassNotesOn(t.Context(), pg.UUID(promotion)))
+	}
+
+	merge()
+	require.Empty(t, text(), "a merge alone passes nothing on")
+	w.exec("UPDATE promotions SET status = 'open', merged_at = NULL, merge_commits = '{}' WHERE id = $1", promotion)
+	require.NoError(t, q.SetNoteShown(t.Context(), db.SetNoteShownParams{Shown: []string{"SHOWN no. 1", "because", "nothing left"}, StepID: pg.UUID(step), RunID: pg.UUID(run)}))
+	require.Empty(t, text(), "not before the merge")
+	require.NoError(t, q.PassNotesOn(t.Context(), pg.UUID(promotion)))
+	require.Empty(t, text(), "not before the merge")
+	merge()
+	require.Regexp(t, `^\[tada: [^]]*Nobody has checked[^]]*\]\n\nDone: SHOWN no\. 1\n\nDecided, and why: because\n\nNot checked: nothing left$`, text())
+	require.NotContains(t, text(), "Rounds", "only what was shown")
+	require.Empty(t, w.get(host).ClosingNotes[0].ApprovedBy)
+
+	// The mark counts only while everybody can read the repository.
+	w.exec("UPDATE unattended_permissions SET ended_at = now() WHERE id = $1", permission)
+	look(false)
+	require.Empty(t, text(), "public, and the item is not marked")
+	listed, _, err := w.Notes(t.Context(), w.admin, w.repository)
+	require.NoError(t, err)
+	require.Contains(t, listed[0].HiddenBecause, "not marked as public")
+	require.EqualValues(t, 7, listed[0].Pull)
+	w.exec("UPDATE work_items SET public = true WHERE id = $1", host)
+	require.NotEmpty(t, text())
+
+	// A revert, one that was undone, and an approved note that is reverted.
+	w.exec(`WITH e AS (INSERT INTO events (type, service, run_id) VALUES ('promotion.reverted', 'integrations', $2) RETURNING id)
+		UPDATE outcome_metrics SET reverted_at = now(), revert_event_id = (SELECT id FROM e) WHERE promotion_id = $1`, promotion, run)
+	require.Empty(t, text())
+	require.Empty(t, w.get(host).ClosingNotes)
+	listed, _, err = w.Notes(t.Context(), w.admin, w.repository)
+	require.NoError(t, err)
+	require.Equal(t, "its change was reverted", listed[0].HiddenBecause)
+	require.NoError(t, w.approveNote(w.admin, run, *w.kept(step)))
+	require.Empty(t, text(), "an approval does not outweigh the revert")
+	w.exec("UPDATE outcome_metrics SET reverted_at = NULL, revert_event_id = NULL WHERE promotion_id = $1", promotion)
+	require.Contains(t, w.get(host).ClosingNotes[0].Done, "Rounds #1", "what the approver saw")
+}
+
+// TestLinkedItems: criterion 7 of TASK-56.1. A run learns at its start which items
+// its own is linked to, and nothing about those that it may not read.
+func TestLinkedItems(t *testing.T) {
+	w := newWorld(t)
+	epic := w.item("The epic", Change{})
+	in := func(title string, c Change) uuid.UUID {
+		c.Parent = new(w.get(epic).Number)
+		return w.item(title, c)
+	}
+	number := func(id uuid.UUID) string { return w.get(id).Number }
+	blocker, noted, plain := in("Blocker", Change{}), in("With a note", Change{FinalSummary: Text{Set: new("It rounds.")}}), in("Without one", Change{})
+	in("SECRET, not released", Change{})
+	draft := w.item("SECRET draft", Change{State: new(Draft)})
+	related := w.item("Related \n- SECOND line", Change{})
+	for _, id := range []uuid.UUID{blocker, noted, plain, related} {
+		w.exec("UPDATE work_items SET state = 'done' WHERE id = $1", id)
+	}
+	host := in("Host", Change{BlockedBy: List{Add: []string{number(blocker)}}, Related: List{Add: []string{number(related), number(draft)}}})
+	start, err := ForStart(t.Context(), db.New(w.Pool), pg.UUID(host))
+	require.NoError(t, err)
+	_, linked, found := strings.Cut(start, "Other items that it is linked to.")
+	require.True(t, found, start)
+	require.Contains(t, linked, "backlog_read")
+	require.NotContains(t, start, "SECRET")
+	require.NotContains(t, linked, number(blocker)+",", "its result is there already")
+	require.Contains(t, linked, "- "+number(noted)+`, "With a note", done: part of the same epic, has a note`)
+	require.Regexp(t, `"Without one", done: part of the same epic(\n|$)`, linked)
+	require.Contains(t, linked, `SECOND line", done: related`)
+	require.Less(t, strings.Index(linked, number(related)+","), strings.Index(linked, number(noted)+","), "a link of its own comes first")
+	require.Less(t, strings.Index(linked, "With a note"), strings.Index(linked, "Without one"))
+
+	alone, err := ForStart(t.Context(), db.New(w.Pool), pg.UUID(w.item("Alone", Change{})))
+	require.NoError(t, err)
+	require.Empty(t, alone)
 }
 
 // TestClosingNoteOutlivesItsRun: ADR-0027 deletes runs. What was approved stays

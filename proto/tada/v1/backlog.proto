@@ -48,6 +48,13 @@ service BacklogService {
   // WithdrawAnswer takes a decision back. What has not begun waits again.
   rpc WithdrawAnswer(WithdrawAnswerRequest) returns (WithdrawAnswerResponse) {}
 
+  // ListNotes returns the closing notes of agents that an approval or a merge
+  // passed on, also those that agents do not get any more. For an approver.
+  rpc ListNotes(ListNotesRequest) returns (ListNotesResponse) {}
+  // HideNote hides the closing notes of a run from other agents, or shows them
+  // again. For an approver, and not for an assistant.
+  rpc HideNote(HideNoteRequest) returns (HideNoteResponse) {}
+
   rpc GetBacklogSettings(GetBacklogSettingsRequest) returns (GetBacklogSettingsResponse) {}
   rpc ChangeBacklogSettings(ChangeBacklogSettingsRequest) returns (ChangeBacklogSettingsResponse) {}
 }
@@ -179,9 +186,41 @@ message ApprovedNote {
   // With the reasons.
   string decided = 3;
   string not_checked = 4;
+  // Empty: nobody approved it in tada. The merge of its change passed it on.
   string approved_by = 5;
+  // When it was approved, or passed on.
   google.protobuf.Timestamp approved_at = 6;
 }
+
+message ListNotesRequest {
+  string repository = 1;
+}
+
+message ListNotesResponse {
+  // The newest first.
+  repeated PassedNote notes = 1;
+  // How many there are. The answer has at most 100.
+  int32 total = 2;
+}
+
+// PassedNote is a closing note with what decides whether agents get it.
+message PassedNote {
+  ApprovedNote note = 1;
+  string item_number = 2;
+  string item_title = 3;
+  // 0: it had none.
+  int32 pull_request_number = 4;
+  // Why agents do not get it, in words of tada. Empty: they do.
+  string hidden_because = 5;
+}
+
+message HideNoteRequest {
+  string run_id = 1;
+  // Show it again.
+  bool show = 2;
+}
+
+message HideNoteResponse {}
 
 message SimilarItem {
   string number = 1;

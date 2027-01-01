@@ -37,7 +37,7 @@ What the words mean in tada. A word can mean something else in another product.
 | --- | --- |
 | **Gate** | A check that a change must pass before a person looks at it ([the gates](architecture/pipeline.md#gates-of-phase-1)) |
 | **Evidence** | What a gate stored to show why it passed or failed |
-| **Closing note** | What the agent says at the end: what it did and decided, and what it did not check |
+| **Closing note** | What the agent says at the end: what it did and decided, and what it did not check. The approval or the merge of its change passes it on to later agents |
 | **Tree** | The exact content of all files, as a hash. An approval counts for one tree, and for nothing that is changed later |
 | **Staging** | The copy of the product on Forgejo, where changes of agents wait for the decision ([picture](architecture/promotion.md)) |
 | **Promotion** | The way of an approved change from its branch on Forgejo to a pull request on GitHub |

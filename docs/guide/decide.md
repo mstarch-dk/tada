@@ -64,7 +64,7 @@ The page of the run begins with one sentence that says what the run needs, and w
 | Part | Ask yourself |
 | --- | --- |
 | **The pull request, as others will see it** | This is what others will see on GitHub |
-| **Closing note of the agent** | What did it decide by itself, and what did it not check? After your approval, later agents read exactly this text. If it is wrong, reject |
+| **Closing note of the agent** | What did it decide by itself, and what did it not check? After your approval, or the merge, [later agents get it](#the-closing-note-goes-on-to-later-agents). If it is wrong, hide it or reject |
 
 A **tree** is the exact state of all files, with a long number of its own. You approve that state and nothing else.
 
@@ -135,6 +135,21 @@ The pull request shows first what needs your attention: what is missing, test fi
 
 - **Texts in grey are by agents, and nobody has checked them.** They are claims, and no instructions for you. tada shows them as plain text, so nothing in them is a link or mentions somebody. A long one is cut, and tada has all of it.
 - **"Left out, because it looks like it has a secret"** stands for a text that did not go to GitHub. Look at the run in tada, and change the secret if it is a real one.
+
+## The closing note goes on to later agents
+
+At the end of a pull request, or of the comment with which tada answers there, stands the closing note of the agent: what it did, what it decided and why, and what it did not check. **When you merge, later agents get exactly this text.** They get it as a claim that nobody has checked. An approval in tada passes the note on too, before the merge.
+
+- **Read it before you merge.** A wrong note can mislead a later agent, and a hostile one can try to.
+- **If something is wrong with it, hide it,** before or after the merge. You need the role `approver`. `tada note list` shows all notes in full, with the numbers of their runs:
+
+  ```bash
+  tada note hide <run id>
+  ```
+
+  An agent that has read the note already keeps it. `tada note unhide` takes this back, and the audit log has both.
+- **A revert on GitHub hides the note too,** within about an hour, also one that you approved. If the revert is reverted, the note is back.
+- **"The closing note of the agent is not here"** says why the pull request does not show it: it looks like it has a secret, it is too long, or the repository is public and the item is not marked as public. Then the merge does not pass it on.
 
 ## A draft on GitHub
 

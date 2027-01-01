@@ -880,7 +880,7 @@ func (a *Activities) Deliver(ctx context.Context, in StepInput) (delivery Delive
 		if err != nil {
 			return err
 		}
-		notes, err := a.notes(ctx, in, step, run, found, review, results, unaccepted(results, review))
+		notes, err := a.notes(ctx, in, step, run, found, review, results, unaccepted(results, review), note)
 		if err != nil {
 			return err
 		}

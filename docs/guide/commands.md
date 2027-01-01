@@ -62,13 +62,16 @@ TADA_CONFIRM_SECRET=<code> tada item create "Example of a key" -d -
 
 Commands that read have `--json` for programs.
 
-## Milestones, requests and files
+## Milestones, notes, requests and files
 
 | Command | What it does | Role |
 | --- | --- | --- |
 | `tada milestone list` | Milestones, and how far they are | viewer |
 | `tada milestone create <title>` | Adds one | operator |
 | `tada milestone edit <key>` | Changes or archives one | operator |
+| `tada note list` | [Closing notes](decide.md#the-closing-note-goes-on-to-later-agents) that other agents get, or got before they were hidden, in full. Not for assistants | approver |
+| `tada note hide <run id>` | Hides one from other agents, also before the merge. Not for assistants | approver |
+| `tada note unhide <run id>` | Lets agents get it again. Not for assistants | approver |
 | `tada request list` | Questions that a person answers with yes or no | viewer |
 | `tada request raise <question>` | Asks one, and lets items wait for it. The answer is given on the pages | operator |
 | `tada backlog export <new directory>` | Writes everything as files that Backlog.md reads | operator |

@@ -114,7 +114,7 @@ func (q *Queries) GetApproval(ctx context.Context, arg GetApprovalParams) (GetAp
 const getChange = `-- name: GetChange :one
 SELECT r.id, r.status, r.title, r.staging_commit, r.staging_tree, r.review, r.requirements, r.notes, r.tier, (r.end_kind IS NOT DISTINCT FROM 'draft')::boolean AS draft, r.end_reason, coalesce(r.work_type, '')::text AS work_type, r.withdrawn_reason, r.work_item_id, r.ended_at,
        w.number AS item_number, w.state AS work_item_state, w.source_url, w.repository_id, p.staging_name, p.product_name,
-       r.base_commit, r.created_at, r.without_approval, coalesce(r.mode, '')::text AS mode, coalesce(r.review_policy, '')::text AS review_policy, coalesce(r.review_from, '')::text AS review_from, r.reads_elsewhere, w.public, (p.side_by_side_at IS NOT NULL)::boolean AS side_by_side,
+       r.base_commit, r.created_at, r.without_approval, coalesce(r.mode, '')::text AS mode, coalesce(r.review_policy, '')::text AS review_policy, coalesce(r.review_from, '')::text AS review_from, r.reads_elsewhere, w.public, (w.public OR EXISTS (SELECT FROM product_looks l WHERE l.repository_id = p.id AND l.looked_at IS NOT NULL AND l.private))::boolean AS note_may_show, (p.side_by_side_at IS NOT NULL)::boolean AS side_by_side,
        EXISTS (SELECT FROM takeovers t WHERE t.run_id = r.id AND t.landed_at IS NOT NULL) AS by_person_too,
        (SELECT coalesce(sum(c.cost_microeuro), 0)::bigint FROM model_calls c JOIN steps s ON s.id = c.step_id WHERE s.run_id = r.id) AS cost_microeuro
 FROM runs r
@@ -153,6 +153,7 @@ type GetChangeRow struct {
 	ReviewFrom      string
 	ReadsElsewhere  bool
 	Public          bool
+	NoteMayShow     bool
 	SideBySide      bool
 	ByPersonToo     bool
 	CostMicroeuro   int64
@@ -192,6 +193,7 @@ func (q *Queries) GetChange(ctx context.Context, id pgtype.UUID) (GetChangeRow, 
 		&i.ReviewFrom,
 		&i.ReadsElsewhere,
 		&i.Public,
+		&i.NoteMayShow,
 		&i.SideBySide,
 		&i.ByPersonToo,
 		&i.CostMicroeuro,
@@ -575,6 +577,35 @@ func (q *Queries) OpenPromotion(ctx context.Context, arg OpenPromotionParams) (i
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const passNotesOn = `-- name: PassNotesOn :exec
+UPDATE run_notes n SET passed_on_at = now()
+FROM promotions m JOIN promotions o ON o.repository_id = m.repository_id AND o.pull_request_number = m.pull_request_number JOIN runs r ON r.id = o.run_id
+WHERE m.id = $1 AND m.status = 'merged' AND o.status IN ('merged', 'replaced') AND r.withdrawn_at IS NULL
+  AND n.run_id = o.run_id AND n.shown IS NOT NULL AND n.passed_on_at IS NULL
+`
+
+// A person has merged the pull request. It can have the changes of several runs.
+func (q *Queries) PassNotesOn(ctx context.Context, promotionID pgtype.UUID) error {
+	_, err := q.db.Exec(ctx, passNotesOn, promotionID)
+	return err
+}
+
+const setNoteShown = `-- name: SetNoteShown :exec
+UPDATE run_notes SET shown = $1::text[] WHERE step_id = $2 AND run_id = $3
+`
+
+type SetNoteShownParams struct {
+	Shown  []string
+	StepID pgtype.UUID
+	RunID  pgtype.UUID
+}
+
+// What the pull request shows of the note of a run, for the merge to pass on.
+func (q *Queries) SetNoteShown(ctx context.Context, arg SetNoteShownParams) error {
+	_, err := q.db.Exec(ctx, setNoteShown, arg.Shown, arg.StepID, arg.RunID)
+	return err
 }
 
 const takePromotionBack = `-- name: TakePromotionBack :execrows

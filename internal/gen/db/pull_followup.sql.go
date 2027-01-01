@@ -440,6 +440,7 @@ func (q *Queries) ListFollowupsToStop(ctx context.Context) ([]ListFollowupsToSto
 const listFollowupsToTell = `-- name: ListFollowupsToTell :many
 SELECT f.run_id, f.pull_request_number, f.number, f.rounds, f.conflict_files, r.status, coalesce(r.end_kind, '')::text AS end_kind, (r.withdrawn_at IS NOT NULL)::boolean AS withdrawn,
        coalesce(r.staging_tree, '')::text AS staging_tree, r.notes, coalesce(a.decision, '')::text AS decision,
+       (i.public OR EXISTS (SELECT FROM product_looks l WHERE l.repository_id = f.repository_id AND l.looked_at IS NOT NULL AND l.private))::boolean AS note_may_show,
        EXISTS (SELECT FROM promotions p WHERE p.run_id = r.id AND p.status = 'open')::boolean AS promoted,
        EXISTS (SELECT FROM promotions p WHERE p.repository_id = f.repository_id AND p.pull_request_number = f.pull_request_number AND p.status = 'open')::boolean AS still_open,
        (SELECT count(*) FROM pull_feedback b WHERE b.followup_run_id = r.id AND b.kind NOT IN ('check', 'conflict')) AS comments,
@@ -447,7 +448,7 @@ SELECT f.run_id, f.pull_request_number, f.number, f.rounds, f.conflict_files, r.
        ARRAY(SELECT g.gate FROM gate_results g WHERE g.outcome NOT IN ('passed', 'warned', 'quarantined') AND g.step_id = (
            SELECT s.id FROM steps s WHERE s.run_id = r.id AND EXISTS (SELECT FROM gate_results own WHERE own.step_id = s.id)
            ORDER BY s.started_at DESC, s.attempt DESC LIMIT 1) ORDER BY g.id)::text[] AS failed_gates
-FROM pull_followups f JOIN runs r ON r.id = f.run_id LEFT JOIN approvals a ON a.run_id = r.id AND a.tree_hash = r.staging_tree
+FROM pull_followups f JOIN runs r ON r.id = f.run_id JOIN work_items i ON i.id = r.work_item_id LEFT JOIN approvals a ON a.run_id = r.id AND a.tree_hash = r.staging_tree
 WHERE f.repository_id = $1 AND f.commented_at IS NULL AND r.ended_at IS NOT NULL
   AND (r.status <> 'succeeded' OR r.staging_tree IS NULL OR r.withdrawn_at IS NOT NULL
        OR EXISTS (SELECT FROM promotions p WHERE p.run_id = r.id AND p.status <> 'opening'))
@@ -466,6 +467,7 @@ type ListFollowupsToTellRow struct {
 	StagingTree       string
 	Notes             []byte
 	Decision          string
+	NoteMayShow       bool
 	Promoted          bool
 	StillOpen         bool
 	Comments          int64
@@ -496,6 +498,7 @@ func (q *Queries) ListFollowupsToTell(ctx context.Context, repositoryID pgtype.U
 			&i.StagingTree,
 			&i.Notes,
 			&i.Decision,
+			&i.NoteMayShow,
 			&i.Promoted,
 			&i.StillOpen,
 			&i.Comments,

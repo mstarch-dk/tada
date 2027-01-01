@@ -209,6 +209,13 @@ func TestOutcomes(t *testing.T) {
 	}
 	require.Equal(t, []string{last[1], last[0]}, w.mergeCommits(t, c))
 
+	// Everybody can read this product, so the marks decide too (TASK-56.1).
+	require.Empty(t, w.noteForAgents(t, a), "the item is not marked as public")
+	for _, one := range []change{a, b, c} {
+		w.exec(t, `UPDATE work_items SET public = true WHERE id = $1`, one.run)
+		require.Contains(t, w.noteForAgents(t, one), "Rounds once")
+	}
+
 	// Only this repository's: the other tests of the package make runs meanwhile.
 	counts := func() []int {
 		var runs, items int
@@ -255,6 +262,9 @@ func TestOutcomes(t *testing.T) {
 	require.Equal(t, outcome{reverted: true}, w.outcome(t, a), "git revert")
 	require.Equal(t, outcome{reverted: true}, w.outcome(t, b), "the revert button")
 	require.Equal(t, outcome{blamed: true}, w.outcome(t, c), "Caused-by from a person who may write")
+	require.Empty(t, w.noteForAgents(t, a), "a revert hides the note, also one that was approved")
+	require.Empty(t, w.noteForAgents(t, b))
+	require.Contains(t, w.noteForAgents(t, c), "Rounds once")
 	links := w.links(t)
 	require.Equal(t, "uncertain", links[fmt.Sprintf("blame #%d", w.pullOf(t, outsider))], "Caused-by from a person who may not write")
 	require.Equal(t, "uncertain", links["revert "+w.main(t, 1)[0]], "the look-alike")
@@ -266,6 +276,7 @@ func TestOutcomes(t *testing.T) {
 	})
 	w.round(t)
 	require.Equal(t, outcome{}, w.outcome(t, b), "a revert of a revert cancels it")
+	require.Contains(t, w.noteForAgents(t, b), "Rounds once")
 	links = w.links(t)
 	require.Equal(t, "cancelled", links[fmt.Sprintf("revert #%d", revertB.Number)])
 	if link, ok := links["revert "+revertB.MergeCommit]; ok {

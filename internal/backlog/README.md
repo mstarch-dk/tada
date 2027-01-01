@@ -20,7 +20,7 @@ err = b.Edit(ctx, who, id, item.Version, backlog.Change{Labels: backlog.List{Add
 | `ChangeMode`, `ModeOf` | Where tada waits for a person at an item ([mode.go](mode.go)) |
 | `Starter` | For the worker: may this item begin now, and as whom |
 | `AskAsAgent` | A run needs a decision ([ask.go](ask.go)). Question and reason are redacted before the search for the same request |
-| `NoteAsAgent`, `NoteOf`, `ApproveNote` | The closing note of an agent ([note.go](note.go)) |
+| `NoteAsAgent`, `NoteOf`, `ApproveNote`, `Notes`, `HideNote` | The closing note of an agent ([note.go](note.go)) |
 | `ProposeAsAgent` | A run proposes other work, as a draft ([propose.go](propose.go)) |
 | `MayPlan`, `PlanAsAgent`, `PlanOf` | A run turns a specification into an epic with drafts ([plan.go](plan.go)) |
 | `Raise`, `Answer`, `Withdraw`, `Requests` | Requests to a person |
@@ -37,11 +37,12 @@ err = b.Edit(ctx, who, id, item.Version, backlog.Change{Labels: backlog.List{Add
 
 [agent.go](agent.go) has it all, and `Find`, `Get` and `List` refuse a run. `SearchAsAgent` and `ReadAsAgent` are for [the tools](../backlogtools/README.md), and only for an active run in its own repository. `ForStart` makes the text that a run gets [at its start](../pipeline/README.md).
 
-The view `agent_items`, last changed in [00032](../../db/migrations/00032_closing_notes.sql), decides which items exist for an agent, so that no query can forget it:
+The view `agent_items`, last changed in [00064](../../db/migrations/00064_notes_passed_on.sql), decides which items exist for an agent, so that no query can forget it:
 
 - **An item** is released or done, and a person decided about it after the last text that an agent wrote in it. A draft of an agent counts only after a person made it ready, took it, finished it or released it. The parent is also shown at the start when it is not released, unless it is a draft, waits for information or was declined.
 - **Notes and the summary** are left out once a run or tada wrote in them. A person who adds a line does not approve the rest.
-- **The closing note** of a run is part of the summary once a person has approved it with its change. See [below](#what-agents-may-write).
+- **The closing note** of a run is part of the summary once an approval or a merge has passed it on, below a line of tada that calls it a claim. The view `passed_notes` decides which notes these are. See [below](#what-agents-may-write).
+- **The items that its own is linked to** are in the text at the start, at most 30, with number, title, state, kind of link and whether they have a note. The agent reads them with its tools. Items of the same epic count as linked.
 - **Plans, comments and open questions** are never shown. Of its own item, a run gets the answers to requests and to questions at the start.
 - **Of earlier runs** on its item, a run gets at the start how the last one ended, its failed gates, whether a finding stood, and why a person last rejected a change ([earlier.go](earlier.go)). The queries return only values that tada sets, and each becomes a fixed sentence. A new gate needs its words there, or it is "another check". The end reason, the summaries of gates and the findings are never read, because they can have text of an agent: `TestHostileEarlierRun`.
 - What is hidden looks as if it did not exist.
@@ -53,10 +54,11 @@ Three things, and each only for their own run: a request to a person, a closing 
 **The closing note** says what was done, what was decided and why, and what was not checked.
 
 - **Every step of an agent has one note,** and another call replaces it. It must be complete. After the end of the step nobody can change it. The one that counts is that of the agent whose change the person sees, not those of earlier tries.
-- **Only the approval of its change shows it to other agents.** The database keeps the hash of the text that the approver saw and compares it at each reading, so a note that changes later is hidden again. A rejection, an approval that is taken back and a closed pull request hide it too.
+- **An approval or a merge passes it on to other agents,** and each only the text that the person could see. For an approval, the database keeps the hash of that text and compares it at each reading, so a note that changes later is hidden again. For a merge, it keeps the text itself, as [the pull request showed it](../promotion/README.md). A merge without that passes nothing on.
+- **A rejection, an approval that is taken back, a closed pull request, a revert and an approver hide it.** `HideNote` needs an action of its own and `decides`, so it is closed to assistants and runs, and each call is in the audit log. In a repository that everybody can read, the note of an item without the mark *public* is hidden as well.
 - **An agent that leaves none does not fail.** Its change may be good, and a run costs money. The approver sees that there is none, and later agents get nothing. An unusable one is refused while the agent can still repair it, so it cannot reach the approver.
-- **It stands beside the summary of the item,** which belongs to people. The page of the item, `tada item view` and the export show approved notes only.
-- **It is deleted with its run** if nobody has approved it. An approved one stays with the item.
+- **It stands beside the summary of the item,** which belongs to people. The page of the item, `tada item view` and the export show notes that were passed on and that nobody hid; `tada note list` shows the others too.
+- **It is deleted with its run** if nothing passed it on, or if it is hidden. Another one stays with the item.
 
 **A draft** has the relation `discovered from` to the item of the run.
 
