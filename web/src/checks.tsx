@@ -17,9 +17,11 @@ export function ChecksPage({ api, repository }: { api: Api; repository: string }
           Backlog of <Text>{repository}</Text>
         </Link>
       </p>
-      <h1>
-        What tada can check in <Text>{repository}</Text>
-      </h1>
+      <div className="title">
+        <h1>
+          What tada can check in <Text>{repository}</Text>
+        </h1>
+      </div>
       {error && <Problem error={error} />}
       {!data && !error && <p className="note">Loading</p>}
       {data && (
@@ -78,10 +80,10 @@ function Language({ language }: { language: LanguageCapabilities }) {
               <th scope="row">
                 <Text>{c.title}</Text>
               </th>
-              <td>
+              <td className="level">
                 {c.work ? <Badge>{c.level}</Badge> : <Text>{c.level.replaceAll("_", " ")}</Text>}
               </td>
-              <td>
+              <td className="wide">
                 <Text>{c.means}</Text>
                 {c.work && (
                   <p>

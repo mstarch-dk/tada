@@ -62,6 +62,7 @@ th[scope="row"] { white-space: nowrap; font-weight: 600; }
 .files td:nth-child(2) { width: 100%; overflow-wrap: anywhere; }
 td:last-child { white-space: nowrap; }
 td.wide { white-space: normal; }
+td.level { white-space: nowrap; }
 
 .facts { display: flex; flex-wrap: wrap; gap: 0.75rem 2.5rem; padding: 0.9rem 1.25rem; }
 .facts dt { color: var(--soft); font-size: 0.85rem; }
