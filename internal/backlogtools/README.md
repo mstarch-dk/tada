@@ -5,7 +5,7 @@ The MCP server with which the agents of tada read the backlog of their repositor
 | Tool | Argument | Returns |
 | --- | --- | --- |
 | `search` | `query`: words that must all occur | Up to 20 released and finished items, with number, title and state |
-| `read` | `number`, such as `GS-12`, and `part` | The item with its criteria, links and approved notes |
+| `read` | `number`, such as `GS-12`, and `part` | The item with its criteria, links and the closing notes that were passed on |
 | `ask` | `question` that a yes or a no answers, and `reason` | The answer, if a person has decided about it. Otherwise it raises a request and the run ends |
 | `propose` | `title`, `description`, and `type` if the agent knows it | The number of the new draft, or of the same proposal from before, and how many are left of five |
 | `note` | `done`, `decided`, `not_checked` | That the note is kept. Another call replaces it |

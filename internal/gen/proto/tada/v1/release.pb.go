@@ -395,7 +395,10 @@ type ReleasePreview struct {
 	OverruledReason string `protobuf:"bytes,5,opt,name=overruled_reason,json=overruledReason,proto3" json:"overruled_reason,omitempty"`
 	// What the repository says for each type of work, with the labels of the item. A
 	// choice for the item itself comes before it: BacklogItem.review_policy.
-	Reviews       map[string]*ReviewPolicy `protobuf:"bytes,6,rep,name=reviews,proto3" json:"reviews,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	Reviews map[string]*ReviewPolicy `protobuf:"bytes,6,rep,name=reviews,proto3" json:"reviews,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	// What the agents get about earlier runs of the item: how the last one ended, in
+	// words of tada, and why a person last rejected a change. Empty: nothing.
+	EarlierRuns   string `protobuf:"bytes,7,opt,name=earlier_runs,json=earlierRuns,proto3" json:"earlier_runs,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -470,6 +473,13 @@ func (x *ReleasePreview) GetReviews() map[string]*ReviewPolicy {
 		return x.Reviews
 	}
 	return nil
+}
+
+func (x *ReleasePreview) GetEarlierRuns() string {
+	if x != nil {
+		return x.EarlierRuns
+	}
+	return ""
 }
 
 type RefusedWork struct {
@@ -1354,14 +1364,15 @@ const file_tada_v1_release_proto_rawDesc = "" +
 	"\x04runs\x18\x02 \x01(\x05R\x04runs\x12)\n" +
 	"\x10median_microeuro\x18\x03 \x01(\x03R\x0fmedianMicroeuro\x12+\n" +
 	"\x11highest_microeuro\x18\x04 \x01(\x03R\x10highestMicroeuro\x12\x1c\n" +
-	"\telsewhere\x18\x05 \x01(\bR\telsewhere\"\xec\x02\n" +
+	"\telsewhere\x18\x05 \x01(\bR\telsewhere\"\x8f\x03\n" +
 	"\x0eReleasePreview\x125\n" +
 	"\adetails\x18\x01 \x01(\v2\x1b.tada.v1.BacklogItemDetailsR\adetails\x12\x18\n" +
 	"\arefused\x18\x02 \x01(\tR\arefused\x12\x12\n" +
 	"\x04type\x18\x03 \x01(\tR\x04type\x127\n" +
 	"\frefused_work\x18\x04 \x03(\v2\x14.tada.v1.RefusedWorkR\vrefusedWork\x12)\n" +
 	"\x10overruled_reason\x18\x05 \x01(\tR\x0foverruledReason\x12>\n" +
-	"\areviews\x18\x06 \x03(\v2$.tada.v1.ReleasePreview.ReviewsEntryR\areviews\x1aQ\n" +
+	"\areviews\x18\x06 \x03(\v2$.tada.v1.ReleasePreview.ReviewsEntryR\areviews\x12!\n" +
+	"\fearlier_runs\x18\a \x01(\tR\vearlierRuns\x1aQ\n" +
 	"\fReviewsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12+\n" +
 	"\x05value\x18\x02 \x01(\v2\x15.tada.v1.ReviewPolicyR\x05value:\x028\x01\"o\n" +

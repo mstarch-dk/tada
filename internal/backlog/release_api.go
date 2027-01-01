@@ -22,7 +22,7 @@ func (r ReleaseAPI) PreviewRelease(ctx context.Context, req *connect.Request[tad
 	return answer(&tadav1.PreviewReleaseResponse{
 		Items: each(p.Items, func(i PreviewItem) *tadav1.ReleasePreview {
 			return &tadav1.ReleasePreview{
-				Details: detailsMessage(i.Details), Refused: i.Refused, Type: i.Type, OverruledReason: i.OverruledReason, Reviews: reviewMessages(i.Reviews),
+				Details: detailsMessage(i.Details), Refused: i.Refused, Type: i.Type, OverruledReason: i.OverruledReason, EarlierRuns: i.Earlier, Reviews: reviewMessages(i.Reviews),
 				RefusedWork: each(i.RefusedWork, func(r Refused) *tadav1.RefusedWork {
 					return &tadav1.RefusedWork{Rule: r.Rule, Found: r.Found, Message: r.Message, Overruled: r.Overruled}
 				}),

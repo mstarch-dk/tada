@@ -106,7 +106,7 @@ Yellow boxes are people, red ones are agents in a sandbox. The ways from the gat
 
 **The closing note of the agent** stands beside the change: what it did, what it decided and why, and what it did not check. If there is none, the page says so. The pull request shows it too. The approval passes it on to later agents, and so does the merge of a pull request that showed it in full. A rejection, a closed pull request, a revert or an approver hides it.
 
-**A rejected approval goes to a person.** The change is withdrawn, its reason is stored, and the work item becomes `needs_person`. The agent does not try again by itself, because a person must first say what was wrong with the text or the result.
+**A rejected approval goes to a person.** The change is withdrawn, its reason is stored, and the work item becomes `needs_person`. The agent does not try again by itself, because a person must first say what was wrong with the text or the result. The next run on the item gets [this reason](agent-run.md#from-start-to-end).
 
 ## Planner
 

@@ -348,6 +348,8 @@ type PreviewItem struct {
 	// some are wrong.
 	RefusedWork     []Refused
 	OverruledReason string
+	// Earlier is what the agents get about earlier runs of the item.
+	Earlier string
 }
 
 // PreviewRelease returns the items of these numbers, and in place of an epic the

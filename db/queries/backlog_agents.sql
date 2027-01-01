@@ -180,3 +180,45 @@ WHERE (w.parent_id = @epic OR w.id IN (SELECT c.item_id FROM backlog_history c J
 -- elsewhere does not make it finished.
 SELECT (EXISTS (SELECT FROM backlog_history h JOIN actors a ON a.id = h.actor_id WHERE h.item_id = @id AND h.field = 'parent' AND a.kind = 'run')
    AND NOT EXISTS (SELECT FROM item_criteria c WHERE c.item_id = @id AND c.list = 'acceptance'))::boolean AS unfinished;
+
+-- name: GetLastRunForAgent :one
+-- How the last run on an item ended, only in values of tada: no reason, because
+-- it can have words of an agent or of the repository. Without runs that only
+-- planned, and follow-ups that left their pull request as it was. What became of
+-- the change is as in ListRuns (overview.sql).
+SELECT r.id, r.status, coalesce(r.end_kind, '')::text AS end_kind, r.too_hard, coalesce(r.review, '')::text AS review,
+       coalesce((SELECT a.reason FROM agent_runs a JOIN steps s ON s.id = a.step_id WHERE s.run_id = r.id ORDER BY s.started_at DESC, s.id DESC LIMIT 1), '')::text AS agent_end,
+       (CASE
+           WHEN r.staging_tree IS NULL OR r.status <> 'succeeded' THEN ''
+           WHEN promotion.status = 'merged' THEN 'merged'
+           WHEN starts_with(r.withdrawn_reason, @rejected::text) OR a.decision = 'rejected' THEN 'rejected'
+           WHEN r.withdrawn_reason = @closed::text THEN 'closed'
+           WHEN r.withdrawn_at IS NOT NULL THEN 'withdrawn'
+           ELSE 'undecided' END)::text AS change
+FROM runs r
+LEFT JOIN approvals a ON a.run_id = r.id AND a.tree_hash = r.staging_tree
+LEFT JOIN LATERAL (SELECT m.status FROM promotions m WHERE m.run_id = r.id ORDER BY m.created_at DESC, m.id DESC LIMIT 1) promotion ON true
+WHERE r.work_item_id = @item_id AND r.ended_at IS NOT NULL AND coalesce(r.settings->>'pipeline', '') NOT IN ('planner', 'rework')
+  AND (r.staging_tree IS NOT NULL OR NOT EXISTS (SELECT FROM pull_followups f WHERE f.run_id = r.id))
+ORDER BY r.created_at DESC, r.id DESC LIMIT 1;
+
+-- name: ListFailedGatesForAgent :many
+-- Of the last checks of a run. Without the summary, which can have text of the repository.
+SELECT g.gate, g.outcome FROM gate_results g
+WHERE g.outcome IN ('failed', 'error') AND g.step_id = (
+    SELECT s.id FROM steps s WHERE s.run_id = @run_id AND EXISTS (SELECT FROM gate_results own WHERE own.step_id = s.id)
+    ORDER BY s.started_at DESC, s.attempt DESC LIMIT 1)
+ORDER BY g.created_at, g.id;
+
+-- name: GetLastRejectionForAgent :one
+-- What the person wrote who last rejected a change of an item in tada. older: a
+-- text that the run got has changed since. hidden: agents of the repository get
+-- only what is marked as public, and nobody marked this.
+SELECT r.id AS run_id, substr(r.withdrawn_reason, length(@rejected::text) + 1)::text AS reason,
+       (r.title <> w.title OR r.body <> w.body OR EXISTS (
+           SELECT FROM backlog_history h WHERE h.item_id = w.id AND h.field LIKE 'acceptance.%' AND h.recorded_at > r.created_at
+             AND h.before->>'text' IS DISTINCT FROM h.after->>'text'))::boolean AS older,
+       (w.repository_id IN (SELECT o.repository_id FROM only_public_items o))::boolean AS hidden
+FROM runs r JOIN work_items w ON w.id = r.work_item_id
+WHERE r.work_item_id = @item_id AND starts_with(r.withdrawn_reason, @rejected::text)
+ORDER BY r.withdrawn_at DESC, r.id DESC LIMIT 1;

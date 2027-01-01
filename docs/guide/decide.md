@@ -84,7 +84,7 @@ tada reject <run id> <tree> "The discount is still ignored for returns"
 
 - **An approval counts for exactly this tree.** If anything changes later, it counts no more.
 - **It merges nothing.** It lets tada open a pull request on GitHub.
-- **Give a reason when you reject,** from which a person can go on. The change is withdrawn, and the item goes to a person. No agent tries again by itself.
+- **Give a reason when you reject,** from which a person can go on. The change is withdrawn, and the item goes to a person. No agent tries again by itself. If somebody releases the item again, the next agent gets your reason, so say what was wrong and what you expect.
 - **You can take an approval back** until the merge, also with *reject*. tada then closes its pull request.
 - **If you steered the run,** somebody else has to approve, if there is somebody with that role. If you started it or are alone, you may, and the approval is marked as an exception.
 

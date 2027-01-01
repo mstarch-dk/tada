@@ -44,6 +44,7 @@ The view `agent_items`, last changed in [00064](../../db/migrations/00064_notes_
 - **The closing note** of a run is part of the summary once an approval or a merge has passed it on, below a line of tada that calls it a claim. The view `passed_notes` decides which notes these are. See [below](#what-agents-may-write).
 - **The items that its own is linked to** are in the text at the start, at most 30, with number, title, state, kind of link and whether they have a note. The agent reads them with its tools. Items of the same epic count as linked.
 - **Plans, comments and open questions** are never shown. Of its own item, a run gets the answers to requests and to questions at the start.
+- **Of earlier runs** on its item, a run gets at the start how the last one ended, its failed gates, whether a finding stood, and why a person last rejected a change ([earlier.go](earlier.go)). The queries return only values that tada sets, and each becomes a fixed sentence. A new gate needs its words there, or it is "another check". The end reason, the summaries of gates and the findings are never read, because they can have text of an agent: `TestHostileEarlierRun`.
 - What is hidden looks as if it did not exist.
 
 ## What agents may write
