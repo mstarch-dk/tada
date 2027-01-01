@@ -5,11 +5,11 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-31T09:58:14Z'
-updated_date: '2027-01-01T17:32:16Z'
+updated_date: '2027-01-01T18:40:08Z'
 field_updated_at:
   status: '2027-01-01T15:40:41.776Z'
   assignee: '2027-01-01T15:40:41.776Z'
-  content: '2027-01-01T17:32:16.087Z'
+  content: '2027-01-01T18:40:08.125Z'
 labels:
   - languages
   - ui
@@ -27,6 +27,8 @@ workflow_history:
   - at: '2027-01-01T15:40:41Z'
     from: To Do
     status: In Progress
+  - at: '2027-01-01T18:40:08Z'
+    checked: {ac: [1, 2, 3, 4]}
 ---
 
 ## Description
@@ -41,10 +43,10 @@ The languages of a repository come from its files and are only for people to rea
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 The page of a repository shows, for each language in it, what tada can check, at which level, and what a missing capability means for the work
-- [ ] #2 The command line and the readiness report show the same
-- [ ] #3 The words come from the list of capabilities, and no page names a language itself
-- [ ] #4 No gate depends on which languages were found
+- [x] #1 The page of a repository shows, for each language in it, what tada can check, at which level, and what a missing capability means for the work
+- [x] #2 The command line and the readiness report show the same
+- [x] #3 The words come from the list of capabilities, and no page names a language itself
+- [x] #4 No gate depends on which languages were found
 <!-- AC:END -->
 
 ## Implementation Plan
@@ -64,6 +66,19 @@ After the answers (Q1 to Q4):
 7. The change of ADR-0053, docs/languages.md, docs/guide, docs/admin/repositories.md, internal/environment/README.md, web/README.md, the diagrams of services and schema, CHANGELOG.
 8. make check, and the pull request ready.
 <!-- SECTION:PLAN:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Built on 2027-01-01, pull request 241.
+- Criterion 1: the page "What tada can check" of the backlog of a repository, with a link on the page where items are released. Seen in a browser with the counts of tada itself (four languages) and made-up answers of the server, not on the local stack.
+- Criterion 2: tada repositories checks, and a section in the readiness report. Only the report of dotnet-node-bookings was made again (Q4); the others get the section when they are next made.
+- Criterion 3: all words come from internal/language. TestPages and TestCore fail if a page or the command names a language. TestPages leaves out "go" and "node", which are also ordinary words.
+- Criterion 4: only api has the right to read the counts in Postgres (TestEachServiceIsRefused), and TestOnlyForPeople names the few files that may use them.
+- Files are counted by integrations when main has a new commit, and again by each new version of tada. Endings that no provider knows are shown too.
+- make check: all nine required suites passed on 96e0b5ae (web-test, auth-test, scoreboard-test, backlog-test, migrations-test, dev-e2e, promotion-test, gates-test, environment-test). It did not record them, because two files of web/ changed meanwhile; web-test passed again after that. kind-e2e was recommended and not run.
+- Seen once: a test in waiting.test.tsx waits one second for the page, and failed while another session loaded the machine. It passed in the four runs after that.
+<!-- SECTION:NOTES:END -->
 
 ## Questions & answers
 
