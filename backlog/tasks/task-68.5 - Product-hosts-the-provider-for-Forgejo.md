@@ -4,6 +4,9 @@ title: 'Product hosts: the provider for Forgejo'
 status: To Do
 assignee: []
 created_date: '2027-01-01T17:50:58Z'
+updated_date: '2027-01-01T20:19:16Z'
+field_updated_at:
+  content: '2027-01-01T20:19:16.279Z'
 labels:
   - product-hosts
 dependencies:
@@ -13,6 +16,7 @@ dependencies:
 references:
   - docs/research/product-hosts.md
   - internal/protection/forgejo.go
+  - docs/research/product-hosts-forgejo-trial.md
 parent_task_id: TASK-68
 priority: medium
 type: feature
@@ -38,3 +42,9 @@ Known differences from GitHub: no call that makes a signed commit from a tree, n
 - [ ] #4 What CI can reach is judged from all directories that Forgejo reads workflows from
 - [ ] #5 A page for developers says how to add a product host, and the architecture diagrams are right
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+From 68.1, accepted by the owner on 2027-01-01: integrations gets a second credential for a Forgejo product, of an account that is administrator of the repositories where tada works, with a token of the scope read:repository only. It reads the rules and who may write. With its own account, tada asks whether it could push or merge. Criterion 2 is about a token that can write as an administrator, not about this one.
+<!-- SECTION:NOTES:END -->
