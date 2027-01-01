@@ -230,6 +230,7 @@ SELECT (CASE
            WHEN r.staging_tree IS NULL OR r.status <> 'succeeded' THEN ''
            WHEN promotion.status = 'merged' THEN 'merged'
            WHEN a.decision = 'rejected' THEN 'rejected'
+           WHEN r.withdrawn_at IS NOT NULL AND EXISTS (SELECT FROM review_rounds d WHERE d.of_run_id = r.id AND d.replaced_at IS NOT NULL) THEN 'replaced'
            WHEN r.withdrawn_at IS NOT NULL THEN 'withdrawn'
            WHEN promotion.status IS NOT NULL THEN promotion.status
            WHEN a.decision = 'approved' THEN 'approved'
@@ -623,6 +624,8 @@ WHERE r.id = $1 AND w.id = r.work_item_id AND w.state = 'in_progress' AND (r.sta
   AND NOT EXISTS (SELECT FROM actors a WHERE a.id = w.taken_by AND a.kind <> 'tada')
   -- A follow-up that only answers leaves its pull request as it is, and that still waits.
   AND NOT EXISTS (SELECT FROM pull_followups f WHERE f.run_id = r.id AND r.end_kind IS NOT NULL)
+  -- A round that ends without a change leaves the one that it began with, and that still waits.
+  AND NOT EXISTS (SELECT FROM review_rounds d JOIN runs o ON o.id = d.of_run_id WHERE d.run_id = r.id AND o.withdrawn_at IS NULL)
 `
 
 // After a run without a change, or that made a plan, a person decides about the item. Not

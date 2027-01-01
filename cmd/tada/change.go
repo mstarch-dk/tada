@@ -28,6 +28,19 @@ func changes() (tadav1connect.ChangeServiceClient, error) {
 
 // reviewChange shows a change to the person who decides about it.
 func reviewChange(ctx context.Context, args []string) error {
+	f := flag.NewFlagSet("review", flag.ContinueOnError)
+	f.SetOutput(stderr)
+	ask := f.Bool("ask", false, "instead, show what a review by tada's reviewer would be: its model, its provider and the highest price")
+	yes := f.Bool("yes", false, "with --ask: start it")
+	if err := f.Parse(args); err != nil {
+		return helped(err)
+	}
+	if args = f.Args(); len(args) != 1 || *yes && !*ask {
+		return errors.New("usage: tada review [--ask [--yes]] <run id>")
+	}
+	if *ask {
+		return askForReview(ctx, args[0], *yes)
+	}
 	client, err := changes()
 	if err != nil {
 		return err
@@ -37,6 +50,36 @@ func reviewChange(ctx context.Context, args []string) error {
 		return err
 	}
 	printChange(stdout, args[0], answer.Msg)
+	return nil
+}
+
+// askForReview says what a review round costs at most, and starts it after a yes.
+func askForReview(ctx context.Context, run string, yes bool) error {
+	client, _, err := runs()
+	if err != nil {
+		return err
+	}
+	answer, err := client.PreviewReview(ctx, connect.NewRequest(&tadav1.PreviewReviewRequest{RunId: run}))
+	if err != nil {
+		return err
+	}
+	p := answer.Msg
+	if p.Problem != "" {
+		return fmt.Errorf("no reviewer can look at this change: %s", oneLine(p.Problem))
+	}
+	say("Review %d of at most %d for this change, by the model %s.", p.Round, p.Rounds, oneLine(p.Model))
+	say("Its provider, %s, gets the code. It costs at most %s, and each look of the reviewer at most %s of that.", oneLine(p.Provider), euro(p.MostMicroeuro), euro(p.ReviewMicroeuro))
+	say("Findings that block go to the agent, which then works on the change. The result waits for a decision again, and until then this change stays as it is.")
+	if !yes {
+		say("To start it: tada review --ask --yes %s", run)
+		return nil
+	}
+	started, err := client.AskForReview(ctx, connect.NewRequest(&tadav1.AskForReviewRequest{RunId: run, Tree: p.Tree}))
+	if err != nil {
+		return err
+	}
+	say("run %s", started.Msg.RunId)
+	say("to follow it: tada follow %s", started.Msg.RunId)
 	return nil
 }
 
@@ -179,6 +222,18 @@ func printChange(to io.Writer, run string, c *tadav1.GetChangeResponse) { //noli
 		section("Gates that did not apply to this change")
 		for _, g := range c.NotApplied {
 			line("  %-15s %s\n  %-15s It applies if: %s", g.Gate, strings.TrimSpace(indent(revealed(g.Why))), "", strings.TrimSpace(indent(revealed(g.When))))
+		}
+	}
+	if checks := c.RequiredChecks; checks != nil {
+		section("Required checks on GitHub that can still fail")
+		switch {
+		case !checks.Compared:
+			line("  Nobody has compared them with what tada runs, so each of them can.")
+		case len(checks.NotCovered) == 0:
+			line("  tada checks the same as they do.")
+		}
+		for _, check := range checks.NotCovered {
+			line("  %s. tada does not check: %s", revealed(check.Name), revealed(strings.Join(check.Missing, ". ")))
 		}
 	}
 	section("Not checked")

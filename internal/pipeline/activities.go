@@ -273,6 +273,15 @@ func (a *Activities) Start(ctx context.Context, run uuid.UUID, version int) (pla
 				return err
 			}
 		}
+		d, err := roundBefore(ctx, q, run)
+		if err != nil {
+			return err
+		}
+		if d != nil {
+			if err := a.startWith(ctx, *d, row, &plan); err != nil {
+				return err
+			}
+		}
 		plan.Product = plan.Base.Commit
 		base, err := q.BeginRun(ctx, db.BeginRunParams{ID: pg.UUID(run), BaseCommit: plan.Base.Commit})
 		if err != nil {
@@ -313,15 +322,12 @@ func (a *Activities) supports(settings Settings) error {
 
 // environmentOf returns the name of the environment of a product, owner/name.
 func environmentOf(product string) (string, error) {
-	_, short, _ := strings.Cut(product, "/")
-	for _, name := range environment.Names() {
-		spec, err := environment.Load(name)
-		if err != nil {
-			return "", err
-		}
-		if spec.Repository == "https://github.com/"+product || strings.HasPrefix(product, "acme/") && spec.Repository == "fixture:"+short {
-			return name, nil
-		}
+	spec, ok, err := environment.Of(product)
+	if err != nil {
+		return "", err
+	}
+	if ok {
+		return spec.Name, nil
 	}
 	return "", fmt.Errorf("no file in definitions/environments is for %s", product)
 }
@@ -828,6 +834,9 @@ func (a *Activities) Deliver(ctx context.Context, in StepInput) (delivery Delive
 			}
 		}
 		explanation, note, err := a.words(ctx, in.Run, cmp.Or(in.Agent, stepImplement))
+		if err == nil && in.Plan.Change != nil && explanation == "" && note == nil {
+			explanation, note, err = a.takenUp(ctx, in.Run)
+		}
 		if err != nil {
 			return err
 		}
@@ -857,7 +866,7 @@ func (a *Activities) Deliver(ctx context.Context, in StepInput) (delivery Delive
 			return err
 		}
 		var missing, not []string
-		if in.Plan.Head == nil { // the pull request of a follow-up is there already, so what did not pass needs a person
+		if in.Plan.Head == nil && in.Plan.Change == nil { // the pull request of a follow-up is there already, and after a review that somebody asked for, a person decides
 			if missing, not, err = promotion.Draft(ctx, db.New(a.Pool), in.Run, required, in.Tree, verdict, evidence); err != nil {
 				return err
 			}

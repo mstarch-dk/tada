@@ -19,6 +19,8 @@ Write `definitions/environments/<name>.yaml`, [as described here](../../internal
 GITHUB_TOKEN=$(gh auth token) make environment NAME=<name>
 ```
 
+Say there too [what the required checks on GitHub do and tada does not](../../internal/environment/README.md#what-github-checks-and-tada-does-not), so that whoever approves a change knows what can still fail.
+
 Read the [verdict](../../internal/environment/README.md#the-readiness-report) in `docs/readiness/<name>.md`. Go on only with "ready", or with known failures that you accept. Commit both files.
 
 ## 2. Set the rules on GitHub
@@ -132,6 +134,17 @@ tada item settings --repo <owner/name> --review always --review-rule test_additi
 - **The reviewer needs a model** of another family than the implementer, which [the data level](#6-decide-who-may-see-its-code) allows: `tada models set reviewer <model> <owner/name>`. With `never`, it needs none.
 - **It works only in the pipeline `work`.** If released items use `bugfix`, a release with another policy than `never` or `by_hand` is refused.
 - **An operator can choose another policy for an item,** also a weaker one. The audit log has each change of an item as `work_item.review_changed`.
+
+**Who may ask for a review** is a setting of its own. At first only a person may, and no assistant. [What it covers, and which setting counts first](../guide/runs.md#choose-who-may-ask-for-a-review).
+
+```bash
+tada item settings --repo <owner/name> --review-askers person --review-asker-rule refactoring=assistant
+```
+
+- **For a repository and its types of work,** use this command or the page *Reviews*. `--review-askers installation` takes the choice back. `--review-asker-rule` replaces all rules for types, and `--clear-review-asker-rules` removes them.
+- **For the whole installation,** use the page **Limits**.
+- **The type is the one that a person confirmed** when they released or started the work. Before that, an assistant may ask only if it may for every type.
+- **The audit log has each change:** `review_askers.changed`, `repository.review_askers_changed` and `work_item.review_askers_changed`.
 
 ## 9. Try it
 

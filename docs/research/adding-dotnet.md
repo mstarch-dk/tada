@@ -68,4 +68,8 @@ From [the report](../readiness/dotnet-node-bookings.md), with 2 CPUs and no pack
 - **The newer Microsoft.Testing.Platform,** which a repository can choose in `global.json`. It has other options for reports, and perhaps other names.
 - **Packages in a read-only folder.** By [the trial](sharpquill-trial.md#do-two-sandboxes-fit) it saves the most memory, but tada would have to unpack them outside a sandbox. It is a question for 63.8 [Environment for sharpquill].
 - **.NET Framework, F# and Visual Basic.** The lists have their files; nothing was run.
-- **Large solutions.** How long the reader of packages takes with hundreds of projects is not known.
+
+Answered in 63.8 [Readiness of sharpquill], 2026-12-31:
+
+- **Large solutions.** With 300 central versions, the reader takes 0.6 seconds for 100 projects and 2.6 for 400. Before, it read the central versions again for each package, and 400 took 15.
+- **A real repository.** It reads all 15 files of sharpquill that name packages, in 13 to 27 milliseconds. A new version without its lock file does not pass, and with it the gate finds one change.

@@ -56,6 +56,11 @@ const (
 	RunServiceGetTakeoverProcedure = "/tada.v1.RunService/GetTakeover"
 	// RunServiceHandBackRunProcedure is the fully-qualified name of the RunService's HandBackRun RPC.
 	RunServiceHandBackRunProcedure = "/tada.v1.RunService/HandBackRun"
+	// RunServicePreviewReviewProcedure is the fully-qualified name of the RunService's PreviewReview
+	// RPC.
+	RunServicePreviewReviewProcedure = "/tada.v1.RunService/PreviewReview"
+	// RunServiceAskForReviewProcedure is the fully-qualified name of the RunService's AskForReview RPC.
+	RunServiceAskForReviewProcedure = "/tada.v1.RunService/AskForReview"
 )
 
 // RunServiceClient is a client for the tada.v1.RunService service.
@@ -97,6 +102,14 @@ type RunServiceClient interface {
 	// HandBackRun stores what the person changed. The gates and the reviewer judge
 	// it like the work of an agent. Only the person who has the run can do this.
 	HandBackRun(context.Context, *connect.Request[v1.HandBackRunRequest]) (*connect.Response[v1.HandBackRunResponse], error)
+	// PreviewReview says what a review of a change that waits for a decision would be:
+	// who reviews it and what it can cost, or why it cannot be.
+	PreviewReview(context.Context, *connect.Request[v1.PreviewReviewRequest]) (*connect.Response[v1.PreviewReviewResponse], error)
+	// AskForReview starts a review round: a run on the same item that begins with the
+	// change as it stands (ADR-0039). A finding that blocks goes to the agent, and the
+	// result waits for a person in every mode. An assistant can only do it where the
+	// setting for that allows it.
+	AskForReview(context.Context, *connect.Request[v1.AskForReviewRequest]) (*connect.Response[v1.AskForReviewResponse], error)
 }
 
 // NewRunServiceClient constructs a client for the tada.v1.RunService service. By default, it uses
@@ -176,6 +189,18 @@ func NewRunServiceClient(httpClient connect.HTTPClient, baseURL string, opts ...
 			connect.WithSchema(runServiceMethods.ByName("HandBackRun")),
 			connect.WithClientOptions(opts...),
 		),
+		previewReview: connect.NewClient[v1.PreviewReviewRequest, v1.PreviewReviewResponse](
+			httpClient,
+			baseURL+RunServicePreviewReviewProcedure,
+			connect.WithSchema(runServiceMethods.ByName("PreviewReview")),
+			connect.WithClientOptions(opts...),
+		),
+		askForReview: connect.NewClient[v1.AskForReviewRequest, v1.AskForReviewResponse](
+			httpClient,
+			baseURL+RunServiceAskForReviewProcedure,
+			connect.WithSchema(runServiceMethods.ByName("AskForReview")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -192,6 +217,8 @@ type runServiceClient struct {
 	takeOverRun    *connect.Client[v1.TakeOverRunRequest, v1.TakeOverRunResponse]
 	getTakeover    *connect.Client[v1.GetTakeoverRequest, v1.GetTakeoverResponse]
 	handBackRun    *connect.Client[v1.HandBackRunRequest, v1.HandBackRunResponse]
+	previewReview  *connect.Client[v1.PreviewReviewRequest, v1.PreviewReviewResponse]
+	askForReview   *connect.Client[v1.AskForReviewRequest, v1.AskForReviewResponse]
 }
 
 // CreateWorkItem calls tada.v1.RunService.CreateWorkItem.
@@ -249,6 +276,16 @@ func (c *runServiceClient) HandBackRun(ctx context.Context, req *connect.Request
 	return c.handBackRun.CallUnary(ctx, req)
 }
 
+// PreviewReview calls tada.v1.RunService.PreviewReview.
+func (c *runServiceClient) PreviewReview(ctx context.Context, req *connect.Request[v1.PreviewReviewRequest]) (*connect.Response[v1.PreviewReviewResponse], error) {
+	return c.previewReview.CallUnary(ctx, req)
+}
+
+// AskForReview calls tada.v1.RunService.AskForReview.
+func (c *runServiceClient) AskForReview(ctx context.Context, req *connect.Request[v1.AskForReviewRequest]) (*connect.Response[v1.AskForReviewResponse], error) {
+	return c.askForReview.CallUnary(ctx, req)
+}
+
 // RunServiceHandler is an implementation of the tada.v1.RunService service.
 type RunServiceHandler interface {
 	// CreateWorkItem stores what somebody asked for. Nothing starts.
@@ -288,6 +325,14 @@ type RunServiceHandler interface {
 	// HandBackRun stores what the person changed. The gates and the reviewer judge
 	// it like the work of an agent. Only the person who has the run can do this.
 	HandBackRun(context.Context, *connect.Request[v1.HandBackRunRequest]) (*connect.Response[v1.HandBackRunResponse], error)
+	// PreviewReview says what a review of a change that waits for a decision would be:
+	// who reviews it and what it can cost, or why it cannot be.
+	PreviewReview(context.Context, *connect.Request[v1.PreviewReviewRequest]) (*connect.Response[v1.PreviewReviewResponse], error)
+	// AskForReview starts a review round: a run on the same item that begins with the
+	// change as it stands (ADR-0039). A finding that blocks goes to the agent, and the
+	// result waits for a person in every mode. An assistant can only do it where the
+	// setting for that allows it.
+	AskForReview(context.Context, *connect.Request[v1.AskForReviewRequest]) (*connect.Response[v1.AskForReviewResponse], error)
 }
 
 // NewRunServiceHandler builds an HTTP handler from the service implementation. It returns the path
@@ -363,6 +408,18 @@ func NewRunServiceHandler(svc RunServiceHandler, opts ...connect.HandlerOption) 
 		connect.WithSchema(runServiceMethods.ByName("HandBackRun")),
 		connect.WithHandlerOptions(opts...),
 	)
+	runServicePreviewReviewHandler := connect.NewUnaryHandler(
+		RunServicePreviewReviewProcedure,
+		svc.PreviewReview,
+		connect.WithSchema(runServiceMethods.ByName("PreviewReview")),
+		connect.WithHandlerOptions(opts...),
+	)
+	runServiceAskForReviewHandler := connect.NewUnaryHandler(
+		RunServiceAskForReviewProcedure,
+		svc.AskForReview,
+		connect.WithSchema(runServiceMethods.ByName("AskForReview")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/tada.v1.RunService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case RunServiceCreateWorkItemProcedure:
@@ -387,6 +444,10 @@ func NewRunServiceHandler(svc RunServiceHandler, opts ...connect.HandlerOption) 
 			runServiceGetTakeoverHandler.ServeHTTP(w, r)
 		case RunServiceHandBackRunProcedure:
 			runServiceHandBackRunHandler.ServeHTTP(w, r)
+		case RunServicePreviewReviewProcedure:
+			runServicePreviewReviewHandler.ServeHTTP(w, r)
+		case RunServiceAskForReviewProcedure:
+			runServiceAskForReviewHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -438,4 +499,12 @@ func (UnimplementedRunServiceHandler) GetTakeover(context.Context, *connect.Requ
 
 func (UnimplementedRunServiceHandler) HandBackRun(context.Context, *connect.Request[v1.HandBackRunRequest]) (*connect.Response[v1.HandBackRunResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("tada.v1.RunService.HandBackRun is not implemented"))
+}
+
+func (UnimplementedRunServiceHandler) PreviewReview(context.Context, *connect.Request[v1.PreviewReviewRequest]) (*connect.Response[v1.PreviewReviewResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("tada.v1.RunService.PreviewReview is not implemented"))
+}
+
+func (UnimplementedRunServiceHandler) AskForReview(context.Context, *connect.Request[v1.AskForReviewRequest]) (*connect.Response[v1.AskForReviewResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("tada.v1.RunService.AskForReview is not implemented"))
 }

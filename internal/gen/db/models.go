@@ -115,6 +115,10 @@ type Backlog struct {
 	ReviewPolicy string
 	// Policies for a type of work or a label: [{"type" or "label", "policy"}]. The strictest that matches counts
 	ReviewRules []byte
+	// Who may ask for a review here. NULL: as in the installation
+	ReviewAskers pgtype.Text
+	// The same for a type of work: [{"type", "askers"}]. It wins over review_askers
+	ReviewAskerRules []byte
 }
 
 // Every change of a field in the backlog: who, when, before and after. Triggers write it, and services can only add to it
@@ -677,6 +681,24 @@ type Request struct {
 	Version      int32
 }
 
+// Runs that begin with a change that waited for a decision, because somebody asked for a review of it. Their change always waits for a person
+type ReviewRound struct {
+	RunID pgtype.UUID
+	// The run whose change it began with
+	OfRunID pgtype.UUID
+	// The run that made the change first. All rounds of one change have the same one, which can be deleted
+	FirstRunID pgtype.UUID
+	Number     int32
+	// The change as it was when somebody asked
+	HeadCommit string
+	AskedBy    pgtype.UUID
+	// The name of the assistant that asked for the person. NULL: the person did
+	Assistant pgtype.Text
+	CreatedAt pgtype.Timestamptz
+	// When the change of this run took the place of the one of of_run_id
+	ReplacedAt pgtype.Timestamptz
+}
+
 // What a person may do. Without a row: nothing
 type RoleBinding struct {
 	PersonID  pgtype.UUID
@@ -834,6 +856,8 @@ type RunControl struct {
 	PlanningCostCeilingMicroeuro int64
 	RunsAtOnceCeiling            int32
 	OpenChangesCeiling           int32
+	// Who may ask for a review where neither the item nor its repository says it: only a person, or also their assistant
+	ReviewAskers string
 }
 
 type RunEnd struct {
@@ -1074,4 +1098,6 @@ type WorkItem struct {
 	// What the repository said at the last release, so that a label that changes later takes no review away. Only read while the item is released
 	ReleaseReview     pgtype.Text
 	ReleaseReviewFrom pgtype.Text
+	// What a person chose for this item. It wins over the repository. NULL: nobody chose
+	ReviewAskers pgtype.Text
 }

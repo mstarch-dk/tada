@@ -1,12 +1,12 @@
 ---
 id: TASK-56.3
 title: 'Knowledge: the next run on an item knows why the last one failed'
-status: In Progress
+status: Done
 assignee: []
 created_date: '2026-12-28T16:20:57Z'
-updated_date: '2026-12-31T14:01:08Z'
+updated_date: '2027-01-01T15:43:04Z'
 field_updated_at:
-  status: '2026-12-31T13:22:06.395Z'
+  status: '2027-01-01T15:43:04.257Z'
   content: '2026-12-31T14:01:08.731Z'
 labels:
   - backlog
@@ -29,6 +29,9 @@ workflow_history:
     status: In Progress
   - at: '2026-12-31T14:01:08Z'
     checked: {ac: [1, 2, 3, 4, 5, 6]}
+  - at: '2027-01-01T15:43:04Z'
+    from: In Progress
+    status: Done
 ---
 
 ## Description

@@ -7,6 +7,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
+	"tada/internal/environment"
 	"tada/internal/gates"
 	"tada/internal/gen/db"
 )
@@ -201,6 +202,14 @@ func TestPullTexts(t *testing.T) {
 
 	require.Empty(t, pullDoubts(nil))
 	require.Contains(t, pullDoubts(&Requirements{Doubted: []int{2, 11}}), "of the item: 2, 11.**")
+
+	require.Contains(t, body, "| Can still fail here | Nobody has compared")
+	c.compared, c.checks = true, []environment.Check{{Name: "Test Backend", NotCovered: []string{"Coverage | a", "Windows"}}}
+	_, body = pullRequest(c)
+	require.Contains(t, body, "| Can still fail here | `Test Backend`. tada does not check: Coverage / a. Windows |\n")
+	c.checks = nil
+	_, body = pullRequest(c)
+	require.NotContains(t, body, "Can still fail")
 
 	require.Empty(t, pullNotApplied(nil))
 	require.Equal(t, "| Did not apply | `reproduction`, `only_tests`. The item is a refactoring / (at) x |\n| Did not apply | `criteria`. Other |\n", pullNotApplied(&Requirements{NotApplied: []SkippedGate{

@@ -45,6 +45,9 @@ var rules = map[string]Action{
 	tadav1connect.RunServiceHandBackRunProcedure:    TakeOverRun,
 	tadav1connect.RunServiceAnswerRunProcedure:      AnswerRun, // and SteerRun for a yes to a plan, in internal/backlog: not for assistants
 
+	tadav1connect.RunServicePreviewReviewProcedure: See,
+	tadav1connect.RunServiceAskForReviewProcedure:  AskForReview, // and the setting for assistants, in internal/pipeline
+
 	tadav1connect.TranscriptServiceGetTranscriptProcedure: ReadTranscript,
 
 	tadav1connect.OverviewServiceListWorkItemsProcedure: See,
@@ -68,6 +71,8 @@ var rules = map[string]Action{
 	tadav1connect.ControlServiceEndUnattendedProcedure:   StopRun, // back to more stops
 	tadav1connect.ControlServiceGetLimitsProcedure:       See,
 	tadav1connect.ControlServiceSetLimitsProcedure:       ChangeBudgets,
+	tadav1connect.ControlServiceGetReviewAskersProcedure: See,
+	tadav1connect.ControlServiceSetReviewAskersProcedure: ChangeRepositories,
 
 	// The word of a person decides whose fault it was, so no assistant says it.
 	tadav1connect.FailureServiceGetFailuresProcedure:         See,
@@ -96,12 +101,13 @@ var rules = map[string]Action{
 	tadav1connect.BacklogServiceChangeBacklogSettingsProcedure: ChangeRepositories,
 
 	// An assistant can end a release, but not make one: assistantMay.
-	tadav1connect.ReleaseServicePreviewReleaseProcedure: See,
-	tadav1connect.ReleaseServiceReleaseItemsProcedure:   ReleaseItem,
-	tadav1connect.ReleaseServiceOverruleRulesProcedure:  ReleaseItem,   // who releases also says that a rule is wrong
-	tadav1connect.ReleaseServiceChangeModeProcedure:     ChangeBacklog, // and ReleaseItem for fewer stops, in internal/backlog
-	tadav1connect.ReleaseServiceChangeReviewProcedure:   ChangeBacklog, // and ReleaseItem to make it less strict, in internal/backlog
-	tadav1connect.ReleaseServiceEndReleaseProcedure:     ChangeBacklog,
+	tadav1connect.ReleaseServicePreviewReleaseProcedure:     See,
+	tadav1connect.ReleaseServiceReleaseItemsProcedure:       ReleaseItem,
+	tadav1connect.ReleaseServiceOverruleRulesProcedure:      ReleaseItem,   // who releases also says that a rule is wrong
+	tadav1connect.ReleaseServiceChangeModeProcedure:         ChangeBacklog, // and ReleaseItem for fewer stops, in internal/backlog
+	tadav1connect.ReleaseServiceChangeReviewProcedure:       ChangeBacklog, // and ReleaseItem to make it less strict, in internal/backlog
+	tadav1connect.ReleaseServiceChangeReviewAskersProcedure: ReleaseItem,   // only a person says who may ask
+	tadav1connect.ReleaseServiceEndReleaseProcedure:         ChangeBacklog,
 
 	tadav1connect.PlanServiceGetPlanProcedure:     See,
 	tadav1connect.PlanServiceApprovePlanProcedure: ApprovePlan,

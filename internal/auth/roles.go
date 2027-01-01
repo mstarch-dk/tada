@@ -36,6 +36,7 @@ const (
 	StartRun           Action = "start a run"
 	SteerRun           Action = "steer a run"
 	AnswerRun          Action = "answer a question of a run"
+	AskForReview       Action = "ask for a review of a change" // a setting says whether assistants may (ADR-0039)
 	TakeOverRun        Action = "take over a run"
 	StopRun            Action = "stop a run"
 	Approve            Action = "approve a promotion"
@@ -76,6 +77,7 @@ var needs = map[Action]Role{
 	StartRun:           Operator,
 	SteerRun:           Operator,
 	AnswerRun:          Operator,
+	AskForReview:       Operator,
 	TakeOverRun:        Operator,
 	StopRun:            Operator,
 	Approve:            Approver,

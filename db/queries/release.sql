@@ -59,7 +59,9 @@ UPDATE repositories SET start_settings = sqlc.narg(settings)::jsonb WHERE id = @
 
 -- name: GetActiveRunOfItem :one
 -- The run whose mode can still change something. An item has at most one.
-SELECT r.id, r.status, coalesce(r.mode, '')::text AS mode, coalesce(r.review_policy, '')::text AS review_policy, (r.review_skipped_at IS NOT NULL)::boolean AS review_skipped, r.settings, r.work_type FROM runs r
+SELECT r.id, r.status, coalesce(r.mode, '')::text AS mode, coalesce(r.review_policy, '')::text AS review_policy, (r.review_skipped_at IS NOT NULL)::boolean AS review_skipped, r.settings, r.work_type,
+       EXISTS (SELECT FROM review_rounds d WHERE d.run_id = r.id)::boolean AS is_round
+FROM runs r
 WHERE r.work_item_id = $1 AND r.status IN ('queued', 'running', 'waiting') ORDER BY r.id DESC LIMIT 1 FOR UPDATE;
 
 -- name: SetModeOfRun :exec
@@ -88,8 +90,16 @@ UPDATE runs SET review_policy = @policy::text, review_from = @decided_by::text W
 -- Everything that decides about the review of an item.
 SELECT w.labels, coalesce(w.review_policy, '')::text AS chosen, (w.released_at IS NOT NULL)::boolean AS released,
        coalesce(w.release_review, '')::text AS release_review, coalesce(w.release_review_from, '')::text AS release_review_from,
-       b.review_policy, b.review_rules
-FROM work_items w JOIN backlogs b ON b.repository_id = w.repository_id WHERE w.id = $1;
+       b.review_policy, b.review_rules, coalesce(w.review_askers, '')::text AS item_askers, coalesce(w.release_type, '')::text AS release_type,
+       coalesce(b.review_askers, '')::text AS repository_askers, b.review_asker_rules, c.review_askers
+FROM work_items w JOIN backlogs b ON b.repository_id = w.repository_id, run_controls c WHERE w.id = $1;
+
+-- name: SetAskersOfItem :exec
+UPDATE work_items SET review_askers = nullif(@askers::text, '') WHERE id = @id;
+
+-- name: SetAskers :exec
+-- Of the installation. Whoever calls this holds the row.
+UPDATE run_controls SET review_askers = @askers::text;
 
 -- name: LockReviewOfRun :one
 -- Nobody changes the policy while a run decides whether a review is due.

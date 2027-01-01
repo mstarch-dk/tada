@@ -44,6 +44,14 @@ service RunService {
   // HandBackRun stores what the person changed. The gates and the reviewer judge
   // it like the work of an agent. Only the person who has the run can do this.
   rpc HandBackRun(HandBackRunRequest) returns (HandBackRunResponse) {}
+  // PreviewReview says what a review of a change that waits for a decision would be:
+  // who reviews it and what it can cost, or why it cannot be.
+  rpc PreviewReview(PreviewReviewRequest) returns (PreviewReviewResponse) {}
+  // AskForReview starts a review round: a run on the same item that begins with the
+  // change as it stands (ADR-0039). A finding that blocks goes to the agent, and the
+  // result waits for a person in every mode. An assistant can only do it where the
+  // setting for that allows it.
+  rpc AskForReview(AskForReviewRequest) returns (AskForReviewResponse) {}
 }
 
 message CreateWorkItemRequest {
@@ -169,7 +177,68 @@ message GetRunResponse {
   bool can_take_over = 24;
   // Empty: a run from before the policies, or one that makes no change of code.
   ReviewPolicy review = 25;
+  // Set if this run is a round of a review.
+  ReviewRound review_round = 26;
+  // The rounds that began with the change of this run, the first one first.
+  repeated ReviewRound review_rounds = 27;
   reserved 17;
+}
+
+message ReviewRound {
+  // The other run: the one whose change this round began with, or in the list of
+  // that run, the round. Empty: it is deleted.
+  string run_id = 1;
+  // The first or the second of one change.
+  int32 number = 2;
+  // Who asked, and with which assistant. Empty: with none.
+  string person = 3;
+  string assistant = 4;
+  google.protobuf.Timestamp asked_at = 5;
+  // Of the other run.
+  string status = 6;
+  // The change of the round has taken the place of the one before.
+  bool replaced = 7;
+}
+
+message PreviewReviewRequest {
+  string run_id = 1;
+}
+
+message PreviewReviewResponse {
+  // Why there can be no review now. Empty: there can.
+  string problem = 1;
+  // There never was a change that could be reviewed, or it is decided, so that
+  // nobody has to read the problem.
+  bool not_waiting = 2;
+  // The tree that AskForReview has to name.
+  string tree = 3;
+  // The model of the reviewer and its provider, which gets the code.
+  string model = 4;
+  string provider = 5;
+  // The most that the whole round can cost, and one review of it.
+  int64 most_microeuro = 6;
+  int64 review_microeuro = 7;
+  // The number of the round that would start, and how many one change can have.
+  int32 round = 8;
+  int32 rounds = 9;
+  // Who may ask for it: person or assistant, and what decided that: item,
+  // "type <type of work>", repository or installation.
+  string askers = 10;
+  string askers_from = 11;
+}
+
+message AskForReviewRequest {
+  string run_id = 1;
+  // The tree that the person saw.
+  string tree = 2;
+  // Refuse it unless an assistant may ask, also to a person. For a client that an
+  // assistant uses with the login of its person.
+  bool for_assistant = 3;
+}
+
+message AskForReviewResponse {
+  // The run of the round.
+  string run_id = 1;
 }
 
 message RunPause {

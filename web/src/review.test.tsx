@@ -6,7 +6,9 @@ import { App } from "./App";
 import { connect } from "./api";
 import { SessionService } from "./gen/tada/v1/auth_pb";
 import { BacklogService, GetBacklogSettingsResponseSchema, ReviewPolicySchema, type ChangeBacklogSettingsRequest } from "./gen/tada/v1/backlog_pb";
+import { ChangeService } from "./gen/tada/v1/change_pb";
 import { ReleaseService, type ChangeReviewRequest } from "./gen/tada/v1/release_pb";
+import { RunService } from "./gen/tada/v1/run_pb";
 import { ReviewControl, reviewText } from "./review";
 
 afterEach(cleanup);
@@ -80,4 +82,64 @@ test("the reason of a policy is in words", () => {
   expect(of("high_risk", "repository")).toBe("if the risk tier is high (as in the whole repository)");
   expect(of("never", "type bug_fix")).toBe("never (by the rule for the type of work bug_fix)");
   expect(reviewText(undefined)).toBe("as the repository decides");
+});
+
+test("who may ask for a review in a repository is saved with the rest", async () => {
+  const { saved } = open("admin");
+  await screen.findByText("Who may ask for a review");
+  choose("In this repository", "person");
+  choose("For refactoring", "assistant");
+  choose("For bug fix", "person");
+  choose("For bug fix", "");
+  fireEvent.click(screen.getByText("Save"));
+  await screen.findByText(/^Saved/);
+  expect(saved[0]!.settings).toMatchObject({ reviewPolicy: "never", reviewAskers: "person" });
+  expect(saved[0]!.settings!.reviewAskerRules.map((r) => [r.type, r.askers])).toEqual([["refactoring", "assistant"]]);
+});
+
+const first = "0190f1b2-0000-7000-8000-000000000001";
+const waits = { title: "The export", repository: "acme/market-radar", status: "succeeded", change: "undecided", item: "MR-1" };
+
+function openRun(role: string, run: object, problem = "") {
+  const asked: string[][] = [];
+  window.scrollTo = () => {}; // jsdom has none
+  window.history.replaceState(null, "", `/runs/${first}`);
+  const transport = createRouterTransport(({ service }) => {
+    service(SessionService, { getCaller: () => ({ person: { id: "p", login: "mona", roles: [role] } }) });
+    service(ChangeService, { getChange: () => ({ tree: "abc" }) });
+    service(RunService, {
+      getRun: () => run,
+      previewReview: () => ({ problem, tree: "abc", model: "claude <b>", provider: "anthropic", mostMicroeuro: 2000000n, reviewMicroeuro: 800000n, round: 1, rounds: 2 }),
+      askForReview: (request) => (asked.push([request.runId, request.tree, String(request.forAssistant)]), { runId: "second" }),
+    });
+  });
+  render(<App api={connect(transport)} />);
+  return asked;
+}
+
+test("a person sees the highest price before a review starts", async () => {
+  const asked = openRun("operator", waits);
+  fireEvent.click(await screen.findByText("Let a reviewer look"));
+  await screen.findByText("2.0000 EUR");
+  screen.getByText(/claude <b>/);
+  expect(asked).toEqual([]);
+  fireEvent.click(screen.getByText("Start the review"));
+  await waitFor(() => expect(asked).toEqual([[first, "abc", "false"]]));
+});
+
+test("a refused review says why", async () => {
+  openRun("operator", waits, "there can be no more");
+  fireEvent.click(await screen.findByText("Let a reviewer look"));
+  await screen.findByText(/there can be no more/);
+  expect(screen.queryByText("Start the review")).toBeNull();
+});
+
+test("no second review while one works, and none from a viewer", async () => {
+  openRun("operator", { ...waits, reviewRounds: [{ runId: "second", number: 1, person: "mona", assistant: "claude", status: "running" }] });
+  await screen.findByText(/mona \(assistant claude\)/);
+  expect(screen.queryByText("Let a reviewer look")).toBeNull();
+  cleanup();
+  openRun("viewer", waits);
+  await screen.findByText("The export");
+  expect(screen.queryByText("Let a reviewer look")).toBeNull();
 });

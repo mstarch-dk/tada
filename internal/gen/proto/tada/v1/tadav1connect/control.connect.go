@@ -52,6 +52,12 @@ const (
 	// ControlServiceSetLimitsProcedure is the fully-qualified name of the ControlService's SetLimits
 	// RPC.
 	ControlServiceSetLimitsProcedure = "/tada.v1.ControlService/SetLimits"
+	// ControlServiceGetReviewAskersProcedure is the fully-qualified name of the ControlService's
+	// GetReviewAskers RPC.
+	ControlServiceGetReviewAskersProcedure = "/tada.v1.ControlService/GetReviewAskers"
+	// ControlServiceSetReviewAskersProcedure is the fully-qualified name of the ControlService's
+	// SetReviewAskers RPC.
+	ControlServiceSetReviewAskersProcedure = "/tada.v1.ControlService/SetReviewAskers"
 )
 
 // ControlServiceClient is a client for the tada.v1.ControlService service.
@@ -72,6 +78,11 @@ type ControlServiceClient interface {
 	// SetLimits changes limits that have a ceiling, all or none. Only the command
 	// on the server raises a ceiling, and changes the others.
 	SetLimits(context.Context, *connect.Request[v1.SetLimitsRequest]) (*connect.Response[v1.SetLimitsResponse], error)
+	// GetReviewAskers shows who may ask for a review where neither the item nor its
+	// repository says it (ADR-0039).
+	GetReviewAskers(context.Context, *connect.Request[v1.GetReviewAskersRequest]) (*connect.Response[v1.GetReviewAskersResponse], error)
+	// SetReviewAskers changes that.
+	SetReviewAskers(context.Context, *connect.Request[v1.SetReviewAskersRequest]) (*connect.Response[v1.SetReviewAskersResponse], error)
 }
 
 // NewControlServiceClient constructs a client for the tada.v1.ControlService service. By default,
@@ -127,6 +138,18 @@ func NewControlServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 			connect.WithSchema(controlServiceMethods.ByName("SetLimits")),
 			connect.WithClientOptions(opts...),
 		),
+		getReviewAskers: connect.NewClient[v1.GetReviewAskersRequest, v1.GetReviewAskersResponse](
+			httpClient,
+			baseURL+ControlServiceGetReviewAskersProcedure,
+			connect.WithSchema(controlServiceMethods.ByName("GetReviewAskers")),
+			connect.WithClientOptions(opts...),
+		),
+		setReviewAskers: connect.NewClient[v1.SetReviewAskersRequest, v1.SetReviewAskersResponse](
+			httpClient,
+			baseURL+ControlServiceSetReviewAskersProcedure,
+			connect.WithSchema(controlServiceMethods.ByName("SetReviewAskers")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -139,6 +162,8 @@ type controlServiceClient struct {
 	endUnattended   *connect.Client[v1.EndUnattendedRequest, v1.EndUnattendedResponse]
 	getLimits       *connect.Client[v1.GetLimitsRequest, v1.GetLimitsResponse]
 	setLimits       *connect.Client[v1.SetLimitsRequest, v1.SetLimitsResponse]
+	getReviewAskers *connect.Client[v1.GetReviewAskersRequest, v1.GetReviewAskersResponse]
+	setReviewAskers *connect.Client[v1.SetReviewAskersRequest, v1.SetReviewAskersResponse]
 }
 
 // GetStatus calls tada.v1.ControlService.GetStatus.
@@ -176,6 +201,16 @@ func (c *controlServiceClient) SetLimits(ctx context.Context, req *connect.Reque
 	return c.setLimits.CallUnary(ctx, req)
 }
 
+// GetReviewAskers calls tada.v1.ControlService.GetReviewAskers.
+func (c *controlServiceClient) GetReviewAskers(ctx context.Context, req *connect.Request[v1.GetReviewAskersRequest]) (*connect.Response[v1.GetReviewAskersResponse], error) {
+	return c.getReviewAskers.CallUnary(ctx, req)
+}
+
+// SetReviewAskers calls tada.v1.ControlService.SetReviewAskers.
+func (c *controlServiceClient) SetReviewAskers(ctx context.Context, req *connect.Request[v1.SetReviewAskersRequest]) (*connect.Response[v1.SetReviewAskersResponse], error) {
+	return c.setReviewAskers.CallUnary(ctx, req)
+}
+
 // ControlServiceHandler is an implementation of the tada.v1.ControlService service.
 type ControlServiceHandler interface {
 	// GetStatus shows what runs, what waits and why, and what is paused.
@@ -194,6 +229,11 @@ type ControlServiceHandler interface {
 	// SetLimits changes limits that have a ceiling, all or none. Only the command
 	// on the server raises a ceiling, and changes the others.
 	SetLimits(context.Context, *connect.Request[v1.SetLimitsRequest]) (*connect.Response[v1.SetLimitsResponse], error)
+	// GetReviewAskers shows who may ask for a review where neither the item nor its
+	// repository says it (ADR-0039).
+	GetReviewAskers(context.Context, *connect.Request[v1.GetReviewAskersRequest]) (*connect.Response[v1.GetReviewAskersResponse], error)
+	// SetReviewAskers changes that.
+	SetReviewAskers(context.Context, *connect.Request[v1.SetReviewAskersRequest]) (*connect.Response[v1.SetReviewAskersResponse], error)
 }
 
 // NewControlServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -245,6 +285,18 @@ func NewControlServiceHandler(svc ControlServiceHandler, opts ...connect.Handler
 		connect.WithSchema(controlServiceMethods.ByName("SetLimits")),
 		connect.WithHandlerOptions(opts...),
 	)
+	controlServiceGetReviewAskersHandler := connect.NewUnaryHandler(
+		ControlServiceGetReviewAskersProcedure,
+		svc.GetReviewAskers,
+		connect.WithSchema(controlServiceMethods.ByName("GetReviewAskers")),
+		connect.WithHandlerOptions(opts...),
+	)
+	controlServiceSetReviewAskersHandler := connect.NewUnaryHandler(
+		ControlServiceSetReviewAskersProcedure,
+		svc.SetReviewAskers,
+		connect.WithSchema(controlServiceMethods.ByName("SetReviewAskers")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/tada.v1.ControlService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case ControlServiceGetStatusProcedure:
@@ -261,6 +313,10 @@ func NewControlServiceHandler(svc ControlServiceHandler, opts ...connect.Handler
 			controlServiceGetLimitsHandler.ServeHTTP(w, r)
 		case ControlServiceSetLimitsProcedure:
 			controlServiceSetLimitsHandler.ServeHTTP(w, r)
+		case ControlServiceGetReviewAskersProcedure:
+			controlServiceGetReviewAskersHandler.ServeHTTP(w, r)
+		case ControlServiceSetReviewAskersProcedure:
+			controlServiceSetReviewAskersHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -296,4 +352,12 @@ func (UnimplementedControlServiceHandler) GetLimits(context.Context, *connect.Re
 
 func (UnimplementedControlServiceHandler) SetLimits(context.Context, *connect.Request[v1.SetLimitsRequest]) (*connect.Response[v1.SetLimitsResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("tada.v1.ControlService.SetLimits is not implemented"))
+}
+
+func (UnimplementedControlServiceHandler) GetReviewAskers(context.Context, *connect.Request[v1.GetReviewAskersRequest]) (*connect.Response[v1.GetReviewAskersResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("tada.v1.ControlService.GetReviewAskers is not implemented"))
+}
+
+func (UnimplementedControlServiceHandler) SetReviewAskers(context.Context, *connect.Request[v1.SetReviewAskersRequest]) (*connect.Response[v1.SetReviewAskersResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("tada.v1.ControlService.SetReviewAskers is not implemented"))
 }

@@ -39,6 +39,7 @@ var backlogCommands = []command{
 	{"item demote", "[flags] <number>...", "make an item a draft", ownHelp, stateCommand("item demote", "draft", "ready", "needs_info", "needs_person")},
 	{"item mode", "[flags] <plan|manual> <number>...", "let tada wait for a person more often at released items, or at those that it works on: plan, after the plan; manual, also at each question and before the pull request. It counts from the next such point. For fewer stops, a person uses the page of the item", ownHelp, modeOfItems},
 	{"item review", "[flags] <high_risk|always> <number>", "let tada's reviewer look at the change of an item more often than now, also while tada works on it. Only a person makes it less often, on the page of the item", ownHelp, reviewOfItem},
+	{"item askers", "[flags] <person|assistant|repository> <number>", "say who may ask tada for a review of an item: only a person, or also an assistant. repository takes that back. Not for assistants", ownHelp, askersOfItem},
 	{"item rule-wrong", "[flags] <number> <reason>", "say that a rule is wrong which holds an item back as work that tada does not do. Read the item first: it shows what the rules found, and counts until the text changes. It releases nothing. Not for assistants", ownHelp, ruleWrong},
 	{"item delete", "--yes [flags] <number>", "remove an item and its history for good; needs the role admin. To drop an item, archive it", ownHelp, deleteItem},
 	{"item settings", "[flags]", "show the settings of the backlog, or change them with the role admin", ownHelp, itemSettings},
@@ -625,6 +626,57 @@ func reviewOfItem(ctx context.Context, args []string) error {
 	return nil
 }
 
+// askersOfItem says who may ask for a review of an item.
+func askersOfItem(ctx context.Context, args []string) error {
+	f := newBacklogFlags("item askers", "[flags] <person|assistant|repository> <number>")
+	rest, err := f.open(args, 2, 2)
+	if err != nil {
+		return helped(err)
+	}
+	client, address, option, err := connection()
+	if err != nil {
+		return err
+	}
+	item, err := f.client.GetItem(ctx, connect.NewRequest(&tadav1.GetItemRequest{Repository: f.repository, Number: rest[1]}))
+	if err != nil {
+		return err
+	}
+	now := item.Msg.Details.Item
+	answer, err := tadav1connect.NewReleaseServiceClient(client, address, option).ChangeReviewAskers(ctx, connect.NewRequest(&tadav1.ChangeReviewAskersRequest{
+		Repository: f.repository, Number: now.Number, Version: now.Version, Askers: rest[0],
+	}))
+	if err != nil {
+		return err
+	}
+	if f.json {
+		return printJSON("item", answer.Msg)
+	}
+	say("Who may ask for a review of %s: %s", oneLine(answer.Msg.Item.Number), askersText(rest[0]))
+	return nil
+}
+
+func askersText(askers string) string {
+	switch askers {
+	case "person":
+		return "only a person"
+	case "assistant":
+		return "also an assistant"
+	}
+	return "as in the " + oneLine(askers)
+}
+
+// askerRules reads <type>=<person|assistant>.
+func askerRules(texts []string) (rules []*tadav1.ReviewAskerRule, err error) {
+	for _, text := range texts {
+		of, askers, ok := strings.Cut(text, "=")
+		if !ok {
+			return nil, fmt.Errorf("%q: want <type of work>=<person|assistant>", text)
+		}
+		rules = append(rules, &tadav1.ReviewAskerRule{Type: of, Askers: askers})
+	}
+	return rules, nil
+}
+
 // reviewRules reads <type>=<policy> or label:<label>=<policy>. The last = counts,
 // because a label can have one.
 func reviewRules(texts []string) (rules []*tadav1.ReviewRule, err error) {
@@ -755,6 +807,10 @@ func itemSettings(ctx context.Context, args []string) error {
 	review := f.String("review", "", "when the reviewer of tada looks at a change that no rule is for: never, high_risk or always")
 	var rules []string
 	f.list(&rules, false, "a `rule` for the review, instead of all that are there: <type of work>=<policy> or label:<label>=<policy>. The strictest that matches counts", "review-rule")
+	askers := f.String("review-askers", "", "who may ask for a review here: person, assistant (also an assistant), or installation, which takes the choice back")
+	var askersOf []string
+	f.list(&askersOf, false, "a `rule` for who may ask for a review, instead of all that are there: <type of work>=<person|assistant>", "review-asker-rule")
+	clearAskers := f.Bool("clear-review-asker-rules", false, "no rules for who may ask for a review")
 	clearRules := f.Bool("clear-review-rules", false, "no rules for the review")
 	clearDefaults := f.Bool("clear-dod-defaults", false, "new items get no definition of done")
 	if _, err := f.open(args, 0, 0); err != nil {
@@ -771,7 +827,13 @@ func itemSettings(ctx context.Context, args []string) error {
 	if err != nil {
 		return err
 	}
-	if prefix != nil || defaults != nil || *clearDefaults || *mode != "" || *review != "" || rules != nil || *clearRules {
+	if prefix != nil || defaults != nil || *clearDefaults || *mode != "" || *review != "" || rules != nil || *clearRules || *askers != "" || askersOf != nil || *clearAskers {
+		now.Settings.ReviewAskers = cmp.Or(*askers, now.Settings.ReviewAskers)
+		if askersOf != nil || *clearAskers {
+			if now.Settings.ReviewAskerRules, err = askerRules(askersOf); err != nil {
+				return err
+			}
+		}
 		now.Settings.ReviewPolicy = cmp.Or(*review, now.Settings.ReviewPolicy)
 		if rules != nil || *clearRules {
 			if now.Settings.ReviewRules, err = reviewRules(rules); err != nil {
@@ -804,6 +866,14 @@ func itemSettings(ctx context.Context, args []string) error {
 			of = r.Type
 		}
 		say("  - for %s: %s", oneLine(of), oneLine(r.Policy))
+	}
+	if now.Settings.ReviewAskers == "" {
+		say("Who may ask for a review: %s, as in the installation", askersText(now.Settings.InstallationReviewAskers))
+	} else {
+		say("Who may ask for a review: %s", askersText(now.Settings.ReviewAskers))
+	}
+	for _, r := range now.Settings.ReviewAskerRules {
+		say("  - for %s: %s", oneLine(r.Type), askersText(r.Askers))
 	}
 	say("Definition of done of new items:")
 	for _, line := range now.Settings.DoneDefaults {

@@ -111,11 +111,24 @@ func (r ReleaseAPI) ChangeReview(ctx context.Context, req *connect.Request[tadav
 	if err == nil {
 		var id uuid.UUID
 		one := Choice{Number: req.Msg.Number, Version: req.Msg.Version}
-		if id, err = r.API.Backlog.ChangeReview(ctx, actor, repository, one, req.Msg.Policy, req.Msg.OnlyStricter); err == nil {
+		if id, err = r.API.Backlog.ChangeReview(ctx, actor, repository, one, req.Msg.Policy, Asking{OnlyStricter: req.Msg.OnlyStricter, ForAssistant: req.Msg.ForAssistant}); err == nil {
 			item, err = r.API.after(ctx, actor, id)
 		}
 	}
 	return answer(&tadav1.ChangeReviewResponse{Item: item}, err)
+}
+
+// ChangeReviewAskers implements tadav1connect.ReleaseServiceHandler.
+func (r ReleaseAPI) ChangeReviewAskers(ctx context.Context, req *connect.Request[tadav1.ChangeReviewAskersRequest]) (*connect.Response[tadav1.ChangeReviewAskersResponse], error) {
+	actor, repository, err := r.API.in(ctx, req.Msg.Repository)
+	var item *tadav1.BacklogItem
+	if err == nil {
+		var id uuid.UUID
+		if id, err = r.API.Backlog.ChangeAskers(ctx, actor, repository, Choice{Number: req.Msg.Number, Version: req.Msg.Version}, req.Msg.Askers); err == nil {
+			item, err = r.API.after(ctx, actor, id)
+		}
+	}
+	return answer(&tadav1.ChangeReviewAskersResponse{Item: item}, err)
 }
 
 func reviewMessages(all map[string]Review) map[string]*tadav1.ReviewPolicy {

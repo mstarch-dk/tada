@@ -379,6 +379,21 @@ func Stop(ctx context.Context, pool *pgxpool.Pool, target Target, by By, reason 
 	return stopped, nil
 }
 
+// StopRound ends the round of a review that works on the change of a run, because a
+// person decides about that change. It belongs to the transaction of the decision,
+// which has to hold the controls (LockControls) before it locks the change.
+func StopRound(ctx context.Context, q *db.Queries, of uuid.UUID, by By, reason string) error {
+	round, err := q.GetWorkingRound(ctx, pg.UUID(of))
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	_, err = q.StopRuns(ctx, db.StopRunsParams{Reason: reason, Service: by.Service, PersonID: pg.MaybeUUID(by.Person), Command: by.Command, RunID: round})
+	return err
+}
+
 // pause returns the id of the repository, or none for everything. What is paused
 // already keeps its first reason.
 func pause(ctx context.Context, q *db.Queries, target Target, by By, reason string) (id pgtype.UUID, err error) {
@@ -484,6 +499,15 @@ func finish(ctx context.Context, pool *pgxpool.Pool, run uuid.UUID, status strin
 				return err
 			}
 		}
+		if status == "succeeded" {
+			overtaken, err := endRound(ctx, q, run)
+			if err != nil {
+				return err
+			}
+			if overtaken {
+				status, reason, end = "stopped", "the change that this round began with does not wait for a decision any more", ""
+			}
+		}
 		count, err := q.EndRun(ctx, db.EndRunParams{ID: pg.UUID(run), Status: status, EndReason: pg.Text(reason), EndKind: pgtype.Text{String: string(end), Valid: end != "" && !tooHard}, TooHard: tooHard})
 		if err != nil {
 			return err
@@ -516,6 +540,23 @@ func finish(ctx context.Context, pool *pgxpool.Pool, run uuid.UUID, status strin
 		return "", err
 	}
 	return paused, nil
+}
+
+// endRound is for a run that ends with a change. If it is a round of a review, the
+// change takes the place of the one that the round began with, unless somebody has
+// decided about that one. A run that has ended before changes nothing.
+func endRound(ctx context.Context, q *db.Queries, run uuid.UUID) (overtaken bool, err error) {
+	if active, err := q.IsRunActive(ctx, pg.UUID(run)); err != nil || !active {
+		return false, err
+	}
+	before, err := q.LockChangeOfRound(ctx, pg.UUID(run))
+	if errors.Is(err, pgx.ErrNoRows) {
+		return false, nil // most runs are none
+	}
+	if err != nil || !before.Undecided {
+		return true, err
+	}
+	return false, q.ReplaceByRound(ctx, db.ReplaceByRoundParams{RunID: pg.UUID(run), Reason: "A review was asked for, and the run " + run.String() + " has the change now."})
 }
 
 func about(reason string, end End) map[string]string {

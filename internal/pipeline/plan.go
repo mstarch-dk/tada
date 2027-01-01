@@ -175,6 +175,9 @@ func (a *Activities) takePlan(ctx context.Context, in StepInput, step uuid.UUID,
 		return endUnchanged, "", nil // the agent says why in its plan, and the reviewer or the gates look again
 	}
 	ended, failure = howEnded(plan, len(patch) > 0, in.Head != in.Plan.begins(), problem)
+	if ended == artifact.EndSplit && in.Plan.Change != nil {
+		return "", "the agent proposes to split the item, but its change waits for a decision already", nil
+	}
 	if in.Plan.Head == nil || ended == "" {
 		return ended, failure, nil
 	}
@@ -230,6 +233,9 @@ func (a *Activities) endWith(ctx context.Context, e Ending) (paused string, err 
 	return runcontrol.FinishWith(ctx, a.Pool, e.Run, endOfRun[plan.End], func(q *db.Queries) (string, error) {
 		if f, err := followupOf(ctx, q, e.Run); err != nil || f != nil {
 			return endFollowup(plan), err
+		}
+		if d, err := roundBefore(ctx, q, e.Run); err != nil || d != nil {
+			return endRound(plan), err
 		}
 		return backlog.Settle(ctx, q, e.Run, plan)
 	})

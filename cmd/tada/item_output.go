@@ -175,6 +175,9 @@ func printDetails(to io.Writer, d *tadav1.BacklogItemDetails) {
 	} else if i.ReviewPolicy != "" {
 		field("Review", i.ReviewPolicy+", chosen for this item")
 	}
+	if i.ReviewAskers != "" {
+		field("Ask for a review", askersText(i.ReviewAskers)+", chosen for this item")
+	}
 	if i.ForPerson {
 		field("For a person", "yes, so tada does not begin it")
 	}
@@ -339,6 +342,8 @@ func reviewText(r *tadav1.ReviewPolicy) string {
 		return r.Policy + ", chosen for this item"
 	case "run":
 		return r.Policy + ", chosen for this run"
+	case "asked":
+		return r.Policy + ", because somebody asked for it"
 	case "repository":
 		return r.Policy + ", as in the whole repository"
 	}

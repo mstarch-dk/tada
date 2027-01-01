@@ -37,7 +37,9 @@ func TestScanWorkflow(t *testing.T) {
 
 func TestGitHubSecrets(t *testing.T) {
 	answers := map[string]string{
-		"/repos/o/r":                              `{"owner":{"type":"Organization"}}`,
+		"/repos/o/r":                              `{"owner":{"type":"Organization"},"default_branch":"main"}`,
+		"/repos/o/r/branches/main":                `{"protection":{"required_status_checks":{"contexts":["tests","older"]}}}`,
+		"/repos/o/r/rules/branches/main":          `[{"type":"deletion"},{"type":"required_status_checks","parameters":{"required_status_checks":[{"context":"tests"},{"context":"newer"}]}}]`,
 		"/repos/o/r/actions/secrets":              `{"total_count":1,"secrets":[{"name":"DEPLOY_KEY"}]}`,
 		"/repos/o/r/actions/organization-secrets": `{"total_count":0,"secrets":[]}`,
 		"/repos/o/r/environments":                 `{"total_count":1,"environments":[{"name":"prod/eu"}]}`,
@@ -60,6 +62,17 @@ func TestGitHubSecrets(t *testing.T) {
 	require.True(t, ci.HostAsked)
 	require.Equal(t, []string{"CLOUD of the environment prod/eu", "DEPLOY_KEY of the repository"}, ci.Secrets)
 	require.Len(t, ci.Rights, 1)
+	require.Equal(t, []string{"newer", "older", "tests"}, ci.Required, "of both kinds of rules")
+
+	// No answer is not the same as no check either.
+	for _, address := range []string{"/repos/o/r/branches/main", "/repos/o/r/rules/branches/main"} {
+		answer := answers[address]
+		delete(answers, address)
+		require.ErrorContains(t, github.list(t.Context(), "https://github.com/o/r", &CI{}), "403")
+		answers[address] = answer
+	}
+	answers["/repos/o/r/branches/main"] = `{"name":"main"}`
+	require.ErrorContains(t, github.list(t.Context(), "https://github.com/o/r", &CI{}), "protected")
 
 	// No answer is not the same as no secret.
 	delete(answers, "/repos/o/r/actions/secrets")
@@ -91,6 +104,42 @@ func TestVerdict(t *testing.T) {
 	require.Equal(t, NotReady, report(func(r *Report) { r.Tests["a"][0] = Failed }), "no test passes")
 	for _, outcomes := range [][]Outcome{{Failed, Failed}, {Passed, Failed}, {"", Passed}} {
 		require.Equal(t, KnownFailures, report(func(r *Report) { r.Commands[1].Failures = 1; r.Tests["b"] = outcomes }))
+	}
+}
+
+func TestRequiredChecks(t *testing.T) {
+	spec := Specification{Repository: "https://github.com/o/r", RequiredChecks: map[string][]string{"a": {}, "b": {"Coverage", "Windows"}, "gone": {"x"}}}
+	text := Report{Snapshot: Snapshot{Specification: spec}, CI: CI{HostAsked: true, Required: []string{"a", "b", "new|one"}}}.Markdown()
+	for _, line := range []string{"| `a` | Nothing |", "| `b` | Coverage. Windows |", "| `new\\|one` | **All of it, because nobody", "names `gone`, which the git host does not demand"} {
+		require.Contains(t, text, line)
+	}
+	checks, compared := spec.Uncovered()
+	require.True(t, compared)
+	require.Equal(t, []Check{{"b", []string{"Coverage", "Windows"}}, {"gone", []string{"x"}}}, checks)
+	_, compared = Specification{}.Uncovered()
+	require.False(t, compared)
+}
+
+// An exception covers one line of one commit, and the report still shows it.
+func TestHarmlessFindings(t *testing.T) {
+	known := Finding{Rule: "key", File: "a_test.go", Line: 3, Commit: strings.Repeat("a", 40), Why: "made up"}
+	seen := known
+	seen.Why = ""
+	for name, change := range map[string]func(*Finding){
+		"the same": func(*Finding) {}, "rule": func(f *Finding) { f.Rule = "token" }, "file": func(f *Finding) { f.File = "b.go" },
+		"line": func(f *Finding) { f.Line = 4 }, "commit": func(f *Finding) { f.Commit = strings.Repeat("a", 39) + "b" },
+	} {
+		found := seen
+		change(&found)
+		r := Report{Snapshot: Snapshot{Specification: Specification{Harmless: []Finding{known}}}}
+		r.history([]Finding{found})
+		if name == "the same" {
+			require.Empty(t, r.Committed)
+			require.Contains(t, r.Markdown(), "line 3, commit aaaaaaaaaaaa: made up")
+			continue
+		}
+		require.Len(t, r.Committed, 1, name)
+		require.Equal(t, Blocked, r.Verdict(), name)
 	}
 }
 

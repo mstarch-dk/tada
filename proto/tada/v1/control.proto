@@ -23,6 +23,11 @@ service ControlService {
   // SetLimits changes limits that have a ceiling, all or none. Only the command
   // on the server raises a ceiling, and changes the others.
   rpc SetLimits(SetLimitsRequest) returns (SetLimitsResponse) {}
+  // GetReviewAskers shows who may ask for a review where neither the item nor its
+  // repository says it (ADR-0039).
+  rpc GetReviewAskers(GetReviewAskersRequest) returns (GetReviewAskersResponse) {}
+  // SetReviewAskers changes that.
+  rpc SetReviewAskers(SetReviewAskersRequest) returns (SetReviewAskersResponse) {}
 }
 
 message Everything {}
@@ -233,3 +238,16 @@ message LimitChange {
 }
 
 message SetLimitsResponse {}
+
+message GetReviewAskersRequest {}
+
+message GetReviewAskersResponse {
+  // person, or assistant: also the assistant of a person.
+  string askers = 1;
+}
+
+message SetReviewAskersRequest {
+  string askers = 1;
+}
+
+message SetReviewAskersResponse {}

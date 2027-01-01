@@ -73,6 +73,23 @@ message GetChangeResponse {
   // How much attention the change needs. A client shows it near the top. Not set:
   // the run is from before there were tiers.
   RiskTier tier = 24;
+  // What the checks on GitHub can still find. Not set: the run has no change.
+  RequiredChecks required_checks = 25;
+}
+
+// RequiredChecks are those that GitHub demands before a merge. It is the same for
+// each change of a repository, and has no text of an agent.
+message RequiredChecks {
+  // False: nobody has compared them with what tada runs.
+  bool compared = 1;
+  // Those that can fail although all gates passed.
+  repeated RequiredCheck not_covered = 2;
+}
+
+message RequiredCheck {
+  string name = 1;
+  // What of it tada does not check.
+  repeated string missing = 2;
 }
 
 // RiskTier is worked out by tada from the change itself, for exactly the tree of

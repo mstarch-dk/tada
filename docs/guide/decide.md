@@ -58,6 +58,7 @@ The page of the run begins with one sentence that says what the run needs, and w
 | **The reviewer** | Only in the pipeline `work`. *By its review policy none had to* means that only the gates have judged the change before you: [who decides that](runs.md#choose-who-reviews-the-change). Otherwise a second agent of another model family looked for faults. Read its findings, also those that do not block. It can be wrong in both directions. A change with the tier *high* gets a second review of the same kind: the page then shows what both found, and where they differ, the one that doubts counts |
 | **Gates** | Each has a result and its evidence. An earlier try that failed is still there: was it repaired, or worked around? Gates that did not apply are there too, only in the pipeline `work`: a refactoring needs no failing test, for example. Each has the reason. Is the type of work right? |
 | **Not checked** | What tada says that it cannot know. This is your part |
+| **Required checks on GitHub that can still fail** | What GitHub demands before a merge and tada does not do, such as a minimum of coverage. It is the same for each change of the repository, and stops nothing in tada. Is one of them likely to fail for this change? The pull request says it too |
 
 **Record**
 
@@ -108,6 +109,24 @@ tada approve --in-spite-of lint,reproduction <run id> <tree> "The fault only sho
 - **The check stays failed.** Your yes counts for this tree only, and changes nothing for the next change.
 - **The CI on GitHub can still fail** for the same reason.
 - **Nobody can accept the other checks:** protected files, secrets, packages, build and the tests. Then a person takes over.
+
+### Let a reviewer look
+
+Are you unsure about a change that waits for your decision? As an operator, click *Let a reviewer look* on the page of its run, or use the command:
+
+```bash
+tada review --ask <run id>        # shows the model, its provider and the highest price
+tada review --ask --yes <run id>  # starts it
+```
+
+1. **A new run begins with the change as it stands.** The gates judge it, and then the reviewer looks.
+2. **If a finding blocks, an agent repairs the change,** with at most three tries in all.
+3. **The result waits for a person, in every mode.** It takes the place of the change before, and the page of each run leads to the other.
+
+- **Until then, your change stays as it is.** If the review fails, it still waits for you. If you approve or reject it first, the review stops.
+- **A change gets at most two such reviews.** Each has the limits of a normal run, and counts towards the limit of the day.
+- **tada refuses it** if somebody has decided, if the change goes to GitHub without a decision here, if it belongs to an open pull request, if its pipeline has no reviewer, such as `bugfix`, if its run was a replay, if a review works already, or while tada is paused.
+- **Your assistant can ask only where [you allow it](runs.md#choose-who-may-ask-for-a-review).** The page and the audit log say who asked.
 
 ### Accept what the reviewer says
 
