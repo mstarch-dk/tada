@@ -161,6 +161,19 @@ func TestReviewRound(t *testing.T) {
 		w.exec(t, "UPDATE run_controls SET paused_at = now(), paused_reason = 'a test'")
 		assert.Contains(t, w.preview(t, first).Problem, "paused: a test")
 		w.reset(t)
+
+		// The data level and the family of the model, before anything is sent.
+		was := w.text(t, "SELECT settings::text FROM runs WHERE id = $1", first)
+		w.exec(t, "UPDATE runs SET settings = (settings - 'fake_script' - 'fake_scripts' - 'executors') || '{\"gateway_mode\": \"live\", \"executor\": \"openhands\"}' WHERE id = $1", first)
+		assert.Contains(t, w.preview(t, first).Problem, "its data level is none")
+		_, err = ask(person, &tadav1.AskForReviewRequest{RunId: first.String(), Tree: tree})
+		assert.Equal(t, connect.CodeFailedPrecondition, connect.CodeOf(err))
+		w.exec(t, "UPDATE runs SET settings = $2::jsonb WHERE id = $1", first, was)
+		w.exec(t, "INSERT INTO role_models (role, model) VALUES ('reviewer', 'mistral-5-flash')")
+		assert.Contains(t, w.preview(t, first).Problem, "both of the family mistral")
+		w.exec(t, "DELETE FROM role_models WHERE role = 'reviewer'")
+		assert.Equal(t, 0, w.count(t, "SELECT count(*) FROM review_rounds WHERE of_run_id = $1", first))
+
 		w.exec(t, "UPDATE work_items SET review_askers = 'assistant' WHERE id = (SELECT work_item_id FROM runs WHERE id = $1)", first)
 		answer, err := ask(robot, &tadav1.AskForReviewRequest{RunId: first.String(), Tree: tree})
 		require.NoError(t, err)
