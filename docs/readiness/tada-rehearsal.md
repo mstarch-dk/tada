@@ -8,8 +8,8 @@ Made by `env-builder report`; do not edit. What it means: [internal/environment]
 | --- | --- |
 | Repository | `https://github.com/mstarch-dk/tada-rehearsal` |
 | Commit | `933d6ff7cc1dee8c9532d507ea6a3367aa34f155` of 2026-12-29 |
-| Snapshot | `sha256:15361ec48ad6d95a010638d88c3b5df6335c5401be98a6b48cb1aadf49ce4bbc` |
-| Measured | 2026-12-30, rounds: 2, each in a new sandbox without package sources, `runsc` |
+| Snapshot | `sha256:c464df6c7404775c33b8bea4fb30a23dc610037dc093d7259da5168a21779062` |
+| Measured | 2027-01-01, rounds: 2, each in a new sandbox without package sources, `runsc` |
 | Limits | 2 CPUs, 2048 MB for processes, 1024 MB for files |
 | Date | the real one |
 | `AGENTS.md` | Yes |
@@ -18,10 +18,10 @@ Made by `env-builder report`; do not edit. What it means: [internal/environment]
 
 | | Command | Failed | Seconds in each round |
 | --- | --- | --- | --- |
-| start | Sandbox, dependencies and checkout | – | 1.3, 1.3 |
-| build | `make build` | 0 of 2 | 1.0, 0.9 |
-| lint | `make lint GOLANGCI_LINT=golangci-lint` | 0 of 2 | 5.4, 6.0 |
-| test | `go test -count=1 -json ./... \| tee "$RESULTS"` | 0 of 2 | 1.7, 2.0 |
+| start | Sandbox, dependencies and checkout | – | 1.7, 1.6 |
+| build | `make build` | 0 of 2 | 1.0, 1.0 |
+| lint | `make lint GOLANGCI_LINT=golangci-lint` | 0 of 2 | 6.1, 5.2 |
+| test | `go test -count=1 -json ./... \| tee "$RESULTS"` | 0 of 2 | 1.7, 1.6 |
 
 ## Tests
 
@@ -35,3 +35,11 @@ Made by `env-builder report`; do not edit. What it means: [internal/environment]
 - **Secrets of CI:** none
 - **Secrets in the git history:** none
 - **Rights of the CI token to write:** none
+
+## Required checks on the git host
+
+A change that passes here can still fail there. What tada does not check:
+
+| Check | Not covered |
+| --- | --- |
+| `ci` | Nothing |

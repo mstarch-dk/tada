@@ -112,17 +112,23 @@ All checks passed with the limits of "lean", for the sandbox and for Postgres. T
 
 **What was chosen,** in 63.8 [Readiness of sharpquill], 2026-12-31: the limits of [the environment](../../definitions/environments/sharpquill.yaml) are a little below "lean", so that two fit without read-only packages.
 
-| In MiB | Limit | Most that was used |
-| --- | --- | --- |
-| Memory for programs | 1,920 | about 1,200 |
-| Workspace | 2,560 | 2,235 during the tests of the backend |
-| `/tmp`, and the home directory of the agent | 2,048 | – |
-| Postgres with its files | 457 | 202 |
-| Forwarder | 128 | 11 |
-| **One sandbox with an agent** | **7,113** | |
-| **Two** | **14,226** of 14,336 | |
+| In MiB | Limit |
+| --- | --- |
+| Memory for programs | 1,920 |
+| Workspace | 2,560 |
+| `/tmp`, and the home directory of the agent | 2,048 |
+| Postgres with its files | 457 |
+| Forwarder | 128 |
+| **One sandbox with an agent** | **7,113** |
+| **Two** | **14,226** of 14,336 |
 
-A test ([memory_test.go](../../deploy/pilot/memory_test.go)) holds the sum. An agent in sharpquill is still not measured. With about 0.5 GB for itself there are some 200 MiB left for programs, so look at the memory of the first runs.
+**Measured** in the three rounds of [the report](../readiness/sharpquill.md), under gVisor and without an agent:
+
+- **The sandbox used 4,144 MiB at most,** programs and files together, of the 5,504 that a round of checks gets. The server limits only this sum. 2,235 MiB of it are the files of the workspace.
+- **Postgres used 212 MiB at most,** with its files.
+- **A round takes 6 to 9 minutes,** and a third of it is the tests of the backend.
+
+A test ([memory_test.go](../../deploy/pilot/memory_test.go)) holds the sum for two. **An agent in sharpquill is still not measured,** so look at the memory of the first runs.
 
 ## NuGet behind a mirror
 
