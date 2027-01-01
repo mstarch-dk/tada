@@ -5,11 +5,11 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-29T19:46:35Z'
-updated_date: '2027-01-01T19:15:19Z'
+updated_date: '2027-01-01T19:15:32Z'
 field_updated_at:
   status: '2027-01-01T19:14:57.657Z'
   assignee: '2027-01-01T19:14:57.657Z'
-  content: '2027-01-01T19:15:19.005Z'
+  content: '2027-01-01T19:15:32.421Z'
 labels:
   - languages
   - pilot
@@ -107,6 +107,8 @@ This task starts no run. The first two are 63.10 [Two merged changes in sharpqui
 - **Pilot:** both servers run 99239525 since 2026-12-29, without the .NET provider. The proof of that day is there, no sandbox was active, 133 GB are free on the sandbox server. Snapshots: market-radar and tada-rehearsal. Both can still be opened by the new version, by reading the code.
 - **The rules there:** `protection check` with the list of main finds CODEOWNERS of market-radar and tada-rehearsal different, because of the names for .NET.
 - **The GitHub App** still lacks the three rights to read checks, so tada does not answer a failed check. Not needed for this task.
+
+Correction to question 3: at the level eu, GLM at Hetzner is approved too and is of another family than Mistral, so it could review. The owner has paused GLM, and whether the pilot has a key for it was not looked up. The recommendation stays: standard, with Claude.
 <!-- SECTION:NOTES:END -->
 
 ## Questions & answers
