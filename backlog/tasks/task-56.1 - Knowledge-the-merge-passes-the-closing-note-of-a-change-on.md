@@ -5,11 +5,11 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-28T16:20:54Z'
-updated_date: '2026-12-31T13:42:19Z'
+updated_date: '2027-01-01T13:27:33Z'
 field_updated_at:
   status: '2026-12-31T13:42:17.575Z'
   assignee: '2026-12-31T13:42:17.575Z'
-  content: '2026-12-31T13:42:19.622Z'
+  content: '2027-01-01T13:27:33.208Z'
 labels:
   - backlog
   - security
@@ -32,6 +32,8 @@ workflow_history:
     status: In Progress
   - at: '2026-12-31T13:42:19Z'
     checked: {ac: [1]}
+  - at: '2027-01-01T13:27:33Z'
+    checked: {ac: [2, 3, 4, 5, 6, 7, 8]}
 ---
 
 ## Description
@@ -49,13 +51,13 @@ It changes ADR-0038, points 2 and 3 of "What tada's agents get".
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
 - [x] #1 The owner has accepted the changed text of ADR-0038
-- [ ] #2 The pull request shows the closing note in full, marked as unchecked text of an agent. A note that cannot be shown in full, or that looks like it has a secret, is not passed on, and the pull request says so
-- [ ] #3 After the merge, later agents get exactly the text that was shown, at the start of a run and through the tools, marked as an unchecked claim. Before the merge they get nothing, unless a person approved the change in tada
-- [ ] #4 A revert of the change hides the note, as a rejection and a closed pull request do today. This also holds for approved notes
-- [ ] #5 An approver can list the notes that were passed on, and hide one or show it again with a command. An assistant and a run are refused, and the audit log has who did it
-- [ ] #6 In a public repository, a note of an item that is not marked as public stays hidden from agents and off the pull request
-- [ ] #7 At its start, a run gets the numbers and titles of the items that its item is linked to, with a word on which have a note, and the prompts tell its agents to read those that matter
-- [ ] #8 Threats T25 and T31, docs/admin/unattended.md and the guide say how it works now, and make backlog-test and make promotion-test cover the points above
+- [x] #2 The pull request shows the closing note in full, marked as unchecked text of an agent. A note that cannot be shown in full, or that looks like it has a secret, is not passed on, and the pull request says so
+- [x] #3 After the merge, later agents get exactly the text that was shown, at the start of a run and through the tools, marked as an unchecked claim. Before the merge they get nothing, unless a person approved the change in tada
+- [x] #4 A revert of the change hides the note, as a rejection and a closed pull request do today. This also holds for approved notes
+- [x] #5 An approver can list the notes that were passed on, and hide one or show it again with a command. An assistant and a run are refused, and the audit log has who did it
+- [x] #6 In a public repository, a note of an item that is not marked as public stays hidden from agents and off the pull request
+- [x] #7 At its start, a run gets the numbers and titles of the items that its item is linked to, with a word on which have a note, and the prompts tell its agents to read those that matter
+- [x] #8 Threats T25 and T31, docs/admin/unattended.md and the guide say how it works now, and make backlog-test and make promotion-test cover the points above
 <!-- AC:END -->
 
 ## Implementation Plan
@@ -67,6 +69,16 @@ It changes ADR-0038, points 2 and 3 of "What tada's agents get".
 4. ForStart lists the linked items, and the prompts name them.
 5. Threats, docs, guide, diagrams and tests.
 <!-- SECTION:PLAN:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+The pull request shows the closing note of the agent in full, and the merge passes exactly that text on to later agents as an unchecked claim. An approval in tada still does so before the merge. The view passed_notes (migration 00064) decides which notes agents get. A revert hides a note, an approver hides or shows one with tada note list, hide and unhide, and in a public repository a note of an item without the mark public stays hidden. At its start, a run gets a list of the items that its own is linked to, and the prompts tell agents to read those that matter.
+
+Evidence: make check passed on abedaf2a. TestClosingInThePull (2), TestNotePassedOn and TestWithoutApproval (3, 6), TestOutcomes (4, 6), TestNoteCommands and TestClosingNote (5), TestLinkedItems (7).
+
+Left over: who merges without reading a note can pass a hostile one on (T31). Not tried with a real model. kind-e2e and kill-test were skipped for the consolidated test. 56.2 (notes on the page Waiting for me) has lost its first purpose, because no note waits any more, so the owner decides about it.
+<!-- SECTION:FINAL_SUMMARY:END -->
 
 ## Questions & answers
 
