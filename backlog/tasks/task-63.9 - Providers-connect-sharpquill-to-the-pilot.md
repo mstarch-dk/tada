@@ -5,11 +5,11 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-29T19:46:35Z'
-updated_date: '2027-01-01T19:19:31Z'
+updated_date: '2027-01-01T20:19:22Z'
 field_updated_at:
   status: '2027-01-01T19:14:57.657Z'
   assignee: '2027-01-01T19:14:57.657Z'
-  content: '2027-01-01T19:19:31.279Z'
+  content: '2027-01-01T20:19:22.289Z'
 labels:
   - languages
   - pilot
@@ -111,6 +111,10 @@ This task starts no run. The first two are 63.10 [Two merged changes in sharpqui
 Correction to question 3: at the level eu, GLM at Hetzner is approved too and is of another family than Mistral, so it could review. The owner has paused GLM, and whether the pilot has a key for it was not looked up. The recommendation stays: standard, with Claude.
 
 2027-01-01, step 1 with the yes of the owner: https://github.com/mstarch-dk/sharpquill/pull/2 adds CODEOWNERS and the job frontend-untouched, which reports "Frontend web" or "Frontend admin" for an app that a change does not touch. The script that chooses the apps was tried for all 16 combinations. The job itself does not run in that pull request, because a change to a workflow runs everything: the first change to one part shows it. The merge is for the owner. definitions/products/sharpquill.yaml is on the branch of this task. Seen at the push: GitHub counts 96 known weaknesses in the dependencies of sharpquill, 54 of them high. They were there before, and tada changes nothing about them.
+
+2027-01-01, step 1 is done: the owner merged pull request 2 of sharpquill at 20:18:35Z (commit 9d126286). All four required checks and the four image builds had passed on it. CODEOWNERS on main is the one from the list. GitHub showed the skipped job as "Frontend ${{ matrix.app }}", which confirms the fault. protection check now finds only the four rulesets missing on sharpquill: step 2.
+
+Criterion 4 is prepared on the branch of this task: docs/admin/repositories.md has projects with several parts, the list of refused files, checks that never report, checks that refuse the app, an older branch protection, and the token of the check. The steps were not yet followed to the end with sharpquill, so the criterion stays open. The two checks of the workflows are also what 12.24 [CI rule that refuses commits] asks for; compare its criteria when this is merged.
 <!-- SECTION:NOTES:END -->
 
 ## Questions & answers
