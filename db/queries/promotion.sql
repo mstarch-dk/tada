@@ -3,7 +3,9 @@
 SELECT r.id, r.status, r.title, r.staging_commit, r.staging_tree, r.review, r.requirements, r.notes, r.tier, (r.end_kind IS NOT DISTINCT FROM 'draft')::boolean AS draft, r.end_reason, coalesce(r.work_type, '')::text AS work_type, r.withdrawn_reason, r.work_item_id, r.ended_at,
        w.number AS item_number, w.state AS work_item_state, w.source_url, w.repository_id, p.staging_name, p.product_name,
        r.base_commit, r.created_at, r.without_approval, coalesce(r.mode, '')::text AS mode, coalesce(r.review_policy, '')::text AS review_policy, coalesce(r.review_from, '')::text AS review_from, r.reads_elsewhere, w.public, (w.public OR EXISTS (SELECT FROM product_looks l WHERE l.repository_id = p.id AND l.looked_at IS NOT NULL AND l.private))::boolean AS note_may_show, (p.side_by_side_at IS NOT NULL)::boolean AS side_by_side,
-       EXISTS (SELECT FROM takeovers t WHERE t.run_id = r.id AND t.landed_at IS NOT NULL) AS by_person_too,
+       -- The change of a round has the work of the runs before it in it.
+       EXISTS (SELECT FROM takeovers t WHERE (t.run_id = r.id OR t.run_id IN (SELECT unnest(ARRAY[d.of_run_id, d.first_run_id]) FROM review_rounds d WHERE d.run_id = r.id)) AND t.landed_at IS NOT NULL) AS by_person_too,
+       EXISTS (SELECT FROM review_rounds d WHERE r.id IN (d.run_id, d.of_run_id)) AS review_asked,
        (SELECT coalesce(sum(c.cost_microeuro), 0)::bigint FROM model_calls c JOIN steps s ON s.id = c.step_id WHERE s.run_id = r.id) AS cost_microeuro
 FROM runs r
 JOIN work_items w ON w.id = r.work_item_id
@@ -17,15 +19,16 @@ SELECT withdrawn_at IS NULL AS waiting FROM runs WHERE id = $1 FOR UPDATE;
 
 -- name: GetOrigin :one
 -- Where the work on a change came from. Only calls to a real provider count: with
--- the modes fake and replay, no model has worked on this change.
+-- the modes fake and replay, no model has worked on this change. The change of a
+-- round has the work of the runs before it in it.
 SELECT (SELECT count(*) FROM model_calls c JOIN steps s ON s.id = c.step_id
-         WHERE s.run_id = r.id AND c.status = 'succeeded' AND c.provider NOT IN ('fake', 'replay')) AS real_calls,
+         WHERE s.run_id = ANY (made.by) AND c.status = 'succeeded' AND c.provider NOT IN ('fake', 'replay')) AS real_calls,
        (SELECT count(*) FROM model_calls c JOIN steps s ON s.id = c.step_id
-         WHERE s.run_id = r.id AND c.provider IN ('fake', 'replay')) AS made_up_calls,
-       (SELECT count(*) FROM run_manifests m JOIN steps s ON s.id = m.step_id WHERE s.run_id = r.id) AS agents,
+         WHERE s.run_id = ANY (made.by) AND c.provider IN ('fake', 'replay')) AS made_up_calls,
+       (SELECT count(*) FROM run_manifests m JOIN steps s ON s.id = m.step_id WHERE s.run_id = ANY (made.by)) AS agents,
        (SELECT count(*) FROM run_manifests m JOIN steps s ON s.id = m.step_id
-         WHERE s.run_id = r.id AND (m.gateway_mode NOT IN ('live', 'record') OR m.executor LIKE 'fake:%')) AS made_up_agents
-FROM runs r WHERE r.id = $1;
+         WHERE s.run_id = ANY (made.by) AND (m.gateway_mode NOT IN ('live', 'record') OR m.executor LIKE 'fake:%')) AS made_up_agents
+FROM runs r CROSS JOIN LATERAL (SELECT r.id || ARRAY(SELECT unnest(ARRAY[d.of_run_id, d.first_run_id]) FROM review_rounds d WHERE d.run_id = r.id) AS by) made WHERE r.id = $1;
 
 -- name: ListResultsForTree :many
 -- What the last gates that ran for this tree in this run said.
@@ -119,12 +122,14 @@ WHERE a.id = @approval_id AND r.withdrawn_at IS NULL;
 
 -- name: CreatePromotionWithoutApproval :exec
 -- Load has looked at everything. What can change at the same moment is asked here
--- again: the permission, when the run began, and the mark of the item.
+-- again: the permission, when the run began, the mark of the item, and whether
+-- somebody asked for a review.
 INSERT INTO promotions (run_id, permission_id, tree_hash, staging_commit, repository_id, branch)
 SELECT r.id, p.id, r.staging_tree, r.staging_commit, w.repository_id, @branch::text
 FROM runs r JOIN work_items w ON w.id = r.work_item_id
 JOIN unattended_permissions p ON p.repository_id = w.repository_id AND p.ended_at IS NULL AND r.created_at > p.allowed_at
 WHERE r.id = @run_id AND p.id = @permission_id AND r.without_approval AND r.withdrawn_at IS NULL
+  AND NOT EXISTS (SELECT FROM review_rounds d WHERE r.id IN (d.run_id, d.of_run_id))
   AND (w.public OR w.repository_id NOT IN (SELECT o.repository_id FROM only_public_items o));
 
 -- name: TakePromotionBack :execrows

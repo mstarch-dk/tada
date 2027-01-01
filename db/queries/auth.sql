@@ -54,13 +54,14 @@ VALUES (@type, @service, sqlc.narg(person_id), sqlc.narg(repository_id), sqlc.na
 -- name: GetTiesToRun :one
 -- What a person had to do with a run that they want to approve, and whether
 -- somebody else could approve it.
-SELECT (r.started_by = @person_id)::boolean AS started,
-       EXISTS (SELECT FROM events e WHERE e.run_id = r.id AND e.person_id = @person_id
+-- A round of a review goes on with the change of other runs, so those count too.
+SELECT EXISTS (SELECT FROM runs m WHERE m.id = ANY (made.by) AND m.started_by = @person_id)::boolean AS started,
+       EXISTS (SELECT FROM events e WHERE e.run_id = ANY (made.by) AND e.person_id = @person_id
                   AND e.type = ANY(@steering::text[])) AS steered,
        EXISTS (SELECT FROM role_bindings b JOIN people other ON other.id = b.person_id
                 WHERE b.role IN ('approver', 'admin') AND other.id <> @person_id
                   AND other.issuer = (SELECT me.issuer FROM people me WHERE me.id = @person_id)) AS others
-FROM runs r
+FROM runs r CROSS JOIN LATERAL (SELECT r.id || ARRAY(SELECT unnest(ARRAY[d.of_run_id, d.first_run_id]) FROM review_rounds d WHERE d.run_id = r.id) AS by) made
 WHERE r.id = @run_id;
 
 -- name: CreateApproval :one

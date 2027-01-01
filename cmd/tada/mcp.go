@@ -596,7 +596,7 @@ var mcpTools = []mcpTool{
 	},
 	{
 		name: "ask_for_review", title: "Ask for a review by tada",
-		about: "Let tada's reviewer, another model, look at the change of an item, before tada works on it or while it works. It can only make the review policy stricter: your person takes that back on the page of the item. It costs money and can send the code to another provider, so do it only if your person asked for it. For a change that waits for a decision it is too late: go through that one yourself.",
+		about: "Let tada's reviewer, another model, look at the change of an item, before tada works on it or while it works. It can only make the review policy stricter: your person takes that back on the page of the item. It costs money and can send the code to another provider, so do it only if your person asked for it. tada refuses it where only a person may ask. For a change that waits for a decision, use review_change.",
 		arguments: []mcpArgument{numberArgument,
 			field((*tadav1.ChangeReviewRequest)(nil), false, "policy", "always, or high_risk: only if tada finds the risk tier of the change high")},
 		required: []string{"number", "policy"},
@@ -610,7 +610,24 @@ var mcpTools = []mcpTool{
 				return nil, err
 			}
 			r.Repository, r.Number, r.Version, r.OnlyStricter = c.repository, item.Number, item.Version, true
+			r.ForAssistant = true
 			return unpack(tadav1connect.NewReleaseServiceClient(http.DefaultClient, apiURL(), c.session).ChangeReview(c, connect.NewRequest(r)))
+		},
+	},
+	{
+		name: "review_change", title: "Let tada review a change that waits",
+		about: "Start a review round for a change that waits for a decision: tada's reviewer, another model, looks at it, findings that block go back to the agent, and the result waits for your person again, who alone decides. It costs up to some euros and can send the code to another provider, and a change gets at most two, so do it only if your person asked for it. tada refuses it where only a person may ask; then give them the address of the run.",
+		arguments: []mcpArgument{
+			field((*tadav1.AskForReviewRequest)(nil), false, "run_id", "The run whose change it is, as list_waiting names it"),
+			field((*tadav1.AskForReviewRequest)(nil), false, "tree", "The tree of the change, from read_change")},
+		required: []string{"run_id", "tree"},
+		call: func(c mcpCall) (proto.Message, error) {
+			r := &tadav1.AskForReviewRequest{}
+			if err := c.into(r, false); err != nil {
+				return nil, err
+			}
+			r.ForAssistant = true
+			return unpack(tadav1connect.NewRunServiceClient(http.DefaultClient, apiURL(), c.session).AskForReview(c, connect.NewRequest(r)))
 		},
 	},
 	{

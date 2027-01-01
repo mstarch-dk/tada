@@ -506,6 +506,9 @@ func (a API) GetRun(ctx context.Context, req *connect.Request[tadav1.GetRunReque
 	if err := steered(ctx, q, id, answer); err != nil {
 		return nil, internal(err)
 	}
+	if err := addRounds(ctx, q, id, answer); err != nil {
+		return nil, internal(err)
+	}
 	byStep := map[uuid.UUID]*tadav1.Step{}
 	for _, s := range steps {
 		step := &tadav1.Step{

@@ -12,7 +12,9 @@ import (
 )
 
 const getActiveRunOfItem = `-- name: GetActiveRunOfItem :one
-SELECT r.id, r.status, coalesce(r.mode, '')::text AS mode, coalesce(r.review_policy, '')::text AS review_policy, (r.review_skipped_at IS NOT NULL)::boolean AS review_skipped, r.settings, r.work_type FROM runs r
+SELECT r.id, r.status, coalesce(r.mode, '')::text AS mode, coalesce(r.review_policy, '')::text AS review_policy, (r.review_skipped_at IS NOT NULL)::boolean AS review_skipped, r.settings, r.work_type,
+       EXISTS (SELECT FROM review_rounds d WHERE d.run_id = r.id)::boolean AS is_round
+FROM runs r
 WHERE r.work_item_id = $1 AND r.status IN ('queued', 'running', 'waiting') ORDER BY r.id DESC LIMIT 1 FOR UPDATE
 `
 
@@ -24,6 +26,7 @@ type GetActiveRunOfItemRow struct {
 	ReviewSkipped bool
 	Settings      []byte
 	WorkType      pgtype.Text
+	IsRound       bool
 }
 
 // The run whose mode can still change something. An item has at most one.
@@ -38,6 +41,7 @@ func (q *Queries) GetActiveRunOfItem(ctx context.Context, workItemID pgtype.UUID
 		&i.ReviewSkipped,
 		&i.Settings,
 		&i.WorkType,
+		&i.IsRound,
 	)
 	return i, err
 }
@@ -93,8 +97,9 @@ func (q *Queries) GetReleaser(ctx context.Context, id pgtype.UUID) (GetReleaserR
 const getReviewSettings = `-- name: GetReviewSettings :one
 SELECT w.labels, coalesce(w.review_policy, '')::text AS chosen, (w.released_at IS NOT NULL)::boolean AS released,
        coalesce(w.release_review, '')::text AS release_review, coalesce(w.release_review_from, '')::text AS release_review_from,
-       b.review_policy, b.review_rules
-FROM work_items w JOIN backlogs b ON b.repository_id = w.repository_id WHERE w.id = $1
+       b.review_policy, b.review_rules, coalesce(w.review_askers, '')::text AS item_askers, coalesce(w.release_type, '')::text AS release_type,
+       coalesce(b.review_askers, '')::text AS repository_askers, b.review_asker_rules, c.review_askers
+FROM work_items w JOIN backlogs b ON b.repository_id = w.repository_id, run_controls c WHERE w.id = $1
 `
 
 type GetReviewSettingsRow struct {
@@ -105,6 +110,11 @@ type GetReviewSettingsRow struct {
 	ReleaseReviewFrom string
 	ReviewPolicy      string
 	ReviewRules       []byte
+	ItemAskers        string
+	ReleaseType       string
+	RepositoryAskers  string
+	ReviewAskerRules  []byte
+	ReviewAskers      string
 }
 
 // Everything that decides about the review of an item.
@@ -119,6 +129,11 @@ func (q *Queries) GetReviewSettings(ctx context.Context, id pgtype.UUID) (GetRev
 		&i.ReleaseReviewFrom,
 		&i.ReviewPolicy,
 		&i.ReviewRules,
+		&i.ItemAskers,
+		&i.ReleaseType,
+		&i.RepositoryAskers,
+		&i.ReviewAskerRules,
+		&i.ReviewAskers,
 	)
 	return i, err
 }
@@ -244,7 +259,7 @@ func (q *Queries) ListOpenRequestsOfItem(ctx context.Context, itemID pgtype.UUID
 }
 
 const listReleasedChildren = `-- name: ListReleasedChildren :many
-SELECT id, repository_id, type, state, title, body, source_url, created_by, created_at, updated_at, number, version, parent_id, milestone_id, for_person, labels, priority, rank, due_date, plan, notes, final_summary, "references", documentation, decisions, changed_files, decline_reason, taken_by, taken_at, released_at, released_by, release_type, release_mode, planned, public, rule_wrong, review_policy, release_review, release_review_from FROM work_items WHERE parent_id = $1 AND released_at IS NOT NULL ORDER BY id FOR UPDATE
+SELECT id, repository_id, type, state, title, body, source_url, created_by, created_at, updated_at, number, version, parent_id, milestone_id, for_person, labels, priority, rank, due_date, plan, notes, final_summary, "references", documentation, decisions, changed_files, decline_reason, taken_by, taken_at, released_at, released_by, release_type, release_mode, planned, public, rule_wrong, review_policy, release_review, release_review_from, review_askers FROM work_items WHERE parent_id = $1 AND released_at IS NOT NULL ORDER BY id FOR UPDATE
 `
 
 func (q *Queries) ListReleasedChildren(ctx context.Context, parentID pgtype.UUID) ([]WorkItem, error) {
@@ -296,6 +311,7 @@ func (q *Queries) ListReleasedChildren(ctx context.Context, parentID pgtype.UUID
 			&i.ReviewPolicy,
 			&i.ReleaseReview,
 			&i.ReleaseReviewFrom,
+			&i.ReviewAskers,
 		); err != nil {
 			return nil, err
 		}
@@ -308,7 +324,7 @@ func (q *Queries) ListReleasedChildren(ctx context.Context, parentID pgtype.UUID
 }
 
 const listReleasedOfOtherTypes = `-- name: ListReleasedOfOtherTypes :many
-SELECT id, repository_id, type, state, title, body, source_url, created_by, created_at, updated_at, number, version, parent_id, milestone_id, for_person, labels, priority, rank, due_date, plan, notes, final_summary, "references", documentation, decisions, changed_files, decline_reason, taken_by, taken_at, released_at, released_by, release_type, release_mode, planned, public, rule_wrong, review_policy, release_review, release_review_from FROM work_items WHERE repository_id = $1 AND released_at IS NOT NULL AND release_type <> ALL ($2::text[]) ORDER BY id FOR UPDATE
+SELECT id, repository_id, type, state, title, body, source_url, created_by, created_at, updated_at, number, version, parent_id, milestone_id, for_person, labels, priority, rank, due_date, plan, notes, final_summary, "references", documentation, decisions, changed_files, decline_reason, taken_by, taken_at, released_at, released_by, release_type, release_mode, planned, public, rule_wrong, review_policy, release_review, release_review_from, review_askers FROM work_items WHERE repository_id = $1 AND released_at IS NOT NULL AND release_type <> ALL ($2::text[]) ORDER BY id FOR UPDATE
 `
 
 type ListReleasedOfOtherTypesParams struct {
@@ -365,6 +381,7 @@ func (q *Queries) ListReleasedOfOtherTypes(ctx context.Context, arg ListReleased
 			&i.ReviewPolicy,
 			&i.ReleaseReview,
 			&i.ReleaseReviewFrom,
+			&i.ReviewAskers,
 		); err != nil {
 			return nil, err
 		}
@@ -442,6 +459,30 @@ func (q *Queries) LockReviewOfRun(ctx context.Context, id pgtype.UUID) (string, 
 	var column_1 string
 	err := row.Scan(&column_1)
 	return column_1, err
+}
+
+const setAskers = `-- name: SetAskers :exec
+UPDATE run_controls SET review_askers = $1::text
+`
+
+// Of the installation. Whoever calls this holds the row.
+func (q *Queries) SetAskers(ctx context.Context, askers string) error {
+	_, err := q.db.Exec(ctx, setAskers, askers)
+	return err
+}
+
+const setAskersOfItem = `-- name: SetAskersOfItem :exec
+UPDATE work_items SET review_askers = nullif($1::text, '') WHERE id = $2
+`
+
+type SetAskersOfItemParams struct {
+	Askers string
+	ID     pgtype.UUID
+}
+
+func (q *Queries) SetAskersOfItem(ctx context.Context, arg SetAskersOfItemParams) error {
+	_, err := q.db.Exec(ctx, setAskersOfItem, arg.Askers, arg.ID)
+	return err
 }
 
 const setModeOfRelease = `-- name: SetModeOfRelease :exec

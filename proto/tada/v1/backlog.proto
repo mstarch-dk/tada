@@ -128,6 +128,9 @@ message BacklogItem {
   // What counts for a released item, and what decided it: item, repository, or a
   // rule such as "label legacy". Empty if it is not released.
   ReviewPolicy review = 35;
+  // Who may ask for a review of this item, if a person chose that: person or
+  // assistant. Empty: the repository decides.
+  string review_askers = 36;
 }
 
 // ReviewPolicy says when tada's reviewer looks at a change (ADR-0039).
@@ -135,7 +138,7 @@ message ReviewPolicy {
   // never, high_risk (if its risk tier is high), always, or by_hand: a person looks
   // at it with their own assistant.
   string policy = 1;
-  // item, run (chosen at its start), repository, "type <type of work>" or
+  // item, run (chosen at its start), asked (a review round), repository, "type <type of work>" or
   // "label <label>".
   string from = 2;
 }
@@ -645,6 +648,20 @@ message BacklogSettings {
   string review_policy = 5;
   // A change replaces them all.
   repeated ReviewRule review_rules = 6;
+  // Who may ask for a review here: person or assistant. Empty: as in the
+  // installation.
+  string review_askers = 7;
+  // The same for a type of work, which wins. A change replaces them all.
+  repeated ReviewAskerRule review_asker_rules = 8;
+  // What the installation says. Only to read: ControlService changes it.
+  string installation_review_askers = 9;
+}
+
+message ReviewAskerRule {
+  // As in ReviewRule. There are no rules for labels, which an assistant can change.
+  string type = 1;
+  // person, or assistant: also the assistant of a person.
+  string askers = 2;
 }
 
 message GetBacklogSettingsRequest {

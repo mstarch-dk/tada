@@ -44,7 +44,7 @@ function End({ pages, empty }: { pages: Omit<Pages, "rows"> & { rows: unknown[] 
   );
 }
 
-const changes: Record<string, string> = { undecided: "waits for a decision", open: "pull request open", opening: "pull request opening", closed: "pull request closed", replaced: "a later run has its pull request" };
+const changes: Record<string, string> = { undecided: "waits for a decision", open: "pull request open", opening: "pull request opening", closed: "pull request closed", replaced: "a later run has the change now" };
 
 export function Runs({ api, undecided, item }: { api: Api; undecided: boolean; item: string }) {
   const pages = usePages(

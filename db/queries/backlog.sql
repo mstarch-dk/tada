@@ -18,7 +18,7 @@ SELECT * FROM backlogs WHERE repository_id = $1 FOR NO KEY UPDATE;
 SELECT * FROM backlogs WHERE repository_id = $1;
 
 -- name: UpdateBacklog :exec
-UPDATE backlogs SET item_prefix = $2, done_defaults = $3, default_mode = $4, review_policy = $5, review_rules = $6 WHERE repository_id = $1;
+UPDATE backlogs SET item_prefix = $2, done_defaults = $3, default_mode = $4, review_policy = $5, review_rules = $6, review_askers = $7, review_asker_rules = $8 WHERE repository_id = $1;
 
 -- name: InsertItem :one
 INSERT INTO work_items (repository_id, state, title, body, created_by) VALUES ($1, 'draft', $2, '', $3) RETURNING id;
@@ -138,7 +138,7 @@ ORDER BY h.occurred_at, h.id;
 -- name: ListItems :many
 -- In the order in which they should be done. A missing priority counts as medium.
 SELECT w.id, w.repository_id, w.number, w.version, w.title, w.type, w.state, w.priority, w.rank, w.due_date, w.for_person, w.public, w.labels,
-       w.created_at, w.updated_at, w.released_at, w.release_type, w.release_mode, w.review_policy, w.release_review, w.release_review_from, w.decline_reason, w.taken_at,
+       w.created_at, w.updated_at, w.released_at, w.release_type, w.release_mode, w.review_policy, w.review_askers, w.release_review, w.release_review_from, w.decline_reason, w.taken_at,
        coalesce(m.key, '')::text AS milestone, coalesce(up.number, '')::text AS parent,
        coalesce(t.kind, '')::text AS taken_kind, coalesce(tp.login, '')::text AS taken_login, coalesce(t.name, '')::text AS taken_name, t.run_id AS taken_run,
        ARRAY(SELECT coalesce(ap.login, a.name) FROM item_assignees a LEFT JOIN people ap ON ap.id = a.person_id WHERE a.item_id = w.id ORDER BY 1)::text[] AS assignees,

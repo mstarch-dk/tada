@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"slices"
 	"strings"
 	"time"
 
@@ -23,6 +24,14 @@ func showRun(ctx context.Context, args []string) error {
 	}
 	printRun(stdout, args[0], answer.Msg)
 	return nil
+}
+
+// askedBy names who asked for a review, and with which assistant.
+func askedBy(r *tadav1.ReviewRound) string {
+	if r.Assistant != "" {
+		return r.Person + " (assistant " + r.Assistant + ")"
+	}
+	return r.Person
 }
 
 // printRun says what became of a run: why it ended, what it cost, and where
@@ -50,6 +59,16 @@ func printRun(to io.Writer, id string, run *tadav1.GetRunResponse) {
 		line("%s %s%s. It stops as soon as its work is safe; tada resume run %s takes that back", oneLine(p.AskedBy), what, because(p.Reason), id)
 	}
 	printPolicy(line, "", run.Review)
+	if r := run.ReviewRound; r != nil {
+		of := "a run that is deleted"
+		if r.RunId != "" {
+			of = "the run " + r.RunId
+		}
+		line("It is a review of the change of %s, which %s asked for", of, oneLine(askedBy(r)))
+	}
+	for _, r := range run.ReviewRounds {
+		line("%s asked for a review of its change: the run %s, %s", oneLine(askedBy(r)), r.RunId, oneLine(r.Status))
+	}
 	line("Cost: %s for the calls of the model", euro(run.CostMicroeuro))
 
 	if run.Wait != nil {
@@ -199,6 +218,9 @@ func fate(run *tadav1.GetRunResponse) string {
 	case "closed":
 		return who + ", but " + pull + " was closed without a merge"
 	case "replaced":
+		if slices.ContainsFunc(run.ReviewRounds, func(r *tadav1.ReviewRound) bool { return r.Replaced }) {
+			return "A review was asked for, and its run has the change now"
+		}
 		return who + ". A later run answered what was said about " + pull + ", and that one has its change now"
 	case "rejected":
 		return "A person rejected it" + why

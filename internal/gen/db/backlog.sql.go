@@ -354,7 +354,7 @@ func (q *Queries) GetActor(ctx context.Context, id pgtype.UUID) (GetActorRow, er
 }
 
 const getBacklog = `-- name: GetBacklog :one
-SELECT repository_id, item_prefix, done_defaults, version, default_mode, review_policy, review_rules FROM backlogs WHERE repository_id = $1
+SELECT repository_id, item_prefix, done_defaults, version, default_mode, review_policy, review_rules, review_askers, review_asker_rules FROM backlogs WHERE repository_id = $1
 `
 
 func (q *Queries) GetBacklog(ctx context.Context, repositoryID pgtype.UUID) (Backlog, error) {
@@ -368,6 +368,8 @@ func (q *Queries) GetBacklog(ctx context.Context, repositoryID pgtype.UUID) (Bac
 		&i.DefaultMode,
 		&i.ReviewPolicy,
 		&i.ReviewRules,
+		&i.ReviewAskers,
+		&i.ReviewAskerRules,
 	)
 	return i, err
 }
@@ -782,7 +784,7 @@ func (q *Queries) ListHistory(ctx context.Context, arg ListHistoryParams) ([]Lis
 
 const listItems = `-- name: ListItems :many
 SELECT w.id, w.repository_id, w.number, w.version, w.title, w.type, w.state, w.priority, w.rank, w.due_date, w.for_person, w.public, w.labels,
-       w.created_at, w.updated_at, w.released_at, w.release_type, w.release_mode, w.review_policy, w.release_review, w.release_review_from, w.decline_reason, w.taken_at,
+       w.created_at, w.updated_at, w.released_at, w.release_type, w.release_mode, w.review_policy, w.review_askers, w.release_review, w.release_review_from, w.decline_reason, w.taken_at,
        coalesce(m.key, '')::text AS milestone, coalesce(up.number, '')::text AS parent,
        coalesce(t.kind, '')::text AS taken_kind, coalesce(tp.login, '')::text AS taken_login, coalesce(t.name, '')::text AS taken_name, t.run_id AS taken_run,
        ARRAY(SELECT coalesce(ap.login, a.name) FROM item_assignees a LEFT JOIN people ap ON ap.id = a.person_id WHERE a.item_id = w.id ORDER BY 1)::text[] AS assignees,
@@ -873,6 +875,7 @@ type ListItemsRow struct {
 	ReleaseType       pgtype.Text
 	ReleaseMode       pgtype.Text
 	ReviewPolicy      pgtype.Text
+	ReviewAskers      pgtype.Text
 	ReleaseReview     pgtype.Text
 	ReleaseReviewFrom pgtype.Text
 	DeclineReason     pgtype.Text
@@ -945,6 +948,7 @@ func (q *Queries) ListItems(ctx context.Context, arg ListItemsParams) ([]ListIte
 			&i.ReleaseType,
 			&i.ReleaseMode,
 			&i.ReviewPolicy,
+			&i.ReviewAskers,
 			&i.ReleaseReview,
 			&i.ReleaseReviewFrom,
 			&i.DeclineReason,
@@ -1208,7 +1212,7 @@ func (q *Queries) ListRequests(ctx context.Context, arg ListRequestsParams) ([]L
 }
 
 const lockBacklog = `-- name: LockBacklog :one
-SELECT repository_id, item_prefix, done_defaults, version, default_mode, review_policy, review_rules FROM backlogs WHERE repository_id = $1 FOR NO KEY UPDATE
+SELECT repository_id, item_prefix, done_defaults, version, default_mode, review_policy, review_rules, review_askers, review_asker_rules FROM backlogs WHERE repository_id = $1 FOR NO KEY UPDATE
 `
 
 // Whoever writes in a backlog takes this first, so that nobody waits for a lock
@@ -1224,12 +1228,14 @@ func (q *Queries) LockBacklog(ctx context.Context, repositoryID pgtype.UUID) (Ba
 		&i.DefaultMode,
 		&i.ReviewPolicy,
 		&i.ReviewRules,
+		&i.ReviewAskers,
+		&i.ReviewAskerRules,
 	)
 	return i, err
 }
 
 const lockItem = `-- name: LockItem :one
-SELECT id, repository_id, type, state, title, body, source_url, created_by, created_at, updated_at, number, version, parent_id, milestone_id, for_person, labels, priority, rank, due_date, plan, notes, final_summary, "references", documentation, decisions, changed_files, decline_reason, taken_by, taken_at, released_at, released_by, release_type, release_mode, planned, public, rule_wrong, review_policy, release_review, release_review_from FROM work_items WHERE id = $1 FOR UPDATE
+SELECT id, repository_id, type, state, title, body, source_url, created_by, created_at, updated_at, number, version, parent_id, milestone_id, for_person, labels, priority, rank, due_date, plan, notes, final_summary, "references", documentation, decisions, changed_files, decline_reason, taken_by, taken_at, released_at, released_by, release_type, release_mode, planned, public, rule_wrong, review_policy, release_review, release_review_from, review_askers FROM work_items WHERE id = $1 FOR UPDATE
 `
 
 func (q *Queries) LockItem(ctx context.Context, id pgtype.UUID) (WorkItem, error) {
@@ -1275,6 +1281,7 @@ func (q *Queries) LockItem(ctx context.Context, id pgtype.UUID) (WorkItem, error
 		&i.ReviewPolicy,
 		&i.ReleaseReview,
 		&i.ReleaseReviewFrom,
+		&i.ReviewAskers,
 	)
 	return i, err
 }
@@ -1492,16 +1499,18 @@ func (q *Queries) TouchItem(ctx context.Context, id pgtype.UUID) error {
 }
 
 const updateBacklog = `-- name: UpdateBacklog :exec
-UPDATE backlogs SET item_prefix = $2, done_defaults = $3, default_mode = $4, review_policy = $5, review_rules = $6 WHERE repository_id = $1
+UPDATE backlogs SET item_prefix = $2, done_defaults = $3, default_mode = $4, review_policy = $5, review_rules = $6, review_askers = $7, review_asker_rules = $8 WHERE repository_id = $1
 `
 
 type UpdateBacklogParams struct {
-	RepositoryID pgtype.UUID
-	ItemPrefix   string
-	DoneDefaults []string
-	DefaultMode  string
-	ReviewPolicy string
-	ReviewRules  []byte
+	RepositoryID     pgtype.UUID
+	ItemPrefix       string
+	DoneDefaults     []string
+	DefaultMode      string
+	ReviewPolicy     string
+	ReviewRules      []byte
+	ReviewAskers     pgtype.Text
+	ReviewAskerRules []byte
 }
 
 func (q *Queries) UpdateBacklog(ctx context.Context, arg UpdateBacklogParams) error {
@@ -1512,6 +1521,8 @@ func (q *Queries) UpdateBacklog(ctx context.Context, arg UpdateBacklogParams) er
 		arg.DefaultMode,
 		arg.ReviewPolicy,
 		arg.ReviewRules,
+		arg.ReviewAskers,
+		arg.ReviewAskerRules,
 	)
 	return err
 }

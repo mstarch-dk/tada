@@ -24,6 +24,7 @@ import (
 	"tada/internal/pg"
 	"tada/internal/redact"
 	"tada/internal/rpc"
+	"tada/internal/runcontrol"
 	"tada/internal/untrusted"
 )
 
@@ -263,9 +264,18 @@ func (a API) decide(ctx context.Context, id, tree, reason string, approved bool,
 	d := decision{caller, run, tree, reason, approved, taken}
 	err = pgx.BeginFunc(ctx, a.Pool, func(tx pgx.Tx) error {
 		q := db.New(tx)
+		// First this, as whoever ends a run or begins a round of a review does.
+		if _, err := q.LockControls(ctx); err != nil {
+			return err
+		}
 		if _, err := q.LockChange(ctx, pg.UUID(run)); isNoRows(err) {
 			return refuse(connect.CodeNotFound, "there is no such run")
 		} else if err != nil {
+			return err
+		}
+		// A decision ends a review that somebody asked for. If the decision is refused,
+		// so is this.
+		if err := runcontrol.StopRound(ctx, q, run, runcontrol.By{Service: "api", Person: caller.ID}, "a person decided about the change before the review ended"); err != nil {
 			return err
 		}
 		c, err := load(ctx, q, run)
