@@ -4,6 +4,9 @@ title: 'Product hosts: abilities with levels, and the hard minimum'
 status: To Do
 assignee: []
 created_date: '2027-01-01T17:50:52Z'
+updated_date: '2027-01-01T20:19:18Z'
+field_updated_at:
+  content: '2027-01-01T20:19:18.667Z'
 labels:
   - product-hosts
 dependencies:
@@ -37,3 +40,13 @@ Today tada compares the rulesets of GitHub. For other hosts it has to ask for th
 - [ ] #4 For GitHub, the same repositories may work without an approval as before
 - [ ] #5 A made-up provider without an ability leads to a visible not checked or to a refusal, and never to green
 <!-- AC:END -->
+
+## Questions & answers
+
+<!-- SECTION:QUESTIONS:BEGIN -->
+### Q1
+
+Asked 2027-01-01T20:19:18Z by @claude
+
+> Does tada work from a fork at Forgejo? The trial recommends it: workflows on a branch in the product get all secrets, from a fork none, and tada needs no right to write in the product. A person then has to approve its workflows, once or always. See docs/research/product-hosts-forgejo-trial.md.
+<!-- SECTION:QUESTIONS:END -->

@@ -47,7 +47,7 @@ Decided by the owner on 2027-01-01:
 
 ## Why a real Forgejo does not work yet
 
-[The trial](product-hosts-forgejo-trial.md) found a way for points 1 to 3: a second account whose token can only read. It waits for the owner's yes.
+[The trial](product-hosts-forgejo-trial.md) found a way for points 1 to 3: a second account whose token can only read. The owner accepted that on 2027-01-01.
 
 1. **tada cannot ask who may write.** A comment counts only from somebody who may push. Forgejo answers that question only to an administrator of the repository, and to a person about themself ([source](https://codeberg.org/forgejo/forgejo/raw/branch/v15.0/forgejo/routers/api/v1/repo/collaborators.go)). [The tests](../../internal/promotion/without_forgejo_test.go) put the token of an administrator into that one call.
 2. **tada cannot read the rules.** Forgejo shows them only to an administrator ([source](https://codeberg.org/forgejo/forgejo/raw/branch/v15.0/forgejo/routers/api/v1/api.go)), and an account with that right could also change them. A token for chosen repositories [can do nothing of an administrator](https://forgejo.org/docs/v15.0/user/token-scope/).

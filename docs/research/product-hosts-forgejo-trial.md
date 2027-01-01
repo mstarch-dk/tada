@@ -7,7 +7,7 @@ It ran by hand on a throwaway Forgejo 15.0.14, the version in [dev/compose](../.
 ## The answer
 
 1. **The hard minimum holds.** tada's account could not merge, push to `main` or push a tag.
-2. **A second account that can only read shows tada the rules and who may write.** This is a proposal, and the owner decides.
+2. **A second account that can only read shows tada the rules and who may write.** The owner accepted this way on 2027-01-01.
 3. **CI is the weak place.** A workflow on a branch of tada gets all secrets of the repository, also a workflow that the branch brought itself.
 4. **Working from a fork avoids that.** Then no secret reaches the code of an agent, and tada's account needs no right to write in the product at all.
 
@@ -56,11 +56,11 @@ Its limits:
 - A token for chosen repositories cannot do this, because it has no right of an administrator. So the account must be administrator only where tada works.
 - The password of the account could make a token that writes. Only the server administrator should have it.
 
-### Proposal
+### The accepted way
 
 `integrations` gets both credentials. With its own, it asks whether tada can push or merge. With the one that reads, it asks for everything else. If one of them gets no answer, the minimum does not count as met.
 
-The alternative is that [the check of the rules](../../cmd/protection/main.go) stores what it saw, and `integrations` reads that. Then the credential stays out of the service, but an answer is as old as the last check, and somebody who lost the right to write could still give tada work.
+The alternative was that [the check of the rules](../../cmd/protection/main.go) stores what it saw, and `integrations` reads that. Then the credential stays out of the service, but an answer is as old as the last check, and somebody who lost the right to write could still give tada work.
 
 ## CI
 
