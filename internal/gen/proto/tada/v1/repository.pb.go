@@ -232,6 +232,344 @@ func (x *ListRepositoriesResponse) GetRepositories() []*Repository {
 	return nil
 }
 
+type GetCapabilitiesRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The repository in staging.
+	Repository    string `protobuf:"bytes,1,opt,name=repository,proto3" json:"repository,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetCapabilitiesRequest) Reset() {
+	*x = GetCapabilitiesRequest{}
+	mi := &file_tada_v1_repository_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetCapabilitiesRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetCapabilitiesRequest) ProtoMessage() {}
+
+func (x *GetCapabilitiesRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_tada_v1_repository_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetCapabilitiesRequest.ProtoReflect.Descriptor instead.
+func (*GetCapabilitiesRequest) Descriptor() ([]byte, []int) {
+	return file_tada_v1_repository_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *GetCapabilitiesRequest) GetRepository() string {
+	if x != nil {
+		return x.Repository
+	}
+	return ""
+}
+
+type GetCapabilitiesResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The commit of main whose files were counted, and when. Not set: nobody has
+	// counted them yet.
+	Commit    string                 `protobuf:"bytes,1,opt,name=commit,proto3" json:"commit,omitempty"`
+	CountedAt *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=counted_at,json=countedAt,proto3" json:"counted_at,omitempty"`
+	// How many files there are, without what package managers installed.
+	Files int32 `protobuf:"varint,3,opt,name=files,proto3" json:"files,omitempty"`
+	// Those with the most files first.
+	Languages []*LanguageCapabilities `protobuf:"bytes,4,rep,name=languages,proto3" json:"languages,omitempty"`
+	// The most frequent endings of files that belong to no language here, and what
+	// that means. The means is empty if there are none.
+	Others        []*FileEnding `protobuf:"bytes,5,rep,name=others,proto3" json:"others,omitempty"`
+	OthersMean    string        `protobuf:"bytes,6,opt,name=others_mean,json=othersMean,proto3" json:"others_mean,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetCapabilitiesResponse) Reset() {
+	*x = GetCapabilitiesResponse{}
+	mi := &file_tada_v1_repository_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetCapabilitiesResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetCapabilitiesResponse) ProtoMessage() {}
+
+func (x *GetCapabilitiesResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_tada_v1_repository_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetCapabilitiesResponse.ProtoReflect.Descriptor instead.
+func (*GetCapabilitiesResponse) Descriptor() ([]byte, []int) {
+	return file_tada_v1_repository_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *GetCapabilitiesResponse) GetCommit() string {
+	if x != nil {
+		return x.Commit
+	}
+	return ""
+}
+
+func (x *GetCapabilitiesResponse) GetCountedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.CountedAt
+	}
+	return nil
+}
+
+func (x *GetCapabilitiesResponse) GetFiles() int32 {
+	if x != nil {
+		return x.Files
+	}
+	return 0
+}
+
+func (x *GetCapabilitiesResponse) GetLanguages() []*LanguageCapabilities {
+	if x != nil {
+		return x.Languages
+	}
+	return nil
+}
+
+func (x *GetCapabilitiesResponse) GetOthers() []*FileEnding {
+	if x != nil {
+		return x.Others
+	}
+	return nil
+}
+
+func (x *GetCapabilitiesResponse) GetOthersMean() string {
+	if x != nil {
+		return x.OthersMean
+	}
+	return ""
+}
+
+// LanguageCapabilities is what tada can do with one language. All texts come from
+// the list of capabilities, in the version of tada that runs.
+type LanguageCapabilities struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Name  string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	Files int32                  `protobuf:"varint,2,opt,name=files,proto3" json:"files,omitempty"`
+	// The endings of these files. Empty: it only has files that name packages.
+	Endings       []string      `protobuf:"bytes,3,rep,name=endings,proto3" json:"endings,omitempty"`
+	Capabilities  []*Capability `protobuf:"bytes,4,rep,name=capabilities,proto3" json:"capabilities,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *LanguageCapabilities) Reset() {
+	*x = LanguageCapabilities{}
+	mi := &file_tada_v1_repository_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *LanguageCapabilities) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*LanguageCapabilities) ProtoMessage() {}
+
+func (x *LanguageCapabilities) ProtoReflect() protoreflect.Message {
+	mi := &file_tada_v1_repository_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use LanguageCapabilities.ProtoReflect.Descriptor instead.
+func (*LanguageCapabilities) Descriptor() ([]byte, []int) {
+	return file_tada_v1_repository_proto_rawDescGZIP(), []int{5}
+}
+
+func (x *LanguageCapabilities) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *LanguageCapabilities) GetFiles() int32 {
+	if x != nil {
+		return x.Files
+	}
+	return 0
+}
+
+func (x *LanguageCapabilities) GetEndings() []string {
+	if x != nil {
+		return x.Endings
+	}
+	return nil
+}
+
+func (x *LanguageCapabilities) GetCapabilities() []*Capability {
+	if x != nil {
+		return x.Capabilities
+	}
+	return nil
+}
+
+type Capability struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The name that gates share, such as test_changes, and the one for people.
+	Ability string `protobuf:"bytes,1,opt,name=ability,proto3" json:"ability,omitempty"`
+	Title   string `protobuf:"bytes,2,opt,name=title,proto3" json:"title,omitempty"`
+	// Such as by_file.
+	Level string `protobuf:"bytes,3,opt,name=level,proto3" json:"level,omitempty"`
+	// What tada does at this level.
+	Means string `protobuf:"bytes,4,opt,name=means,proto3" json:"means,omitempty"`
+	// What it means for the work that the level is not the best one. Empty: it is.
+	Work          string `protobuf:"bytes,5,opt,name=work,proto3" json:"work,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Capability) Reset() {
+	*x = Capability{}
+	mi := &file_tada_v1_repository_proto_msgTypes[6]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Capability) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Capability) ProtoMessage() {}
+
+func (x *Capability) ProtoReflect() protoreflect.Message {
+	mi := &file_tada_v1_repository_proto_msgTypes[6]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Capability.ProtoReflect.Descriptor instead.
+func (*Capability) Descriptor() ([]byte, []int) {
+	return file_tada_v1_repository_proto_rawDescGZIP(), []int{6}
+}
+
+func (x *Capability) GetAbility() string {
+	if x != nil {
+		return x.Ability
+	}
+	return ""
+}
+
+func (x *Capability) GetTitle() string {
+	if x != nil {
+		return x.Title
+	}
+	return ""
+}
+
+func (x *Capability) GetLevel() string {
+	if x != nil {
+		return x.Level
+	}
+	return ""
+}
+
+func (x *Capability) GetMeans() string {
+	if x != nil {
+		return x.Means
+	}
+	return ""
+}
+
+func (x *Capability) GetWork() string {
+	if x != nil {
+		return x.Work
+	}
+	return ""
+}
+
+type FileEnding struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Ending        string                 `protobuf:"bytes,1,opt,name=ending,proto3" json:"ending,omitempty"`
+	Files         int32                  `protobuf:"varint,2,opt,name=files,proto3" json:"files,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *FileEnding) Reset() {
+	*x = FileEnding{}
+	mi := &file_tada_v1_repository_proto_msgTypes[7]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *FileEnding) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*FileEnding) ProtoMessage() {}
+
+func (x *FileEnding) ProtoReflect() protoreflect.Message {
+	mi := &file_tada_v1_repository_proto_msgTypes[7]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use FileEnding.ProtoReflect.Descriptor instead.
+func (*FileEnding) Descriptor() ([]byte, []int) {
+	return file_tada_v1_repository_proto_rawDescGZIP(), []int{7}
+}
+
+func (x *FileEnding) GetEnding() string {
+	if x != nil {
+		return x.Ending
+	}
+	return ""
+}
+
+func (x *FileEnding) GetFiles() int32 {
+	if x != nil {
+		return x.Files
+	}
+	return 0
+}
+
 type AddRepositoryRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The name in staging as owner/name. Empty: the same as on GitHub.
@@ -244,7 +582,7 @@ type AddRepositoryRequest struct {
 
 func (x *AddRepositoryRequest) Reset() {
 	*x = AddRepositoryRequest{}
-	mi := &file_tada_v1_repository_proto_msgTypes[3]
+	mi := &file_tada_v1_repository_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -256,7 +594,7 @@ func (x *AddRepositoryRequest) String() string {
 func (*AddRepositoryRequest) ProtoMessage() {}
 
 func (x *AddRepositoryRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_tada_v1_repository_proto_msgTypes[3]
+	mi := &file_tada_v1_repository_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -269,7 +607,7 @@ func (x *AddRepositoryRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AddRepositoryRequest.ProtoReflect.Descriptor instead.
 func (*AddRepositoryRequest) Descriptor() ([]byte, []int) {
-	return file_tada_v1_repository_proto_rawDescGZIP(), []int{3}
+	return file_tada_v1_repository_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *AddRepositoryRequest) GetName() string {
@@ -295,7 +633,7 @@ type AddRepositoryResponse struct {
 
 func (x *AddRepositoryResponse) Reset() {
 	*x = AddRepositoryResponse{}
-	mi := &file_tada_v1_repository_proto_msgTypes[4]
+	mi := &file_tada_v1_repository_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -307,7 +645,7 @@ func (x *AddRepositoryResponse) String() string {
 func (*AddRepositoryResponse) ProtoMessage() {}
 
 func (x *AddRepositoryResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_tada_v1_repository_proto_msgTypes[4]
+	mi := &file_tada_v1_repository_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -320,7 +658,7 @@ func (x *AddRepositoryResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AddRepositoryResponse.ProtoReflect.Descriptor instead.
 func (*AddRepositoryResponse) Descriptor() ([]byte, []int) {
-	return file_tada_v1_repository_proto_rawDescGZIP(), []int{4}
+	return file_tada_v1_repository_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *AddRepositoryResponse) GetRepository() *Repository {
@@ -342,7 +680,7 @@ type SetDataLevelRequest struct {
 
 func (x *SetDataLevelRequest) Reset() {
 	*x = SetDataLevelRequest{}
-	mi := &file_tada_v1_repository_proto_msgTypes[5]
+	mi := &file_tada_v1_repository_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -354,7 +692,7 @@ func (x *SetDataLevelRequest) String() string {
 func (*SetDataLevelRequest) ProtoMessage() {}
 
 func (x *SetDataLevelRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_tada_v1_repository_proto_msgTypes[5]
+	mi := &file_tada_v1_repository_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -367,7 +705,7 @@ func (x *SetDataLevelRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetDataLevelRequest.ProtoReflect.Descriptor instead.
 func (*SetDataLevelRequest) Descriptor() ([]byte, []int) {
-	return file_tada_v1_repository_proto_rawDescGZIP(), []int{5}
+	return file_tada_v1_repository_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *SetDataLevelRequest) GetRepository() string {
@@ -402,7 +740,7 @@ type SetDataLevelResponse struct {
 
 func (x *SetDataLevelResponse) Reset() {
 	*x = SetDataLevelResponse{}
-	mi := &file_tada_v1_repository_proto_msgTypes[6]
+	mi := &file_tada_v1_repository_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -414,7 +752,7 @@ func (x *SetDataLevelResponse) String() string {
 func (*SetDataLevelResponse) ProtoMessage() {}
 
 func (x *SetDataLevelResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_tada_v1_repository_proto_msgTypes[6]
+	mi := &file_tada_v1_repository_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -427,7 +765,7 @@ func (x *SetDataLevelResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetDataLevelResponse.ProtoReflect.Descriptor instead.
 func (*SetDataLevelResponse) Descriptor() ([]byte, []int) {
-	return file_tada_v1_repository_proto_rawDescGZIP(), []int{6}
+	return file_tada_v1_repository_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *SetDataLevelResponse) GetRepository() *Repository {
@@ -456,7 +794,7 @@ type SetRealModelRequest struct {
 
 func (x *SetRealModelRequest) Reset() {
 	*x = SetRealModelRequest{}
-	mi := &file_tada_v1_repository_proto_msgTypes[7]
+	mi := &file_tada_v1_repository_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -468,7 +806,7 @@ func (x *SetRealModelRequest) String() string {
 func (*SetRealModelRequest) ProtoMessage() {}
 
 func (x *SetRealModelRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_tada_v1_repository_proto_msgTypes[7]
+	mi := &file_tada_v1_repository_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -481,7 +819,7 @@ func (x *SetRealModelRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetRealModelRequest.ProtoReflect.Descriptor instead.
 func (*SetRealModelRequest) Descriptor() ([]byte, []int) {
-	return file_tada_v1_repository_proto_rawDescGZIP(), []int{7}
+	return file_tada_v1_repository_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *SetRealModelRequest) GetRepository() string {
@@ -517,7 +855,7 @@ type SetRealModelResponse struct {
 
 func (x *SetRealModelResponse) Reset() {
 	*x = SetRealModelResponse{}
-	mi := &file_tada_v1_repository_proto_msgTypes[8]
+	mi := &file_tada_v1_repository_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -529,7 +867,7 @@ func (x *SetRealModelResponse) String() string {
 func (*SetRealModelResponse) ProtoMessage() {}
 
 func (x *SetRealModelResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_tada_v1_repository_proto_msgTypes[8]
+	mi := &file_tada_v1_repository_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -542,7 +880,7 @@ func (x *SetRealModelResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetRealModelResponse.ProtoReflect.Descriptor instead.
 func (*SetRealModelResponse) Descriptor() ([]byte, []int) {
-	return file_tada_v1_repository_proto_rawDescGZIP(), []int{8}
+	return file_tada_v1_repository_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *SetRealModelResponse) GetBefore() bool {
@@ -589,7 +927,36 @@ const file_tada_v1_repository_proto_rawDesc = "" +
 	"\x11real_model_reason\x18\v \x01(\tR\x0frealModelReason\"\x19\n" +
 	"\x17ListRepositoriesRequest\"S\n" +
 	"\x18ListRepositoriesResponse\x127\n" +
-	"\frepositories\x18\x01 \x03(\v2\x13.tada.v1.RepositoryR\frepositories\"D\n" +
+	"\frepositories\x18\x01 \x03(\v2\x13.tada.v1.RepositoryR\frepositories\"8\n" +
+	"\x16GetCapabilitiesRequest\x12\x1e\n" +
+	"\n" +
+	"repository\x18\x01 \x01(\tR\n" +
+	"repository\"\x8d\x02\n" +
+	"\x17GetCapabilitiesResponse\x12\x16\n" +
+	"\x06commit\x18\x01 \x01(\tR\x06commit\x129\n" +
+	"\n" +
+	"counted_at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\tcountedAt\x12\x14\n" +
+	"\x05files\x18\x03 \x01(\x05R\x05files\x12;\n" +
+	"\tlanguages\x18\x04 \x03(\v2\x1d.tada.v1.LanguageCapabilitiesR\tlanguages\x12+\n" +
+	"\x06others\x18\x05 \x03(\v2\x13.tada.v1.FileEndingR\x06others\x12\x1f\n" +
+	"\vothers_mean\x18\x06 \x01(\tR\n" +
+	"othersMean\"\x93\x01\n" +
+	"\x14LanguageCapabilities\x12\x12\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\x12\x14\n" +
+	"\x05files\x18\x02 \x01(\x05R\x05files\x12\x18\n" +
+	"\aendings\x18\x03 \x03(\tR\aendings\x127\n" +
+	"\fcapabilities\x18\x04 \x03(\v2\x13.tada.v1.CapabilityR\fcapabilities\"|\n" +
+	"\n" +
+	"Capability\x12\x18\n" +
+	"\aability\x18\x01 \x01(\tR\aability\x12\x14\n" +
+	"\x05title\x18\x02 \x01(\tR\x05title\x12\x14\n" +
+	"\x05level\x18\x03 \x01(\tR\x05level\x12\x14\n" +
+	"\x05means\x18\x04 \x01(\tR\x05means\x12\x12\n" +
+	"\x04work\x18\x05 \x01(\tR\x04work\":\n" +
+	"\n" +
+	"FileEnding\x12\x16\n" +
+	"\x06ending\x18\x01 \x01(\tR\x06ending\x12\x14\n" +
+	"\x05files\x18\x02 \x01(\x05R\x05files\"D\n" +
 	"\x14AddRepositoryRequest\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x18\n" +
 	"\aproduct\x18\x02 \x01(\tR\aproduct\"L\n" +
@@ -619,9 +986,10 @@ const file_tada_v1_repository_proto_rawDesc = "" +
 	"\x06before\x18\x01 \x01(\bR\x06before\x12\x18\n" +
 	"\aallowed\x18\x02 \x01(\bR\aallowed\x12\x1d\n" +
 	"\n" +
-	"data_level\x18\x03 \x01(\tR\tdataLevel2\xde\x02\n" +
+	"data_level\x18\x03 \x01(\tR\tdataLevel2\xb6\x03\n" +
 	"\x11RepositoryService\x12Y\n" +
-	"\x10ListRepositories\x12 .tada.v1.ListRepositoriesRequest\x1a!.tada.v1.ListRepositoriesResponse\"\x00\x12P\n" +
+	"\x10ListRepositories\x12 .tada.v1.ListRepositoriesRequest\x1a!.tada.v1.ListRepositoriesResponse\"\x00\x12V\n" +
+	"\x0fGetCapabilities\x12\x1f.tada.v1.GetCapabilitiesRequest\x1a .tada.v1.GetCapabilitiesResponse\"\x00\x12P\n" +
 	"\rAddRepository\x12\x1d.tada.v1.AddRepositoryRequest\x1a\x1e.tada.v1.AddRepositoryResponse\"\x00\x12M\n" +
 	"\fSetDataLevel\x12\x1c.tada.v1.SetDataLevelRequest\x1a\x1d.tada.v1.SetDataLevelResponse\"\x00\x12M\n" +
 	"\fSetRealModel\x12\x1c.tada.v1.SetRealModelRequest\x1a\x1d.tada.v1.SetRealModelResponse\"\x00B\x83\x01\n" +
@@ -639,38 +1007,49 @@ func file_tada_v1_repository_proto_rawDescGZIP() []byte {
 	return file_tada_v1_repository_proto_rawDescData
 }
 
-var file_tada_v1_repository_proto_msgTypes = make([]protoimpl.MessageInfo, 9)
+var file_tada_v1_repository_proto_msgTypes = make([]protoimpl.MessageInfo, 14)
 var file_tada_v1_repository_proto_goTypes = []any{
 	(*Repository)(nil),               // 0: tada.v1.Repository
 	(*ListRepositoriesRequest)(nil),  // 1: tada.v1.ListRepositoriesRequest
 	(*ListRepositoriesResponse)(nil), // 2: tada.v1.ListRepositoriesResponse
-	(*AddRepositoryRequest)(nil),     // 3: tada.v1.AddRepositoryRequest
-	(*AddRepositoryResponse)(nil),    // 4: tada.v1.AddRepositoryResponse
-	(*SetDataLevelRequest)(nil),      // 5: tada.v1.SetDataLevelRequest
-	(*SetDataLevelResponse)(nil),     // 6: tada.v1.SetDataLevelResponse
-	(*SetRealModelRequest)(nil),      // 7: tada.v1.SetRealModelRequest
-	(*SetRealModelResponse)(nil),     // 8: tada.v1.SetRealModelResponse
-	(*timestamppb.Timestamp)(nil),    // 9: google.protobuf.Timestamp
+	(*GetCapabilitiesRequest)(nil),   // 3: tada.v1.GetCapabilitiesRequest
+	(*GetCapabilitiesResponse)(nil),  // 4: tada.v1.GetCapabilitiesResponse
+	(*LanguageCapabilities)(nil),     // 5: tada.v1.LanguageCapabilities
+	(*Capability)(nil),               // 6: tada.v1.Capability
+	(*FileEnding)(nil),               // 7: tada.v1.FileEnding
+	(*AddRepositoryRequest)(nil),     // 8: tada.v1.AddRepositoryRequest
+	(*AddRepositoryResponse)(nil),    // 9: tada.v1.AddRepositoryResponse
+	(*SetDataLevelRequest)(nil),      // 10: tada.v1.SetDataLevelRequest
+	(*SetDataLevelResponse)(nil),     // 11: tada.v1.SetDataLevelResponse
+	(*SetRealModelRequest)(nil),      // 12: tada.v1.SetRealModelRequest
+	(*SetRealModelResponse)(nil),     // 13: tada.v1.SetRealModelResponse
+	(*timestamppb.Timestamp)(nil),    // 14: google.protobuf.Timestamp
 }
 var file_tada_v1_repository_proto_depIdxs = []int32{
-	9, // 0: tada.v1.Repository.set_at:type_name -> google.protobuf.Timestamp
-	9, // 1: tada.v1.Repository.real_model_set_at:type_name -> google.protobuf.Timestamp
-	0, // 2: tada.v1.ListRepositoriesResponse.repositories:type_name -> tada.v1.Repository
-	0, // 3: tada.v1.AddRepositoryResponse.repository:type_name -> tada.v1.Repository
-	0, // 4: tada.v1.SetDataLevelResponse.repository:type_name -> tada.v1.Repository
-	1, // 5: tada.v1.RepositoryService.ListRepositories:input_type -> tada.v1.ListRepositoriesRequest
-	3, // 6: tada.v1.RepositoryService.AddRepository:input_type -> tada.v1.AddRepositoryRequest
-	5, // 7: tada.v1.RepositoryService.SetDataLevel:input_type -> tada.v1.SetDataLevelRequest
-	7, // 8: tada.v1.RepositoryService.SetRealModel:input_type -> tada.v1.SetRealModelRequest
-	2, // 9: tada.v1.RepositoryService.ListRepositories:output_type -> tada.v1.ListRepositoriesResponse
-	4, // 10: tada.v1.RepositoryService.AddRepository:output_type -> tada.v1.AddRepositoryResponse
-	6, // 11: tada.v1.RepositoryService.SetDataLevel:output_type -> tada.v1.SetDataLevelResponse
-	8, // 12: tada.v1.RepositoryService.SetRealModel:output_type -> tada.v1.SetRealModelResponse
-	9, // [9:13] is the sub-list for method output_type
-	5, // [5:9] is the sub-list for method input_type
-	5, // [5:5] is the sub-list for extension type_name
-	5, // [5:5] is the sub-list for extension extendee
-	0, // [0:5] is the sub-list for field type_name
+	14, // 0: tada.v1.Repository.set_at:type_name -> google.protobuf.Timestamp
+	14, // 1: tada.v1.Repository.real_model_set_at:type_name -> google.protobuf.Timestamp
+	0,  // 2: tada.v1.ListRepositoriesResponse.repositories:type_name -> tada.v1.Repository
+	14, // 3: tada.v1.GetCapabilitiesResponse.counted_at:type_name -> google.protobuf.Timestamp
+	5,  // 4: tada.v1.GetCapabilitiesResponse.languages:type_name -> tada.v1.LanguageCapabilities
+	7,  // 5: tada.v1.GetCapabilitiesResponse.others:type_name -> tada.v1.FileEnding
+	6,  // 6: tada.v1.LanguageCapabilities.capabilities:type_name -> tada.v1.Capability
+	0,  // 7: tada.v1.AddRepositoryResponse.repository:type_name -> tada.v1.Repository
+	0,  // 8: tada.v1.SetDataLevelResponse.repository:type_name -> tada.v1.Repository
+	1,  // 9: tada.v1.RepositoryService.ListRepositories:input_type -> tada.v1.ListRepositoriesRequest
+	3,  // 10: tada.v1.RepositoryService.GetCapabilities:input_type -> tada.v1.GetCapabilitiesRequest
+	8,  // 11: tada.v1.RepositoryService.AddRepository:input_type -> tada.v1.AddRepositoryRequest
+	10, // 12: tada.v1.RepositoryService.SetDataLevel:input_type -> tada.v1.SetDataLevelRequest
+	12, // 13: tada.v1.RepositoryService.SetRealModel:input_type -> tada.v1.SetRealModelRequest
+	2,  // 14: tada.v1.RepositoryService.ListRepositories:output_type -> tada.v1.ListRepositoriesResponse
+	4,  // 15: tada.v1.RepositoryService.GetCapabilities:output_type -> tada.v1.GetCapabilitiesResponse
+	9,  // 16: tada.v1.RepositoryService.AddRepository:output_type -> tada.v1.AddRepositoryResponse
+	11, // 17: tada.v1.RepositoryService.SetDataLevel:output_type -> tada.v1.SetDataLevelResponse
+	13, // 18: tada.v1.RepositoryService.SetRealModel:output_type -> tada.v1.SetRealModelResponse
+	14, // [14:19] is the sub-list for method output_type
+	9,  // [9:14] is the sub-list for method input_type
+	9,  // [9:9] is the sub-list for extension type_name
+	9,  // [9:9] is the sub-list for extension extendee
+	0,  // [0:9] is the sub-list for field type_name
 }
 
 func init() { file_tada_v1_repository_proto_init() }
@@ -684,7 +1063,7 @@ func file_tada_v1_repository_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_tada_v1_repository_proto_rawDesc), len(file_tada_v1_repository_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   9,
+			NumMessages:   14,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

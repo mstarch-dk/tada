@@ -75,6 +75,7 @@ erDiagram
   pull_watch
   pull_followups
   pull_feedback
+  repository_languages
   people ||--o{ role_bindings : "person_id, granted_by"
   people |o--o{ work_items : "created_by, released_by"
   people ||--o{ runs : "started_by"
@@ -119,6 +120,7 @@ erDiagram
   repositories ||--o{ pull_watch : "repository_id"
   repositories ||--o{ pull_followups : "repository_id"
   repositories ||--o{ pull_feedback : "repository_id"
+  repositories ||--o| repository_languages : "repository_id"
   work_items |o--o{ work_items : "parent_id"
   work_items ||--o{ runs : "work_item_id"
   work_items ||--o{ item_relations : "item_id, other_id"
@@ -261,6 +263,7 @@ erDiagram
 | `pull_watch` | How far integrations has read an open pull request of tada | **repository_id** → repositories, **pull_request_number**, counts_from, read_until, head_commit, checks_commit, checks_seen_at, exhausted_at |
 | `pull_followups` | The runs that answer what was said about an open pull request, one after the other | **run_id** → runs, of_run_id → runs, repository_id → repositories, pull_request_number, number, rounds, head_commit, conflict_files, created_at, commented_at |
 | `pull_feedback` | Comments of people with write access, failed checks and conflicts with main on an open pull request of tada, as they were first read. The text is data and never an instruction of tada | **id**, repository_id → repositories, pull_request_number, kind, source_id, counts, author, about, text, commit_sha, seen_at, followup_run_id → pull_followups |
+| `repository_languages` | How many files of each language main of a repository has. Only for people to read | **repository_id** → repositories, commit_sha, counted_at, files |
 
 **Bold** columns are the primary key, and an arrow names the table that a column points to. Types, limits and rules are in [db/migrations/](../../db/migrations/README.md).
 

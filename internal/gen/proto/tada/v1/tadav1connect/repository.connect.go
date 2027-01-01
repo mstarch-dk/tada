@@ -36,6 +36,9 @@ const (
 	// RepositoryServiceListRepositoriesProcedure is the fully-qualified name of the RepositoryService's
 	// ListRepositories RPC.
 	RepositoryServiceListRepositoriesProcedure = "/tada.v1.RepositoryService/ListRepositories"
+	// RepositoryServiceGetCapabilitiesProcedure is the fully-qualified name of the RepositoryService's
+	// GetCapabilities RPC.
+	RepositoryServiceGetCapabilitiesProcedure = "/tada.v1.RepositoryService/GetCapabilities"
 	// RepositoryServiceAddRepositoryProcedure is the fully-qualified name of the RepositoryService's
 	// AddRepository RPC.
 	RepositoryServiceAddRepositoryProcedure = "/tada.v1.RepositoryService/AddRepository"
@@ -50,6 +53,9 @@ const (
 // RepositoryServiceClient is a client for the tada.v1.RepositoryService service.
 type RepositoryServiceClient interface {
 	ListRepositories(context.Context, *connect.Request[v1.ListRepositoriesRequest]) (*connect.Response[v1.ListRepositoriesResponse], error)
+	// GetCapabilities says which languages a repository has, and what tada can check
+	// in each. It is for people to read. No gate depends on it (ADR-0053).
+	GetCapabilities(context.Context, *connect.Request[v1.GetCapabilitiesRequest]) (*connect.Response[v1.GetCapabilitiesResponse], error)
 	// AddRepository makes a repository known, at the data level none. It makes
 	// nothing on a git host.
 	AddRepository(context.Context, *connect.Request[v1.AddRepositoryRequest]) (*connect.Response[v1.AddRepositoryResponse], error)
@@ -78,6 +84,12 @@ func NewRepositoryServiceClient(httpClient connect.HTTPClient, baseURL string, o
 			connect.WithSchema(repositoryServiceMethods.ByName("ListRepositories")),
 			connect.WithClientOptions(opts...),
 		),
+		getCapabilities: connect.NewClient[v1.GetCapabilitiesRequest, v1.GetCapabilitiesResponse](
+			httpClient,
+			baseURL+RepositoryServiceGetCapabilitiesProcedure,
+			connect.WithSchema(repositoryServiceMethods.ByName("GetCapabilities")),
+			connect.WithClientOptions(opts...),
+		),
 		addRepository: connect.NewClient[v1.AddRepositoryRequest, v1.AddRepositoryResponse](
 			httpClient,
 			baseURL+RepositoryServiceAddRepositoryProcedure,
@@ -102,6 +114,7 @@ func NewRepositoryServiceClient(httpClient connect.HTTPClient, baseURL string, o
 // repositoryServiceClient implements RepositoryServiceClient.
 type repositoryServiceClient struct {
 	listRepositories *connect.Client[v1.ListRepositoriesRequest, v1.ListRepositoriesResponse]
+	getCapabilities  *connect.Client[v1.GetCapabilitiesRequest, v1.GetCapabilitiesResponse]
 	addRepository    *connect.Client[v1.AddRepositoryRequest, v1.AddRepositoryResponse]
 	setDataLevel     *connect.Client[v1.SetDataLevelRequest, v1.SetDataLevelResponse]
 	setRealModel     *connect.Client[v1.SetRealModelRequest, v1.SetRealModelResponse]
@@ -110,6 +123,11 @@ type repositoryServiceClient struct {
 // ListRepositories calls tada.v1.RepositoryService.ListRepositories.
 func (c *repositoryServiceClient) ListRepositories(ctx context.Context, req *connect.Request[v1.ListRepositoriesRequest]) (*connect.Response[v1.ListRepositoriesResponse], error) {
 	return c.listRepositories.CallUnary(ctx, req)
+}
+
+// GetCapabilities calls tada.v1.RepositoryService.GetCapabilities.
+func (c *repositoryServiceClient) GetCapabilities(ctx context.Context, req *connect.Request[v1.GetCapabilitiesRequest]) (*connect.Response[v1.GetCapabilitiesResponse], error) {
+	return c.getCapabilities.CallUnary(ctx, req)
 }
 
 // AddRepository calls tada.v1.RepositoryService.AddRepository.
@@ -130,6 +148,9 @@ func (c *repositoryServiceClient) SetRealModel(ctx context.Context, req *connect
 // RepositoryServiceHandler is an implementation of the tada.v1.RepositoryService service.
 type RepositoryServiceHandler interface {
 	ListRepositories(context.Context, *connect.Request[v1.ListRepositoriesRequest]) (*connect.Response[v1.ListRepositoriesResponse], error)
+	// GetCapabilities says which languages a repository has, and what tada can check
+	// in each. It is for people to read. No gate depends on it (ADR-0053).
+	GetCapabilities(context.Context, *connect.Request[v1.GetCapabilitiesRequest]) (*connect.Response[v1.GetCapabilitiesResponse], error)
 	// AddRepository makes a repository known, at the data level none. It makes
 	// nothing on a git host.
 	AddRepository(context.Context, *connect.Request[v1.AddRepositoryRequest]) (*connect.Response[v1.AddRepositoryResponse], error)
@@ -154,6 +175,12 @@ func NewRepositoryServiceHandler(svc RepositoryServiceHandler, opts ...connect.H
 		connect.WithSchema(repositoryServiceMethods.ByName("ListRepositories")),
 		connect.WithHandlerOptions(opts...),
 	)
+	repositoryServiceGetCapabilitiesHandler := connect.NewUnaryHandler(
+		RepositoryServiceGetCapabilitiesProcedure,
+		svc.GetCapabilities,
+		connect.WithSchema(repositoryServiceMethods.ByName("GetCapabilities")),
+		connect.WithHandlerOptions(opts...),
+	)
 	repositoryServiceAddRepositoryHandler := connect.NewUnaryHandler(
 		RepositoryServiceAddRepositoryProcedure,
 		svc.AddRepository,
@@ -176,6 +203,8 @@ func NewRepositoryServiceHandler(svc RepositoryServiceHandler, opts ...connect.H
 		switch r.URL.Path {
 		case RepositoryServiceListRepositoriesProcedure:
 			repositoryServiceListRepositoriesHandler.ServeHTTP(w, r)
+		case RepositoryServiceGetCapabilitiesProcedure:
+			repositoryServiceGetCapabilitiesHandler.ServeHTTP(w, r)
 		case RepositoryServiceAddRepositoryProcedure:
 			repositoryServiceAddRepositoryHandler.ServeHTTP(w, r)
 		case RepositoryServiceSetDataLevelProcedure:
@@ -193,6 +222,10 @@ type UnimplementedRepositoryServiceHandler struct{}
 
 func (UnimplementedRepositoryServiceHandler) ListRepositories(context.Context, *connect.Request[v1.ListRepositoriesRequest]) (*connect.Response[v1.ListRepositoriesResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("tada.v1.RepositoryService.ListRepositories is not implemented"))
+}
+
+func (UnimplementedRepositoryServiceHandler) GetCapabilities(context.Context, *connect.Request[v1.GetCapabilitiesRequest]) (*connect.Response[v1.GetCapabilitiesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("tada.v1.RepositoryService.GetCapabilities is not implemented"))
 }
 
 func (UnimplementedRepositoryServiceHandler) AddRepository(context.Context, *connect.Request[v1.AddRepositoryRequest]) (*connect.Response[v1.AddRepositoryResponse], error) {

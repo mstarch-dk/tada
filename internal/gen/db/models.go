@@ -651,6 +651,14 @@ type Repository struct {
 	RealModelReason pgtype.Text
 }
 
+// How many files of each language main of a repository has. Only for people to read
+type RepositoryLanguage struct {
+	RepositoryID pgtype.UUID
+	CommitSha    string
+	CountedAt    pgtype.Timestamptz
+	Files        []byte
+}
+
 // A question to a person that a yes or a no answers, for one item or the repository, with the answer
 type Request struct {
 	ID           pgtype.UUID

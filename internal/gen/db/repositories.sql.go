@@ -65,6 +65,33 @@ func (q *Queries) FindRepositoryNames(ctx context.Context, arg FindRepositoryNam
 	return items, nil
 }
 
+const getRepositoryLanguages = `-- name: GetRepositoryLanguages :one
+SELECT r.staging_name, r.product_name, l.commit_sha, l.counted_at, l.files
+FROM repositories r LEFT JOIN repository_languages l ON l.repository_id = r.id WHERE r.staging_name = $1
+`
+
+type GetRepositoryLanguagesRow struct {
+	StagingName string
+	ProductName string
+	CommitSha   pgtype.Text
+	CountedAt   pgtype.Timestamptz
+	Files       []byte
+}
+
+// Only for people to read: what decides about a change never asks for it (ADR-0053).
+func (q *Queries) GetRepositoryLanguages(ctx context.Context, stagingName string) (GetRepositoryLanguagesRow, error) {
+	row := q.db.QueryRow(ctx, getRepositoryLanguages, stagingName)
+	var i GetRepositoryLanguagesRow
+	err := row.Scan(
+		&i.StagingName,
+		&i.ProductName,
+		&i.CommitSha,
+		&i.CountedAt,
+		&i.Files,
+	)
+	return i, err
+}
+
 const listDataLevels = `-- name: ListDataLevels :many
 
 SELECT staging_name, product_name, data_level, coalesce(data_level_set_by, '')::text AS set_by, data_level_set_at, coalesce(data_level_reason, '')::text AS reason,
@@ -169,5 +196,22 @@ func (q *Queries) SetRealModel(ctx context.Context, arg SetRealModelParams) erro
 		arg.Reason,
 		arg.ID,
 	)
+	return err
+}
+
+const setRepositoryLanguages = `-- name: SetRepositoryLanguages :exec
+INSERT INTO repository_languages (repository_id, commit_sha, files) VALUES ($1, $2, $3)
+ON CONFLICT (repository_id) DO UPDATE SET commit_sha = $2, counted_at = now(), files = $3
+`
+
+type SetRepositoryLanguagesParams struct {
+	RepositoryID pgtype.UUID
+	CommitSha    string
+	Files        []byte
+}
+
+// Without "excluded", which would need the right to read what integrations may only write.
+func (q *Queries) SetRepositoryLanguages(ctx context.Context, arg SetRepositoryLanguagesParams) error {
+	_, err := q.db.Exec(ctx, setRepositoryLanguages, arg.RepositoryID, arg.CommitSha, arg.Files)
 	return err
 }

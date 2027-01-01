@@ -101,6 +101,7 @@ INSERT INTO item_pull_watch (repository_id, since, pulls_until) VALUES (id(1), n
 INSERT INTO run_classifications (run_id, class, source, step_id, rule) VALUES (id(1), 'budget_timeout', 'rule', id(1), 'over-limit');
 INSERT INTO failure_checks (run_id, rules_sha256) VALUES (id(1), repeat('a', 64));
 INSERT INTO product_looks (repository_id, looked_at, private, obstacles) VALUES (id(1), now(), false, '{}');
+INSERT INTO repository_languages (repository_id, commit_sha, files) VALUES (id(1), repeat('a', 40), '{}');
 INSERT INTO unattended_permissions (repository_id, allowed_by, reason, private) VALUES (id(1), id(1), 'r', false);
 INSERT INTO row_places (run_id, repository_id, position, state, base_commit, base_tree, commit_hash, tree_hash) VALUES (id(1), id(1), 1, 'testing', 'a', 'b', 'c', 'd');
 INSERT INTO row_checks (id, run_id, number, base_commit, base_tree, commit_hash, tree_hash, image, environment) VALUES (id(1), id(1), 1, 'a', 'b', 'c', 'd', 'i', 'e');

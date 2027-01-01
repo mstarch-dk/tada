@@ -34,8 +34,20 @@ const (
 type Capability struct {
 	Ability Ability
 	Level   Level
+	// Title is the name for people.
+	Title string
 	// Means says in words what it is good for.
 	Means string
+	// Work says what a level below the best one means for the work. Empty: it is the
+	// best one.
+	Work string
+}
+
+var titles = map[Ability]string{
+	TestResults: "Test results",
+	TestChanges: "Changes of tests",
+	NewPackages: "New packages",
+	Offline:     "Tools without a network",
 }
 
 // means has every level that an ability can have.
@@ -57,6 +69,23 @@ var means = map[Ability]map[Level]string{
 		None: "The tools use their own settings, and can look for a network that is not there.",
 	},
 }
+
+// work has each level that is below the best one of its ability.
+var work = map[Ability]map[Level]string{
+	TestChanges: {
+		ByFile: "An agent can add tests. A change to an old test waits for a person in every mode, and a test that is removed or renamed does not pass. No test can show that a criterion is met.",
+	},
+	NewPackages: {
+		NameOnly: "A person adds and updates packages, and not an agent.",
+		None:     "Whoever approves a change has to look for new packages in the difference.",
+	},
+	Offline: {
+		None: "The environment of the repository has to set up the tools.",
+	},
+}
+
+// Unknown says what it means that files belong to no provider.
+const Unknown = "tada has no provider for these files. The commands of the environment can still build and test them. tada notices no new package there, a change to an old test file does not pass, and a person sees the rest in the difference."
 
 // Means says in words what a level of an ability is good for.
 func Means(a Ability, l Level) string { return means[a][l] }
@@ -84,7 +113,7 @@ func (p *Provider) Capabilities() []Capability {
 		{NewPackages, packages},
 		{Offline, offline},
 	} {
-		all = append(all, Capability{c.ability, c.level, Means(c.ability, c.level)})
+		all = append(all, Capability{c.ability, c.level, titles[c.ability], Means(c.ability, c.level), work[c.ability][c.level]})
 	}
 	return all
 }

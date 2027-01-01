@@ -270,6 +270,11 @@ func TestEachServiceIsRefused(t *testing.T) {
 			refused(t, service, "DELETE FROM "+table)
 			refused(t, service, "TRUNCATE "+table+" CASCADE")
 		}
+		if address != "API_DATABASE_URL" {
+			// Only people read which languages were found: nothing that judges a change
+			// may (ADR-0053). integrations writes it.
+			refused(t, service, "SELECT files FROM repository_languages")
+		}
 		for _, table := range answers {
 			refused(t, service, "SELECT * FROM "+table)
 		}

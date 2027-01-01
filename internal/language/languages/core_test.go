@@ -226,7 +226,10 @@ func TestCapabilities(t *testing.T) {
 		var got []language.Ability
 		for _, c := range p.Capabilities() {
 			got = append(got, c.Ability)
+			require.NotEmpty(t, c.Title, c.Ability)
 			require.NotEmpty(t, c.Means, "%s: %s %s", p.Name, c.Ability, c.Level)
+			best := c.Level == language.Full || c.Level == language.ByTest
+			require.Equal(t, best, c.Work == "", "%s: %s %s: say what a lower level means for the work", p.Name, c.Ability, c.Level)
 			require.Equal(t, c.Level, p.Level(c.Ability))
 		}
 		require.Equal(t, abilities, got, p.Name)
