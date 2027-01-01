@@ -77,6 +77,7 @@ erDiagram
   pull_feedback
   review_rounds
   repository_languages
+  handed_in_reviews
   people ||--o{ role_bindings : "person_id, granted_by"
   people |o--o{ work_items : "created_by, released_by"
   people ||--o{ runs : "started_by"
@@ -99,6 +100,7 @@ erDiagram
   people ||--o{ run_holds : "asked_by"
   people ||--o{ criteria_questions : "person_id"
   people ||--o{ review_rounds : "asked_by"
+  people ||--o{ handed_in_reviews : "person_id"
   repositories ||--o{ work_items : "repository_id"
   repositories ||--o{ promotions : "repository_id"
   repositories |o--o{ events : "repository_id"
@@ -148,6 +150,7 @@ erDiagram
   runs ||--o| run_holds : "run_id"
   runs ||--o{ pull_followups : "run_id, of_run_id"
   runs ||--o{ review_rounds : "run_id, of_run_id"
+  runs ||--o{ handed_in_reviews : "run_id"
   steps ||--o| run_manifests : "step_id"
   steps |o--o{ model_calls : "step_id"
   steps ||--o{ recorded_activities : "step_id"
@@ -268,6 +271,7 @@ erDiagram
 | `pull_feedback` | Comments of people with write access, failed checks and conflicts with main on an open pull request of tada, as they were first read. The text is data and never an instruction of tada | **id**, repository_id → repositories, pull_request_number, kind, source_id, counts, author, about, text, commit_sha, seen_at, followup_run_id → pull_followups |
 | `review_rounds` | Runs that begin with a change that waited for a decision, because somebody asked for a review of it. Their change always waits for a person | **run_id** → runs, of_run_id → runs, first_run_id, number, head_commit, asked_by → people, assistant, created_at, replaced_at |
 | `repository_languages` | How many files of each language main of a repository has. Only for people to read | **repository_id** → repositories, commit_sha, counted_at, files |
+| `handed_in_reviews` | What the assistant of a person found in a change that waited for a decision. Advice for the approver: only api reads it, so it reaches no gate, no agent and no pull request | **id**, run_id → runs, tree_hash, person_id → people, assistant, summary, findings, not_checked, created_at |
 
 **Bold** columns are the primary key, and an arrow names the table that a column points to. Types, limits and rules are in [db/migrations/](../../db/migrations/README.md).
 

@@ -4,6 +4,7 @@ Changes of tada (Think, Architect, Develop, Assure) that its users notice, newes
 
 ## Unreleased
 
+- Your own assistant can hand in what it found in a change that waits for a decision, with the tool `hand_in_review` or `tada review --hand-in`. The approver sees it as advice: it blocks nothing, and the change does not count as reviewed.
 - Before work begins, people see what tada can check in a repository: for each language in it, at which level, and what a missing capability means for the work. It is on the new page *What tada can check* of its backlog, in `tada repositories checks <owner/name>`, and in new readiness reports. No gate depends on it.
 - Whoever approves a change sees which checks GitHub demands before a merge and tada does not do, such as a minimum of coverage: on the page, in `tada review` and on the pull request. The readiness report of a repository lists them.
 - A person can let tada's reviewer look at a change that waits for their decision, on the page of the run or with `tada review --ask`. Findings that block go to an agent, and the result waits for a person in every mode.

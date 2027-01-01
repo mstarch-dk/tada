@@ -20,6 +20,10 @@ service ChangeService {
   // RejectChange takes the change out of staging and gives the work item to a
   // person.
   rpc RejectChange(RejectChangeRequest) returns (RejectChangeResponse) {}
+  // HandInReview stores what the assistant of a person found in a change that
+  // waits. It is advice for the approver: no gate, no agent and no pull request
+  // gets it, and the change does not count as reviewed.
+  rpc HandInReview(HandInReviewRequest) returns (HandInReviewResponse) {}
 }
 
 message GetChangeRequest {
@@ -75,6 +79,46 @@ message GetChangeResponse {
   RiskTier tier = 24;
   // What the checks on GitHub can still find. Not set: the run has no change.
   RequiredChecks required_checks = 25;
+  // What the assistants of people found in exactly this tree, the newest first.
+  // tada checked nothing of it. A client shows it apart from review.
+  repeated HandedInReview handed_in = 26;
+}
+
+message HandInReviewRequest {
+  string run_id = 1;
+  // The tree that the assistant looked at.
+  string tree = 2;
+  string summary = 3;
+  // Empty: it found nothing.
+  repeated HandedInFinding findings = 4;
+  repeated string not_checked = 5;
+}
+
+message HandInReviewResponse {}
+
+// HandedInReview is by the assistant of a person. tada cannot check which model
+// wrote it or what it read.
+message HandedInReview {
+  // The login of the person.
+  string person = 1;
+  // Empty: it came with the login of the person, so its name is not known.
+  string assistant = 2;
+  google.protobuf.Timestamp handed_in_at = 3;
+  string summary = 4;
+  repeated HandedInFinding findings = 5;
+  repeated string not_checked = 6;
+}
+
+// HandedInFinding has no field for blocking, because none of them can.
+message HandedInFinding {
+  // critical, high, medium or low.
+  string severity = 1;
+  string title = 2;
+  string explanation = 3;
+  // Empty: the finding is about the whole change.
+  string file = 4;
+  // 0: no line.
+  int32 line = 5;
 }
 
 // RequiredChecks are those that GitHub demands before a merge. It is the same for

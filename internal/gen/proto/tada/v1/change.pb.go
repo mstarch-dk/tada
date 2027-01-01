@@ -116,8 +116,11 @@ type GetChangeResponse struct {
 	Tier *RiskTier `protobuf:"bytes,24,opt,name=tier,proto3" json:"tier,omitempty"`
 	// What the checks on GitHub can still find. Not set: the run has no change.
 	RequiredChecks *RequiredChecks `protobuf:"bytes,25,opt,name=required_checks,json=requiredChecks,proto3" json:"required_checks,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	// What the assistants of people found in exactly this tree, the newest first.
+	// tada checked nothing of it. A client shows it apart from review.
+	HandedIn      []*HandedInReview `protobuf:"bytes,26,rep,name=handed_in,json=handedIn,proto3" json:"handed_in,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *GetChangeResponse) Reset() {
@@ -325,6 +328,295 @@ func (x *GetChangeResponse) GetRequiredChecks() *RequiredChecks {
 	return nil
 }
 
+func (x *GetChangeResponse) GetHandedIn() []*HandedInReview {
+	if x != nil {
+		return x.HandedIn
+	}
+	return nil
+}
+
+type HandInReviewRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	RunId string                 `protobuf:"bytes,1,opt,name=run_id,json=runId,proto3" json:"run_id,omitempty"`
+	// The tree that the assistant looked at.
+	Tree    string `protobuf:"bytes,2,opt,name=tree,proto3" json:"tree,omitempty"`
+	Summary string `protobuf:"bytes,3,opt,name=summary,proto3" json:"summary,omitempty"`
+	// Empty: it found nothing.
+	Findings      []*HandedInFinding `protobuf:"bytes,4,rep,name=findings,proto3" json:"findings,omitempty"`
+	NotChecked    []string           `protobuf:"bytes,5,rep,name=not_checked,json=notChecked,proto3" json:"not_checked,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *HandInReviewRequest) Reset() {
+	*x = HandInReviewRequest{}
+	mi := &file_tada_v1_change_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *HandInReviewRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*HandInReviewRequest) ProtoMessage() {}
+
+func (x *HandInReviewRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_tada_v1_change_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use HandInReviewRequest.ProtoReflect.Descriptor instead.
+func (*HandInReviewRequest) Descriptor() ([]byte, []int) {
+	return file_tada_v1_change_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *HandInReviewRequest) GetRunId() string {
+	if x != nil {
+		return x.RunId
+	}
+	return ""
+}
+
+func (x *HandInReviewRequest) GetTree() string {
+	if x != nil {
+		return x.Tree
+	}
+	return ""
+}
+
+func (x *HandInReviewRequest) GetSummary() string {
+	if x != nil {
+		return x.Summary
+	}
+	return ""
+}
+
+func (x *HandInReviewRequest) GetFindings() []*HandedInFinding {
+	if x != nil {
+		return x.Findings
+	}
+	return nil
+}
+
+func (x *HandInReviewRequest) GetNotChecked() []string {
+	if x != nil {
+		return x.NotChecked
+	}
+	return nil
+}
+
+type HandInReviewResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *HandInReviewResponse) Reset() {
+	*x = HandInReviewResponse{}
+	mi := &file_tada_v1_change_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *HandInReviewResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*HandInReviewResponse) ProtoMessage() {}
+
+func (x *HandInReviewResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_tada_v1_change_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use HandInReviewResponse.ProtoReflect.Descriptor instead.
+func (*HandInReviewResponse) Descriptor() ([]byte, []int) {
+	return file_tada_v1_change_proto_rawDescGZIP(), []int{3}
+}
+
+// HandedInReview is by the assistant of a person. tada cannot check which model
+// wrote it or what it read.
+type HandedInReview struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The login of the person.
+	Person string `protobuf:"bytes,1,opt,name=person,proto3" json:"person,omitempty"`
+	// Empty: it came with the login of the person, so its name is not known.
+	Assistant     string                 `protobuf:"bytes,2,opt,name=assistant,proto3" json:"assistant,omitempty"`
+	HandedInAt    *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=handed_in_at,json=handedInAt,proto3" json:"handed_in_at,omitempty"`
+	Summary       string                 `protobuf:"bytes,4,opt,name=summary,proto3" json:"summary,omitempty"`
+	Findings      []*HandedInFinding     `protobuf:"bytes,5,rep,name=findings,proto3" json:"findings,omitempty"`
+	NotChecked    []string               `protobuf:"bytes,6,rep,name=not_checked,json=notChecked,proto3" json:"not_checked,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *HandedInReview) Reset() {
+	*x = HandedInReview{}
+	mi := &file_tada_v1_change_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *HandedInReview) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*HandedInReview) ProtoMessage() {}
+
+func (x *HandedInReview) ProtoReflect() protoreflect.Message {
+	mi := &file_tada_v1_change_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use HandedInReview.ProtoReflect.Descriptor instead.
+func (*HandedInReview) Descriptor() ([]byte, []int) {
+	return file_tada_v1_change_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *HandedInReview) GetPerson() string {
+	if x != nil {
+		return x.Person
+	}
+	return ""
+}
+
+func (x *HandedInReview) GetAssistant() string {
+	if x != nil {
+		return x.Assistant
+	}
+	return ""
+}
+
+func (x *HandedInReview) GetHandedInAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.HandedInAt
+	}
+	return nil
+}
+
+func (x *HandedInReview) GetSummary() string {
+	if x != nil {
+		return x.Summary
+	}
+	return ""
+}
+
+func (x *HandedInReview) GetFindings() []*HandedInFinding {
+	if x != nil {
+		return x.Findings
+	}
+	return nil
+}
+
+func (x *HandedInReview) GetNotChecked() []string {
+	if x != nil {
+		return x.NotChecked
+	}
+	return nil
+}
+
+// HandedInFinding has no field for blocking, because none of them can.
+type HandedInFinding struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// critical, high, medium or low.
+	Severity    string `protobuf:"bytes,1,opt,name=severity,proto3" json:"severity,omitempty"`
+	Title       string `protobuf:"bytes,2,opt,name=title,proto3" json:"title,omitempty"`
+	Explanation string `protobuf:"bytes,3,opt,name=explanation,proto3" json:"explanation,omitempty"`
+	// Empty: the finding is about the whole change.
+	File string `protobuf:"bytes,4,opt,name=file,proto3" json:"file,omitempty"`
+	// 0: no line.
+	Line          int32 `protobuf:"varint,5,opt,name=line,proto3" json:"line,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *HandedInFinding) Reset() {
+	*x = HandedInFinding{}
+	mi := &file_tada_v1_change_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *HandedInFinding) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*HandedInFinding) ProtoMessage() {}
+
+func (x *HandedInFinding) ProtoReflect() protoreflect.Message {
+	mi := &file_tada_v1_change_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use HandedInFinding.ProtoReflect.Descriptor instead.
+func (*HandedInFinding) Descriptor() ([]byte, []int) {
+	return file_tada_v1_change_proto_rawDescGZIP(), []int{5}
+}
+
+func (x *HandedInFinding) GetSeverity() string {
+	if x != nil {
+		return x.Severity
+	}
+	return ""
+}
+
+func (x *HandedInFinding) GetTitle() string {
+	if x != nil {
+		return x.Title
+	}
+	return ""
+}
+
+func (x *HandedInFinding) GetExplanation() string {
+	if x != nil {
+		return x.Explanation
+	}
+	return ""
+}
+
+func (x *HandedInFinding) GetFile() string {
+	if x != nil {
+		return x.File
+	}
+	return ""
+}
+
+func (x *HandedInFinding) GetLine() int32 {
+	if x != nil {
+		return x.Line
+	}
+	return 0
+}
+
 // RequiredChecks are those that GitHub demands before a merge. It is the same for
 // each change of a repository, and has no text of an agent.
 type RequiredChecks struct {
@@ -339,7 +631,7 @@ type RequiredChecks struct {
 
 func (x *RequiredChecks) Reset() {
 	*x = RequiredChecks{}
-	mi := &file_tada_v1_change_proto_msgTypes[2]
+	mi := &file_tada_v1_change_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -351,7 +643,7 @@ func (x *RequiredChecks) String() string {
 func (*RequiredChecks) ProtoMessage() {}
 
 func (x *RequiredChecks) ProtoReflect() protoreflect.Message {
-	mi := &file_tada_v1_change_proto_msgTypes[2]
+	mi := &file_tada_v1_change_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -364,7 +656,7 @@ func (x *RequiredChecks) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RequiredChecks.ProtoReflect.Descriptor instead.
 func (*RequiredChecks) Descriptor() ([]byte, []int) {
-	return file_tada_v1_change_proto_rawDescGZIP(), []int{2}
+	return file_tada_v1_change_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *RequiredChecks) GetCompared() bool {
@@ -392,7 +684,7 @@ type RequiredCheck struct {
 
 func (x *RequiredCheck) Reset() {
 	*x = RequiredCheck{}
-	mi := &file_tada_v1_change_proto_msgTypes[3]
+	mi := &file_tada_v1_change_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -404,7 +696,7 @@ func (x *RequiredCheck) String() string {
 func (*RequiredCheck) ProtoMessage() {}
 
 func (x *RequiredCheck) ProtoReflect() protoreflect.Message {
-	mi := &file_tada_v1_change_proto_msgTypes[3]
+	mi := &file_tada_v1_change_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -417,7 +709,7 @@ func (x *RequiredCheck) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RequiredCheck.ProtoReflect.Descriptor instead.
 func (*RequiredCheck) Descriptor() ([]byte, []int) {
-	return file_tada_v1_change_proto_rawDescGZIP(), []int{3}
+	return file_tada_v1_change_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *RequiredCheck) GetName() string {
@@ -452,7 +744,7 @@ type RiskTier struct {
 
 func (x *RiskTier) Reset() {
 	*x = RiskTier{}
-	mi := &file_tada_v1_change_proto_msgTypes[4]
+	mi := &file_tada_v1_change_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -464,7 +756,7 @@ func (x *RiskTier) String() string {
 func (*RiskTier) ProtoMessage() {}
 
 func (x *RiskTier) ProtoReflect() protoreflect.Message {
-	mi := &file_tada_v1_change_proto_msgTypes[4]
+	mi := &file_tada_v1_change_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -477,7 +769,7 @@ func (x *RiskTier) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RiskTier.ProtoReflect.Descriptor instead.
 func (*RiskTier) Descriptor() ([]byte, []int) {
-	return file_tada_v1_change_proto_rawDescGZIP(), []int{4}
+	return file_tada_v1_change_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *RiskTier) GetTier() string {
@@ -519,7 +811,7 @@ type TierRule struct {
 
 func (x *TierRule) Reset() {
 	*x = TierRule{}
-	mi := &file_tada_v1_change_proto_msgTypes[5]
+	mi := &file_tada_v1_change_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -531,7 +823,7 @@ func (x *TierRule) String() string {
 func (*TierRule) ProtoMessage() {}
 
 func (x *TierRule) ProtoReflect() protoreflect.Message {
-	mi := &file_tada_v1_change_proto_msgTypes[5]
+	mi := &file_tada_v1_change_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -544,7 +836,7 @@ func (x *TierRule) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TierRule.ProtoReflect.Descriptor instead.
 func (*TierRule) Descriptor() ([]byte, []int) {
-	return file_tada_v1_change_proto_rawDescGZIP(), []int{5}
+	return file_tada_v1_change_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *TierRule) GetName() string {
@@ -573,7 +865,7 @@ type WithoutApproval struct {
 
 func (x *WithoutApproval) Reset() {
 	*x = WithoutApproval{}
-	mi := &file_tada_v1_change_proto_msgTypes[6]
+	mi := &file_tada_v1_change_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -585,7 +877,7 @@ func (x *WithoutApproval) String() string {
 func (*WithoutApproval) ProtoMessage() {}
 
 func (x *WithoutApproval) ProtoReflect() protoreflect.Message {
-	mi := &file_tada_v1_change_proto_msgTypes[6]
+	mi := &file_tada_v1_change_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -598,7 +890,7 @@ func (x *WithoutApproval) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WithoutApproval.ProtoReflect.Descriptor instead.
 func (*WithoutApproval) Descriptor() ([]byte, []int) {
-	return file_tada_v1_change_proto_rawDescGZIP(), []int{6}
+	return file_tada_v1_change_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *WithoutApproval) GetNeedsPerson() []string {
@@ -640,7 +932,7 @@ type Review struct {
 
 func (x *Review) Reset() {
 	*x = Review{}
-	mi := &file_tada_v1_change_proto_msgTypes[7]
+	mi := &file_tada_v1_change_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -652,7 +944,7 @@ func (x *Review) String() string {
 func (*Review) ProtoMessage() {}
 
 func (x *Review) ProtoReflect() protoreflect.Message {
-	mi := &file_tada_v1_change_proto_msgTypes[7]
+	mi := &file_tada_v1_change_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -665,7 +957,7 @@ func (x *Review) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Review.ProtoReflect.Descriptor instead.
 func (*Review) Descriptor() ([]byte, []int) {
-	return file_tada_v1_change_proto_rawDescGZIP(), []int{7}
+	return file_tada_v1_change_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *Review) GetResult() string {
@@ -763,7 +1055,7 @@ type ReviewFinding struct {
 
 func (x *ReviewFinding) Reset() {
 	*x = ReviewFinding{}
-	mi := &file_tada_v1_change_proto_msgTypes[8]
+	mi := &file_tada_v1_change_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -775,7 +1067,7 @@ func (x *ReviewFinding) String() string {
 func (*ReviewFinding) ProtoMessage() {}
 
 func (x *ReviewFinding) ProtoReflect() protoreflect.Message {
-	mi := &file_tada_v1_change_proto_msgTypes[8]
+	mi := &file_tada_v1_change_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -788,7 +1080,7 @@ func (x *ReviewFinding) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReviewFinding.ProtoReflect.Descriptor instead.
 func (*ReviewFinding) Descriptor() ([]byte, []int) {
-	return file_tada_v1_change_proto_rawDescGZIP(), []int{8}
+	return file_tada_v1_change_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *ReviewFinding) GetSeverity() string {
@@ -847,7 +1139,7 @@ type WarningAnswer struct {
 
 func (x *WarningAnswer) Reset() {
 	*x = WarningAnswer{}
-	mi := &file_tada_v1_change_proto_msgTypes[9]
+	mi := &file_tada_v1_change_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -859,7 +1151,7 @@ func (x *WarningAnswer) String() string {
 func (*WarningAnswer) ProtoMessage() {}
 
 func (x *WarningAnswer) ProtoReflect() protoreflect.Message {
-	mi := &file_tada_v1_change_proto_msgTypes[9]
+	mi := &file_tada_v1_change_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -872,7 +1164,7 @@ func (x *WarningAnswer) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WarningAnswer.ProtoReflect.Descriptor instead.
 func (*WarningAnswer) Descriptor() ([]byte, []int) {
-	return file_tada_v1_change_proto_rawDescGZIP(), []int{9}
+	return file_tada_v1_change_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *WarningAnswer) GetGate() string {
@@ -915,7 +1207,7 @@ type SkippedGate struct {
 
 func (x *SkippedGate) Reset() {
 	*x = SkippedGate{}
-	mi := &file_tada_v1_change_proto_msgTypes[10]
+	mi := &file_tada_v1_change_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -927,7 +1219,7 @@ func (x *SkippedGate) String() string {
 func (*SkippedGate) ProtoMessage() {}
 
 func (x *SkippedGate) ProtoReflect() protoreflect.Message {
-	mi := &file_tada_v1_change_proto_msgTypes[10]
+	mi := &file_tada_v1_change_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -940,7 +1232,7 @@ func (x *SkippedGate) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SkippedGate.ProtoReflect.Descriptor instead.
 func (*SkippedGate) Descriptor() ([]byte, []int) {
-	return file_tada_v1_change_proto_rawDescGZIP(), []int{10}
+	return file_tada_v1_change_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *SkippedGate) GetGate() string {
@@ -978,7 +1270,7 @@ type Criteria struct {
 
 func (x *Criteria) Reset() {
 	*x = Criteria{}
-	mi := &file_tada_v1_change_proto_msgTypes[11]
+	mi := &file_tada_v1_change_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -990,7 +1282,7 @@ func (x *Criteria) String() string {
 func (*Criteria) ProtoMessage() {}
 
 func (x *Criteria) ProtoReflect() protoreflect.Message {
-	mi := &file_tada_v1_change_proto_msgTypes[11]
+	mi := &file_tada_v1_change_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1003,7 +1295,7 @@ func (x *Criteria) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Criteria.ProtoReflect.Descriptor instead.
 func (*Criteria) Descriptor() ([]byte, []int) {
-	return file_tada_v1_change_proto_rawDescGZIP(), []int{11}
+	return file_tada_v1_change_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *Criteria) GetCriteria() []*ShownCriterion {
@@ -1049,7 +1341,7 @@ type ShownCriterion struct {
 
 func (x *ShownCriterion) Reset() {
 	*x = ShownCriterion{}
-	mi := &file_tada_v1_change_proto_msgTypes[12]
+	mi := &file_tada_v1_change_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1061,7 +1353,7 @@ func (x *ShownCriterion) String() string {
 func (*ShownCriterion) ProtoMessage() {}
 
 func (x *ShownCriterion) ProtoReflect() protoreflect.Message {
-	mi := &file_tada_v1_change_proto_msgTypes[12]
+	mi := &file_tada_v1_change_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1074,7 +1366,7 @@ func (x *ShownCriterion) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ShownCriterion.ProtoReflect.Descriptor instead.
 func (*ShownCriterion) Descriptor() ([]byte, []int) {
-	return file_tada_v1_change_proto_rawDescGZIP(), []int{12}
+	return file_tada_v1_change_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *ShownCriterion) GetNumber() int32 {
@@ -1143,7 +1435,7 @@ type CriterionTest struct {
 
 func (x *CriterionTest) Reset() {
 	*x = CriterionTest{}
-	mi := &file_tada_v1_change_proto_msgTypes[13]
+	mi := &file_tada_v1_change_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1155,7 +1447,7 @@ func (x *CriterionTest) String() string {
 func (*CriterionTest) ProtoMessage() {}
 
 func (x *CriterionTest) ProtoReflect() protoreflect.Message {
-	mi := &file_tada_v1_change_proto_msgTypes[13]
+	mi := &file_tada_v1_change_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1168,7 +1460,7 @@ func (x *CriterionTest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CriterionTest.ProtoReflect.Descriptor instead.
 func (*CriterionTest) Descriptor() ([]byte, []int) {
-	return file_tada_v1_change_proto_rawDescGZIP(), []int{13}
+	return file_tada_v1_change_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *CriterionTest) GetFile() string {
@@ -1217,7 +1509,7 @@ type CriterionReview struct {
 
 func (x *CriterionReview) Reset() {
 	*x = CriterionReview{}
-	mi := &file_tada_v1_change_proto_msgTypes[14]
+	mi := &file_tada_v1_change_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1229,7 +1521,7 @@ func (x *CriterionReview) String() string {
 func (*CriterionReview) ProtoMessage() {}
 
 func (x *CriterionReview) ProtoReflect() protoreflect.Message {
-	mi := &file_tada_v1_change_proto_msgTypes[14]
+	mi := &file_tada_v1_change_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1242,7 +1534,7 @@ func (x *CriterionReview) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CriterionReview.ProtoReflect.Descriptor instead.
 func (*CriterionReview) Descriptor() ([]byte, []int) {
-	return file_tada_v1_change_proto_rawDescGZIP(), []int{14}
+	return file_tada_v1_change_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *CriterionReview) GetFits() bool {
@@ -1276,7 +1568,7 @@ type ChangedTests struct {
 
 func (x *ChangedTests) Reset() {
 	*x = ChangedTests{}
-	mi := &file_tada_v1_change_proto_msgTypes[15]
+	mi := &file_tada_v1_change_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1288,7 +1580,7 @@ func (x *ChangedTests) String() string {
 func (*ChangedTests) ProtoMessage() {}
 
 func (x *ChangedTests) ProtoReflect() protoreflect.Message {
-	mi := &file_tada_v1_change_proto_msgTypes[15]
+	mi := &file_tada_v1_change_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1301,7 +1593,7 @@ func (x *ChangedTests) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ChangedTests.ProtoReflect.Descriptor instead.
 func (*ChangedTests) Descriptor() ([]byte, []int) {
-	return file_tada_v1_change_proto_rawDescGZIP(), []int{15}
+	return file_tada_v1_change_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *ChangedTests) GetTests() []*ChangedTest {
@@ -1348,7 +1640,7 @@ type UnreadTestFile struct {
 
 func (x *UnreadTestFile) Reset() {
 	*x = UnreadTestFile{}
-	mi := &file_tada_v1_change_proto_msgTypes[16]
+	mi := &file_tada_v1_change_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1360,7 +1652,7 @@ func (x *UnreadTestFile) String() string {
 func (*UnreadTestFile) ProtoMessage() {}
 
 func (x *UnreadTestFile) ProtoReflect() protoreflect.Message {
-	mi := &file_tada_v1_change_proto_msgTypes[16]
+	mi := &file_tada_v1_change_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1373,7 +1665,7 @@ func (x *UnreadTestFile) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UnreadTestFile.ProtoReflect.Descriptor instead.
 func (*UnreadTestFile) Descriptor() ([]byte, []int) {
-	return file_tada_v1_change_proto_rawDescGZIP(), []int{16}
+	return file_tada_v1_change_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *UnreadTestFile) GetFile() string {
@@ -1418,7 +1710,7 @@ type TestLevel struct {
 
 func (x *TestLevel) Reset() {
 	*x = TestLevel{}
-	mi := &file_tada_v1_change_proto_msgTypes[17]
+	mi := &file_tada_v1_change_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1430,7 +1722,7 @@ func (x *TestLevel) String() string {
 func (*TestLevel) ProtoMessage() {}
 
 func (x *TestLevel) ProtoReflect() protoreflect.Message {
-	mi := &file_tada_v1_change_proto_msgTypes[17]
+	mi := &file_tada_v1_change_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1443,7 +1735,7 @@ func (x *TestLevel) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TestLevel.ProtoReflect.Descriptor instead.
 func (*TestLevel) Descriptor() ([]byte, []int) {
-	return file_tada_v1_change_proto_rawDescGZIP(), []int{17}
+	return file_tada_v1_change_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *TestLevel) GetLanguage() string {
@@ -1481,7 +1773,7 @@ type Rename struct {
 
 func (x *Rename) Reset() {
 	*x = Rename{}
-	mi := &file_tada_v1_change_proto_msgTypes[18]
+	mi := &file_tada_v1_change_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1493,7 +1785,7 @@ func (x *Rename) String() string {
 func (*Rename) ProtoMessage() {}
 
 func (x *Rename) ProtoReflect() protoreflect.Message {
-	mi := &file_tada_v1_change_proto_msgTypes[18]
+	mi := &file_tada_v1_change_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1506,7 +1798,7 @@ func (x *Rename) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Rename.ProtoReflect.Descriptor instead.
 func (*Rename) Descriptor() ([]byte, []int) {
-	return file_tada_v1_change_proto_rawDescGZIP(), []int{18}
+	return file_tada_v1_change_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *Rename) GetOld() string {
@@ -1550,7 +1842,7 @@ type ChangedTest struct {
 
 func (x *ChangedTest) Reset() {
 	*x = ChangedTest{}
-	mi := &file_tada_v1_change_proto_msgTypes[19]
+	mi := &file_tada_v1_change_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1562,7 +1854,7 @@ func (x *ChangedTest) String() string {
 func (*ChangedTest) ProtoMessage() {}
 
 func (x *ChangedTest) ProtoReflect() protoreflect.Message {
-	mi := &file_tada_v1_change_proto_msgTypes[19]
+	mi := &file_tada_v1_change_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1575,7 +1867,7 @@ func (x *ChangedTest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ChangedTest.ProtoReflect.Descriptor instead.
 func (*ChangedTest) Descriptor() ([]byte, []int) {
-	return file_tada_v1_change_proto_rawDescGZIP(), []int{19}
+	return file_tada_v1_change_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *ChangedTest) GetFile() string {
@@ -1630,7 +1922,7 @@ type Dependencies struct {
 
 func (x *Dependencies) Reset() {
 	*x = Dependencies{}
-	mi := &file_tada_v1_change_proto_msgTypes[20]
+	mi := &file_tada_v1_change_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1642,7 +1934,7 @@ func (x *Dependencies) String() string {
 func (*Dependencies) ProtoMessage() {}
 
 func (x *Dependencies) ProtoReflect() protoreflect.Message {
-	mi := &file_tada_v1_change_proto_msgTypes[20]
+	mi := &file_tada_v1_change_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1655,7 +1947,7 @@ func (x *Dependencies) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Dependencies.ProtoReflect.Descriptor instead.
 func (*Dependencies) Descriptor() ([]byte, []int) {
-	return file_tada_v1_change_proto_rawDescGZIP(), []int{20}
+	return file_tada_v1_change_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *Dependencies) GetPackages() []*Dependency {
@@ -1691,7 +1983,7 @@ type Dependency struct {
 
 func (x *Dependency) Reset() {
 	*x = Dependency{}
-	mi := &file_tada_v1_change_proto_msgTypes[21]
+	mi := &file_tada_v1_change_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1703,7 +1995,7 @@ func (x *Dependency) String() string {
 func (*Dependency) ProtoMessage() {}
 
 func (x *Dependency) ProtoReflect() protoreflect.Message {
-	mi := &file_tada_v1_change_proto_msgTypes[21]
+	mi := &file_tada_v1_change_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1716,7 +2008,7 @@ func (x *Dependency) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Dependency.ProtoReflect.Descriptor instead.
 func (*Dependency) Descriptor() ([]byte, []int) {
-	return file_tada_v1_change_proto_rawDescGZIP(), []int{21}
+	return file_tada_v1_change_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *Dependency) GetSystem() string {
@@ -1796,7 +2088,7 @@ type ClosingNote struct {
 
 func (x *ClosingNote) Reset() {
 	*x = ClosingNote{}
-	mi := &file_tada_v1_change_proto_msgTypes[22]
+	mi := &file_tada_v1_change_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1808,7 +2100,7 @@ func (x *ClosingNote) String() string {
 func (*ClosingNote) ProtoMessage() {}
 
 func (x *ClosingNote) ProtoReflect() protoreflect.Message {
-	mi := &file_tada_v1_change_proto_msgTypes[22]
+	mi := &file_tada_v1_change_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1821,7 +2113,7 @@ func (x *ClosingNote) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ClosingNote.ProtoReflect.Descriptor instead.
 func (*ClosingNote) Descriptor() ([]byte, []int) {
-	return file_tada_v1_change_proto_rawDescGZIP(), []int{22}
+	return file_tada_v1_change_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *ClosingNote) GetDone() string {
@@ -1873,7 +2165,7 @@ type ChangedFile struct {
 
 func (x *ChangedFile) Reset() {
 	*x = ChangedFile{}
-	mi := &file_tada_v1_change_proto_msgTypes[23]
+	mi := &file_tada_v1_change_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1885,7 +2177,7 @@ func (x *ChangedFile) String() string {
 func (*ChangedFile) ProtoMessage() {}
 
 func (x *ChangedFile) ProtoReflect() protoreflect.Message {
-	mi := &file_tada_v1_change_proto_msgTypes[23]
+	mi := &file_tada_v1_change_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1898,7 +2190,7 @@ func (x *ChangedFile) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ChangedFile.ProtoReflect.Descriptor instead.
 func (*ChangedFile) Descriptor() ([]byte, []int) {
-	return file_tada_v1_change_proto_rawDescGZIP(), []int{23}
+	return file_tada_v1_change_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *ChangedFile) GetPath() string {
@@ -1997,7 +2289,7 @@ type GetChangedFileRequest struct {
 
 func (x *GetChangedFileRequest) Reset() {
 	*x = GetChangedFileRequest{}
-	mi := &file_tada_v1_change_proto_msgTypes[24]
+	mi := &file_tada_v1_change_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2009,7 +2301,7 @@ func (x *GetChangedFileRequest) String() string {
 func (*GetChangedFileRequest) ProtoMessage() {}
 
 func (x *GetChangedFileRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_tada_v1_change_proto_msgTypes[24]
+	mi := &file_tada_v1_change_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2022,7 +2314,7 @@ func (x *GetChangedFileRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetChangedFileRequest.ProtoReflect.Descriptor instead.
 func (*GetChangedFileRequest) Descriptor() ([]byte, []int) {
-	return file_tada_v1_change_proto_rawDescGZIP(), []int{24}
+	return file_tada_v1_change_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *GetChangedFileRequest) GetRunId() string {
@@ -2057,7 +2349,7 @@ type GetChangedFileResponse struct {
 
 func (x *GetChangedFileResponse) Reset() {
 	*x = GetChangedFileResponse{}
-	mi := &file_tada_v1_change_proto_msgTypes[25]
+	mi := &file_tada_v1_change_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2069,7 +2361,7 @@ func (x *GetChangedFileResponse) String() string {
 func (*GetChangedFileResponse) ProtoMessage() {}
 
 func (x *GetChangedFileResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_tada_v1_change_proto_msgTypes[25]
+	mi := &file_tada_v1_change_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2082,7 +2374,7 @@ func (x *GetChangedFileResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetChangedFileResponse.ProtoReflect.Descriptor instead.
 func (*GetChangedFileResponse) Descriptor() ([]byte, []int) {
-	return file_tada_v1_change_proto_rawDescGZIP(), []int{25}
+	return file_tada_v1_change_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *GetChangedFileResponse) GetContent() []byte {
@@ -2111,7 +2403,7 @@ type GateResult struct {
 
 func (x *GateResult) Reset() {
 	*x = GateResult{}
-	mi := &file_tada_v1_change_proto_msgTypes[26]
+	mi := &file_tada_v1_change_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2123,7 +2415,7 @@ func (x *GateResult) String() string {
 func (*GateResult) ProtoMessage() {}
 
 func (x *GateResult) ProtoReflect() protoreflect.Message {
-	mi := &file_tada_v1_change_proto_msgTypes[26]
+	mi := &file_tada_v1_change_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2136,7 +2428,7 @@ func (x *GateResult) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GateResult.ProtoReflect.Descriptor instead.
 func (*GateResult) Descriptor() ([]byte, []int) {
-	return file_tada_v1_change_proto_rawDescGZIP(), []int{26}
+	return file_tada_v1_change_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *GateResult) GetGate() string {
@@ -2185,7 +2477,7 @@ type Decision struct {
 
 func (x *Decision) Reset() {
 	*x = Decision{}
-	mi := &file_tada_v1_change_proto_msgTypes[27]
+	mi := &file_tada_v1_change_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2197,7 +2489,7 @@ func (x *Decision) String() string {
 func (*Decision) ProtoMessage() {}
 
 func (x *Decision) ProtoReflect() protoreflect.Message {
-	mi := &file_tada_v1_change_proto_msgTypes[27]
+	mi := &file_tada_v1_change_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2210,7 +2502,7 @@ func (x *Decision) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Decision.ProtoReflect.Descriptor instead.
 func (*Decision) Descriptor() ([]byte, []int) {
-	return file_tada_v1_change_proto_rawDescGZIP(), []int{27}
+	return file_tada_v1_change_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *Decision) GetDecision() string {
@@ -2266,7 +2558,7 @@ type Promotion struct {
 
 func (x *Promotion) Reset() {
 	*x = Promotion{}
-	mi := &file_tada_v1_change_proto_msgTypes[28]
+	mi := &file_tada_v1_change_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2278,7 +2570,7 @@ func (x *Promotion) String() string {
 func (*Promotion) ProtoMessage() {}
 
 func (x *Promotion) ProtoReflect() protoreflect.Message {
-	mi := &file_tada_v1_change_proto_msgTypes[28]
+	mi := &file_tada_v1_change_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2291,7 +2583,7 @@ func (x *Promotion) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Promotion.ProtoReflect.Descriptor instead.
 func (*Promotion) Descriptor() ([]byte, []int) {
-	return file_tada_v1_change_proto_rawDescGZIP(), []int{28}
+	return file_tada_v1_change_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *Promotion) GetStatus() string {
@@ -2331,7 +2623,7 @@ type ApproveChangeRequest struct {
 
 func (x *ApproveChangeRequest) Reset() {
 	*x = ApproveChangeRequest{}
-	mi := &file_tada_v1_change_proto_msgTypes[29]
+	mi := &file_tada_v1_change_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2343,7 +2635,7 @@ func (x *ApproveChangeRequest) String() string {
 func (*ApproveChangeRequest) ProtoMessage() {}
 
 func (x *ApproveChangeRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_tada_v1_change_proto_msgTypes[29]
+	mi := &file_tada_v1_change_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2356,7 +2648,7 @@ func (x *ApproveChangeRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ApproveChangeRequest.ProtoReflect.Descriptor instead.
 func (*ApproveChangeRequest) Descriptor() ([]byte, []int) {
-	return file_tada_v1_change_proto_rawDescGZIP(), []int{29}
+	return file_tada_v1_change_proto_rawDescGZIP(), []int{33}
 }
 
 func (x *ApproveChangeRequest) GetRunId() string {
@@ -2410,7 +2702,7 @@ type ApproveChangeResponse struct {
 
 func (x *ApproveChangeResponse) Reset() {
 	*x = ApproveChangeResponse{}
-	mi := &file_tada_v1_change_proto_msgTypes[30]
+	mi := &file_tada_v1_change_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2422,7 +2714,7 @@ func (x *ApproveChangeResponse) String() string {
 func (*ApproveChangeResponse) ProtoMessage() {}
 
 func (x *ApproveChangeResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_tada_v1_change_proto_msgTypes[30]
+	mi := &file_tada_v1_change_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2435,7 +2727,7 @@ func (x *ApproveChangeResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ApproveChangeResponse.ProtoReflect.Descriptor instead.
 func (*ApproveChangeResponse) Descriptor() ([]byte, []int) {
-	return file_tada_v1_change_proto_rawDescGZIP(), []int{30}
+	return file_tada_v1_change_proto_rawDescGZIP(), []int{34}
 }
 
 func (x *ApproveChangeResponse) GetException() bool {
@@ -2456,7 +2748,7 @@ type RejectChangeRequest struct {
 
 func (x *RejectChangeRequest) Reset() {
 	*x = RejectChangeRequest{}
-	mi := &file_tada_v1_change_proto_msgTypes[31]
+	mi := &file_tada_v1_change_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2468,7 +2760,7 @@ func (x *RejectChangeRequest) String() string {
 func (*RejectChangeRequest) ProtoMessage() {}
 
 func (x *RejectChangeRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_tada_v1_change_proto_msgTypes[31]
+	mi := &file_tada_v1_change_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2481,7 +2773,7 @@ func (x *RejectChangeRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RejectChangeRequest.ProtoReflect.Descriptor instead.
 func (*RejectChangeRequest) Descriptor() ([]byte, []int) {
-	return file_tada_v1_change_proto_rawDescGZIP(), []int{31}
+	return file_tada_v1_change_proto_rawDescGZIP(), []int{35}
 }
 
 func (x *RejectChangeRequest) GetRunId() string {
@@ -2513,7 +2805,7 @@ type RejectChangeResponse struct {
 
 func (x *RejectChangeResponse) Reset() {
 	*x = RejectChangeResponse{}
-	mi := &file_tada_v1_change_proto_msgTypes[32]
+	mi := &file_tada_v1_change_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2525,7 +2817,7 @@ func (x *RejectChangeResponse) String() string {
 func (*RejectChangeResponse) ProtoMessage() {}
 
 func (x *RejectChangeResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_tada_v1_change_proto_msgTypes[32]
+	mi := &file_tada_v1_change_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2538,7 +2830,7 @@ func (x *RejectChangeResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RejectChangeResponse.ProtoReflect.Descriptor instead.
 func (*RejectChangeResponse) Descriptor() ([]byte, []int) {
-	return file_tada_v1_change_proto_rawDescGZIP(), []int{32}
+	return file_tada_v1_change_proto_rawDescGZIP(), []int{36}
 }
 
 var File_tada_v1_change_proto protoreflect.FileDescriptor
@@ -2547,7 +2839,7 @@ const file_tada_v1_change_proto_rawDesc = "" +
 	"\n" +
 	"\x14tada/v1/change.proto\x12\atada.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x15tada/v1/backlog.proto\")\n" +
 	"\x10GetChangeRequest\x12\x15\n" +
-	"\x06run_id\x18\x01 \x01(\tR\x05runId\"\xad\b\n" +
+	"\x06run_id\x18\x01 \x01(\tR\x05runId\"\xe3\b\n" +
 	"\x11GetChangeResponse\x12\x1e\n" +
 	"\n" +
 	"repository\x18\x01 \x01(\tR\n" +
@@ -2579,7 +2871,31 @@ const file_tada_v1_change_proto_rawDesc = "" +
 	"notApplied\x12C\n" +
 	"\x10without_approval\x18\x17 \x01(\v2\x18.tada.v1.WithoutApprovalR\x0fwithoutApproval\x12%\n" +
 	"\x04tier\x18\x18 \x01(\v2\x11.tada.v1.RiskTierR\x04tier\x12@\n" +
-	"\x0frequired_checks\x18\x19 \x01(\v2\x17.tada.v1.RequiredChecksR\x0erequiredChecks\"e\n" +
+	"\x0frequired_checks\x18\x19 \x01(\v2\x17.tada.v1.RequiredChecksR\x0erequiredChecks\x124\n" +
+	"\thanded_in\x18\x1a \x03(\v2\x17.tada.v1.HandedInReviewR\bhandedIn\"\xb1\x01\n" +
+	"\x13HandInReviewRequest\x12\x15\n" +
+	"\x06run_id\x18\x01 \x01(\tR\x05runId\x12\x12\n" +
+	"\x04tree\x18\x02 \x01(\tR\x04tree\x12\x18\n" +
+	"\asummary\x18\x03 \x01(\tR\asummary\x124\n" +
+	"\bfindings\x18\x04 \x03(\v2\x18.tada.v1.HandedInFindingR\bfindings\x12\x1f\n" +
+	"\vnot_checked\x18\x05 \x03(\tR\n" +
+	"notChecked\"\x16\n" +
+	"\x14HandInReviewResponse\"\xf5\x01\n" +
+	"\x0eHandedInReview\x12\x16\n" +
+	"\x06person\x18\x01 \x01(\tR\x06person\x12\x1c\n" +
+	"\tassistant\x18\x02 \x01(\tR\tassistant\x12<\n" +
+	"\fhanded_in_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
+	"handedInAt\x12\x18\n" +
+	"\asummary\x18\x04 \x01(\tR\asummary\x124\n" +
+	"\bfindings\x18\x05 \x03(\v2\x18.tada.v1.HandedInFindingR\bfindings\x12\x1f\n" +
+	"\vnot_checked\x18\x06 \x03(\tR\n" +
+	"notChecked\"\x8d\x01\n" +
+	"\x0fHandedInFinding\x12\x1a\n" +
+	"\bseverity\x18\x01 \x01(\tR\bseverity\x12\x14\n" +
+	"\x05title\x18\x02 \x01(\tR\x05title\x12 \n" +
+	"\vexplanation\x18\x03 \x01(\tR\vexplanation\x12\x12\n" +
+	"\x04file\x18\x04 \x01(\tR\x04file\x12\x12\n" +
+	"\x04line\x18\x05 \x01(\x05R\x04line\"e\n" +
 	"\x0eRequiredChecks\x12\x1a\n" +
 	"\bcompared\x18\x01 \x01(\bR\bcompared\x127\n" +
 	"\vnot_covered\x18\x02 \x03(\v2\x16.tada.v1.RequiredCheckR\n" +
@@ -2747,12 +3063,13 @@ const file_tada_v1_change_proto_rawDesc = "" +
 	"\x06run_id\x18\x01 \x01(\tR\x05runId\x12\x12\n" +
 	"\x04tree\x18\x02 \x01(\tR\x04tree\x12\x16\n" +
 	"\x06reason\x18\x03 \x01(\tR\x06reason\"\x16\n" +
-	"\x14RejectChangeResponse2\xcb\x02\n" +
+	"\x14RejectChangeResponse2\x9a\x03\n" +
 	"\rChangeService\x12D\n" +
 	"\tGetChange\x12\x19.tada.v1.GetChangeRequest\x1a\x1a.tada.v1.GetChangeResponse\"\x00\x12S\n" +
 	"\x0eGetChangedFile\x12\x1e.tada.v1.GetChangedFileRequest\x1a\x1f.tada.v1.GetChangedFileResponse\"\x00\x12P\n" +
 	"\rApproveChange\x12\x1d.tada.v1.ApproveChangeRequest\x1a\x1e.tada.v1.ApproveChangeResponse\"\x00\x12M\n" +
-	"\fRejectChange\x12\x1c.tada.v1.RejectChangeRequest\x1a\x1d.tada.v1.RejectChangeResponse\"\x00B\x7f\n" +
+	"\fRejectChange\x12\x1c.tada.v1.RejectChangeRequest\x1a\x1d.tada.v1.RejectChangeResponse\"\x00\x12M\n" +
+	"\fHandInReview\x12\x1c.tada.v1.HandInReviewRequest\x1a\x1d.tada.v1.HandInReviewResponse\"\x00B\x7f\n" +
 	"\vcom.tada.v1B\vChangeProtoP\x01Z&tada/internal/gen/proto/tada/v1;tadav1\xa2\x02\x03TXX\xaa\x02\aTada.V1\xca\x02\aTada\\V1\xe2\x02\x13Tada\\V1\\GPBMetadata\xea\x02\bTada::V1b\x06proto3"
 
 var (
@@ -2767,85 +3084,95 @@ func file_tada_v1_change_proto_rawDescGZIP() []byte {
 	return file_tada_v1_change_proto_rawDescData
 }
 
-var file_tada_v1_change_proto_msgTypes = make([]protoimpl.MessageInfo, 33)
+var file_tada_v1_change_proto_msgTypes = make([]protoimpl.MessageInfo, 37)
 var file_tada_v1_change_proto_goTypes = []any{
 	(*GetChangeRequest)(nil),       // 0: tada.v1.GetChangeRequest
 	(*GetChangeResponse)(nil),      // 1: tada.v1.GetChangeResponse
-	(*RequiredChecks)(nil),         // 2: tada.v1.RequiredChecks
-	(*RequiredCheck)(nil),          // 3: tada.v1.RequiredCheck
-	(*RiskTier)(nil),               // 4: tada.v1.RiskTier
-	(*TierRule)(nil),               // 5: tada.v1.TierRule
-	(*WithoutApproval)(nil),        // 6: tada.v1.WithoutApproval
-	(*Review)(nil),                 // 7: tada.v1.Review
-	(*ReviewFinding)(nil),          // 8: tada.v1.ReviewFinding
-	(*WarningAnswer)(nil),          // 9: tada.v1.WarningAnswer
-	(*SkippedGate)(nil),            // 10: tada.v1.SkippedGate
-	(*Criteria)(nil),               // 11: tada.v1.Criteria
-	(*ShownCriterion)(nil),         // 12: tada.v1.ShownCriterion
-	(*CriterionTest)(nil),          // 13: tada.v1.CriterionTest
-	(*CriterionReview)(nil),        // 14: tada.v1.CriterionReview
-	(*ChangedTests)(nil),           // 15: tada.v1.ChangedTests
-	(*UnreadTestFile)(nil),         // 16: tada.v1.UnreadTestFile
-	(*TestLevel)(nil),              // 17: tada.v1.TestLevel
-	(*Rename)(nil),                 // 18: tada.v1.Rename
-	(*ChangedTest)(nil),            // 19: tada.v1.ChangedTest
-	(*Dependencies)(nil),           // 20: tada.v1.Dependencies
-	(*Dependency)(nil),             // 21: tada.v1.Dependency
-	(*ClosingNote)(nil),            // 22: tada.v1.ClosingNote
-	(*ChangedFile)(nil),            // 23: tada.v1.ChangedFile
-	(*GetChangedFileRequest)(nil),  // 24: tada.v1.GetChangedFileRequest
-	(*GetChangedFileResponse)(nil), // 25: tada.v1.GetChangedFileResponse
-	(*GateResult)(nil),             // 26: tada.v1.GateResult
-	(*Decision)(nil),               // 27: tada.v1.Decision
-	(*Promotion)(nil),              // 28: tada.v1.Promotion
-	(*ApproveChangeRequest)(nil),   // 29: tada.v1.ApproveChangeRequest
-	(*ApproveChangeResponse)(nil),  // 30: tada.v1.ApproveChangeResponse
-	(*RejectChangeRequest)(nil),    // 31: tada.v1.RejectChangeRequest
-	(*RejectChangeResponse)(nil),   // 32: tada.v1.RejectChangeResponse
-	(*ReviewPolicy)(nil),           // 33: tada.v1.ReviewPolicy
-	(*timestamppb.Timestamp)(nil),  // 34: google.protobuf.Timestamp
+	(*HandInReviewRequest)(nil),    // 2: tada.v1.HandInReviewRequest
+	(*HandInReviewResponse)(nil),   // 3: tada.v1.HandInReviewResponse
+	(*HandedInReview)(nil),         // 4: tada.v1.HandedInReview
+	(*HandedInFinding)(nil),        // 5: tada.v1.HandedInFinding
+	(*RequiredChecks)(nil),         // 6: tada.v1.RequiredChecks
+	(*RequiredCheck)(nil),          // 7: tada.v1.RequiredCheck
+	(*RiskTier)(nil),               // 8: tada.v1.RiskTier
+	(*TierRule)(nil),               // 9: tada.v1.TierRule
+	(*WithoutApproval)(nil),        // 10: tada.v1.WithoutApproval
+	(*Review)(nil),                 // 11: tada.v1.Review
+	(*ReviewFinding)(nil),          // 12: tada.v1.ReviewFinding
+	(*WarningAnswer)(nil),          // 13: tada.v1.WarningAnswer
+	(*SkippedGate)(nil),            // 14: tada.v1.SkippedGate
+	(*Criteria)(nil),               // 15: tada.v1.Criteria
+	(*ShownCriterion)(nil),         // 16: tada.v1.ShownCriterion
+	(*CriterionTest)(nil),          // 17: tada.v1.CriterionTest
+	(*CriterionReview)(nil),        // 18: tada.v1.CriterionReview
+	(*ChangedTests)(nil),           // 19: tada.v1.ChangedTests
+	(*UnreadTestFile)(nil),         // 20: tada.v1.UnreadTestFile
+	(*TestLevel)(nil),              // 21: tada.v1.TestLevel
+	(*Rename)(nil),                 // 22: tada.v1.Rename
+	(*ChangedTest)(nil),            // 23: tada.v1.ChangedTest
+	(*Dependencies)(nil),           // 24: tada.v1.Dependencies
+	(*Dependency)(nil),             // 25: tada.v1.Dependency
+	(*ClosingNote)(nil),            // 26: tada.v1.ClosingNote
+	(*ChangedFile)(nil),            // 27: tada.v1.ChangedFile
+	(*GetChangedFileRequest)(nil),  // 28: tada.v1.GetChangedFileRequest
+	(*GetChangedFileResponse)(nil), // 29: tada.v1.GetChangedFileResponse
+	(*GateResult)(nil),             // 30: tada.v1.GateResult
+	(*Decision)(nil),               // 31: tada.v1.Decision
+	(*Promotion)(nil),              // 32: tada.v1.Promotion
+	(*ApproveChangeRequest)(nil),   // 33: tada.v1.ApproveChangeRequest
+	(*ApproveChangeResponse)(nil),  // 34: tada.v1.ApproveChangeResponse
+	(*RejectChangeRequest)(nil),    // 35: tada.v1.RejectChangeRequest
+	(*RejectChangeResponse)(nil),   // 36: tada.v1.RejectChangeResponse
+	(*timestamppb.Timestamp)(nil),  // 37: google.protobuf.Timestamp
+	(*ReviewPolicy)(nil),           // 38: tada.v1.ReviewPolicy
 }
 var file_tada_v1_change_proto_depIdxs = []int32{
-	23, // 0: tada.v1.GetChangeResponse.files:type_name -> tada.v1.ChangedFile
-	26, // 1: tada.v1.GetChangeResponse.gates:type_name -> tada.v1.GateResult
-	27, // 2: tada.v1.GetChangeResponse.decision:type_name -> tada.v1.Decision
-	28, // 3: tada.v1.GetChangeResponse.promotion:type_name -> tada.v1.Promotion
-	22, // 4: tada.v1.GetChangeResponse.closing_note:type_name -> tada.v1.ClosingNote
-	20, // 5: tada.v1.GetChangeResponse.dependencies:type_name -> tada.v1.Dependencies
-	15, // 6: tada.v1.GetChangeResponse.changed_tests:type_name -> tada.v1.ChangedTests
-	11, // 7: tada.v1.GetChangeResponse.criteria:type_name -> tada.v1.Criteria
-	7,  // 8: tada.v1.GetChangeResponse.review:type_name -> tada.v1.Review
-	10, // 9: tada.v1.GetChangeResponse.not_applied:type_name -> tada.v1.SkippedGate
-	6,  // 10: tada.v1.GetChangeResponse.without_approval:type_name -> tada.v1.WithoutApproval
-	4,  // 11: tada.v1.GetChangeResponse.tier:type_name -> tada.v1.RiskTier
-	2,  // 12: tada.v1.GetChangeResponse.required_checks:type_name -> tada.v1.RequiredChecks
-	3,  // 13: tada.v1.RequiredChecks.not_covered:type_name -> tada.v1.RequiredCheck
-	5,  // 14: tada.v1.RiskTier.rules:type_name -> tada.v1.TierRule
-	8,  // 15: tada.v1.Review.findings:type_name -> tada.v1.ReviewFinding
-	9,  // 16: tada.v1.Review.warnings:type_name -> tada.v1.WarningAnswer
-	33, // 17: tada.v1.Review.policy:type_name -> tada.v1.ReviewPolicy
-	12, // 18: tada.v1.Criteria.criteria:type_name -> tada.v1.ShownCriterion
-	13, // 19: tada.v1.ShownCriterion.tests:type_name -> tada.v1.CriterionTest
-	14, // 20: tada.v1.ShownCriterion.review:type_name -> tada.v1.CriterionReview
-	19, // 21: tada.v1.ChangedTests.tests:type_name -> tada.v1.ChangedTest
-	18, // 22: tada.v1.ChangedTests.renames:type_name -> tada.v1.Rename
-	16, // 23: tada.v1.ChangedTests.unread:type_name -> tada.v1.UnreadTestFile
-	17, // 24: tada.v1.ChangedTests.levels:type_name -> tada.v1.TestLevel
-	21, // 25: tada.v1.Dependencies.packages:type_name -> tada.v1.Dependency
-	34, // 26: tada.v1.Decision.decided_at:type_name -> google.protobuf.Timestamp
-	0,  // 27: tada.v1.ChangeService.GetChange:input_type -> tada.v1.GetChangeRequest
-	24, // 28: tada.v1.ChangeService.GetChangedFile:input_type -> tada.v1.GetChangedFileRequest
-	29, // 29: tada.v1.ChangeService.ApproveChange:input_type -> tada.v1.ApproveChangeRequest
-	31, // 30: tada.v1.ChangeService.RejectChange:input_type -> tada.v1.RejectChangeRequest
-	1,  // 31: tada.v1.ChangeService.GetChange:output_type -> tada.v1.GetChangeResponse
-	25, // 32: tada.v1.ChangeService.GetChangedFile:output_type -> tada.v1.GetChangedFileResponse
-	30, // 33: tada.v1.ChangeService.ApproveChange:output_type -> tada.v1.ApproveChangeResponse
-	32, // 34: tada.v1.ChangeService.RejectChange:output_type -> tada.v1.RejectChangeResponse
-	31, // [31:35] is the sub-list for method output_type
-	27, // [27:31] is the sub-list for method input_type
-	27, // [27:27] is the sub-list for extension type_name
-	27, // [27:27] is the sub-list for extension extendee
-	0,  // [0:27] is the sub-list for field type_name
+	27, // 0: tada.v1.GetChangeResponse.files:type_name -> tada.v1.ChangedFile
+	30, // 1: tada.v1.GetChangeResponse.gates:type_name -> tada.v1.GateResult
+	31, // 2: tada.v1.GetChangeResponse.decision:type_name -> tada.v1.Decision
+	32, // 3: tada.v1.GetChangeResponse.promotion:type_name -> tada.v1.Promotion
+	26, // 4: tada.v1.GetChangeResponse.closing_note:type_name -> tada.v1.ClosingNote
+	24, // 5: tada.v1.GetChangeResponse.dependencies:type_name -> tada.v1.Dependencies
+	19, // 6: tada.v1.GetChangeResponse.changed_tests:type_name -> tada.v1.ChangedTests
+	15, // 7: tada.v1.GetChangeResponse.criteria:type_name -> tada.v1.Criteria
+	11, // 8: tada.v1.GetChangeResponse.review:type_name -> tada.v1.Review
+	14, // 9: tada.v1.GetChangeResponse.not_applied:type_name -> tada.v1.SkippedGate
+	10, // 10: tada.v1.GetChangeResponse.without_approval:type_name -> tada.v1.WithoutApproval
+	8,  // 11: tada.v1.GetChangeResponse.tier:type_name -> tada.v1.RiskTier
+	6,  // 12: tada.v1.GetChangeResponse.required_checks:type_name -> tada.v1.RequiredChecks
+	4,  // 13: tada.v1.GetChangeResponse.handed_in:type_name -> tada.v1.HandedInReview
+	5,  // 14: tada.v1.HandInReviewRequest.findings:type_name -> tada.v1.HandedInFinding
+	37, // 15: tada.v1.HandedInReview.handed_in_at:type_name -> google.protobuf.Timestamp
+	5,  // 16: tada.v1.HandedInReview.findings:type_name -> tada.v1.HandedInFinding
+	7,  // 17: tada.v1.RequiredChecks.not_covered:type_name -> tada.v1.RequiredCheck
+	9,  // 18: tada.v1.RiskTier.rules:type_name -> tada.v1.TierRule
+	12, // 19: tada.v1.Review.findings:type_name -> tada.v1.ReviewFinding
+	13, // 20: tada.v1.Review.warnings:type_name -> tada.v1.WarningAnswer
+	38, // 21: tada.v1.Review.policy:type_name -> tada.v1.ReviewPolicy
+	16, // 22: tada.v1.Criteria.criteria:type_name -> tada.v1.ShownCriterion
+	17, // 23: tada.v1.ShownCriterion.tests:type_name -> tada.v1.CriterionTest
+	18, // 24: tada.v1.ShownCriterion.review:type_name -> tada.v1.CriterionReview
+	23, // 25: tada.v1.ChangedTests.tests:type_name -> tada.v1.ChangedTest
+	22, // 26: tada.v1.ChangedTests.renames:type_name -> tada.v1.Rename
+	20, // 27: tada.v1.ChangedTests.unread:type_name -> tada.v1.UnreadTestFile
+	21, // 28: tada.v1.ChangedTests.levels:type_name -> tada.v1.TestLevel
+	25, // 29: tada.v1.Dependencies.packages:type_name -> tada.v1.Dependency
+	37, // 30: tada.v1.Decision.decided_at:type_name -> google.protobuf.Timestamp
+	0,  // 31: tada.v1.ChangeService.GetChange:input_type -> tada.v1.GetChangeRequest
+	28, // 32: tada.v1.ChangeService.GetChangedFile:input_type -> tada.v1.GetChangedFileRequest
+	33, // 33: tada.v1.ChangeService.ApproveChange:input_type -> tada.v1.ApproveChangeRequest
+	35, // 34: tada.v1.ChangeService.RejectChange:input_type -> tada.v1.RejectChangeRequest
+	2,  // 35: tada.v1.ChangeService.HandInReview:input_type -> tada.v1.HandInReviewRequest
+	1,  // 36: tada.v1.ChangeService.GetChange:output_type -> tada.v1.GetChangeResponse
+	29, // 37: tada.v1.ChangeService.GetChangedFile:output_type -> tada.v1.GetChangedFileResponse
+	34, // 38: tada.v1.ChangeService.ApproveChange:output_type -> tada.v1.ApproveChangeResponse
+	36, // 39: tada.v1.ChangeService.RejectChange:output_type -> tada.v1.RejectChangeResponse
+	3,  // 40: tada.v1.ChangeService.HandInReview:output_type -> tada.v1.HandInReviewResponse
+	36, // [36:41] is the sub-list for method output_type
+	31, // [31:36] is the sub-list for method input_type
+	31, // [31:31] is the sub-list for extension type_name
+	31, // [31:31] is the sub-list for extension extendee
+	0,  // [0:31] is the sub-list for field type_name
 }
 
 func init() { file_tada_v1_change_proto_init() }
@@ -2860,7 +3187,7 @@ func file_tada_v1_change_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_tada_v1_change_proto_rawDesc), len(file_tada_v1_change_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   33,
+			NumMessages:   37,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

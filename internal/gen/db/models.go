@@ -263,6 +263,23 @@ type GateResult struct {
 	ForPerson bool
 }
 
+// What the assistant of a person found in a change that waited for a decision. Advice for the approver: only api reads it, so it reaches no gate, no agent and no pull request
+type HandedInReview struct {
+	ID    pgtype.UUID
+	RunID pgtype.UUID
+	// The tree that the assistant looked at
+	TreeHash string
+	// For whom the assistant works
+	PersonID pgtype.UUID
+	// The name of its token. NULL: it came with the login of the person, so nobody knows which assistant it was
+	Assistant pgtype.Text
+	Summary   string
+	// [{"severity", "title", "explanation", "file", "line"}], without secrets of a known form
+	Findings   []byte
+	NotChecked []string
+	CreatedAt  pgtype.Timestamptz
+}
+
 // Only for the hello path, which tests the local stack
 type HelloRun struct {
 	WorkflowID string

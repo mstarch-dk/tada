@@ -10,6 +10,7 @@ How an assistant such as Claude Code uses the backlog of tada (Think, Architect,
 | Create, edit, link, take and decline items, add notes, raise requests | As far as your role allows |
 | Pass on your answer to a question of a run, which then goes on; let tada stop for you more often | If your role is `operator` or higher |
 | Let tada's reviewer look at a change more often, or at one that waits for your decision | If your role is `operator` or higher, and [an assistant may ask](guide/runs.md#choose-who-may-ask-for-a-review). At first, none may |
+| Hand in what it found in a change that waits for a decision, as [advice](guide/decide.md#advice-from-an-assistant) for whoever decides | If your role is `operator` or higher |
 | Confirm that a text with [a secret in it](guide/backlog.md#if-tada-finds-a-secret-in-your-text) is stored. The assistant takes it out, or you write the text yourself | **Refused** |
 | Release an item to tada, say yes to the plan of a run, let tada stop for you less often, let its reviewer look less often, say who may ask for a review, start, steer, pause, take over or stop a run, approve or reject a change, approve a plan, answer a request | **Refused** |
 | Read transcripts; change people, tools or settings; delete items; export or import the whole backlog; make tokens | **Refused** |
@@ -70,7 +71,8 @@ With the tools of `tada mcp`, you can ask in the conversation that you already h
 | What waits for me, and why? | All that the page [Waiting for me](guide/runs.md#waiting-for-me) shows, and pauses |
 | Why did this run fail? | The run, its steps, and what the gate that failed stored |
 | What does this change do, and what was not checked? | The difference, the results of the gates, and the words of the agent |
-| Go through this change with me | The same, next to the criteria of the item. This is a review by hand, and tada does not know about it. If you want to do it for each change of an item, choose [`by_hand`](guide/runs.md#choose-who-reviews-the-change) on its page |
+| Go through this change with me | The same, next to the criteria of the item. This is a review by hand, and tada does not know about it unless you have it handed in. If you want to do it for each change of an item, choose [`by_hand`](guide/runs.md#choose-who-reviews-the-change) on its page |
+| Keep what you found next to the change | Nothing. It hands its findings in, and the page of the run shows them as [advice](guide/decide.md#advice-from-an-assistant) |
 | Let tada review this item | Nothing. It makes the [review policy](guide/runs.md#choose-who-reviews-the-change) of the item stricter, which costs money. Only where [an assistant may ask](guide/runs.md#choose-who-may-ask-for-a-review) |
 | Let tada review this change, which waits for me | Nothing. It starts [a review](guide/decide.md#let-a-reviewer-look), which costs money, and the result waits for you. Only where an assistant may ask |
 | Is this plan complete? | The items of the plan, its faults, and what it leaves out |

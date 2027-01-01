@@ -16,7 +16,7 @@ func TestAssistantMay(t *testing.T) {
 	writes := map[string]bool{
 		tadav1connect.BacklogServiceCreateItemProcedure: true, tadav1connect.BacklogServiceEditItemsProcedure: true, tadav1connect.BacklogServiceTakeItemProcedure: true,
 		tadav1connect.BacklogServiceCreateMilestoneProcedure: true, tadav1connect.BacklogServiceEditMilestoneProcedure: true,
-		tadav1connect.BacklogServiceRaiseRequestProcedure: true, tadav1connect.ReleaseServiceEndReleaseProcedure: true, tadav1connect.ReleaseServiceChangeModeProcedure: true, tadav1connect.ReleaseServiceChangeReviewProcedure: true, tadav1connect.RunServiceAnswerRunProcedure: true, tadav1connect.RunServiceAskForReviewProcedure: true,
+		tadav1connect.BacklogServiceRaiseRequestProcedure: true, tadav1connect.ReleaseServiceEndReleaseProcedure: true, tadav1connect.ReleaseServiceChangeModeProcedure: true, tadav1connect.ReleaseServiceChangeReviewProcedure: true, tadav1connect.RunServiceAnswerRunProcedure: true, tadav1connect.RunServiceAskForReviewProcedure: true, tadav1connect.ChangeServiceHandInReviewProcedure: true,
 	}
 	reads := map[string]bool{
 		tadav1connect.SessionServiceGetCallerProcedure: true, tadav1connect.RunServiceGetRunProcedure: true,
@@ -45,7 +45,7 @@ func TestAssistantMay(t *testing.T) {
 	}
 
 	// More tools for assistants are no more rights (T32).
-	require.Equal(t, []Action{See, ChangeBacklog, AnswerRun, AskForReview}, assistantMay)
+	require.Equal(t, []Action{See, ChangeBacklog, AnswerRun, AskForReview, HandInReview}, assistantMay)
 	require.Equal(t, ReadTranscript, rules[tadav1connect.TranscriptServiceGetTranscriptProcedure])
 	require.ErrorContains(t, assistant.May(ReadTranscript), "an assistant may not")
 
