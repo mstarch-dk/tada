@@ -1,15 +1,15 @@
 ---
 id: TASK-21.37
 title: The review of an operator's own assistant, stored in tada
-status: In Progress
+status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-28T16:58:06Z'
-updated_date: '2027-01-01T19:08:02Z'
+updated_date: '2027-01-01T19:33:27Z'
 field_updated_at:
-  content: '2027-01-01T19:08:02.921Z'
-  status: '2027-01-01T19:08:02.920Z'
+  status: '2027-01-01T19:33:27.442Z'
   assignee: '2027-01-01T19:08:02.920Z'
+  content: '2027-01-01T19:33:27.442Z'
 labels: []
 dependencies: []
 references:
@@ -29,6 +29,10 @@ workflow_history:
     from: To Do
     status: In Progress
     checked: {ac: [1]}
+  - at: '2027-01-01T19:33:27Z'
+    from: In Progress
+    status: Done
+    checked: {ac: [2, 3, 4, 5]}
 ---
 
 ## Description
@@ -40,10 +44,10 @@ The owner wants an operator to be able to have a change reviewed by hand, throug
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
 - [x] #1 The owner has decided whether the review is advice or can count, and has accepted the changes to ADR-0037 and ADR-0038 that this needs
-- [ ] #2 An operator can hand in the findings of their assistant for exactly one tree of a change; a later tree does not have them
-- [ ] #3 The approver sees who handed it in, that an assistant wrote it, and that tada did not check its model
-- [ ] #4 Findings are cleaned of secrets and shown as text of strangers, as those of the reviewer
-- [ ] #5 An assistant can still approve, release and start nothing, and the threat model covers the new way in
+- [x] #2 An operator can hand in the findings of their assistant for exactly one tree of a change; a later tree does not have them
+- [x] #3 The approver sees who handed it in, that an assistant wrote it, and that tada did not check its model
+- [x] #4 Findings are cleaned of secrets and shown as text of strangers, as those of the reviewer
+- [x] #5 An assistant can still approve, release and start nothing, and the threat model covers the new way in
 <!-- AC:END -->
 
 ## Implementation Plan
@@ -75,7 +79,15 @@ ADR texts to accept:
 2027-01-01: the owner decided that the review is advice. That also settles, for this task, the open points of 2026-12-29: it replaces no reviewer where a test changes, lets no pull request go without a review that is due, and cannot block.
 
 2027-01-01: the owner accepted the texts of ADR-0037 and ADR-0050 ("Accept, build it").
+
+Differences from the plan: ADR-0038 did not need a change, ADR-0050 did. That nothing else reads the advice is shown by the rights in the database, and not by a test that reads code. Starting values: 20 reviews for a change, 30 findings each.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+An operator keeps what their own assistant found in a change that waits, with the tool hand_in_review or tada review --hand-in. The approver sees it on the page and in tada review as advice, with the person, the assistant and a line that tada did not check its model. It has a table that only api may read, so no gate, agent or pull request gets it, and a missing review stays missing. Evidence: make check passed on ecb553f8, with TestHandInReview, TestToStore, TestEachServiceIsRefused, TestAssistantMay and the page tests with hostile text. Not done: kind-e2e, and no look at the page in a browser.
+<!-- SECTION:FINAL_SUMMARY:END -->
 
 ## Questions & answers
 
