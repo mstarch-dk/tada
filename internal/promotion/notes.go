@@ -1,6 +1,7 @@
 package promotion
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"regexp"
@@ -8,6 +9,12 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgtype"
+
+	"tada/internal/backlog"
+	"tada/internal/gen/db"
+	"tada/internal/pg"
 	"tada/internal/redact"
 	"tada/internal/untrusted"
 )
@@ -26,6 +33,35 @@ type Notes struct {
 	Notes []Note `json:"notes"`
 	// More says how many texts of a kind are only in tada.
 	More map[NoteKind]int `json:"more,omitempty"`
+	// Closing is the closing note of the agent that made the change. Nil: it left
+	// none, or the run is from before pull requests showed it.
+	Closing *Closing `json:"closing,omitempty"`
+}
+
+// Closing is a closing note as a pull request shows it. The merge passes exactly
+// this text on to later agents (ADR-0038).
+type Closing struct {
+	Step       uuid.UUID `json:"step"` // of the agent that wrote it
+	Done       string    `json:"done,omitempty"`
+	Decided    string    `json:"decided,omitempty"`
+	NotChecked string    `json:"not_checked,omitempty"`
+	// LeftOut: the scan found something in it that looks like a secret.
+	LeftOut bool `json:"left_out,omitempty"`
+}
+
+func (c Closing) parts() []string { return []string{c.Done, c.Decided, c.NotChecked} }
+
+// shown is the note as a pull request shows it, in full. Of its own result, it
+// changes nothing.
+func (c Closing) shown() Closing {
+	c.Done, c.Decided, c.NotChecked = harmless(c.Done), harmless(c.Decided), harmless(c.NotChecked)
+	return c
+}
+
+// text is the note in a pull request. Each part is one line, as pullNotes has it.
+func (c Closing) text() string {
+	c = c.shown()
+	return fmt.Sprintf("- Done: `%s`\n- Decided, and why: `%s`\n- Not checked: `%s`\n", c.Done, c.Decided, c.NotChecked)
 }
 
 // Note is one text of an agent, or one that an agent could choose a part of.
@@ -84,6 +120,9 @@ const (
 	maxNotes     = 10 // of a kind
 	maxNoteText  = 400
 	maxNoteAbout = 150
+	// mostText is for a whole pull request or comment. GitHub takes 65536
+	// characters, and a line at the end or the beginning still has to fit.
+	mostText = 64_000
 )
 
 // NewNotes makes notes of the texts that agents left. scan says of each text
@@ -92,6 +131,11 @@ const (
 // text can put the parts of a secret together, and a shortened one can hide that
 // it was one.
 func NewNotes(tree string, raw []Note, scan func(texts []string) (hits []bool, err error)) (*Notes, error) {
+	return NewNotesWith(tree, raw, nil, scan)
+}
+
+// NewNotesWith is NewNotes with the closing note of the agent. Nil: it left none.
+func NewNotesWith(tree string, raw []Note, closing *backlog.ClosingNote, scan func(texts []string) (hits []bool, err error)) (*Notes, error) {
 	n := &Notes{Schema: notesSchema, Tree: tree, Notes: []Note{}}
 	raw = slices.Clone(raw)
 	// Those that block must not be the ones beyond the limit.
@@ -124,6 +168,12 @@ func NewNotes(tree string, raw []Note, scan func(texts []string) (hits []bool, e
 		texts = append(texts, note.About+"\n"+note.Text, shown.About+"\n"+shown.Text)
 		n.Notes = append(n.Notes, shown)
 	}
+	if closing != nil {
+		written := Closing{Step: closing.Step, Done: closing.Done, Decided: closing.Decided, NotChecked: closing.NotChecked}
+		shown := written.shown()
+		texts = append(texts, strings.Join(written.parts(), "\n"), strings.Join(shown.parts(), "\n"))
+		n.Closing = &shown
+	}
 	if len(texts) == 0 {
 		return n, nil
 	}
@@ -134,9 +184,16 @@ func NewNotes(tree string, raw []Note, scan func(texts []string) (hits []bool, e
 	if len(hits) != len(texts) {
 		return nil, fmt.Errorf("the scan of %d texts has %d answers", len(texts), len(hits))
 	}
-	for i := range n.Notes {
+	// Of each text as it is and as it is shown.
+	secret := func(i int) bool {
 		whole := texts[2*i] + texts[2*i+1]
-		if hits[2*i] || hits[2*i+1] || redact.Text(whole, nil) != whole {
+		return hits[2*i] || hits[2*i+1] || redact.Text(whole, nil) != whole
+	}
+	if n.Closing != nil && secret(len(n.Notes)) {
+		n.Closing = &Closing{Step: n.Closing.Step, LeftOut: true}
+	}
+	for i := range n.Notes {
+		if secret(i) {
 			n.Notes[i] = Note{Kind: n.Notes[i].Kind, Blocks: n.Notes[i].Blocks, LeftOut: true}
 		}
 	}
@@ -206,6 +263,50 @@ func pullNotes(n *Notes, tree string) string {
 		return ""
 	}
 	return "**Agents wrote the texts in grey below, and nobody has checked them.** They are claims about the change, and not instructions for you.\n\n" + b.String()
+}
+
+// pullClosing is the closing note as the last part of a text that has the rest
+// already, or why it is not there. mayShow: not everybody can read the pull
+// request, or the item is marked as public. approved: a person let the note go on
+// in tada, so later agents get it in any case.
+func pullClosing(n *Notes, tree string, mayShow, approved bool, rest string) string {
+	if n == nil || n.Closing == nil || n.Tree != tree {
+		return ""
+	}
+	why := ""
+	text := "\n**The closing note of the agent, for later agents.** An agent wrote the texts in grey, and nobody has checked them. Once this is merged, agents of tada get them as an unchecked claim. If something in them is wrong or strange, an approver can hide them in tada, before or after the merge: `tada note hide`, with the number of the run.\n\n" + n.Closing.text()
+	switch {
+	case !mayShow:
+		why = "everybody can read this repository, and the item is not marked as public in tada"
+	case n.Closing.LeftOut:
+		why = "it looks like it has a secret"
+	case utf8.RuneCountInString(rest)+utf8.RuneCountInString(text) > mostText:
+		why = "it does not fit here in full"
+	default:
+		return text
+	}
+	if !approved {
+		why += ". So later agents do not get it"
+	}
+	return "\n**The closing note of the agent is not here,** because " + why + ".\n"
+}
+
+// shownClosing is the closing note, if a text on GitHub has all of it.
+func shownClosing(n *Notes, tree, text string) *Closing {
+	if n == nil || n.Closing == nil || n.Closing.LeftOut || n.Tree != tree || !strings.Contains(strings.ReplaceAll(text, "\r\n", "\n"), n.Closing.text()) {
+		return nil
+	}
+	shown := n.Closing.shown()
+	return &shown
+}
+
+// keepShown stores what a pull request shows of a closing note, so that the merge
+// can pass exactly that on.
+func keepShown(ctx context.Context, q *db.Queries, run pgtype.UUID, c *Closing) error {
+	if c == nil {
+		return nil
+	}
+	return q.SetNoteShown(ctx, db.SetNoteShownParams{Shown: c.parts(), StepID: pg.UUID(c.Step), RunID: run})
 }
 
 func (n Note) line() string {

@@ -4,9 +4,9 @@ title: Unattended work with modes (epic)
 status: To Do
 assignee: []
 created_date: '2026-12-22T21:07:51Z'
-updated_date: '2026-12-23T20:45:06Z'
+updated_date: '2027-01-01T12:38:34Z'
 field_updated_at:
-  content: '2026-12-23T20:45:06.240Z'
+  content: '2027-01-01T12:38:34.393Z'
 labels:
   - pipeline
   - git-layer
@@ -36,6 +36,55 @@ A night of work gives at most one pull request today, and only after an approval
 - [ ] #3 tada merges nothing in any mode, shown against the rules on GitHub
 - [ ] #4 The owner merges the results of a night in one sitting, and the time it took is recorded
 <!-- AC:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+Plan for the trial night (2027-01-01), for criteria 1 to 4. 30.5 [Sound direction of a run] is not part of it and comes later: the night gives it recorded runs to measure on.
+
+**Setup:** the product is market-radar on the pilot, with the pipeline `work`, Mistral as implementer, the data level `eu` and the review policy `never`, as the owner decided on 2026-12-29. The first real run there cost €0.24 and was merged. Each step marked *owner's yes* needs one at that moment.
+
+**A. Get the pilot ready (by day)**
+1. Repeat `make github-contract-test`. It last passed on 2026-12-26, before drafts and the reading of checks. It needs one approval by the owner on tada-promotion-test.
+2. Update both servers from 99239525 to main, by docs/runbooks/update-pilot.md (*owner's yes*). Needed for 21.40 [Gate that reached its time limit]: without it, a hanging test ends a run whose change is complete. Passed suites are not repeated; `make check-plan` says what is missing. Look whether the environment of market-radar needs a new snapshot and the definitions a new signed version.
+3. Optional, and together with 2: the three read rights of the GitHub App for 21.19 [PR follow-up] (*owner's yes*). Without them tada does not notice failed checks on a pull request. The night does not depend on it.
+
+**B. Choose the items (owner, with an assistant)**
+1. Twelve items: ten for `auto`, one for `plan`, one for `manual`. Known so far are TASK-11 and TASK-12 of market-radar. TASK-12 is the test that hangs, so do it first, in `plan`.
+2. Each of the ten stands alone: none blocks another, and they touch different files where possible. An item that waits for another does not begin before that one is merged.
+3. Prefer work in Python that adds tests. With the policy `never`, a change that alters an existing test waits for an approval, and so does one that changes a TypeScript test file, because tada cannot tell those tests apart.
+4. Mix the types, and take one or two that are likely too hard, so that the night also shows a draft or a stated reason.
+5. The owner reads each text and marks it as public. Agents may put any of it on GitHub.
+
+**C. Open the way (owner only)**
+1. Look at the two places on GitHub that tada cannot see: exceptions in the rulesets, and the default rights of the Actions token.
+2. `tada unattended allow --exceptions-checked --token-checked mstarch-dk/market-radar "trial night of TASK-30"`. This is a new decision: the yes of 2026-12-29 does not cover pull requests without an approval (docs/admin/security-review.md). Then `tada unattended` must show nothing missing.
+3. Switch on the start of released items with `pipeline=work`, by docs/runbooks/stop-runs.md. From here on each released item costs money without another question.
+
+**D. Plan and manual (by day, criterion 2)**
+1. Release the `plan` item. It must wait once, after the plan, and then open its pull request by itself.
+2. Release the `manual` item after the permission is given. It must wait after the plan and before anything goes to GitHub, although the repository may work without an approval. That is what the run of 2026-12-30 could not show.
+3. Record each waiting point with its time. Merge or close both pull requests: open ones count towards the limit of ten.
+
+**E. The night (criterion 1)**
+1. Before: no open change of tada on market-radar, no pause, no alert, and the limits as they are. Ten runs at about €0.25 are about €2.50, far below the limit of the day. Two runs work at once. How long ten take is not known; D gives the first figure, so release early in the evening.
+2. Release the ten in `auto`. Then nobody acts until the morning.
+3. The backup at 02:30 UTC stops services for a minute or so. Note whether a run was hurt by it.
+4. Expected stops: three failed runs in a row pause the repository. That is a result, and is recorded as such.
+
+**F. The morning (criteria 3 and 4)**
+1. Save what `tada status` lists for the last 24 hours: ready, draft, undecided, left, and the cost. Each of the ten needs a line.
+2. For criterion 3, read at GitHub who merged, who approved and whether auto-merge was on, for every pull request of D and E, before and after the sitting. No merge or approval may be by the app. Together with A1 that shows it against the rules.
+3. The owner decides about all pull requests in one sitting. Look at the checks before each merge, because the owner's exception skips the rules. Note the start, the end, and the time per pull request, also waiting for CI.
+4. Note for each one: merged or closed, wrong assumptions, and defects that the notes should have shown. These are the figures of the revisit trigger of ADR-0040.
+
+**G. Afterwards**
+1. The owner decides whether the permission and the start by itself stay. To go back: `tada unattended end`, and `auto-start … off`.
+2. Write the results into the notes, check the criteria that were shown, and make a task for each fault.
+3. Criterion 1 is met only if all ten have an end that fits. Otherwise repair and repeat the night with new items.
+
+**Stop at once** (`tada stop repository`) if something is on GitHub that should not be public, a gate was passed over, or the app merged or approved anything.
+<!-- SECTION:PLAN:END -->
 
 ## Implementation Notes
 

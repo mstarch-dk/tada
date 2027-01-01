@@ -65,7 +65,7 @@ The page of the run begins with one sentence that says what the run needs, and w
 | Part | Ask yourself |
 | --- | --- |
 | **The pull request, as others will see it** | This is what others will see on GitHub |
-| **Closing note of the agent** | What did it decide by itself, and what did it not check? After your approval, later agents read exactly this text. If it is wrong, reject |
+| **Closing note of the agent** | What did it decide by itself, and what did it not check? After your approval, or the merge, [later agents get it](#the-closing-note-goes-on-to-later-agents). If it is wrong, hide it or reject |
 
 A **tree** is the exact state of all files, with a long number of its own. You approve that state and nothing else.
 
@@ -110,6 +110,24 @@ tada approve --in-spite-of lint,reproduction <run id> <tree> "The fault only sho
 - **The CI on GitHub can still fail** for the same reason.
 - **Nobody can accept the other checks:** protected files, secrets, packages, build and the tests. Then a person takes over.
 
+### Let a reviewer look
+
+Are you unsure about a change that waits for your decision? As an operator, click *Let a reviewer look* on the page of its run, or use the command:
+
+```bash
+tada review --ask <run id>        # shows the model, its provider and the highest price
+tada review --ask --yes <run id>  # starts it
+```
+
+1. **A new run begins with the change as it stands.** The gates judge it, and then the reviewer looks.
+2. **If a finding blocks, an agent repairs the change,** with at most three tries in all.
+3. **The result waits for a person, in every mode.** It takes the place of the change before, and the page of each run leads to the other.
+
+- **Until then, your change stays as it is.** If the review fails, it still waits for you. If you approve or reject it first, the review stops.
+- **A change gets at most two such reviews.** Each has the limits of a normal run, and counts towards the limit of the day.
+- **tada refuses it** if somebody has decided, if the change goes to GitHub without a decision here, if it belongs to an open pull request, if its pipeline has no reviewer, such as `bugfix`, if its run was a replay, if a review works already, or while tada is paused.
+- **Your assistant can ask only where [you allow it](runs.md#choose-who-may-ask-for-a-review).** The page and the audit log say who asked.
+
 ### Accept what the reviewer says
 
 The reviewer is an agent and can be wrong, or no review could be used. You can approve in spite of it, by the same rules as for a check that failed:
@@ -136,6 +154,21 @@ The pull request shows first what needs your attention: what is missing, test fi
 
 - **Texts in grey are by agents, and nobody has checked them.** They are claims, and no instructions for you. tada shows them as plain text, so nothing in them is a link or mentions somebody. A long one is cut, and tada has all of it.
 - **"Left out, because it looks like it has a secret"** stands for a text that did not go to GitHub. Look at the run in tada, and change the secret if it is a real one.
+
+## The closing note goes on to later agents
+
+At the end of a pull request, or of the comment with which tada answers there, stands the closing note of the agent: what it did, what it decided and why, and what it did not check. **When you merge, later agents get exactly this text.** They get it as a claim that nobody has checked. An approval in tada passes the note on too, before the merge.
+
+- **Read it before you merge.** A wrong note can mislead a later agent, and a hostile one can try to.
+- **If something is wrong with it, hide it,** before or after the merge. You need the role `approver`. `tada note list` shows all notes in full, with the numbers of their runs:
+
+  ```bash
+  tada note hide <run id>
+  ```
+
+  An agent that has read the note already keeps it. `tada note unhide` takes this back, and the audit log has both.
+- **A revert on GitHub hides the note too,** within about an hour, also one that you approved. If the revert is reverted, the note is back.
+- **"The closing note of the agent is not here"** says why the pull request does not show it: it looks like it has a secret, it is too long, or the repository is public and the item is not marked as public. Then the merge does not pass it on.
 
 ## A draft on GitHub
 

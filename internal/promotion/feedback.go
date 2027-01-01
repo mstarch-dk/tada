@@ -120,7 +120,7 @@ func (r round) meet(ctx context.Context, watch db.PullWatch, run pgtype.UUID, br
 	}
 	text := fmt.Sprintf("**This pull request does not fit together with `main`, and tada does not repair it.** Both changed %s, and %s. The item waits for a person. Merge `main` into this branch yourself, or close the pull request.\n",
 		allQuoted(clash.Files), clash.Hopeless)
-	if err := r.say(ctx, number, fmt.Sprintf("<!-- tada conflict %s -->", head), text); err != nil {
+	if _, err := r.say(ctx, number, fmt.Sprintf("<!-- tada conflict %s -->", head), text); err != nil {
 		return err
 	}
 	return pgx.BeginFunc(ctx, r.Pool, func(tx pgx.Tx) error {
@@ -456,9 +456,13 @@ func (r round) tell(ctx context.Context) (problems error) {
 	}
 	for _, f := range ended {
 		if f.StillOpen {
-			text, err := answerText(f)
+			text, closing, err := answerText(f)
+			said := false
 			if err == nil {
-				err = r.say(ctx, f.PullRequestNumber, fmt.Sprintf("<!-- tada run %s -->", uuid.UUID(f.RunID.Bytes)), text)
+				said, err = r.say(ctx, f.PullRequestNumber, fmt.Sprintf("<!-- tada run %s -->", uuid.UUID(f.RunID.Bytes)), text)
+			}
+			if err == nil && said {
+				err = keepShown(ctx, q, f.RunID, closing)
 			}
 			if err != nil {
 				problems = errors.Join(problems, about(f.RunID, err))
@@ -475,7 +479,7 @@ func (r round) tell(ctx context.Context) (problems error) {
 		return errors.Join(problems, err)
 	}
 	for _, p := range exhausted {
-		err := r.say(ctx, p.PullRequestNumber, "<!-- tada rounds -->", "**tada does not go on here by itself.** It has answered as often as it may on one pull request. The pull request stays open, and its item waits for a person. Finish it here with commits of your own, or close it.\n")
+		_, err := r.say(ctx, p.PullRequestNumber, "<!-- tada rounds -->", "**tada does not go on here by itself.** It has answered as often as it may on one pull request. The pull request stays open, and its item waits for a person. Finish it here with commits of your own, or close it.\n")
 		if err == nil {
 			err = pgx.BeginFunc(ctx, r.Pool, func(tx pgx.Tx) error {
 				q := db.New(tx)
@@ -495,20 +499,23 @@ func (r round) tell(ctx context.Context) (problems error) {
 	return problems
 }
 
-func (r round) say(ctx context.Context, number int32, mark, text string) error {
+// say writes a comment, unless the pull request is not open any more.
+func (r round) say(ctx context.Context, number int32, mark, text string) (said bool, err error) {
 	pull, err := r.GitHub.Pull(ctx, r.repository.ProductName, number)
 	if err != nil || pull.State != "open" {
-		return err
+		return false, err
 	}
-	return r.GitHub.comment(ctx, r.repository.ProductName, pull, mark, text)
+	err = r.GitHub.comment(ctx, r.repository.ProductName, pull, mark, text)
+	return err == nil, err
 }
 
 // answerText is the comment about a run that has ended. The words are of tada. What
-// an agent says is only in the part of Notes, which cleans it.
-func answerText(f db.ListFollowupsToTellRow) (string, error) {
+// an agent says is only in the part of Notes, which cleans it. closing is the
+// closing note, if the text has it.
+func answerText(f db.ListFollowupsToTellRow) (text string, closing *Closing, err error) {
 	notes, err := readNotes(f.Notes)
 	if err != nil {
-		return "", err
+		return "", nil, err
 	}
 	if notes != nil && f.StagingTree != "" && notes.Tree != f.StagingTree {
 		notes = nil
@@ -560,5 +567,9 @@ func answerText(f db.ListFollowupsToTellRow) (string, error) {
 	} else {
 		b.WriteString("A comment of somebody who may push to this repository makes tada work on it again.\n")
 	}
-	return b.String(), nil
+	if notes != nil && f.Promoted {
+		b.WriteString(pullClosing(notes, notes.Tree, f.NoteMayShow, f.Decision == "approved", b.String()))
+		closing = shownClosing(notes, notes.Tree, b.String())
+	}
+	return b.String(), closing, nil
 }

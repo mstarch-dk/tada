@@ -2,6 +2,7 @@ import { ConnectError } from "@connectrpc/connect";
 import { useState } from "react";
 import { useLoad, type Api } from "./api";
 import type { Limit } from "./gen/tada/v1/control_pb";
+import { InstallationAskers } from "./review";
 import { Text } from "./text";
 import { Problem, Section } from "./ui";
 
@@ -115,6 +116,7 @@ export function Limits({ api, roles }: { api: Api; roles: string[] }) {
             {saved && <p role="status">Changed.</p>}
             {failed && <Problem error={failed} />}
           </Section>
+          <InstallationAskers api={api} roles={roles} />
           <Section title="Only on the server" note="A server administrator changes these with orchestrator-worker limits. The definitions can set lower ones, and the lowest counts.">
             <table>
               <thead>

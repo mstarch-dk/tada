@@ -14,7 +14,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file tada/v1/run.proto.
  */
 export const file_tada_v1_run: GenFile = /*@__PURE__*/
-  fileDesc("ChF0YWRhL3YxL3J1bi5wcm90bxIHdGFkYS52MSJcChVDcmVhdGVXb3JrSXRlbVJlcXVlc3QSEgoKcmVwb3NpdG9yeRgBIAEoCRINCgV0aXRsZRgCIAEoCRIMCgRib2R5GAMgASgJEhIKCnNvdXJjZV91cmwYBCABKAkiWAoWQ3JlYXRlV29ya0l0ZW1SZXNwb25zZRIUCgx3b3JrX2l0ZW1faWQYASABKAkSKAoLaGlkZGVuX3RleHQYAiABKAsyEy50YWRhLnYxLkhpZGRlblRleHQiNQoKSGlkZGVuVGV4dBISCgpjaGFyYWN0ZXJzGAEgASgFEhMKC2NvZGVfcG9pbnRzGAIgAygJIp0BCg9TdGFydFJ1blJlcXVlc3QSFAoMd29ya19pdGVtX2lkGAEgASgJEiYKCHNldHRpbmdzGAIgASgLMhQudGFkYS52MS5SdW5TZXR0aW5ncxIPCgdyZXF1ZXN0GAMgASgJEhEKCXdvcmtfdHlwZRgFIAEoCRIMCgRtb2RlGAcgASgJEg4KBnJldmlldxgIIAEoCUoECAQQBUoECAYQByLAAwoLUnVuU2V0dGluZ3MSEAoIZXhlY3V0b3IYASABKAkSDQoFbW9kZWwYAiABKAkSFAoMZ2F0ZXdheV9tb2RlGAMgASgJEhMKC2Zha2Vfc2NyaXB0GAQgASgJEhcKD3JlY29yZGVkX3J1bl9pZBgFIAEoCRIQCghwaXBlbGluZRgGIAEoCRIwCgZtb2RlbHMYByADKAsyIC50YWRhLnYxLlJ1blNldHRpbmdzLk1vZGVsc0VudHJ5EjYKCWV4ZWN1dG9ycxgIIAMoCzIjLnRhZGEudjEuUnVuU2V0dGluZ3MuRXhlY3V0b3JzRW50cnkSOwoMZmFrZV9zY3JpcHRzGAkgAygLMiUudGFkYS52MS5SdW5TZXR0aW5ncy5GYWtlU2NyaXB0c0VudHJ5Gi0KC01vZGVsc0VudHJ5EgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoCToCOAEaMAoORXhlY3V0b3JzRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgJOgI4ARoyChBGYWtlU2NyaXB0c0VudHJ5EgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoCToCOAEisgEKEFN0YXJ0UnVuUmVzcG9uc2USDgoGcnVuX2lkGAEgASgJEigKC2hpZGRlbl90ZXh0GAIgASgLMhMudGFkYS52MS5IaWRkZW5UZXh0EjUKBm1vZGVscxgDIAMoCzIlLnRhZGEudjEuU3RhcnRSdW5SZXNwb25zZS5Nb2RlbHNFbnRyeRotCgtNb2RlbHNFbnRyeRILCgNrZXkYASABKAkSDQoFdmFsdWUYAiABKAk6AjgBIh8KDUdldFJ1blJlcXVlc3QSDgoGcnVuX2lkGAEgASgJItYECg5HZXRSdW5SZXNwb25zZRIUCgx3b3JrX2l0ZW1faWQYASABKAkSFwoPd29ya19pdGVtX3N0YXRlGAIgASgJEhIKCnJlcG9zaXRvcnkYAyABKAkSDQoFdGl0bGUYBCABKAkSDgoGc3RhdHVzGAUgASgJEhIKCmVuZF9yZWFzb24YBiABKAkSHAoFc3RlcHMYByADKAsyDS50YWRhLnYxLlN0ZXASDgoGYnJhbmNoGAggASgJEhYKDnN0YWdpbmdfY29tbWl0GAkgASgJEhQKDHN0YWdpbmdfdHJlZRgKIAEoCRIWCg5jb3N0X21pY3JvZXVybxgLIAEoAxIaChJ0cmFuc2NyaXB0X2RlbGV0ZWQYDCABKAgSHgoEd2FpdBgNIAEoCzIQLnRhZGEudjEuUnVuV2FpdBIOCgZjaGFuZ2UYDiABKAkSGwoTcHVsbF9yZXF1ZXN0X251bWJlchgPIAEoBRIYChB3aXRoZHJhd25fcmVhc29uGBAgASgJEgwKBG1vZGUYEiABKAkSDAoEaXRlbRgTIAEoCRIUCgxpdGVtX3ZlcnNpb24YFCABKAUSIAoFcGF1c2UYFSABKAsyES50YWRhLnYxLlJ1blBhdXNlEiwKDWludGVydmVudGlvbnMYFiADKAsyFS50YWRhLnYxLkludGVydmVudGlvbhIRCgljYW5fcGF1c2UYFyABKAgSFQoNY2FuX3Rha2Vfb3ZlchgYIAEoCBIlCgZyZXZpZXcYGSABKAsyFS50YWRhLnYxLlJldmlld1BvbGljeUoECBEQEiJpCghSdW5QYXVzZRIQCghhc2tlZF9ieRgBIAEoCRIOCgZyZWFzb24YAiABKAkSKQoFc2luY2UYAyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhAKCHRha2VvdmVyGAQgASgIIoUBCgxJbnRlcnZlbnRpb24SJgoCYXQYASABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEg4KBnBlcnNvbhgCIAEoCRIRCglhc3Npc3RhbnQYAyABKAkSDAoEd2hhdBgEIAEoCRIMCgRzdGVwGAUgASgJEg4KBnJlYXNvbhgGIAEoCSLTAQoHUnVuV2FpdBIMCgRraW5kGAEgASgJEikKBXNpbmNlGAIgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIMCgRpdGVtGAMgASgJEhQKDGl0ZW1fdmVyc2lvbhgEIAEoBRIgCgRwbGFuGAUgASgLMhIudGFkYS52MS5BZ2VudFBsYW4SJwoJcXVlc3Rpb25zGAYgAygLMhQudGFkYS52MS5SdW5RdWVzdGlvbhIgCgVwYXVzZRgHIAEoCzIRLnRhZGEudjEuUnVuUGF1c2UiygEKCUFnZW50UGxhbhIPCgdzdW1tYXJ5GAEgASgJEg0KBXR5cGVzGAIgAygJEisKCGNyaXRlcmlhGAMgAygLMhkudGFkYS52MS5QbGFubmVkQ3JpdGVyaW9uEhMKC2Fzc3VtcHRpb25zGAQgAygJEisKDWNoYW5nZWRfdGVzdHMYBSADKAsyFC50YWRhLnYxLlBsYW5uZWRUZXN0EhAKCG5vdF9kb25lGAYgAygJEg0KBXN0ZXBzGAcgAygJEg0KBXJpc2tzGAggAygJIl0KEFBsYW5uZWRDcml0ZXJpb24SEQoJY3JpdGVyaW9uGAEgASgFEiMKBXRlc3RzGAIgAygLMhQudGFkYS52MS5QbGFubmVkVGVzdBIRCglub3Rfc2hvd24YAyABKAkiTAoLUGxhbm5lZFRlc3QSDAoEZmlsZRgBIAEoCRIMCgRuYW1lGAIgASgJEg4KBnJlYXNvbhgDIAEoCRIRCgljcml0ZXJpb24YBCABKAUiUAoLUnVuUXVlc3Rpb24SDgoGbnVtYmVyGAEgASgFEgwKBHRleHQYAiABKAkSDgoGYW5zd2VyGAMgASgJEhMKC2Fuc3dlcmVkX2J5GAQgASgJIowCCgRTdGVwEgoKAmlkGAEgASgJEgwKBG5hbWUYAiABKAkSDwoHYXR0ZW1wdBgDIAEoBRIOCgZzdGF0dXMYBCABKAkSEgoKZW5kX3JlYXNvbhgFIAEoCRIuCgpzdGFydGVkX2F0GAYgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIsCghlbmRlZF9hdBgHIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASFgoOY29zdF9taWNyb2V1cm8YCCABKAMSHQoFYWdlbnQYCSABKAsyDi50YWRhLnYxLkFnZW50EiAKBWdhdGVzGAogAygLMhEudGFkYS52MS5TdGVwR2F0ZSLMAQoFQWdlbnQSDgoGZXZlbnRzGAEgASgDEg4KBnJlYXNvbhgCIAEoCRIOCgZkZXRhaWwYAyABKAkSEQoJcGF0Y2hfa2V5GAQgASgJEhsKE2ludGVycnVwdF9yZXF1ZXN0ZWQYBSABKAgSEAoIbWVzc2FnZXMYBiABKAUSHAoUdW5kZWxpdmVyZWRfbWVzc2FnZXMYByABKAUSGQoRY3V0X21vZGVsX2Fuc3dlcnMYCCABKAUSGAoQY3V0X3Rvb2xfYW5zd2VycxgJIAEoBSJ4CghTdGVwR2F0ZRIMCgRnYXRlGAEgASgJEhEKCXRyZWVfaGFzaBgCIAEoCRIPCgdvdXRjb21lGAMgASgJEg8KB3N1bW1hcnkYBCABKAkSEwoLbm90X2NoZWNrZWQYBSADKAkSFAoMZXZpZGVuY2Vfa2V5GAYgASgJIjIKElNlbmRNZXNzYWdlUmVxdWVzdBIOCgZydW5faWQYASABKAkSDAoEdGV4dBgCIAEoCSJQChNTZW5kTWVzc2FnZVJlc3BvbnNlEg8KB3N0ZXBfaWQYASABKAkSKAoLaGlkZGVuX3RleHQYAiABKAsyEy50YWRhLnYxLkhpZGRlblRleHQiNQoTSW50ZXJydXB0UnVuUmVxdWVzdBIOCgZydW5faWQYASABKAkSDgoGcmVhc29uGAIgASgJIicKFEludGVycnVwdFJ1blJlc3BvbnNlEg8KB3N0ZXBfaWQYASABKAkisgEKEEFuc3dlclJ1blJlcXVlc3QSDgoGcnVuX2lkGAEgASgJEhQKDGl0ZW1fdmVyc2lvbhgCIAEoBRI3CgdhbnN3ZXJzGAMgAygLMiYudGFkYS52MS5BbnN3ZXJSdW5SZXF1ZXN0LkFuc3dlcnNFbnRyeRIPCgdjb21tZW50GAQgASgJGi4KDEFuc3dlcnNFbnRyeRILCgNrZXkYASABKAUSDQoFdmFsdWUYAiABKAk6AjgBIj0KEUFuc3dlclJ1blJlc3BvbnNlEigKC2hpZGRlbl90ZXh0GAEgASgLMhMudGFkYS52MS5IaWRkZW5UZXh0IjEKD1BhdXNlUnVuUmVxdWVzdBIOCgZydW5faWQYASABKAkSDgoGcmVhc29uGAIgASgJIhIKEFBhdXNlUnVuUmVzcG9uc2UiMwoQUmVzdW1lUnVuUmVxdWVzdBIOCgZydW5faWQYASABKAkSDwoHbWVzc2FnZRgCIAEoCSJRChFSZXN1bWVSdW5SZXNwb25zZRIoCgtoaWRkZW5fdGV4dBgBIAEoCzITLnRhZGEudjEuSGlkZGVuVGV4dBISCgp0YWtlbl9iYWNrGAIgASgIIjQKElRha2VPdmVyUnVuUmVxdWVzdBIOCgZydW5faWQYASABKAkSDgoGcmVhc29uGAIgASgJIhUKE1Rha2VPdmVyUnVuUmVzcG9uc2UiJAoSR2V0VGFrZW92ZXJSZXF1ZXN0Eg4KBnJ1bl9pZBgBIAEoCSKYAQoTR2V0VGFrZW92ZXJSZXNwb25zZRINCgVyZWFkeRgBIAEoCBISCgpyZXBvc2l0b3J5GAIgASgJEgwKBGl0ZW0YAyABKAkSDQoFdGl0bGUYBCABKAkSEwoLYmFzZV9jb21taXQYBSABKAkSDgoGY2hhbmdlGAYgASgMEgwKBHRyZWUYByABKAkSDgoGcmVhc29uGAggASgJImcKEkhhbmRCYWNrUnVuUmVxdWVzdBIOCgZydW5faWQYASABKAkSEgoKdGFrZW5fdHJlZRgCIAEoCRIOCgZjaGFuZ2UYAyABKAwSDAoEdHJlZRgEIAEoCRIPCgdtZXNzYWdlGAUgASgJIj8KE0hhbmRCYWNrUnVuUmVzcG9uc2USKAoLaGlkZGVuX3RleHQYASABKAsyEy50YWRhLnYxLkhpZGRlblRleHQyrwYKClJ1blNlcnZpY2USUwoOQ3JlYXRlV29ya0l0ZW0SHi50YWRhLnYxLkNyZWF0ZVdvcmtJdGVtUmVxdWVzdBofLnRhZGEudjEuQ3JlYXRlV29ya0l0ZW1SZXNwb25zZSIAEkEKCFN0YXJ0UnVuEhgudGFkYS52MS5TdGFydFJ1blJlcXVlc3QaGS50YWRhLnYxLlN0YXJ0UnVuUmVzcG9uc2UiABI7CgZHZXRSdW4SFi50YWRhLnYxLkdldFJ1blJlcXVlc3QaFy50YWRhLnYxLkdldFJ1blJlc3BvbnNlIgASSgoLU2VuZE1lc3NhZ2USGy50YWRhLnYxLlNlbmRNZXNzYWdlUmVxdWVzdBocLnRhZGEudjEuU2VuZE1lc3NhZ2VSZXNwb25zZSIAEk0KDEludGVycnVwdFJ1bhIcLnRhZGEudjEuSW50ZXJydXB0UnVuUmVxdWVzdBodLnRhZGEudjEuSW50ZXJydXB0UnVuUmVzcG9uc2UiABJECglBbnN3ZXJSdW4SGS50YWRhLnYxLkFuc3dlclJ1blJlcXVlc3QaGi50YWRhLnYxLkFuc3dlclJ1blJlc3BvbnNlIgASQQoIUGF1c2VSdW4SGC50YWRhLnYxLlBhdXNlUnVuUmVxdWVzdBoZLnRhZGEudjEuUGF1c2VSdW5SZXNwb25zZSIAEkQKCVJlc3VtZVJ1bhIZLnRhZGEudjEuUmVzdW1lUnVuUmVxdWVzdBoaLnRhZGEudjEuUmVzdW1lUnVuUmVzcG9uc2UiABJKCgtUYWtlT3ZlclJ1bhIbLnRhZGEudjEuVGFrZU92ZXJSdW5SZXF1ZXN0GhwudGFkYS52MS5UYWtlT3ZlclJ1blJlc3BvbnNlIgASSgoLR2V0VGFrZW92ZXISGy50YWRhLnYxLkdldFRha2VvdmVyUmVxdWVzdBocLnRhZGEudjEuR2V0VGFrZW92ZXJSZXNwb25zZSIAEkoKC0hhbmRCYWNrUnVuEhsudGFkYS52MS5IYW5kQmFja1J1blJlcXVlc3QaHC50YWRhLnYxLkhhbmRCYWNrUnVuUmVzcG9uc2UiAEJ8Cgtjb20udGFkYS52MUIIUnVuUHJvdG9QAVomdGFkYS9pbnRlcm5hbC9nZW4vcHJvdG8vdGFkYS92MTt0YWRhdjGiAgNUWFiqAgdUYWRhLlYxygIHVGFkYVxWMeICE1RhZGFcVjFcR1BCTWV0YWRhdGHqAghUYWRhOjpWMWIGcHJvdG8z", [file_google_protobuf_timestamp, file_tada_v1_backlog]);
+  fileDesc("ChF0YWRhL3YxL3J1bi5wcm90bxIHdGFkYS52MSJcChVDcmVhdGVXb3JrSXRlbVJlcXVlc3QSEgoKcmVwb3NpdG9yeRgBIAEoCRINCgV0aXRsZRgCIAEoCRIMCgRib2R5GAMgASgJEhIKCnNvdXJjZV91cmwYBCABKAkiWAoWQ3JlYXRlV29ya0l0ZW1SZXNwb25zZRIUCgx3b3JrX2l0ZW1faWQYASABKAkSKAoLaGlkZGVuX3RleHQYAiABKAsyEy50YWRhLnYxLkhpZGRlblRleHQiNQoKSGlkZGVuVGV4dBISCgpjaGFyYWN0ZXJzGAEgASgFEhMKC2NvZGVfcG9pbnRzGAIgAygJIp0BCg9TdGFydFJ1blJlcXVlc3QSFAoMd29ya19pdGVtX2lkGAEgASgJEiYKCHNldHRpbmdzGAIgASgLMhQudGFkYS52MS5SdW5TZXR0aW5ncxIPCgdyZXF1ZXN0GAMgASgJEhEKCXdvcmtfdHlwZRgFIAEoCRIMCgRtb2RlGAcgASgJEg4KBnJldmlldxgIIAEoCUoECAQQBUoECAYQByLAAwoLUnVuU2V0dGluZ3MSEAoIZXhlY3V0b3IYASABKAkSDQoFbW9kZWwYAiABKAkSFAoMZ2F0ZXdheV9tb2RlGAMgASgJEhMKC2Zha2Vfc2NyaXB0GAQgASgJEhcKD3JlY29yZGVkX3J1bl9pZBgFIAEoCRIQCghwaXBlbGluZRgGIAEoCRIwCgZtb2RlbHMYByADKAsyIC50YWRhLnYxLlJ1blNldHRpbmdzLk1vZGVsc0VudHJ5EjYKCWV4ZWN1dG9ycxgIIAMoCzIjLnRhZGEudjEuUnVuU2V0dGluZ3MuRXhlY3V0b3JzRW50cnkSOwoMZmFrZV9zY3JpcHRzGAkgAygLMiUudGFkYS52MS5SdW5TZXR0aW5ncy5GYWtlU2NyaXB0c0VudHJ5Gi0KC01vZGVsc0VudHJ5EgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoCToCOAEaMAoORXhlY3V0b3JzRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgJOgI4ARoyChBGYWtlU2NyaXB0c0VudHJ5EgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoCToCOAEisgEKEFN0YXJ0UnVuUmVzcG9uc2USDgoGcnVuX2lkGAEgASgJEigKC2hpZGRlbl90ZXh0GAIgASgLMhMudGFkYS52MS5IaWRkZW5UZXh0EjUKBm1vZGVscxgDIAMoCzIlLnRhZGEudjEuU3RhcnRSdW5SZXNwb25zZS5Nb2RlbHNFbnRyeRotCgtNb2RlbHNFbnRyeRILCgNrZXkYASABKAkSDQoFdmFsdWUYAiABKAk6AjgBIh8KDUdldFJ1blJlcXVlc3QSDgoGcnVuX2lkGAEgASgJIq8FCg5HZXRSdW5SZXNwb25zZRIUCgx3b3JrX2l0ZW1faWQYASABKAkSFwoPd29ya19pdGVtX3N0YXRlGAIgASgJEhIKCnJlcG9zaXRvcnkYAyABKAkSDQoFdGl0bGUYBCABKAkSDgoGc3RhdHVzGAUgASgJEhIKCmVuZF9yZWFzb24YBiABKAkSHAoFc3RlcHMYByADKAsyDS50YWRhLnYxLlN0ZXASDgoGYnJhbmNoGAggASgJEhYKDnN0YWdpbmdfY29tbWl0GAkgASgJEhQKDHN0YWdpbmdfdHJlZRgKIAEoCRIWCg5jb3N0X21pY3JvZXVybxgLIAEoAxIaChJ0cmFuc2NyaXB0X2RlbGV0ZWQYDCABKAgSHgoEd2FpdBgNIAEoCzIQLnRhZGEudjEuUnVuV2FpdBIOCgZjaGFuZ2UYDiABKAkSGwoTcHVsbF9yZXF1ZXN0X251bWJlchgPIAEoBRIYChB3aXRoZHJhd25fcmVhc29uGBAgASgJEgwKBG1vZGUYEiABKAkSDAoEaXRlbRgTIAEoCRIUCgxpdGVtX3ZlcnNpb24YFCABKAUSIAoFcGF1c2UYFSABKAsyES50YWRhLnYxLlJ1blBhdXNlEiwKDWludGVydmVudGlvbnMYFiADKAsyFS50YWRhLnYxLkludGVydmVudGlvbhIRCgljYW5fcGF1c2UYFyABKAgSFQoNY2FuX3Rha2Vfb3ZlchgYIAEoCBIlCgZyZXZpZXcYGSABKAsyFS50YWRhLnYxLlJldmlld1BvbGljeRIqCgxyZXZpZXdfcm91bmQYGiABKAsyFC50YWRhLnYxLlJldmlld1JvdW5kEisKDXJldmlld19yb3VuZHMYGyADKAsyFC50YWRhLnYxLlJldmlld1JvdW5kSgQIERASIqABCgtSZXZpZXdSb3VuZBIOCgZydW5faWQYASABKAkSDgoGbnVtYmVyGAIgASgFEg4KBnBlcnNvbhgDIAEoCRIRCglhc3Npc3RhbnQYBCABKAkSLAoIYXNrZWRfYXQYBSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEg4KBnN0YXR1cxgGIAEoCRIQCghyZXBsYWNlZBgHIAEoCCImChRQcmV2aWV3UmV2aWV3UmVxdWVzdBIOCgZydW5faWQYASABKAki4gEKFVByZXZpZXdSZXZpZXdSZXNwb25zZRIPCgdwcm9ibGVtGAEgASgJEhMKC25vdF93YWl0aW5nGAIgASgIEgwKBHRyZWUYAyABKAkSDQoFbW9kZWwYBCABKAkSEAoIcHJvdmlkZXIYBSABKAkSFgoObW9zdF9taWNyb2V1cm8YBiABKAMSGAoQcmV2aWV3X21pY3JvZXVybxgHIAEoAxINCgVyb3VuZBgIIAEoBRIOCgZyb3VuZHMYCSABKAUSDgoGYXNrZXJzGAogASgJEhMKC2Fza2Vyc19mcm9tGAsgASgJIkoKE0Fza0ZvclJldmlld1JlcXVlc3QSDgoGcnVuX2lkGAEgASgJEgwKBHRyZWUYAiABKAkSFQoNZm9yX2Fzc2lzdGFudBgDIAEoCCImChRBc2tGb3JSZXZpZXdSZXNwb25zZRIOCgZydW5faWQYASABKAkiaQoIUnVuUGF1c2USEAoIYXNrZWRfYnkYASABKAkSDgoGcmVhc29uGAIgASgJEikKBXNpbmNlGAMgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIQCgh0YWtlb3ZlchgEIAEoCCKFAQoMSW50ZXJ2ZW50aW9uEiYKAmF0GAEgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIOCgZwZXJzb24YAiABKAkSEQoJYXNzaXN0YW50GAMgASgJEgwKBHdoYXQYBCABKAkSDAoEc3RlcBgFIAEoCRIOCgZyZWFzb24YBiABKAki0wEKB1J1bldhaXQSDAoEa2luZBgBIAEoCRIpCgVzaW5jZRgCIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASDAoEaXRlbRgDIAEoCRIUCgxpdGVtX3ZlcnNpb24YBCABKAUSIAoEcGxhbhgFIAEoCzISLnRhZGEudjEuQWdlbnRQbGFuEicKCXF1ZXN0aW9ucxgGIAMoCzIULnRhZGEudjEuUnVuUXVlc3Rpb24SIAoFcGF1c2UYByABKAsyES50YWRhLnYxLlJ1blBhdXNlIsoBCglBZ2VudFBsYW4SDwoHc3VtbWFyeRgBIAEoCRINCgV0eXBlcxgCIAMoCRIrCghjcml0ZXJpYRgDIAMoCzIZLnRhZGEudjEuUGxhbm5lZENyaXRlcmlvbhITCgthc3N1bXB0aW9ucxgEIAMoCRIrCg1jaGFuZ2VkX3Rlc3RzGAUgAygLMhQudGFkYS52MS5QbGFubmVkVGVzdBIQCghub3RfZG9uZRgGIAMoCRINCgVzdGVwcxgHIAMoCRINCgVyaXNrcxgIIAMoCSJdChBQbGFubmVkQ3JpdGVyaW9uEhEKCWNyaXRlcmlvbhgBIAEoBRIjCgV0ZXN0cxgCIAMoCzIULnRhZGEudjEuUGxhbm5lZFRlc3QSEQoJbm90X3Nob3duGAMgASgJIkwKC1BsYW5uZWRUZXN0EgwKBGZpbGUYASABKAkSDAoEbmFtZRgCIAEoCRIOCgZyZWFzb24YAyABKAkSEQoJY3JpdGVyaW9uGAQgASgFIlAKC1J1blF1ZXN0aW9uEg4KBm51bWJlchgBIAEoBRIMCgR0ZXh0GAIgASgJEg4KBmFuc3dlchgDIAEoCRITCgthbnN3ZXJlZF9ieRgEIAEoCSKMAgoEU3RlcBIKCgJpZBgBIAEoCRIMCgRuYW1lGAIgASgJEg8KB2F0dGVtcHQYAyABKAUSDgoGc3RhdHVzGAQgASgJEhIKCmVuZF9yZWFzb24YBSABKAkSLgoKc3RhcnRlZF9hdBgGIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLAoIZW5kZWRfYXQYByABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhYKDmNvc3RfbWljcm9ldXJvGAggASgDEh0KBWFnZW50GAkgASgLMg4udGFkYS52MS5BZ2VudBIgCgVnYXRlcxgKIAMoCzIRLnRhZGEudjEuU3RlcEdhdGUizAEKBUFnZW50Eg4KBmV2ZW50cxgBIAEoAxIOCgZyZWFzb24YAiABKAkSDgoGZGV0YWlsGAMgASgJEhEKCXBhdGNoX2tleRgEIAEoCRIbChNpbnRlcnJ1cHRfcmVxdWVzdGVkGAUgASgIEhAKCG1lc3NhZ2VzGAYgASgFEhwKFHVuZGVsaXZlcmVkX21lc3NhZ2VzGAcgASgFEhkKEWN1dF9tb2RlbF9hbnN3ZXJzGAggASgFEhgKEGN1dF90b29sX2Fuc3dlcnMYCSABKAUieAoIU3RlcEdhdGUSDAoEZ2F0ZRgBIAEoCRIRCgl0cmVlX2hhc2gYAiABKAkSDwoHb3V0Y29tZRgDIAEoCRIPCgdzdW1tYXJ5GAQgASgJEhMKC25vdF9jaGVja2VkGAUgAygJEhQKDGV2aWRlbmNlX2tleRgGIAEoCSIyChJTZW5kTWVzc2FnZVJlcXVlc3QSDgoGcnVuX2lkGAEgASgJEgwKBHRleHQYAiABKAkiUAoTU2VuZE1lc3NhZ2VSZXNwb25zZRIPCgdzdGVwX2lkGAEgASgJEigKC2hpZGRlbl90ZXh0GAIgASgLMhMudGFkYS52MS5IaWRkZW5UZXh0IjUKE0ludGVycnVwdFJ1blJlcXVlc3QSDgoGcnVuX2lkGAEgASgJEg4KBnJlYXNvbhgCIAEoCSInChRJbnRlcnJ1cHRSdW5SZXNwb25zZRIPCgdzdGVwX2lkGAEgASgJIrIBChBBbnN3ZXJSdW5SZXF1ZXN0Eg4KBnJ1bl9pZBgBIAEoCRIUCgxpdGVtX3ZlcnNpb24YAiABKAUSNwoHYW5zd2VycxgDIAMoCzImLnRhZGEudjEuQW5zd2VyUnVuUmVxdWVzdC5BbnN3ZXJzRW50cnkSDwoHY29tbWVudBgEIAEoCRouCgxBbnN3ZXJzRW50cnkSCwoDa2V5GAEgASgFEg0KBXZhbHVlGAIgASgJOgI4ASI9ChFBbnN3ZXJSdW5SZXNwb25zZRIoCgtoaWRkZW5fdGV4dBgBIAEoCzITLnRhZGEudjEuSGlkZGVuVGV4dCIxCg9QYXVzZVJ1blJlcXVlc3QSDgoGcnVuX2lkGAEgASgJEg4KBnJlYXNvbhgCIAEoCSISChBQYXVzZVJ1blJlc3BvbnNlIjMKEFJlc3VtZVJ1blJlcXVlc3QSDgoGcnVuX2lkGAEgASgJEg8KB21lc3NhZ2UYAiABKAkiUQoRUmVzdW1lUnVuUmVzcG9uc2USKAoLaGlkZGVuX3RleHQYASABKAsyEy50YWRhLnYxLkhpZGRlblRleHQSEgoKdGFrZW5fYmFjaxgCIAEoCCI0ChJUYWtlT3ZlclJ1blJlcXVlc3QSDgoGcnVuX2lkGAEgASgJEg4KBnJlYXNvbhgCIAEoCSIVChNUYWtlT3ZlclJ1blJlc3BvbnNlIiQKEkdldFRha2VvdmVyUmVxdWVzdBIOCgZydW5faWQYASABKAkimAEKE0dldFRha2VvdmVyUmVzcG9uc2USDQoFcmVhZHkYASABKAgSEgoKcmVwb3NpdG9yeRgCIAEoCRIMCgRpdGVtGAMgASgJEg0KBXRpdGxlGAQgASgJEhMKC2Jhc2VfY29tbWl0GAUgASgJEg4KBmNoYW5nZRgGIAEoDBIMCgR0cmVlGAcgASgJEg4KBnJlYXNvbhgIIAEoCSJnChJIYW5kQmFja1J1blJlcXVlc3QSDgoGcnVuX2lkGAEgASgJEhIKCnRha2VuX3RyZWUYAiABKAkSDgoGY2hhbmdlGAMgASgMEgwKBHRyZWUYBCABKAkSDwoHbWVzc2FnZRgFIAEoCSI/ChNIYW5kQmFja1J1blJlc3BvbnNlEigKC2hpZGRlbl90ZXh0GAEgASgLMhMudGFkYS52MS5IaWRkZW5UZXh0MtAHCgpSdW5TZXJ2aWNlElMKDkNyZWF0ZVdvcmtJdGVtEh4udGFkYS52MS5DcmVhdGVXb3JrSXRlbVJlcXVlc3QaHy50YWRhLnYxLkNyZWF0ZVdvcmtJdGVtUmVzcG9uc2UiABJBCghTdGFydFJ1bhIYLnRhZGEudjEuU3RhcnRSdW5SZXF1ZXN0GhkudGFkYS52MS5TdGFydFJ1blJlc3BvbnNlIgASOwoGR2V0UnVuEhYudGFkYS52MS5HZXRSdW5SZXF1ZXN0GhcudGFkYS52MS5HZXRSdW5SZXNwb25zZSIAEkoKC1NlbmRNZXNzYWdlEhsudGFkYS52MS5TZW5kTWVzc2FnZVJlcXVlc3QaHC50YWRhLnYxLlNlbmRNZXNzYWdlUmVzcG9uc2UiABJNCgxJbnRlcnJ1cHRSdW4SHC50YWRhLnYxLkludGVycnVwdFJ1blJlcXVlc3QaHS50YWRhLnYxLkludGVycnVwdFJ1blJlc3BvbnNlIgASRAoJQW5zd2VyUnVuEhkudGFkYS52MS5BbnN3ZXJSdW5SZXF1ZXN0GhoudGFkYS52MS5BbnN3ZXJSdW5SZXNwb25zZSIAEkEKCFBhdXNlUnVuEhgudGFkYS52MS5QYXVzZVJ1blJlcXVlc3QaGS50YWRhLnYxLlBhdXNlUnVuUmVzcG9uc2UiABJECglSZXN1bWVSdW4SGS50YWRhLnYxLlJlc3VtZVJ1blJlcXVlc3QaGi50YWRhLnYxLlJlc3VtZVJ1blJlc3BvbnNlIgASSgoLVGFrZU92ZXJSdW4SGy50YWRhLnYxLlRha2VPdmVyUnVuUmVxdWVzdBocLnRhZGEudjEuVGFrZU92ZXJSdW5SZXNwb25zZSIAEkoKC0dldFRha2VvdmVyEhsudGFkYS52MS5HZXRUYWtlb3ZlclJlcXVlc3QaHC50YWRhLnYxLkdldFRha2VvdmVyUmVzcG9uc2UiABJKCgtIYW5kQmFja1J1bhIbLnRhZGEudjEuSGFuZEJhY2tSdW5SZXF1ZXN0GhwudGFkYS52MS5IYW5kQmFja1J1blJlc3BvbnNlIgASUAoNUHJldmlld1JldmlldxIdLnRhZGEudjEuUHJldmlld1Jldmlld1JlcXVlc3QaHi50YWRhLnYxLlByZXZpZXdSZXZpZXdSZXNwb25zZSIAEk0KDEFza0ZvclJldmlldxIcLnRhZGEudjEuQXNrRm9yUmV2aWV3UmVxdWVzdBodLnRhZGEudjEuQXNrRm9yUmV2aWV3UmVzcG9uc2UiAEJ8Cgtjb20udGFkYS52MUIIUnVuUHJvdG9QAVomdGFkYS9pbnRlcm5hbC9nZW4vcHJvdG8vdGFkYS92MTt0YWRhdjGiAgNUWFiqAgdUYWRhLlYxygIHVGFkYVxWMeICE1RhZGFcVjFcR1BCTWV0YWRhdGHqAghUYWRhOjpWMWIGcHJvdG8z", [file_google_protobuf_timestamp, file_tada_v1_backlog]);
 
 /**
  * @generated from message tada.v1.CreateWorkItemRequest
@@ -438,6 +438,20 @@ export type GetRunResponse = Message<"tada.v1.GetRunResponse"> & {
    * @generated from field: tada.v1.ReviewPolicy review = 25;
    */
   review?: ReviewPolicy | undefined;
+
+  /**
+   * Set if this run is a round of a review.
+   *
+   * @generated from field: tada.v1.ReviewRound review_round = 26;
+   */
+  reviewRound?: ReviewRound | undefined;
+
+  /**
+   * The rounds that began with the change of this run, the first one first.
+   *
+   * @generated from field: repeated tada.v1.ReviewRound review_rounds = 27;
+   */
+  reviewRounds: ReviewRound[];
 };
 
 /**
@@ -446,6 +460,215 @@ export type GetRunResponse = Message<"tada.v1.GetRunResponse"> & {
  */
 export const GetRunResponseSchema: GenMessage<GetRunResponse> = /*@__PURE__*/
   messageDesc(file_tada_v1_run, 7);
+
+/**
+ * @generated from message tada.v1.ReviewRound
+ */
+export type ReviewRound = Message<"tada.v1.ReviewRound"> & {
+  /**
+   * The other run: the one whose change this round began with, or in the list of
+   * that run, the round. Empty: it is deleted.
+   *
+   * @generated from field: string run_id = 1;
+   */
+  runId: string;
+
+  /**
+   * The first or the second of one change.
+   *
+   * @generated from field: int32 number = 2;
+   */
+  number: number;
+
+  /**
+   * Who asked, and with which assistant. Empty: with none.
+   *
+   * @generated from field: string person = 3;
+   */
+  person: string;
+
+  /**
+   * @generated from field: string assistant = 4;
+   */
+  assistant: string;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp asked_at = 5;
+   */
+  askedAt?: Timestamp | undefined;
+
+  /**
+   * Of the other run.
+   *
+   * @generated from field: string status = 6;
+   */
+  status: string;
+
+  /**
+   * The change of the round has taken the place of the one before.
+   *
+   * @generated from field: bool replaced = 7;
+   */
+  replaced: boolean;
+};
+
+/**
+ * Describes the message tada.v1.ReviewRound.
+ * Use `create(ReviewRoundSchema)` to create a new message.
+ */
+export const ReviewRoundSchema: GenMessage<ReviewRound> = /*@__PURE__*/
+  messageDesc(file_tada_v1_run, 8);
+
+/**
+ * @generated from message tada.v1.PreviewReviewRequest
+ */
+export type PreviewReviewRequest = Message<"tada.v1.PreviewReviewRequest"> & {
+  /**
+   * @generated from field: string run_id = 1;
+   */
+  runId: string;
+};
+
+/**
+ * Describes the message tada.v1.PreviewReviewRequest.
+ * Use `create(PreviewReviewRequestSchema)` to create a new message.
+ */
+export const PreviewReviewRequestSchema: GenMessage<PreviewReviewRequest> = /*@__PURE__*/
+  messageDesc(file_tada_v1_run, 9);
+
+/**
+ * @generated from message tada.v1.PreviewReviewResponse
+ */
+export type PreviewReviewResponse = Message<"tada.v1.PreviewReviewResponse"> & {
+  /**
+   * Why there can be no review now. Empty: there can.
+   *
+   * @generated from field: string problem = 1;
+   */
+  problem: string;
+
+  /**
+   * There never was a change that could be reviewed, or it is decided, so that
+   * nobody has to read the problem.
+   *
+   * @generated from field: bool not_waiting = 2;
+   */
+  notWaiting: boolean;
+
+  /**
+   * The tree that AskForReview has to name.
+   *
+   * @generated from field: string tree = 3;
+   */
+  tree: string;
+
+  /**
+   * The model of the reviewer and its provider, which gets the code.
+   *
+   * @generated from field: string model = 4;
+   */
+  model: string;
+
+  /**
+   * @generated from field: string provider = 5;
+   */
+  provider: string;
+
+  /**
+   * The most that the whole round can cost, and one review of it.
+   *
+   * @generated from field: int64 most_microeuro = 6;
+   */
+  mostMicroeuro: bigint;
+
+  /**
+   * @generated from field: int64 review_microeuro = 7;
+   */
+  reviewMicroeuro: bigint;
+
+  /**
+   * The number of the round that would start, and how many one change can have.
+   *
+   * @generated from field: int32 round = 8;
+   */
+  round: number;
+
+  /**
+   * @generated from field: int32 rounds = 9;
+   */
+  rounds: number;
+
+  /**
+   * Who may ask for it: person or assistant, and what decided that: item,
+   * "type <type of work>", repository or installation.
+   *
+   * @generated from field: string askers = 10;
+   */
+  askers: string;
+
+  /**
+   * @generated from field: string askers_from = 11;
+   */
+  askersFrom: string;
+};
+
+/**
+ * Describes the message tada.v1.PreviewReviewResponse.
+ * Use `create(PreviewReviewResponseSchema)` to create a new message.
+ */
+export const PreviewReviewResponseSchema: GenMessage<PreviewReviewResponse> = /*@__PURE__*/
+  messageDesc(file_tada_v1_run, 10);
+
+/**
+ * @generated from message tada.v1.AskForReviewRequest
+ */
+export type AskForReviewRequest = Message<"tada.v1.AskForReviewRequest"> & {
+  /**
+   * @generated from field: string run_id = 1;
+   */
+  runId: string;
+
+  /**
+   * The tree that the person saw.
+   *
+   * @generated from field: string tree = 2;
+   */
+  tree: string;
+
+  /**
+   * Refuse it unless an assistant may ask, also to a person. For a client that an
+   * assistant uses with the login of its person.
+   *
+   * @generated from field: bool for_assistant = 3;
+   */
+  forAssistant: boolean;
+};
+
+/**
+ * Describes the message tada.v1.AskForReviewRequest.
+ * Use `create(AskForReviewRequestSchema)` to create a new message.
+ */
+export const AskForReviewRequestSchema: GenMessage<AskForReviewRequest> = /*@__PURE__*/
+  messageDesc(file_tada_v1_run, 11);
+
+/**
+ * @generated from message tada.v1.AskForReviewResponse
+ */
+export type AskForReviewResponse = Message<"tada.v1.AskForReviewResponse"> & {
+  /**
+   * The run of the round.
+   *
+   * @generated from field: string run_id = 1;
+   */
+  runId: string;
+};
+
+/**
+ * Describes the message tada.v1.AskForReviewResponse.
+ * Use `create(AskForReviewResponseSchema)` to create a new message.
+ */
+export const AskForReviewResponseSchema: GenMessage<AskForReviewResponse> = /*@__PURE__*/
+  messageDesc(file_tada_v1_run, 12);
 
 /**
  * @generated from message tada.v1.RunPause
@@ -484,7 +707,7 @@ export type RunPause = Message<"tada.v1.RunPause"> & {
  * Use `create(RunPauseSchema)` to create a new message.
  */
 export const RunPauseSchema: GenMessage<RunPause> = /*@__PURE__*/
-  messageDesc(file_tada_v1_run, 8);
+  messageDesc(file_tada_v1_run, 13);
 
 /**
  * Intervention is an entry of the audit log.
@@ -536,7 +759,7 @@ export type Intervention = Message<"tada.v1.Intervention"> & {
  * Use `create(InterventionSchema)` to create a new message.
  */
 export const InterventionSchema: GenMessage<Intervention> = /*@__PURE__*/
-  messageDesc(file_tada_v1_run, 9);
+  messageDesc(file_tada_v1_run, 14);
 
 /**
  * RunWait is what a run waits for.
@@ -594,7 +817,7 @@ export type RunWait = Message<"tada.v1.RunWait"> & {
  * Use `create(RunWaitSchema)` to create a new message.
  */
 export const RunWaitSchema: GenMessage<RunWait> = /*@__PURE__*/
-  messageDesc(file_tada_v1_run, 10);
+  messageDesc(file_tada_v1_run, 15);
 
 /**
  * AgentPlan is what an agent wants to do. All of it is a claim of the agent.
@@ -648,7 +871,7 @@ export type AgentPlan = Message<"tada.v1.AgentPlan"> & {
  * Use `create(AgentPlanSchema)` to create a new message.
  */
 export const AgentPlanSchema: GenMessage<AgentPlan> = /*@__PURE__*/
-  messageDesc(file_tada_v1_run, 11);
+  messageDesc(file_tada_v1_run, 16);
 
 /**
  * PlannedCriterion says how a criterion of the item is to be shown.
@@ -681,7 +904,7 @@ export type PlannedCriterion = Message<"tada.v1.PlannedCriterion"> & {
  * Use `create(PlannedCriterionSchema)` to create a new message.
  */
 export const PlannedCriterionSchema: GenMessage<PlannedCriterion> = /*@__PURE__*/
-  messageDesc(file_tada_v1_run, 12);
+  messageDesc(file_tada_v1_run, 17);
 
 /**
  * @generated from message tada.v1.PlannedTest
@@ -715,7 +938,7 @@ export type PlannedTest = Message<"tada.v1.PlannedTest"> & {
  * Use `create(PlannedTestSchema)` to create a new message.
  */
 export const PlannedTestSchema: GenMessage<PlannedTest> = /*@__PURE__*/
-  messageDesc(file_tada_v1_run, 13);
+  messageDesc(file_tada_v1_run, 18);
 
 /**
  * RunQuestion is a question of the agent. It is on the work item too, and
@@ -750,7 +973,7 @@ export type RunQuestion = Message<"tada.v1.RunQuestion"> & {
  * Use `create(RunQuestionSchema)` to create a new message.
  */
 export const RunQuestionSchema: GenMessage<RunQuestion> = /*@__PURE__*/
-  messageDesc(file_tada_v1_run, 14);
+  messageDesc(file_tada_v1_run, 19);
 
 /**
  * @generated from message tada.v1.Step
@@ -818,7 +1041,7 @@ export type Step = Message<"tada.v1.Step"> & {
  * Use `create(StepSchema)` to create a new message.
  */
 export const StepSchema: GenMessage<Step> = /*@__PURE__*/
-  messageDesc(file_tada_v1_run, 15);
+  messageDesc(file_tada_v1_run, 20);
 
 /**
  * Agent is how far the agent of a step is, and how it ended.
@@ -892,7 +1115,7 @@ export type Agent = Message<"tada.v1.Agent"> & {
  * Use `create(AgentSchema)` to create a new message.
  */
 export const AgentSchema: GenMessage<Agent> = /*@__PURE__*/
-  messageDesc(file_tada_v1_run, 16);
+  messageDesc(file_tada_v1_run, 21);
 
 /**
  * @generated from message tada.v1.StepGate
@@ -936,7 +1159,7 @@ export type StepGate = Message<"tada.v1.StepGate"> & {
  * Use `create(StepGateSchema)` to create a new message.
  */
 export const StepGateSchema: GenMessage<StepGate> = /*@__PURE__*/
-  messageDesc(file_tada_v1_run, 17);
+  messageDesc(file_tada_v1_run, 22);
 
 /**
  * @generated from message tada.v1.SendMessageRequest
@@ -960,7 +1183,7 @@ export type SendMessageRequest = Message<"tada.v1.SendMessageRequest"> & {
  * Use `create(SendMessageRequestSchema)` to create a new message.
  */
 export const SendMessageRequestSchema: GenMessage<SendMessageRequest> = /*@__PURE__*/
-  messageDesc(file_tada_v1_run, 18);
+  messageDesc(file_tada_v1_run, 23);
 
 /**
  * @generated from message tada.v1.SendMessageResponse
@@ -984,7 +1207,7 @@ export type SendMessageResponse = Message<"tada.v1.SendMessageResponse"> & {
  * Use `create(SendMessageResponseSchema)` to create a new message.
  */
 export const SendMessageResponseSchema: GenMessage<SendMessageResponse> = /*@__PURE__*/
-  messageDesc(file_tada_v1_run, 19);
+  messageDesc(file_tada_v1_run, 24);
 
 /**
  * @generated from message tada.v1.InterruptRunRequest
@@ -1006,7 +1229,7 @@ export type InterruptRunRequest = Message<"tada.v1.InterruptRunRequest"> & {
  * Use `create(InterruptRunRequestSchema)` to create a new message.
  */
 export const InterruptRunRequestSchema: GenMessage<InterruptRunRequest> = /*@__PURE__*/
-  messageDesc(file_tada_v1_run, 20);
+  messageDesc(file_tada_v1_run, 25);
 
 /**
  * @generated from message tada.v1.InterruptRunResponse
@@ -1023,7 +1246,7 @@ export type InterruptRunResponse = Message<"tada.v1.InterruptRunResponse"> & {
  * Use `create(InterruptRunResponseSchema)` to create a new message.
  */
 export const InterruptRunResponseSchema: GenMessage<InterruptRunResponse> = /*@__PURE__*/
-  messageDesc(file_tada_v1_run, 21);
+  messageDesc(file_tada_v1_run, 26);
 
 /**
  * @generated from message tada.v1.AnswerRunRequest
@@ -1063,7 +1286,7 @@ export type AnswerRunRequest = Message<"tada.v1.AnswerRunRequest"> & {
  * Use `create(AnswerRunRequestSchema)` to create a new message.
  */
 export const AnswerRunRequestSchema: GenMessage<AnswerRunRequest> = /*@__PURE__*/
-  messageDesc(file_tada_v1_run, 22);
+  messageDesc(file_tada_v1_run, 27);
 
 /**
  * @generated from message tada.v1.AnswerRunResponse
@@ -1082,7 +1305,7 @@ export type AnswerRunResponse = Message<"tada.v1.AnswerRunResponse"> & {
  * Use `create(AnswerRunResponseSchema)` to create a new message.
  */
 export const AnswerRunResponseSchema: GenMessage<AnswerRunResponse> = /*@__PURE__*/
-  messageDesc(file_tada_v1_run, 23);
+  messageDesc(file_tada_v1_run, 28);
 
 /**
  * @generated from message tada.v1.PauseRunRequest
@@ -1106,7 +1329,7 @@ export type PauseRunRequest = Message<"tada.v1.PauseRunRequest"> & {
  * Use `create(PauseRunRequestSchema)` to create a new message.
  */
 export const PauseRunRequestSchema: GenMessage<PauseRunRequest> = /*@__PURE__*/
-  messageDesc(file_tada_v1_run, 24);
+  messageDesc(file_tada_v1_run, 29);
 
 /**
  * @generated from message tada.v1.PauseRunResponse
@@ -1119,7 +1342,7 @@ export type PauseRunResponse = Message<"tada.v1.PauseRunResponse"> & {
  * Use `create(PauseRunResponseSchema)` to create a new message.
  */
 export const PauseRunResponseSchema: GenMessage<PauseRunResponse> = /*@__PURE__*/
-  messageDesc(file_tada_v1_run, 25);
+  messageDesc(file_tada_v1_run, 30);
 
 /**
  * @generated from message tada.v1.ResumeRunRequest
@@ -1143,7 +1366,7 @@ export type ResumeRunRequest = Message<"tada.v1.ResumeRunRequest"> & {
  * Use `create(ResumeRunRequestSchema)` to create a new message.
  */
 export const ResumeRunRequestSchema: GenMessage<ResumeRunRequest> = /*@__PURE__*/
-  messageDesc(file_tada_v1_run, 26);
+  messageDesc(file_tada_v1_run, 31);
 
 /**
  * @generated from message tada.v1.ResumeRunResponse
@@ -1167,7 +1390,7 @@ export type ResumeRunResponse = Message<"tada.v1.ResumeRunResponse"> & {
  * Use `create(ResumeRunResponseSchema)` to create a new message.
  */
 export const ResumeRunResponseSchema: GenMessage<ResumeRunResponse> = /*@__PURE__*/
-  messageDesc(file_tada_v1_run, 27);
+  messageDesc(file_tada_v1_run, 32);
 
 /**
  * @generated from message tada.v1.TakeOverRunRequest
@@ -1191,7 +1414,7 @@ export type TakeOverRunRequest = Message<"tada.v1.TakeOverRunRequest"> & {
  * Use `create(TakeOverRunRequestSchema)` to create a new message.
  */
 export const TakeOverRunRequestSchema: GenMessage<TakeOverRunRequest> = /*@__PURE__*/
-  messageDesc(file_tada_v1_run, 28);
+  messageDesc(file_tada_v1_run, 33);
 
 /**
  * @generated from message tada.v1.TakeOverRunResponse
@@ -1204,7 +1427,7 @@ export type TakeOverRunResponse = Message<"tada.v1.TakeOverRunResponse"> & {
  * Use `create(TakeOverRunResponseSchema)` to create a new message.
  */
 export const TakeOverRunResponseSchema: GenMessage<TakeOverRunResponse> = /*@__PURE__*/
-  messageDesc(file_tada_v1_run, 29);
+  messageDesc(file_tada_v1_run, 34);
 
 /**
  * @generated from message tada.v1.GetTakeoverRequest
@@ -1221,7 +1444,7 @@ export type GetTakeoverRequest = Message<"tada.v1.GetTakeoverRequest"> & {
  * Use `create(GetTakeoverRequestSchema)` to create a new message.
  */
 export const GetTakeoverRequestSchema: GenMessage<GetTakeoverRequest> = /*@__PURE__*/
-  messageDesc(file_tada_v1_run, 30);
+  messageDesc(file_tada_v1_run, 35);
 
 /**
  * @generated from message tada.v1.GetTakeoverResponse
@@ -1286,7 +1509,7 @@ export type GetTakeoverResponse = Message<"tada.v1.GetTakeoverResponse"> & {
  * Use `create(GetTakeoverResponseSchema)` to create a new message.
  */
 export const GetTakeoverResponseSchema: GenMessage<GetTakeoverResponse> = /*@__PURE__*/
-  messageDesc(file_tada_v1_run, 31);
+  messageDesc(file_tada_v1_run, 36);
 
 /**
  * @generated from message tada.v1.HandBackRunRequest
@@ -1330,7 +1553,7 @@ export type HandBackRunRequest = Message<"tada.v1.HandBackRunRequest"> & {
  * Use `create(HandBackRunRequestSchema)` to create a new message.
  */
 export const HandBackRunRequestSchema: GenMessage<HandBackRunRequest> = /*@__PURE__*/
-  messageDesc(file_tada_v1_run, 32);
+  messageDesc(file_tada_v1_run, 37);
 
 /**
  * @generated from message tada.v1.HandBackRunResponse
@@ -1347,7 +1570,7 @@ export type HandBackRunResponse = Message<"tada.v1.HandBackRunResponse"> & {
  * Use `create(HandBackRunResponseSchema)` to create a new message.
  */
 export const HandBackRunResponseSchema: GenMessage<HandBackRunResponse> = /*@__PURE__*/
-  messageDesc(file_tada_v1_run, 33);
+  messageDesc(file_tada_v1_run, 38);
 
 /**
  * RunService takes work items and leads them to a change in staging.
@@ -1478,6 +1701,30 @@ export const RunService: GenService<{
     methodKind: "unary";
     input: typeof HandBackRunRequestSchema;
     output: typeof HandBackRunResponseSchema;
+  },
+  /**
+   * PreviewReview says what a review of a change that waits for a decision would be:
+   * who reviews it and what it can cost, or why it cannot be.
+   *
+   * @generated from rpc tada.v1.RunService.PreviewReview
+   */
+  previewReview: {
+    methodKind: "unary";
+    input: typeof PreviewReviewRequestSchema;
+    output: typeof PreviewReviewResponseSchema;
+  },
+  /**
+   * AskForReview starts a review round: a run on the same item that begins with the
+   * change as it stands (ADR-0039). A finding that blocks goes to the agent, and the
+   * result waits for a person in every mode. An assistant can only do it where the
+   * setting for that allows it.
+   *
+   * @generated from rpc tada.v1.RunService.AskForReview
+   */
+  askForReview: {
+    methodKind: "unary";
+    input: typeof AskForReviewRequestSchema;
+    output: typeof AskForReviewResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_tada_v1_run, 0);

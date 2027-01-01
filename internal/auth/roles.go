@@ -36,6 +36,7 @@ const (
 	StartRun           Action = "start a run"
 	SteerRun           Action = "steer a run"
 	AnswerRun          Action = "answer a question of a run"
+	AskForReview       Action = "ask for a review of a change" // a setting says whether assistants may (ADR-0039)
 	TakeOverRun        Action = "take over a run"
 	StopRun            Action = "stop a run"
 	Approve            Action = "approve a promotion"
@@ -58,6 +59,7 @@ const (
 	AskForPlanning Action = "ask a model for help with the backlog" // costs money, so not for assistants
 	ReleaseItem    Action = "release an item to tada"
 	MarkPublic     Action = "mark an item as public" // agents may then show it on GitHub
+	HideNote       Action = "decide which closing notes agents get"
 	ApprovePlan    Action = "approve a plan"
 	AnswerRequest  Action = "answer a request"
 	WidenRights    Action = "answer a request that widens what tada or an agent may do"
@@ -75,6 +77,7 @@ var needs = map[Action]Role{
 	StartRun:           Operator,
 	SteerRun:           Operator,
 	AnswerRun:          Operator,
+	AskForReview:       Operator,
 	TakeOverRun:        Operator,
 	StopRun:            Operator,
 	Approve:            Approver,
@@ -93,6 +96,7 @@ var needs = map[Action]Role{
 	AskForPlanning:     Operator,
 	ReleaseItem:        Operator,
 	MarkPublic:         Approver,
+	HideNote:           Approver,
 	ApprovePlan:        Operator,
 	AnswerRequest:      Operator,
 	WidenRights:        Admin,

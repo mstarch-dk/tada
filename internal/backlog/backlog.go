@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"unicode/utf8"
 
@@ -263,7 +264,12 @@ type Settings struct {
 	// ReviewPolicy of a change that no rule is for; empty in a change: it stays.
 	ReviewPolicy string
 	ReviewRules  []ReviewRule
-	Version      int32
+	// Askers of a review (askers.go); empty: as in the installation. In a change,
+	// empty: it stays, and FollowInstallation takes it back.
+	Askers             string
+	AskerRules         []AskerRule
+	InstallationAskers string // only to read
+	Version            int32
 }
 
 // Settings returns those of a repository.
@@ -276,9 +282,18 @@ func (b Backlog) Settings(ctx context.Context, a Actor, repository uuid.UUID) (S
 		return Settings{}, missing(err, "repository")
 	}
 	rules, err := storedRules(row.ReviewRules)
+	if err != nil {
+		return Settings{}, err
+	}
+	askerRules, err := storedAskerRules(row.ReviewAskerRules)
+	if err != nil {
+		return Settings{}, err
+	}
+	controls, err := db.New(b.Pool).GetControls(ctx)
 	return Settings{
 		Prefix: row.ItemPrefix, DoneDefaults: row.DoneDefaults, DefaultMode: row.DefaultMode,
 		ReviewPolicy: row.ReviewPolicy, ReviewRules: rules, Version: row.Version,
+		Askers: row.ReviewAskers.String, AskerRules: askerRules, InstallationAskers: controls.ReviewAskers,
 	}, err
 }
 
@@ -305,11 +320,39 @@ func (b Backlog) ChangeSettings(ctx context.Context, a Actor, repository uuid.UU
 	if err != nil {
 		return err
 	}
+	askerRules, err := checkAskerRules(s.AskerRules)
+	if err != nil {
+		return err
+	}
+	if s.Askers != "" && s.Askers != FollowInstallation {
+		if err := KnownAskers(s.Askers); err != nil {
+			return err
+		}
+	}
 	return b.write(ctx, a, repository, func(q *db.Queries, now db.Backlog) error {
 		if now.Version != s.Version {
 			return changed("the backlog", s.Version, now.Version)
 		}
-		return q.UpdateBacklog(ctx, db.UpdateBacklogParams{RepositoryID: now.RepositoryID, ItemPrefix: s.Prefix, DoneDefaults: defaults, DefaultMode: cmp.Or(s.DefaultMode, now.DefaultMode), ReviewPolicy: cmp.Or(s.ReviewPolicy, now.ReviewPolicy), ReviewRules: rules})
+		askers := now.ReviewAskers
+		switch s.Askers {
+		case "":
+		case FollowInstallation:
+			askers = pgtype.Text{}
+		default:
+			askers = pg.Text(s.Askers)
+		}
+		before, err := storedAskerRules(now.ReviewAskerRules)
+		if err != nil {
+			return err
+		}
+		if askers != now.ReviewAskers || !slices.Equal(before, s.AskerRules) {
+			if err := b.audit(ctx, q, a, "repository.review_askers_changed", now.RepositoryID, pgtype.UUID{}, map[string]any{
+				"from": cmp.Or(now.ReviewAskers.String, FollowInstallation), "to": cmp.Or(askers.String, FollowInstallation), "rules": append([]AskerRule{}, s.AskerRules...),
+			}); err != nil {
+				return err
+			}
+		}
+		return q.UpdateBacklog(ctx, db.UpdateBacklogParams{RepositoryID: now.RepositoryID, ItemPrefix: s.Prefix, DoneDefaults: defaults, DefaultMode: cmp.Or(s.DefaultMode, now.DefaultMode), ReviewPolicy: cmp.Or(s.ReviewPolicy, now.ReviewPolicy), ReviewRules: rules, ReviewAskers: askers, ReviewAskerRules: askerRules})
 	})
 }
 

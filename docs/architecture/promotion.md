@@ -249,6 +249,7 @@ A comment by somebody who may push there, a failed check, or a conflict with `ma
 - **Not possible to approve:** a tree for which any other gate did not pass, and a run in which a script or a recording took the place of the model.
 - **Every type of file can be approved** ([ADR-0046](../adr/0046-what-a-person-can-approve.md)). Where the page cannot show the content, or the difference is too long, it says what it knows about the file. The person can save it with `tada file`, and must confirm it to approve. The pull request says that this happened.
 - **A rejection needs a reason.** The change is withdrawn and the work item goes to a person. The same ends an approval that was a mistake, until the merge.
+- **Before the decision, somebody can ask the reviewer to look** ([picture](pipeline.md#when-somebody-asks-for-a-review)). Its result takes the place of the change and needs an approval in every mode. A decision about the change before ends the review.
 - Before the approval, no branch of the change is on GitHub. Afterwards, each change has its own pull request, at most ten for each repository.
 
 ### Without an approval
@@ -257,6 +258,7 @@ The owner can [allow a repository to work without an approval in tada](../admin/
 
 - **A promotion names either an approval or the permission.** Postgres demands exactly one of them. With the permission, it also demands that the mode of the run is `auto` or `plan`, and that its agents read no private data from elsewhere, that the permission is of this repository, and that the tree is the one that the run delivered.
 - **The same check as before an approval** asks for every gate and a real model. Criteria without a test are listed on the pull request. A change with a file that tada cannot show waits for a person.
+- **A change that comes from a review which somebody asked for waits for a person,** also in `auto` and `plan`.
 - **An unfinished change becomes a draft,** if it is safe to show: a gate failed after the last try, a finding stands, no reviewer looked, a second review is missing, or a warning was not accepted. Safe means that its files, the secret scan and its packages passed for this tree. The draft says what is missing, counts as open, and stays out of the prepared row until a person marks it as ready. If GitHub has no drafts there, a person gets the change.
 - **What needs attention stands first,** with texts of agents. The worker cleans them and scans them for secrets, and they are shown as plain text ([internal/promotion](../../internal/promotion/README.md#texts-of-agents-on-the-pull-request)).
 - **It looks twice:** when it begins, and right before the pull request opens. If something is missing by then, the branch goes away again and the change waits for an approval.

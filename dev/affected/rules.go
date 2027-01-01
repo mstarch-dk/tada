@@ -62,7 +62,7 @@ var checks = []check{
 			"internal/mcpgateway/", "deploy/agentgateway/", "dev/fakes/mcp/", "proto/agentgateway/", "db/queries/tools.sql", "db/migrations/*_tool_calls.sql",
 			// TestBacklog: the tools with which agents read and write.
 			"internal/backlogtools/", "internal/backlog/agent.go", "internal/backlog/note.go", "internal/backlog/propose.go", "internal/backlog/plan.go", "internal/backlog/rework*.go",
-			"db/queries/backlog_agents.sql", "db/queries/plans.sql", "db/migrations/*_backlog_for_agents.sql", "db/migrations/*_closing_notes.sql", "db/migrations/*_rework_plans.sql",
+			"db/queries/backlog_agents.sql", "db/queries/plans.sql", "db/migrations/*_backlog_for_agents.sql", "db/migrations/*_closing_notes.sql", "db/migrations/*_notes_passed_on.sql", "db/migrations/*_rework_plans.sql",
 			"internal/runtoken/", "internal/redact/", "internal/untrusted/",
 		},
 	},
@@ -96,7 +96,7 @@ var checks = []check{
 			// The tools of assistants, and that they are refused the rest.
 			"cmd/tada/mcp*.go", "cmd/tada/assistant.go", "cmd/tada/session.go", "internal/auth/assistants.go",
 			"db/queries/backlog.sql", "db/queries/backlog_import.sql", "db/queries/item_pulls.sql", "db/queries/item_work.sql", "db/migrations/*_backlog.sql", "db/migrations/*_item_pulls.sql",
-			"db/queries/backlog_agents.sql", "db/migrations/*_backlog_for_agents.sql", "db/migrations/*_closing_notes.sql",
+			"db/queries/backlog_agents.sql", "db/migrations/*_backlog_for_agents.sql", "db/migrations/*_closing_notes.sql", "db/migrations/*_notes_passed_on.sql",
 			// Plans, their rounds, and how a run of them starts and ends.
 			"db/queries/plans.sql", "db/migrations/*_rework_plans.sql", "internal/pipeline/planner*.go",
 			// The release, and the start of what is released.
@@ -205,7 +205,7 @@ var checks = []check{
 		name: "promotion-test", run: []string{"promotion-test"}, image: "forgejo/forgejo:",
 		paths: append([]string{
 			"internal/promotion/", "internal/backlog/pull.go", "internal/backlog/note.go", "internal/gitclone/", "internal/auth/approval.go", "db/queries/promotion.sql", "db/queries/outcome.sql", "db/queries/item_pulls.sql", "db/queries/pull_followup.sql", "db/queries/run_controls.sql", "db/queries/unattended.sql", "db/queries/row.sql", "db/migrations/*_prepared_row.sql", "db/migrations/*_pull_follow_up.sql",
-			"db/migrations/*_without_approval.sql", "db/migrations/*_modes.sql", "db/migrations/*_promotion.sql", "db/migrations/*_outcomes.sql", "db/migrations/*_item_pulls.sql", "db/migrations/*_closing_notes.sql", "db/migrations/*_changes_side_by_side.sql", "db/migrations/*_what_a_change_had_to_show.sql", "docs/runbooks/changes-side-by-side.md", "dev/staging/", "deploy/helm/tada-deps/charts/minio/files/buckets.sh",
+			"db/migrations/*_without_approval.sql", "db/migrations/*_modes.sql", "db/migrations/*_promotion.sql", "db/migrations/*_outcomes.sql", "db/migrations/*_item_pulls.sql", "db/migrations/*_closing_notes.sql", "db/migrations/*_notes_passed_on.sql", "db/migrations/*_changes_side_by_side.sql", "db/migrations/*_what_a_change_had_to_show.sql", "docs/runbooks/changes-side-by-side.md", "dev/staging/", "deploy/helm/tada-deps/charts/minio/files/buckets.sh",
 		}, protectedPaths...),
 	},
 	{

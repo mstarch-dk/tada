@@ -37,12 +37,15 @@ func whoeverLoggedIn(ctx context.Context) (Actor, error) {
 }
 
 // in returns who asks, and the repository that they name.
-func (a API) in(ctx context.Context, repository string) (Actor, uuid.UUID, error) {
-	who := a.who
-	if who == nil {
-		who = whoeverLoggedIn
+func (a API) actor(ctx context.Context) (Actor, error) {
+	if a.who == nil {
+		return whoeverLoggedIn(ctx)
 	}
-	actor, err := who(ctx)
+	return a.who(ctx)
+}
+
+func (a API) in(ctx context.Context, repository string) (Actor, uuid.UUID, error) {
+	actor, err := a.actor(ctx)
 	if err != nil {
 		return Actor{}, uuid.Nil, err
 	}
@@ -260,6 +263,31 @@ func (a API) EditMilestone(ctx context.Context, req *connect.Request[tadav1.Edit
 	return answer(&tadav1.EditMilestoneResponse{}, a.Backlog.EditMilestone(ctx, actor, all[i].ID, req.Msg.Version, milestoneChange(req.Msg.Change)))
 }
 
+// ListNotes implements tadav1connect.BacklogServiceHandler.
+func (a API) ListNotes(ctx context.Context, req *connect.Request[tadav1.ListNotesRequest]) (*connect.Response[tadav1.ListNotesResponse], error) {
+	actor, repository, err := a.in(ctx, req.Msg.Repository)
+	if err != nil {
+		return answer[tadav1.ListNotesResponse](nil, err)
+	}
+	notes, total, err := a.Backlog.Notes(ctx, actor, repository)
+	return answer(&tadav1.ListNotesResponse{Total: small(total), Notes: each(notes, func(n ListedNote) *tadav1.PassedNote {
+		return &tadav1.PassedNote{Note: noteMessage(n.PassedNote), ItemNumber: n.Number, ItemTitle: n.Title, PullRequestNumber: n.Pull, HiddenBecause: n.HiddenBecause}
+	})}, err)
+}
+
+// HideNote implements tadav1connect.BacklogServiceHandler.
+func (a API) HideNote(ctx context.Context, req *connect.Request[tadav1.HideNoteRequest]) (*connect.Response[tadav1.HideNoteResponse], error) {
+	run, err := uuid.Parse(req.Msg.RunId)
+	if err != nil {
+		return answer[tadav1.HideNoteResponse](nil, refuse(ErrInvalid, "this is not the id of a run"))
+	}
+	actor, err := a.actor(ctx)
+	if err != nil {
+		return answer[tadav1.HideNoteResponse](nil, err)
+	}
+	return answer(&tadav1.HideNoteResponse{}, a.Backlog.HideNote(ctx, actor, run, req.Msg.Show))
+}
+
 // ListRequests implements tadav1connect.BacklogServiceHandler.
 func (a API) ListRequests(ctx context.Context, req *connect.Request[tadav1.ListRequestsRequest]) (*connect.Response[tadav1.ListRequestsResponse], error) {
 	actor, repository, err := a.in(ctx, req.Msg.Repository)
@@ -325,7 +353,11 @@ func (a API) GetBacklogSettings(ctx context.Context, req *connect.Request[tadav1
 	return answer(&tadav1.GetBacklogSettingsResponse{Settings: &tadav1.BacklogSettings{Prefix: s.Prefix, DoneDefaults: s.DoneDefaults, DefaultMode: s.DefaultMode, Version: s.Version, ReviewPolicy: s.ReviewPolicy,
 		ReviewRules: each(s.ReviewRules, func(r ReviewRule) *tadav1.ReviewRule {
 			return &tadav1.ReviewRule{Type: r.Type, Label: r.Label, Policy: r.Policy}
-		})}}, err)
+		}),
+		ReviewAskers: s.Askers, InstallationReviewAskers: s.InstallationAskers, ReviewAskerRules: each(s.AskerRules, func(r AskerRule) *tadav1.ReviewAskerRule {
+			return &tadav1.ReviewAskerRule{Type: r.Type, Askers: r.Askers}
+		}),
+	}}, err)
 }
 
 // ChangeBacklogSettings implements tadav1connect.BacklogServiceHandler.
@@ -336,7 +368,11 @@ func (a API) ChangeBacklogSettings(ctx context.Context, req *connect.Request[tad
 		err = a.Backlog.ChangeSettings(ctx, actor, repository, Settings{Prefix: s.GetPrefix(), DoneDefaults: s.GetDoneDefaults(), DefaultMode: s.GetDefaultMode(), Version: s.GetVersion(), ReviewPolicy: s.GetReviewPolicy(),
 			ReviewRules: each(s.GetReviewRules(), func(r *tadav1.ReviewRule) ReviewRule {
 				return ReviewRule{Type: r.Type, Label: r.Label, Policy: r.Policy}
-			})})
+			}),
+			Askers: s.GetReviewAskers(), AskerRules: each(s.GetReviewAskerRules(), func(r *tadav1.ReviewAskerRule) AskerRule {
+				return AskerRule{Type: r.GetType(), Askers: r.GetAskers()}
+			}),
+		})
 	}
 	return answer(&tadav1.ChangeBacklogSettingsResponse{}, err)
 }
@@ -390,7 +426,7 @@ func itemMessage(i Item) *tadav1.BacklogItem {
 		DueDate: i.Due, ForPerson: i.ForPerson, Public: i.Public, Labels: i.Labels, Assignees: i.Assignees, Milestone: i.Milestone, Parent: i.Parent, Children: i.Children,
 		Blocked: i.Blocked, Ready: i.Ready, OpenBlockers: i.Blockers, FinishedBlockers: i.Finished, OpenRequests: i.WaitsFor,
 		AcceptanceCriteriaCount: i.Criteria, AcceptanceCriteriaMet: i.CriteriaMet, OpenQuestionCount: i.OpenQuestions,
-		TakenBy: i.TakenBy, TakenAt: at(i.TakenAt), Released: i.Released, ReleaseType: i.ReleaseType, ReleaseMode: i.ReleaseMode, ReviewPolicy: i.ReviewPolicy, Review: reviewMessage(i.Review), Startable: i.Startable,
+		TakenBy: i.TakenBy, TakenAt: at(i.TakenAt), Released: i.Released, ReleaseType: i.ReleaseType, ReleaseMode: i.ReleaseMode, ReviewPolicy: i.ReviewPolicy, ReviewAskers: i.ReviewAskers, Review: reviewMessage(i.Review), Startable: i.Startable,
 		DeclineReason: i.DeclineReason, CreatedAt: at(i.CreatedAt), UpdatedAt: at(i.UpdatedAt),
 	}
 }
@@ -419,13 +455,15 @@ func detailsMessage(d Details) *tadav1.BacklogItemDetails {
 			return &tadav1.ItemComment{Number: c.Number, Text: c.Text, Author: c.Author, CreatedAt: at(c.At)}
 		}),
 		References: d.References, Documentation: d.Documentation, Decisions: d.Decisions, ChangedFiles: d.ChangedFiles, SourceUrl: d.Source, Work: workMessage(d.Work),
-		ClosingNotes: each(d.ClosingNotes, func(n ApprovedNote) *tadav1.ApprovedNote {
-			return &tadav1.ApprovedNote{RunId: n.Run.String(), Done: n.Done, Decided: n.Decided, NotChecked: n.NotChecked, ApprovedBy: n.ApprovedBy, ApprovedAt: at(n.ApprovedAt)}
-		}),
+		ClosingNotes: each(d.ClosingNotes, noteMessage),
 		Similar: each(d.Similar, func(s Similar) *tadav1.SimilarItem {
 			return &tadav1.SimilarItem{Number: s.Number, Title: s.Title, State: s.State}
 		}),
 	}
+}
+
+func noteMessage(n PassedNote) *tadav1.ApprovedNote {
+	return &tadav1.ApprovedNote{RunId: n.Run.String(), Done: n.Done, Decided: n.Decided, NotChecked: n.NotChecked, ApprovedBy: n.ApprovedBy, ApprovedAt: at(n.At)}
 }
 
 // RequestMessage is also for internal/overview.

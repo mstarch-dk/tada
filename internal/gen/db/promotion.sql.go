@@ -49,6 +49,7 @@ SELECT r.id, p.id, r.staging_tree, r.staging_commit, w.repository_id, $1::text
 FROM runs r JOIN work_items w ON w.id = r.work_item_id
 JOIN unattended_permissions p ON p.repository_id = w.repository_id AND p.ended_at IS NULL AND r.created_at > p.allowed_at
 WHERE r.id = $2 AND p.id = $3 AND r.without_approval AND r.withdrawn_at IS NULL
+  AND NOT EXISTS (SELECT FROM review_rounds d WHERE r.id IN (d.run_id, d.of_run_id))
   AND (w.public OR w.repository_id NOT IN (SELECT o.repository_id FROM only_public_items o))
 `
 
@@ -59,7 +60,8 @@ type CreatePromotionWithoutApprovalParams struct {
 }
 
 // Load has looked at everything. What can change at the same moment is asked here
-// again: the permission, when the run began, and the mark of the item.
+// again: the permission, when the run began, the mark of the item, and whether
+// somebody asked for a review.
 func (q *Queries) CreatePromotionWithoutApproval(ctx context.Context, arg CreatePromotionWithoutApprovalParams) error {
 	_, err := q.db.Exec(ctx, createPromotionWithoutApproval, arg.Branch, arg.RunID, arg.PermissionID)
 	return err
@@ -114,8 +116,10 @@ func (q *Queries) GetApproval(ctx context.Context, arg GetApprovalParams) (GetAp
 const getChange = `-- name: GetChange :one
 SELECT r.id, r.status, r.title, r.staging_commit, r.staging_tree, r.review, r.requirements, r.notes, r.tier, (r.end_kind IS NOT DISTINCT FROM 'draft')::boolean AS draft, r.end_reason, coalesce(r.work_type, '')::text AS work_type, r.withdrawn_reason, r.work_item_id, r.ended_at,
        w.number AS item_number, w.state AS work_item_state, w.source_url, w.repository_id, p.staging_name, p.product_name,
-       r.base_commit, r.created_at, r.without_approval, coalesce(r.mode, '')::text AS mode, coalesce(r.review_policy, '')::text AS review_policy, coalesce(r.review_from, '')::text AS review_from, r.reads_elsewhere, w.public, (p.side_by_side_at IS NOT NULL)::boolean AS side_by_side,
-       EXISTS (SELECT FROM takeovers t WHERE t.run_id = r.id AND t.landed_at IS NOT NULL) AS by_person_too,
+       r.base_commit, r.created_at, r.without_approval, coalesce(r.mode, '')::text AS mode, coalesce(r.review_policy, '')::text AS review_policy, coalesce(r.review_from, '')::text AS review_from, r.reads_elsewhere, w.public, (w.public OR EXISTS (SELECT FROM product_looks l WHERE l.repository_id = p.id AND l.looked_at IS NOT NULL AND l.private))::boolean AS note_may_show, (p.side_by_side_at IS NOT NULL)::boolean AS side_by_side,
+       -- The change of a round has the work of the runs before it in it.
+       EXISTS (SELECT FROM takeovers t WHERE (t.run_id = r.id OR t.run_id IN (SELECT unnest(ARRAY[d.of_run_id, d.first_run_id]) FROM review_rounds d WHERE d.run_id = r.id)) AND t.landed_at IS NOT NULL) AS by_person_too,
+       EXISTS (SELECT FROM review_rounds d WHERE r.id IN (d.run_id, d.of_run_id)) AS review_asked,
        (SELECT coalesce(sum(c.cost_microeuro), 0)::bigint FROM model_calls c JOIN steps s ON s.id = c.step_id WHERE s.run_id = r.id) AS cost_microeuro
 FROM runs r
 JOIN work_items w ON w.id = r.work_item_id
@@ -153,8 +157,10 @@ type GetChangeRow struct {
 	ReviewFrom      string
 	ReadsElsewhere  bool
 	Public          bool
+	NoteMayShow     bool
 	SideBySide      bool
 	ByPersonToo     bool
+	ReviewAsked     bool
 	CostMicroeuro   int64
 }
 
@@ -192,8 +198,10 @@ func (q *Queries) GetChange(ctx context.Context, id pgtype.UUID) (GetChangeRow, 
 		&i.ReviewFrom,
 		&i.ReadsElsewhere,
 		&i.Public,
+		&i.NoteMayShow,
 		&i.SideBySide,
 		&i.ByPersonToo,
+		&i.ReviewAsked,
 		&i.CostMicroeuro,
 	)
 	return i, err
@@ -240,13 +248,13 @@ func (q *Queries) GetLastAnswer(ctx context.Context, stepID pgtype.UUID) (string
 
 const getOrigin = `-- name: GetOrigin :one
 SELECT (SELECT count(*) FROM model_calls c JOIN steps s ON s.id = c.step_id
-         WHERE s.run_id = r.id AND c.status = 'succeeded' AND c.provider NOT IN ('fake', 'replay')) AS real_calls,
+         WHERE s.run_id = ANY (made.by) AND c.status = 'succeeded' AND c.provider NOT IN ('fake', 'replay')) AS real_calls,
        (SELECT count(*) FROM model_calls c JOIN steps s ON s.id = c.step_id
-         WHERE s.run_id = r.id AND c.provider IN ('fake', 'replay')) AS made_up_calls,
-       (SELECT count(*) FROM run_manifests m JOIN steps s ON s.id = m.step_id WHERE s.run_id = r.id) AS agents,
+         WHERE s.run_id = ANY (made.by) AND c.provider IN ('fake', 'replay')) AS made_up_calls,
+       (SELECT count(*) FROM run_manifests m JOIN steps s ON s.id = m.step_id WHERE s.run_id = ANY (made.by)) AS agents,
        (SELECT count(*) FROM run_manifests m JOIN steps s ON s.id = m.step_id
-         WHERE s.run_id = r.id AND (m.gateway_mode NOT IN ('live', 'record') OR m.executor LIKE 'fake:%')) AS made_up_agents
-FROM runs r WHERE r.id = $1
+         WHERE s.run_id = ANY (made.by) AND (m.gateway_mode NOT IN ('live', 'record') OR m.executor LIKE 'fake:%')) AS made_up_agents
+FROM runs r CROSS JOIN LATERAL (SELECT r.id || ARRAY(SELECT unnest(ARRAY[d.of_run_id, d.first_run_id]) FROM review_rounds d WHERE d.run_id = r.id) AS by) made WHERE r.id = $1
 `
 
 type GetOriginRow struct {
@@ -257,7 +265,8 @@ type GetOriginRow struct {
 }
 
 // Where the work on a change came from. Only calls to a real provider count: with
-// the modes fake and replay, no model has worked on this change.
+// the modes fake and replay, no model has worked on this change. The change of a
+// round has the work of the runs before it in it.
 func (q *Queries) GetOrigin(ctx context.Context, id pgtype.UUID) (GetOriginRow, error) {
 	row := q.db.QueryRow(ctx, getOrigin, id)
 	var i GetOriginRow
@@ -575,6 +584,35 @@ func (q *Queries) OpenPromotion(ctx context.Context, arg OpenPromotionParams) (i
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const passNotesOn = `-- name: PassNotesOn :exec
+UPDATE run_notes n SET passed_on_at = now()
+FROM promotions m JOIN promotions o ON o.repository_id = m.repository_id AND o.pull_request_number = m.pull_request_number JOIN runs r ON r.id = o.run_id
+WHERE m.id = $1 AND m.status = 'merged' AND o.status IN ('merged', 'replaced') AND r.withdrawn_at IS NULL
+  AND n.run_id = o.run_id AND n.shown IS NOT NULL AND n.passed_on_at IS NULL
+`
+
+// A person has merged the pull request. It can have the changes of several runs.
+func (q *Queries) PassNotesOn(ctx context.Context, promotionID pgtype.UUID) error {
+	_, err := q.db.Exec(ctx, passNotesOn, promotionID)
+	return err
+}
+
+const setNoteShown = `-- name: SetNoteShown :exec
+UPDATE run_notes SET shown = $1::text[] WHERE step_id = $2 AND run_id = $3
+`
+
+type SetNoteShownParams struct {
+	Shown  []string
+	StepID pgtype.UUID
+	RunID  pgtype.UUID
+}
+
+// What the pull request shows of the note of a run, for the merge to pass on.
+func (q *Queries) SetNoteShown(ctx context.Context, arg SetNoteShownParams) error {
+	_, err := q.db.Exec(ctx, setNoteShown, arg.Shown, arg.StepID, arg.RunID)
+	return err
 }
 
 const takePromotionBack = `-- name: TakePromotionBack :execrows

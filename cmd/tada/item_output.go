@@ -175,6 +175,9 @@ func printDetails(to io.Writer, d *tadav1.BacklogItemDetails) {
 	} else if i.ReviewPolicy != "" {
 		field("Review", i.ReviewPolicy+", chosen for this item")
 	}
+	if i.ReviewAskers != "" {
+		field("Ask for a review", askersText(i.ReviewAskers)+", chosen for this item")
+	}
 	if i.ForPerson {
 		field("For a person", "yes, so tada does not begin it")
 	}
@@ -248,10 +251,8 @@ func printDetails(to io.Writer, d *tadav1.BacklogItemDetails) {
 	section("Changed files", strings.Join(d.ChangedFiles, "\n"))
 	section("Final summary", d.FinalSummary)
 	for _, n := range d.ClosingNotes {
-		line("\n== Closing note of the agent of run %s, approved by %s, %s", oneLine(n.RunId), oneLine(n.ApprovedBy), day(n.ApprovedAt.AsTime()))
-		for _, part := range [][2]string{{"Done", n.Done}, {"Decided, and why", n.Decided}, {"Not checked", n.NotChecked}} {
-			line("  %s:\n%s", part[0], indent(indent(revealed(part[1]))))
-		}
+		line("\n== Closing note of the agent of run %s, %s", oneLine(n.RunId), passedOn(n))
+		printNote(line, n)
 	}
 	if len(d.Similar) > 0 {
 		line("\n== Perhaps the same as")
@@ -341,6 +342,8 @@ func reviewText(r *tadav1.ReviewPolicy) string {
 		return r.Policy + ", chosen for this item"
 	case "run":
 		return r.Policy + ", chosen for this run"
+	case "asked":
+		return r.Policy + ", because somebody asked for it"
 	case "repository":
 		return r.Policy + ", as in the whole repository"
 	}

@@ -16,12 +16,12 @@ func TestAssistantMay(t *testing.T) {
 	writes := map[string]bool{
 		tadav1connect.BacklogServiceCreateItemProcedure: true, tadav1connect.BacklogServiceEditItemsProcedure: true, tadav1connect.BacklogServiceTakeItemProcedure: true,
 		tadav1connect.BacklogServiceCreateMilestoneProcedure: true, tadav1connect.BacklogServiceEditMilestoneProcedure: true,
-		tadav1connect.BacklogServiceRaiseRequestProcedure: true, tadav1connect.ReleaseServiceEndReleaseProcedure: true, tadav1connect.ReleaseServiceChangeModeProcedure: true, tadav1connect.ReleaseServiceChangeReviewProcedure: true, tadav1connect.RunServiceAnswerRunProcedure: true,
+		tadav1connect.BacklogServiceRaiseRequestProcedure: true, tadav1connect.ReleaseServiceEndReleaseProcedure: true, tadav1connect.ReleaseServiceChangeModeProcedure: true, tadav1connect.ReleaseServiceChangeReviewProcedure: true, tadav1connect.RunServiceAnswerRunProcedure: true, tadav1connect.RunServiceAskForReviewProcedure: true,
 	}
 	reads := map[string]bool{
 		tadav1connect.SessionServiceGetCallerProcedure: true, tadav1connect.RunServiceGetRunProcedure: true,
 		tadav1connect.OverviewServiceListWorkItemsProcedure: true, tadav1connect.OverviewServiceListRunsProcedure: true, tadav1connect.OverviewServiceListWaitingProcedure: true, tadav1connect.OverviewServiceGetGateEvidenceProcedure: true,
-		tadav1connect.ChangeServiceGetChangeProcedure: true, tadav1connect.ChangeServiceGetChangedFileProcedure: true, tadav1connect.ControlServiceGetStatusProcedure: true, tadav1connect.ControlServiceGetLimitsProcedure: true, tadav1connect.OutcomeServiceGetOutcomesProcedure: true, tadav1connect.ScoreboardServiceGetScoreboardProcedure: true,
+		tadav1connect.ChangeServiceGetChangeProcedure: true, tadav1connect.ChangeServiceGetChangedFileProcedure: true, tadav1connect.ControlServiceGetStatusProcedure: true, tadav1connect.ControlServiceGetLimitsProcedure: true, tadav1connect.ControlServiceGetReviewAskersProcedure: true, tadav1connect.RunServicePreviewReviewProcedure: true, tadav1connect.OutcomeServiceGetOutcomesProcedure: true, tadav1connect.ScoreboardServiceGetScoreboardProcedure: true,
 		tadav1connect.BacklogServiceListItemsProcedure: true, tadav1connect.BacklogServiceGetItemProcedure: true, tadav1connect.BacklogServiceGetItemHistoryProcedure: true,
 		tadav1connect.BacklogServiceGetFlowProcedure: true, tadav1connect.BacklogServiceListMilestonesProcedure: true, tadav1connect.BacklogServiceListRequestsProcedure: true,
 		tadav1connect.BacklogServiceGetBacklogSettingsProcedure: true, tadav1connect.ToolServiceListToolsProcedure: true,
@@ -45,7 +45,7 @@ func TestAssistantMay(t *testing.T) {
 	}
 
 	// More tools for assistants are no more rights (T32).
-	require.Equal(t, []Action{See, ChangeBacklog, AnswerRun}, assistantMay)
+	require.Equal(t, []Action{See, ChangeBacklog, AnswerRun, AskForReview}, assistantMay)
 	require.Equal(t, ReadTranscript, rules[tadav1connect.TranscriptServiceGetTranscriptProcedure])
 	require.ErrorContains(t, assistant.May(ReadTranscript), "an assistant may not")
 

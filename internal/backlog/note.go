@@ -21,8 +21,9 @@ import (
 const mostNote = 4000
 
 // ClosingNote is what an agent leaves at the end of its step. The person who
-// decides about the change sees it, and other agents only after the approval of
-// exactly this text: the view agent_items compares it.
+// decides about the change sees it. Other agents get it after the approval of
+// exactly this text, or after the merge of a pull request that showed it: the
+// view passed_notes decides which.
 type ClosingNote struct {
 	Step       uuid.UUID `json:"step"` // of the agent that wrote it
 	Done       string    `json:"done"`
@@ -30,13 +31,26 @@ type ClosingNote struct {
 	NotChecked string    `json:"not_checked"`
 }
 
-// ApprovedNote is a closing note that a person approved with its change.
-type ApprovedNote struct {
-	ClosingNote
-	Run        uuid.UUID
-	ApprovedBy string
-	ApprovedAt time.Time
+// PassedNote is a closing note that a person let go on, by an approval in tada or
+// by the merge of a pull request that showed it. The text is the one that they
+// could see.
+type PassedNote struct {
+	Run                       uuid.UUID
+	Done, Decided, NotChecked string
+	ApprovedBy                string // empty: only merged
+	At                        time.Time
 }
+
+// ListedNote is one for the person who decides whether agents get it.
+type ListedNote struct {
+	PassedNote
+	Number, Title string // of the item
+	Pull          int32  // 0: none
+	HiddenBecause string // empty: agents get it
+}
+
+// mostNotes is how many notes one list has.
+const mostNotes = 100
 
 // NoteAsAgent keeps the closing note of a step that works. Another call replaces
 // it. Every part is needed, so that "nothing was left unchecked" is a statement
@@ -96,17 +110,79 @@ func ApproveNote(ctx context.Context, q *db.Queries, a Actor, run uuid.UUID, see
 	})
 }
 
-func approvedNotes(ctx context.Context, q *db.Queries, item pgtype.UUID) ([]ApprovedNote, error) {
-	rows, err := q.ListApprovedNotes(ctx, item)
+func passedNotes(ctx context.Context, q *db.Queries, item pgtype.UUID) ([]PassedNote, error) {
+	rows, err := q.ListPassedNotes(ctx, item)
 	if err != nil {
 		return nil, err
 	}
-	var notes []ApprovedNote
+	var notes []PassedNote
 	for _, r := range rows {
-		notes = append(notes, ApprovedNote{
-			Step: r.StepID.Bytes, Done: r.Done, Decided: r.Decided, NotChecked: r.NotChecked,
-			Run: r.RunID.Bytes, ApprovedBy: r.Login, ApprovedAt: r.ApprovedAt.Time,
-		})
+		notes = append(notes, PassedNote{Run: r.RunID.Bytes, Done: r.Done, Decided: r.Decided, NotChecked: r.NotChecked, ApprovedBy: r.ApprovedBy, At: r.PassedAt.Time})
 	}
 	return notes, nil
+}
+
+// Notes returns the closing notes of a repository that were passed on, the newest
+// first, and how many there are. Those that agents do not get any more are there
+// too, so it is only for a person who may hide them.
+func (b Backlog) Notes(ctx context.Context, a Actor, repository uuid.UUID) (notes []ListedNote, total int, err error) {
+	if err := a.decides(auth.HideNote); err != nil {
+		return nil, 0, err
+	}
+	rows, err := db.New(b.Pool).ListNotesOfRepository(ctx, db.ListNotesOfRepositoryParams{RepositoryID: pg.UUID(repository), Most: mostNotes})
+	if err != nil {
+		return nil, 0, err
+	}
+	for _, r := range rows {
+		n := ListedNote{
+			Run: r.RunID.Bytes, Done: r.Done, Decided: r.Decided, NotChecked: r.NotChecked, ApprovedBy: r.ApprovedBy, At: r.PassedAt.Time,
+			Number: r.ItemNumber, Title: r.Title, Pull: r.PullRequestNumber,
+		}
+		switch {
+		case r.HiddenAt.Valid:
+			n.HiddenBecause = r.HiddenBy + " hid it"
+		case r.Reverted:
+			n.HiddenBecause = "its change was reverted"
+		case r.Unmarked:
+			n.HiddenBecause = "everybody can read the repository, and the item is not marked as public"
+		}
+		notes, total = append(notes, n), int(r.Total)
+	}
+	return notes, total, nil
+}
+
+// HideNote hides the closing notes of a run from other agents, also before its
+// change is merged, or shows them again. A run that has begun keeps what it has.
+func (b Backlog) HideNote(ctx context.Context, a Actor, run uuid.UUID, show bool) error {
+	if err := a.decides(auth.HideNote); err != nil {
+		return err
+	}
+	return pgx.BeginFunc(ctx, b.Pool, func(tx pgx.Tx) error {
+		q := db.New(tx)
+		of, err := q.FindNotesOfRun(ctx, pg.UUID(run))
+		if errors.Is(err, pgx.ErrNoRows) {
+			return refuse(ErrNotFound, "there is no closing note of the run %s", run)
+		}
+		if err != nil {
+			return err
+		}
+		var count int64
+		what := "note.hidden"
+		if show {
+			what = "note.shown"
+			count, err = q.UnhideNotes(ctx, pg.UUID(run))
+		} else {
+			count, err = q.HideNotes(ctx, db.HideNotesParams{RunID: pg.UUID(run), PersonID: pg.UUID(a.caller.ID)})
+		}
+		if err != nil {
+			return err
+		}
+		if count == 0 && show {
+			return refuse(ErrRefused, "nobody has hidden the closing note of this run")
+		}
+		if count == 0 {
+			return refuse(ErrRefused, "the closing note of this run is hidden already")
+		}
+		return b.audit(ctx, q, a, what, of.RepositoryID, of.ItemID, map[string]any{"of_run": run})
+	})
 }

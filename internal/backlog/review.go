@@ -216,9 +216,9 @@ func chooseReview(ctx context.Context, q *db.Queries, a Actor, item pgtype.UUID,
 
 // ChangeReview chooses the review policy of one item, and of the run that works on
 // it, or takes the choice back with FollowRepository. For a run it counts until its
-// gates have passed. onlyStricter is for the assistant of a person: it refuses
+// gates have passed. asking.OnlyStricter is for the assistant of a person: it refuses
 // everything that is not stricter than now, whoever asks.
-func (b Backlog) ChangeReview(ctx context.Context, a Actor, repository uuid.UUID, one Choice, policy string, onlyStricter bool) (id uuid.UUID, err error) {
+func (b Backlog) ChangeReview(ctx context.Context, a Actor, repository uuid.UUID, one Choice, policy string, asking Asking) (id uuid.UUID, err error) {
 	if err := a.may(auth.ChangeBacklog); err != nil {
 		return id, err
 	}
@@ -230,13 +230,13 @@ func (b Backlog) ChangeReview(ctx context.Context, a Actor, repository uuid.UUID
 				return err
 			}
 			id = found.Bytes
-			return b.changeReview(ctx, q, a, found, one.Version, policy, onlyStricter)
+			return b.changeReview(ctx, q, a, found, one.Version, policy, asking)
 		})
 	})
 	return id, explain(err)
 }
 
-func (b Backlog) changeReview(ctx context.Context, q *db.Queries, a Actor, id pgtype.UUID, version int32, policy string, onlyStricter bool) error {
+func (b Backlog) changeReview(ctx context.Context, q *db.Queries, a Actor, id pgtype.UUID, version int32, policy string, asking Asking) error {
 	item, err := lockVersion(ctx, q, id, version)
 	if err != nil {
 		return err
@@ -252,9 +252,21 @@ func (b Backlog) changeReview(ctx context.Context, q *db.Queries, a Actor, id pg
 	if !works && item.State == InProgress {
 		return refuse(ErrRefused, "the run on %s has ended, so its review policy counts nowhere any more: decide about its change", item.Number)
 	}
+	if run.IsRound {
+		return refuse(ErrRefused, "somebody asked for a review of the change of %s, and it goes on now: decide when its run has ended", item.Number)
+	}
 	workType := item.ReleaseType.String
 	if works {
 		workType = run.WorkType.String
+	}
+	if a.kind == assistant || asking.ForAssistant {
+		askers, err := AskersOf(ctx, q, id, workType)
+		if err != nil {
+			return err
+		}
+		if err := askers.Allow(); err != nil {
+			return err
+		}
 	}
 	now, err := ReviewOf(ctx, q, id, workType)
 	if err != nil {
@@ -264,7 +276,7 @@ func (b Backlog) changeReview(ctx context.Context, q *db.Queries, a Actor, id pg
 		// A run from before the policies always gets its review.
 		now.Policy = cmp.Or(run.ReviewPolicy, ReviewAlways)
 	}
-	if onlyStricter && (!slices.Contains(policies, policy) || slices.Index(policies, policy) <= slices.Index(policies, now.Policy) || now.Policy == ReviewByHand) {
+	if asking.OnlyStricter && (!slices.Contains(policies, policy) || slices.Index(policies, policy) <= slices.Index(policies, now.Policy) || now.Policy == ReviewByHand) {
 		return refuse(ErrForbidden, "%s has the review policy %s, and %s is not stricter: a person chooses that on the page of the item", item.Number, now.Policy, policy)
 	}
 	if err := chooseReview(ctx, q, a, id, now.Policy, policy); err != nil {

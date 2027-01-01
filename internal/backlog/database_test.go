@@ -418,6 +418,8 @@ func TestHistory(t *testing.T) {
 	approver := w.approver()
 	require.NoError(t, w.edit(approver, id, Change{Public: new(true)}))
 	require.NoError(t, w.review(w.operator, id, ReviewHighRisk, false))
+	_, err = w.ChangeAskers(t.Context(), w.operator, w.repository, Choice{Number: w.get(id).Number, Version: w.get(id).Version}, AskersAssistant)
+	require.NoError(t, err)
 	require.NoError(t, w.release(id))
 	w.run(id)
 

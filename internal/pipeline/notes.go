@@ -13,6 +13,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"tada/internal/artifact"
+	"tada/internal/backlog"
 	"tada/internal/definition"
 	"tada/internal/gates"
 	"tada/internal/gates/rule"
@@ -24,9 +25,12 @@ import (
 // notes makes the texts of agents that the pull request shows, out of what this
 // run left. It is the only way for them to GitHub (threat T20): promotion.NewNotes
 // cleans and limits them, and the scan leaves out what looks like a secret.
-func (a *Activities) notes(ctx context.Context, in StepInput, step uuid.UUID, run db.GetRunRow, found gates.Findings, review artifact.ReviewFindings, results []db.ListResultsForTreeRow, unaccepted []string) (*promotion.Notes, error) {
-	if !in.Plan.Typed {
+func (a *Activities) notes(ctx context.Context, in StepInput, step uuid.UUID, run db.GetRunRow, found gates.Findings, review artifact.ReviewFindings, results []db.ListResultsForTreeRow, unaccepted []string, closing *backlog.ClosingNote) (*promotion.Notes, error) {
+	if !in.Plan.Typed && closing == nil {
 		return nil, nil
+	}
+	if !in.Plan.Typed { // only its closing note
+		return promotion.NewNotesWith(in.Tree, nil, closing, a.scan(ctx, in, step, run))
 	}
 	plan, err := a.lastPlan(ctx, in.Run)
 	if err != nil {
@@ -41,7 +45,7 @@ func (a *Activities) notes(ctx context.Context, in StepInput, step uuid.UUID, ru
 	if in.Unready != "" {
 		raw = append(raw, promotion.Note{Kind: promotion.NoteFailed, About: "how the run ended", Text: in.Unready})
 	}
-	return promotion.NewNotes(in.Tree, raw, a.scan(ctx, in, step, run))
+	return promotion.NewNotesWith(in.Tree, raw, closing, a.scan(ctx, in, step, run))
 }
 
 // scan says which texts look like they have a secret in them.

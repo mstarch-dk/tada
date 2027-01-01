@@ -253,3 +253,44 @@ func (oneFile) GetChangedFile(_ context.Context, r *connect.Request[tadav1.GetCh
 	}
 	return connect.NewResponse(&tadav1.GetChangedFileResponse{Content: []byte("evil")}), nil
 }
+
+// TestAskForReview: the price comes first, and only --yes starts a review.
+func TestAskForReview(t *testing.T) {
+	about := &tadav1.PreviewReviewResponse{Tree: "abc", Model: "claude", Provider: "anthropic", MostMicroeuro: 2_000_000, ReviewMicroeuro: 800_000, Round: 1, Rounds: 2}
+	rounds := &someRounds{about: about}
+	mux := http.NewServeMux()
+	mux.Handle(tadav1connect.NewRunServiceHandler(rounds))
+	server := httptest.NewServer(mux)
+	defer server.Close()
+	t.Setenv("TADA_API", server.URL)
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	var out strings.Builder
+	before := stdout
+	stdout = terminal{&out}
+	defer func() { stdout = before }()
+	require.NoError(t, reviewChange(t.Context(), []string{"--ask", "run-1"}))
+	assert.Empty(t, rounds.asked)
+	assert.Contains(t, out.String(), "Its provider, anthropic, gets the code. It costs at most "+euro(2_000_000))
+	require.NoError(t, reviewChange(t.Context(), []string{"--ask", "--yes", "run-1"}))
+	require.Len(t, rounds.asked, 1)
+	assert.Equal(t, []string{"run-1", "abc"}, []string{rounds.asked[0].RunId, rounds.asked[0].Tree})
+	about.Problem = "there can be no more"
+	require.ErrorContains(t, reviewChange(t.Context(), []string{"--ask", "--yes", "run-1"}), "there can be no more")
+	assert.Len(t, rounds.asked, 1)
+	require.ErrorContains(t, reviewChange(t.Context(), []string{"--yes", "run-1"}), "usage")
+}
+
+type someRounds struct {
+	tadav1connect.UnimplementedRunServiceHandler
+	about *tadav1.PreviewReviewResponse
+	asked []*tadav1.AskForReviewRequest
+}
+
+func (s *someRounds) PreviewReview(context.Context, *connect.Request[tadav1.PreviewReviewRequest]) (*connect.Response[tadav1.PreviewReviewResponse], error) {
+	return connect.NewResponse(s.about), nil
+}
+
+func (s *someRounds) AskForReview(_ context.Context, r *connect.Request[tadav1.AskForReviewRequest]) (*connect.Response[tadav1.AskForReviewResponse], error) {
+	s.asked = append(s.asked, r.Msg)
+	return connect.NewResponse(&tadav1.AskForReviewResponse{RunId: "run-2"}), nil
+}

@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-12-22
-- **Changed:** 2026-12-29, TASK-21.38
+- **Changed:** 2027-01-01, TASK-21.39
 - **Not built:** the comparison with `bugfix` (21.28 [Comparison of the pipelines]). That the pull request says first if the plan names another type than the item
 - **Deciders:** Martin Starch
 
@@ -70,7 +70,11 @@ Where a run waits for a person is not a part of the pipeline. It depends on the 
 
 ### When a reviewer looks
 
-**A review policy decides, and a person can overrule it for each item.** The values are `never`, `high_risk` and `always`. For one item, a person can also choose `by_hand`: no reviewer of tada works, and the change waits for a person in every mode. The choice on the item comes first, then the rules of the repository for a type of work or a label, of which the strictest counts, then its default. A person can change it before, during and after the work. An assistant can only make it stricter. An agent of tada has no say, and is not told. A stable product can have each change reviewed, and an experiment none.
+**A review policy decides, and a person can overrule it for each item.** The values are `never`, `high_risk` and `always`. For one item, a person can also choose `by_hand`: no reviewer of tada works, and the change waits for a person in every mode. The choice on the item comes first, then the rules of the repository for a type of work or a label, of which the strictest counts, then its default. A person can change it before, during and after the work. An assistant can only make it stricter, and only where a setting lets it ask for reviews. An agent of tada has no say, and is not told. A stable product can have each change reviewed, and an experiment none.
+
+**A review can also be asked for when the change waits for a decision.** That starts a review round: a run that begins with this change, and in which the reviewer looks after the gates. A finding that blocks goes back to the agent, as in every run. The result always waits for a person, in every mode.
+
+**A setting says who may ask:** only a person, or also their assistant. The choice on the item comes first, then the rule of the repository for its type of work, as a person confirmed it, then the default of the repository, then that of the installation. Without any, only a person may, because an assistant would tend to ask each time, to be safe. Only a person changes the setting.
 
 ### Introduction
 

@@ -34,7 +34,8 @@ SELECT (SELECT count(*) FROM active) AS active,
 -- The oldest first, and those of paused repositories last.
 SELECT r.id, r.created_at, r.cost_limit_microeuro, (coalesce(r.settings->>'gateway_mode', 'live') NOT IN ('fake', 'replay'))::boolean AS paid,
        p.id AS repository_id, p.staging_name, p.paused_at, p.paused_reason,
-       (can_become_pull(r.settings) AND NOT EXISTS (SELECT FROM pull_followups f WHERE f.run_id = r.id))::boolean AS can_become_pull, -- another one: a follow-up has its pull request already
+       (can_become_pull(r.settings) AND NOT EXISTS (SELECT FROM pull_followups f WHERE f.run_id = r.id)
+           AND NOT EXISTS (SELECT FROM review_rounds d WHERE d.run_id = r.id))::boolean AS can_become_pull, -- another one: a follow-up has its pull request already, and a round the place of its change
        (p.side_by_side_at IS NOT NULL)::boolean AS side_by_side, (SELECT count(*) FROM open_changes o WHERE o.repository_id = p.id) AS open_changes,
        EXISTS (SELECT FROM run_holds h WHERE h.run_id = r.id)::boolean AS held
 FROM runs r
@@ -130,7 +131,14 @@ WITH stopped AS (
 ), released AS (
     -- needs_info: the run waited for an answer.
     UPDATE work_items SET state = 'needs_person', updated_at = now()
-    WHERE state IN ('in_progress', 'needs_info') AND id IN (SELECT work_item_id FROM stopped)
+    WHERE state IN ('in_progress', 'needs_info') AND id IN (SELECT s.work_item_id FROM stopped s WHERE NOT EXISTS (SELECT FROM review_rounds d WHERE d.run_id = s.id))
+), waits_again AS (
+    -- The change that a round began with waits again. If a person has just refused
+    -- it, that decision has moved the item.
+    UPDATE work_items w SET state = CASE WHEN o.withdrawn_at IS NULL THEN 'in_progress' ELSE 'needs_person' END, updated_at = now(),
+        taken_by = CASE WHEN o.withdrawn_at IS NULL THEN actor_id('tada', NULL, NULL, NULL) ELSE w.taken_by END
+    FROM stopped s JOIN review_rounds d ON d.run_id = s.id JOIN runs o ON o.id = d.of_run_id
+    WHERE w.id = s.work_item_id AND (w.state = 'needs_info' OR w.state = 'in_progress' AND o.withdrawn_at IS NULL)
 ), logged AS (
     INSERT INTO events (type, service, person_id, repository_id, work_item_id, run_id, data)
     SELECT 'run.stopped', @service, sqlc.narg(person_id)::uuid, repository_id, work_item_id, id, jsonb_build_object('reason', @reason::text, 'command', @command::text)

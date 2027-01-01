@@ -9,7 +9,7 @@ import type { GetChangeResponse } from "./gen/tada/v1/change_pb";
 import type { GetRunResponse, Step } from "./gen/tada/v1/run_pb";
 import { Live, News, same, useLive, type Rules } from "./live";
 import { ModeControl } from "./mode";
-import { ReviewControl, reviewText } from "./review";
+import { AskForReview, ReviewControl, reviewText, Rounds } from "./review";
 import { Interventions, ResumeRun, Steer } from "./steer";
 import { Block, Source, Text } from "./text";
 import { Badge, duration, euro, Fold, ItemLink, Jump, Problem, Section, Time } from "./ui";
@@ -22,7 +22,7 @@ interface Shown {
 /** What the forms of the page are about, and whether they are there. */
 const subject = ({ run, change }: Shown) => {
   const agent = run.steps.findLast((step) => step.status === "running" && step.agent && !step.agent.reason);
-  return [change.tree, change.decision, change.promotion, goesOn(run), run.wait, run.pause, run.canPause, run.canTakeOver, agent?.id, agent?.agent?.interruptRequested, run.itemVersion, run.mode, run.review];
+  return [change.tree, change.decision, change.promotion, goesOn(run), run.wait, run.pause, run.canPause, run.canTakeOver, agent?.id, agent?.agent?.interruptRequested, run.itemVersion, run.mode, run.review, run.reviewRounds];
 };
 
 const goesOn = (run: GetRunResponse) => ["queued", "running", "waiting"].includes(run.status);
@@ -92,7 +92,7 @@ export function RunPage({ api, id, roles }: { api: Api; id: string; roles: strin
         )}
         {run.review && (
           <Fact name="Review">
-            {goesOn(run) ? (
+            {goesOn(run) && !run.reviewRound ? (
               <ReviewControl api={api} repository={run.repository} number={run.item} version={run.itemVersion} review={run.review} roles={roles} busy={loading} onChanged={reload} />
             ) : (
               <Text>{reviewText(run.review)}</Text>
@@ -213,6 +213,8 @@ function Body({ api, id, run, change, roles, busy, reload }: { api: Api; id: str
             <AnswerRun key={run.wait.itemVersion} api={api} run={id} wait={run.wait} roles={roles} busy={busy} onAnswered={reload} />
           ))}
         {ready && <Decision api={api} run={id} change={change} roles={roles} unopened={files.filter((_, i) => !looked.has(i)).map((f) => f.name)} onDecided={reload} />}
+        <Rounds run={run} />
+        {ready && <AskForReview api={api} id={id} run={run} roles={roles} busy={busy} onStarted={reload} />}
       </section>
       <Steer api={api} id={id} run={run} roles={roles} busy={busy} onDone={reload} />
       {look.length > 0 && (

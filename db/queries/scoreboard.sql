@@ -44,7 +44,7 @@ SELECT c.id AS run_id, c.work_item_id, o.role::text AS role, o.model::text AS mo
        coalesce(p.status, '')::text AS promotion, -- A person can also change the code before the pull request, after a takeover.
        (coalesce(m.code_edited, false) OR taken.landed)::boolean AS code_edited, (m.code_edited IS NOT NULL OR taken.landed)::boolean AS edit_known,
        (m.reverted_at IS NOT NULL OR m.blamed_at IS NOT NULL)::boolean AS reverted,
-       coalesce(c.withdrawn_reason, '')::text AS withdrawn_reason, EXISTS (SELECT FROM pull_followups f WHERE f.run_id = c.id)::boolean AS follows_up,
+       coalesce(final.withdrawn_reason, '')::text AS withdrawn_reason, EXISTS (SELECT FROM pull_followups f WHERE f.run_id = c.id)::boolean AS follows_up,
        (c.plans AND EXISTS (SELECT FROM plans l WHERE l.specification_id = c.work_item_id AND l.approved_at IS NOT NULL))::boolean AS plan_approved,
        (c.plans AND (SELECT coalesce(bool_and(e.state = 'declined'), false) FROM plans l JOIN work_items e ON e.id = l.epic_id WHERE l.specification_id = c.work_item_id))::boolean AS plan_declined
 FROM counted c
@@ -53,8 +53,12 @@ JOIN whole ON whole.run_id = c.id
 LEFT JOIN run_results res ON res.run_id = c.id
 LEFT JOIN run_classes k ON k.run_id = c.id
 LEFT JOIN worked blamed ON blamed.id = k.step_id
-LEFT JOIN LATERAL (SELECT q.id, q.status FROM promotions q WHERE q.run_id = c.id ORDER BY q.created_at DESC, q.id DESC LIMIT 1) p ON true
-CROSS JOIN LATERAL (SELECT EXISTS (SELECT FROM takeovers t WHERE t.run_id = c.id AND t.landed_at IS NOT NULL) AS landed) taken
+-- A change that a round of a review went on with became what the last round made of it.
+JOIN LATERAL (SELECT f.id, f.withdrawn_reason FROM runs f WHERE f.id = coalesce((
+    SELECT d.run_id FROM review_rounds d WHERE d.replaced_at IS NOT NULL AND EXISTS (SELECT FROM review_rounds own WHERE own.of_run_id = c.id AND own.replaced_at IS NOT NULL AND own.first_run_id = d.first_run_id)
+    ORDER BY d.number DESC LIMIT 1), c.id)) final ON true
+LEFT JOIN LATERAL (SELECT q.id, q.status FROM promotions q WHERE q.run_id = final.id ORDER BY q.created_at DESC, q.id DESC LIMIT 1) p ON true
+CROSS JOIN LATERAL (SELECT EXISTS (SELECT FROM takeovers t WHERE t.run_id IN (c.id, final.id) AND t.landed_at IS NOT NULL) AS landed) taken
 LEFT JOIN outcome_metrics m ON m.promotion_id = p.id AND p.status = 'merged'
 ORDER BY c.work_item_id, c.created_at DESC, c.id DESC;
 

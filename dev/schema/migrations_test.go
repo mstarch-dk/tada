@@ -107,7 +107,8 @@ INSERT INTO row_checks (id, run_id, number, base_commit, base_tree, commit_hash,
 INSERT INTO pull_watch (repository_id, pull_request_number) VALUES (id(1), 1);
 INSERT INTO runs (id, work_item_id, title, body, cost_limit_microeuro, started_by, status, ended_at) VALUES (id(2), id(1), 't', 'b', 1000000, id(1), 'failed', now());
 INSERT INTO pull_followups (run_id, of_run_id, repository_id, pull_request_number, number, rounds, head_commit) VALUES (id(2), id(1), id(1), 1, 1, 5, repeat('e', 40));
-INSERT INTO pull_feedback (repository_id, pull_request_number, kind, source_id, counts, author, text, followup_run_id) VALUES (id(1), 1, 'comment', '1', true, 'octo-dev', 'Why?', id(2));`
+INSERT INTO pull_feedback (repository_id, pull_request_number, kind, source_id, counts, author, text, followup_run_id) VALUES (id(1), 1, 'comment', '1', true, 'octo-dev', 'Why?', id(2));
+INSERT INTO review_rounds (run_id, of_run_id, first_run_id, number, head_commit, asked_by) VALUES (id(1), NULL, id(2), 1, repeat('a', 40), id(1));`
 
 func TestEmptyDatabase(t *testing.T) {
 	conn := reset(t)

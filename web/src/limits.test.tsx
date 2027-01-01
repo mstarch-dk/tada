@@ -12,6 +12,7 @@ afterEach(cleanup);
 function open(role: string, refuse = false) {
   const asked: SetLimitsRequest[] = [];
   let day = 10;
+  let who = "person";
   window.history.replaceState(null, "", "/limits");
   const transport = createRouterTransport(({ service }) => {
     service(SessionService, { getCaller: () => ({ person: { id: "p", login: "mona", roles: [role] } }) });
@@ -24,6 +25,8 @@ function open(role: string, refuse = false) {
             { name: "run-cost", about: "euros of a run", value: 2 },
           ],
         }),
+      getReviewAskers: () => ({ askers: who }),
+      setReviewAskers: (request) => ((who = request.askers), {}),
       setLimits(request) {
         asked.push(request);
         if (refuse) throw new ConnectError("somebody has changed day-cost to 9", Code.FailedPrecondition);
@@ -71,4 +74,17 @@ test("others see the limits and cannot change them", async () => {
   await screen.findByText("An administrator can change them.");
   expect(document.querySelectorAll("main input").length).toBe(0);
   expect(screen.queryByText("Change")).toBeNull();
+});
+
+test("an administrator says who may ask for a review, and others see it", async () => {
+  open("admin");
+  const choice = (await screen.findByLabelText("In the whole installation")) as HTMLSelectElement;
+  expect(choice.value).toBe("person");
+  fireEvent.change(choice, { target: { value: "assistant" } });
+  fireEvent.click(screen.getByText("Change who may ask"));
+  await waitFor(() => expect(screen.getByText<HTMLButtonElement>("Change who may ask").disabled).toBe(true));
+  await waitFor(() => expect(choice.value).toBe("assistant"));
+  cleanup();
+  open("operator");
+  await screen.findByText(/^only a person/);
 });

@@ -13,7 +13,7 @@ import { QuickAdd } from "./quickadd";
 import { Proposals } from "./proposals";
 import { Note } from "./markdown";
 import { ModeControl } from "./mode";
-import { ReviewControl } from "./review";
+import { AskersControl, ReviewControl } from "./review";
 import { releaseAddress } from "./release";
 import { RequestEntry, type SendAnswer } from "./requests";
 import { chosen, milestoneOptions, NoNames, Several, useNames, valueIn, valuesOf, type Names } from "./suggest";
@@ -123,7 +123,7 @@ export function ItemPage({ api, repository, number, person }: { api: Api; reposi
       {refusal && <Refused refusal={refusal} busy={busy} onShow={() => (setRefusal(undefined), loaded.reload())} onClose={() => setRefusal(undefined)} />}
       <Created api={api} repository={repository} details={details} canChange={save !== undefined} busy={busy} onLinked={loaded.reload} />
       {save && adding && <QuickAdd api={api} repository={repository} parent={item} milestones={milestones} onCreated={loaded.reload} onClose={() => setAdding(false)} />}
-      <Facts {...part} {...suggests} details={details} milestones={milestones} mode={<ModeControl api={api} repository={repository} number={number} version={item.version} mode={item.releaseMode} roles={person.roles} busy={busy} onChanged={loaded.reload} />} review={<ReviewControl api={api} repository={repository} number={number} version={item.version} review={item.review} chosen={item.reviewPolicy} roles={person.roles} busy={busy} onChanged={loaded.reload} />} />
+      <Facts {...part} {...suggests} details={details} milestones={milestones} mode={<ModeControl api={api} repository={repository} number={number} version={item.version} mode={item.releaseMode} roles={person.roles} busy={busy} onChanged={loaded.reload} />} review={<ReviewControl api={api} repository={repository} number={number} version={item.version} review={item.review} chosen={item.reviewPolicy} roles={person.roles} busy={busy} onChanged={loaded.reload} />} askers={<AskersControl api={api} repository={repository} number={number} version={item.version} chosen={item.reviewAskers} roles={person.roles} busy={busy} onChanged={loaded.reload} />} />
       {reasons.length > 0 && (
         <p className="warning">
           Waits for a person: <Text>{reasons.join(", ")}</Text>
@@ -210,7 +210,7 @@ function Title({ item, save, busy, children }: Editable & { children: ReactNode 
   );
 }
 
-function Facts({ item, save, busy, details, milestones, mode, review, ...suggests }: Editable & Suggests & { details: BacklogItemDetails; milestones: Milestone[]; mode: ReactNode; review: ReactNode }) {
+function Facts({ item, save, busy, details, milestones, mode, review, askers, ...suggests }: Editable & Suggests & { details: BacklogItemDetails; milestones: Milestone[]; mode: ReactNode; review: ReactNode; askers: ReactNode }) {
   const [editing, setEditing] = useState(false);
   const milestone = milestones.find((m) => m.key === item.milestone);
   const notSet = <span className="note">not set</span>;
@@ -251,6 +251,7 @@ function Facts({ item, save, busy, details, milestones, mode, review, ...suggest
         )}
         {item.released && <Field name="Mode">{mode}</Field>}
         {isOpen(item) && !item.forPerson && <Field name="Review">{review}</Field>}
+        {isOpen(item) && !item.forPerson && <Field name="Who may ask for a review">{askers}</Field>}
         {details.sourceUrl && (
           <Field name="From">
             <Text>{details.sourceUrl}</Text>
@@ -524,11 +525,19 @@ function SimilarItems({ repository, details }: { repository: string; details: Ba
 function ClosingNotes({ details }: { details: BacklogItemDetails }) {
   if (details.closingNotes.length === 0) return null;
   return (
-    <Section title="Closing notes of agents" note="Each was approved with its change. Agents that work on this repository can read them.">
+    <Section title="Closing notes of agents" note="Agents wrote them, and nobody has checked them. Each was passed on by the approval or the merge of its change. Other agents of this repository can read them, unless the repository is public and this item is not.">
       {details.closingNotes.map((note, i) => (
         <div key={i}>
           <p className="note">
-            <Link to={`/runs/${note.runId}`}>Its run</Link>, approved by <Text>{note.approvedBy}</Text>, <Time at={note.approvedAt} />
+            <Link to={`/runs/${note.runId}`}>Its run</Link>,{" "}
+            {note.approvedBy ? (
+              <>
+                approved by <Text>{note.approvedBy}</Text>
+              </>
+            ) : (
+              "passed on by the merge of its change"
+            )}
+            , <Time at={note.approvedAt} />
           </p>
           <Note note={note} />
         </div>

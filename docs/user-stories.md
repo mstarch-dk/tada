@@ -197,7 +197,7 @@ How the backlog is built, and who may do what in it, is decided in [ADR-0038](ad
 - [x] I see the note when I decide, and later agents can read it after that
 - [ ] The reviewer sees the same purpose and criteria as the implementer
 
-**Today:** an agent gets its item with the criteria, the epic and the results of what blocked it, and has [tools](../internal/backlogtools/README.md) to search and read the backlog, to ask a person and to leave a closing note. I see the note with the change, and also when there is none. My approval shows it to later agents (29.8 [Notes and follow-ups]). A real model wrote its first ones on the pilot on 2026-12-28, in a rehearsal, so nobody knows yet how useful they are. The tools are blocked there again until the owner lets agents have them.
+**Today:** an agent gets its item with the criteria, the epic and the results of what blocked it, and has [tools](../internal/backlogtools/README.md) to search and read the backlog, to ask a person and to leave a closing note. I see the note with the change, and also when there is none. My approval or my merge passes it on to later agents, and I can hide it (29.8 [Notes and follow-ups], 56.1 [The merge passes notes on]). A real model wrote its first ones on the pilot on 2026-12-28, in a rehearsal, so nobody knows yet how useful they are. The tools are blocked there again until the owner lets agents have them.
 
 ### 9. Turn findings into follow-ups
 

@@ -104,7 +104,7 @@ Yellow boxes are people, red ones are agents in a sandbox. The ways from the gat
 
 **Runs do not wait for each other.** Each change is made and judged on the product's `main` alone, and has [its own pull request](promotion.md#each-change-stands-alone). At most ten are open in a repository; then no new item begins. After its run, the gates also test each change together with those that will be merged before it, in the [prepared row](promotion.md#the-prepared-row).
 
-**The closing note of the agent** stands beside the change: what it did, what it decided and why, and what it did not check. If there is none, the page says so. The approval also shows it to later agents; a rejection does not.
+**The closing note of the agent** stands beside the change: what it did, what it decided and why, and what it did not check. If there is none, the page says so. The pull request shows it too. The approval passes it on to later agents, and so does the merge of a pull request that showed it in full. A rejection, a closed pull request, a revert or an approver hides it.
 
 **A rejected approval goes to a person.** The change is withdrawn, its reason is stored, and the work item becomes `needs_person`. The agent does not try again by itself, because a person must first say what was wrong with the text or the result. The next run on the item gets [this reason](agent-run.md#from-start-to-end).
 
@@ -473,6 +473,41 @@ sequenceDiagram
 ```
 
 **The person gets the change, and no access to `forgejo` or a sandbox.** What they hand back is a patch, like that of an agent: only the worker writes to the branch, with the same limits on size and protected files, and it compares the files with those in the clone. The gates run again from the first one, without an agent before them. If they find something, an agent repairs it with the tries that are left. When none is left, the run goes back to the person instead of ending. A takeover while a plan waits for a yes is no yes: a run that comes back without a change asks again.
+
+## When somebody asks for a review
+
+A change waits for a decision, and a person wants the reviewer to look at it first ([guide](../guide/decide.md#let-a-reviewer-look)). An assistant may ask only where a person has allowed it.
+
+```mermaid
+%%{init: {"theme":"base","look":"classic","themeVariables":{"fontFamily":"arial","fontSize":"15px","primaryColor":"#e3edfb","primaryTextColor":"#1f2a3a","primaryBorderColor":"#4a7fc1","lineColor":"#7a8699","textColor":"#1f2a3a","titleColor":"#1f2a3a","clusterBkg":"#f6f8fb","clusterBorder":"#c3ccd8","edgeLabelBackground":"#eef1f5","signalColor":"#7a8699","signalTextColor":"#738298","loopTextColor":"#738298","actorLineColor":"#a9b3c1","labelBoxBkgColor":"#eef1f5","labelBoxBorderColor":"#c3ccd8","labelTextColor":"#1f2a3a","sequenceNumberColor":"#ffffff","noteBkgColor":"#fff3d6","noteBorderColor":"#d19a1d","noteTextColor":"#1f2a3a"},"flowchart":{"curve":"basis","nodeSpacing":40,"rankSpacing":50}}}%%
+sequenceDiagram
+  autonumber
+  participant P as Person
+  participant A as api
+  participant S as Postgres
+  participant W as orchestrator-worker
+  participant F as forgejo
+
+  P->>A: what would a review cost?
+  A-->>P: model, provider, highest price
+  P->>A: start it, for this tree
+  A->>S: a new run on the same item, and an entry in the audit log
+  Note over P,S: the change before still waits.<br/>A decision about it stops the review
+  S-->>W: a place is free
+  W->>F: the change before, on the branch of the new run
+  W->>W: the gates, then the reviewer
+  loop a finding blocks, at most three tries in all
+    W->>W: an agent repairs it, then the gates and the reviewer
+  end
+  alt the run has a change
+    W->>S: it takes the place of the change before
+    Note over P,S: it waits for a person, in every mode
+  else
+    W->>S: the run has failed, and the change before still waits
+  end
+```
+
+A change gets at most two such reviews. It is a run like every other one: it takes a place, and has the same limits.
 
 ## Work item states
 

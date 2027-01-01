@@ -160,7 +160,7 @@ func interpret(ctx workflow.Context, in PipelineInput) (*Progress, bool, error) 
 // safe to show and nobody has to approve it (ADR-0040). Without that, the run ends
 // as it would have.
 func (r *pipelineRun) draft(why string) bool {
-	if r.Shown == "" || r.Next.Plan.Head != nil { // an open pull request stays as it was
+	if r.Shown == "" || r.Next.Plan.Head != nil || r.Next.Plan.Change != nil { // an open pull request stays as it was, and so does a change that waits
 		return false
 	}
 	var a *Activities
@@ -197,6 +197,9 @@ func (r *pipelineRun) begin() error {
 	}
 	err := r.do(r.judging, stepBaseline, a.Baseline, nil)
 	r.Next.Head = r.Next.Plan.begins()
+	if err == nil && r.Next.Plan.Change != nil {
+		err = r.takeUp()
+	}
 	return err
 }
 
@@ -606,7 +609,7 @@ func supportedPart(set *definition.Set, steps []definition.Step) error {
 
 func supportedSteps(set *definition.Set, steps []definition.Step) error {
 	for i, step := range steps {
-		if slices.Contains([]string{stepBaseline, stepCommit, stepDeliver, stepResume}, step.ID) {
+		if slices.Contains([]string{stepBaseline, stepCommit, stepDeliver, stepResume, stepTakeUp}, step.ID) {
 			return fmt.Errorf("the name %s belongs to a step of tada", step.ID)
 		}
 		var err error

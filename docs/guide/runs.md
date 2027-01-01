@@ -105,10 +105,24 @@ The gates look at every change. Whether tada's reviewer, a model of another fami
 | With the plan | Next to the plan, on *Waiting for me*. Change it before you say yes |
 | While tada works | On the page of the item or the run. It counts until the gates have passed. After that, tada says that it is too late |
 
-- **Your assistant can only make it stricter,** and so can the command: `tada item review always MR-12`.
+- **Once the change waits for you,** you can still [let a reviewer look](decide.md#let-a-reviewer-look).
+- **Your assistant can only make it stricter,** and only where [an assistant may ask for a review](#choose-who-may-ask-for-a-review). The command makes it stricter too: `tada item review always MR-12`.
 - **A review that nobody can do is refused at once,** and never left out: if the pipeline is `bugfix`, if no model is set for the reviewer, or if the data level of the repository does not allow that model.
 - **Without a review, a change waits for a person in every mode** if it alters a test that existed, or if a gate warned.
 - **With a review too, it waits** if it alters a test file in which tada [cannot tell tests apart](../languages.md#capabilities).
+
+### Choose who may ask for a review
+
+A review costs money, and an assistant could ask for one each time to be safe. So at first only a person may ask, for a review of a change that waits and for a stricter policy. The first of these that says something counts:
+
+| Where | Who changes it |
+| --- | --- |
+| The item: on its page, or `tada item askers assistant MR-12` | operator |
+| The type of work in the repository | admin |
+| The repository | admin |
+| The installation | admin |
+
+An administrator finds the last three in [Choose when the reviewer works](../admin/repositories.md#choose-when-the-reviewer-works). No assistant can change any of them, and the agents of tada can never ask.
 
 ## Answer a run
 
