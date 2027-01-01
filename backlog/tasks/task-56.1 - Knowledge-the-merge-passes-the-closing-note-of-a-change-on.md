@@ -1,13 +1,13 @@
 ---
 id: TASK-56.1
 title: 'Knowledge: the merge passes the closing note of a change on'
-status: In Progress
+status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-28T16:20:54Z'
-updated_date: '2027-01-01T13:27:33Z'
+updated_date: '2027-01-01T14:23:36Z'
 field_updated_at:
-  status: '2026-12-31T13:42:17.575Z'
+  status: '2027-01-01T14:23:36.568Z'
   assignee: '2026-12-31T13:42:17.575Z'
   content: '2027-01-01T13:27:33.208Z'
 labels:
@@ -34,6 +34,9 @@ workflow_history:
     checked: {ac: [1]}
   - at: '2027-01-01T13:27:33Z'
     checked: {ac: [2, 3, 4, 5, 6, 7, 8]}
+  - at: '2027-01-01T14:23:36Z'
+    from: In Progress
+    status: Done
 ---
 
 ## Description
