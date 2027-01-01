@@ -566,6 +566,21 @@ limits:
     effect: stops
     seen: 'End reason of the run: "the change was not good enough after 3 tries of the agent"'
     why: ADR-0034
+  - id: review-rounds
+    area: runs
+    what: Reviews of one change that waits for a decision, asked for by a person or an assistant
+    value: '2'
+    by: api
+    set: constant
+    at: ['internal/pipeline/round.go: const mostRounds = 2']
+    per: change
+    protects: money
+    effect: refuses
+    message: 'there can be no more: decide about it now'
+    message_in: internal/pipeline/round.go
+    seen: On the page of the run
+    note: The database has the same limit. Each is a run of its own, with the limits of a run.
+    why: A starting value. After two reviews, a third would rarely help a person to decide
   - id: answers
     area: runs
     what: Answers of a person to a run that waits, in one try

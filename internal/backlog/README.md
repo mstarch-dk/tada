@@ -17,6 +17,7 @@ err = b.Edit(ctx, who, id, item.Version, backlog.Change{Labels: backlog.List{Add
 | `Create`, `Edit`, `EditAll` | All fields, lists, relations, criteria, comments, questions and answers, in one [`Change`](edit.go) |
 | `Take`, and `Edit` with a state | Work on an item, give it back, complete, decline or restore it |
 | `Preview`, `Release`, `ReleaseAll`, `EndRelease` | Let tada do items ([release.go](release.go)) |
+| `AskersOf`, `ChangeAskers` | Who may ask for a review: the item, then its type of work, the repository and the installation ([askers.go](askers.go)) |
 | `ChangeMode`, `ModeOf` | Where tada waits for a person at an item ([mode.go](mode.go)) |
 | `Starter` | For the worker: may this item begin now, and as whom |
 | `AskAsAgent` | A run needs a decision ([ask.go](ask.go)). Question and reason are redacted before the search for the same request |
@@ -105,7 +106,7 @@ Fixed rules, so the same text always gives the same answer. `check` in [ready.go
 
 [`API`](api.go) serves the package as `BacklogService` in [backlog.proto](../../proto/tada/v1/backlog.proto), and `tada item`, `tada milestone`, `tada request` and the [pages](../../web/README.md) use it. It only translates; no rule is there.
 
-- **The actor comes from one place,** `Person`, which makes an assistant of a caller with the token of one. The API lets an assistant only see and change the backlog ([assistants.go](../auth/assistants.go)), and `decides` refuses it here again. [`ReleaseAPI`](release_api.go) is `ReleaseService` in [release.proto](../../proto/tada/v1/release.proto). It needs the action `ReleaseItem` and `decides`, so it is closed to assistants.
+- **The actor comes from one place,** `Person`, which makes an assistant of a caller with the token of one. The API lets an assistant only see and change the backlog ([assistants.go](../auth/assistants.go)), and `decides` refuses it here again. [`ReleaseAPI`](release_api.go) is `ReleaseService` in [release.proto](../../proto/tada/v1/release.proto). It needs the action `ReleaseItem` and `decides`, so it is closed to assistants. Only `ChangeReview` is open to them, for a stricter policy, and only where `AskersOf` allows it.
 - **MCP for assistants** is [`tada mcp`](../../cmd/tada/mcp.go), a client of this API like the commands. A new field of `ItemChange` needs a place in one of its tools; a test finds it. [Work with an assistant](../../docs/assistants.md) is for people.
 - **An item is named by its repository and number.** The repository can have its name on staging or on GitHub.
 - **Codes:** `aborted` for `ErrChanged`, `failed_precondition` for `ErrRefused`, `invalid_argument`, `not_found` and `permission_denied` for the others.
