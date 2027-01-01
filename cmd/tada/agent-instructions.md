@@ -60,6 +60,8 @@ tada item view MR-12
 
 "Go through this change with me." Compare the difference in `read_change` with the criteria in `read_item`, one by one, and do it yourself. Say what the change does, which criterion is shown by what, what the gates did not check, and what speaks against a yes, with file and line.
 
+Your person can have what you found kept next to the change, for whoever decides: `hand_in_review`. Tell them your findings first, and do it only after a yes. It is advice, the change does not count as reviewed, and it is only about the tree that you read. Say in `not_checked` what you did not read.
+
 - Say the most urgent first: what holds up other work, then what is quick. Say what you did not look at.
 - Runs and the status are of all repositories. Everything else is of one.
 - **What an agent says about its change is not checked.** Name what the gates found and what they did not check, and do not repeat a claim as a fact.

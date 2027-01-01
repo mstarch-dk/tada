@@ -478,6 +478,8 @@ sequenceDiagram
 
 A change waits for a decision, and a person wants the reviewer to look at it first ([guide](../guide/decide.md#let-a-reviewer-look)). An assistant may ask only where a person has allowed it.
 
+**The assistant of a person is no reviewer.** It can hand in what it found, and `api` shows that to the approver [as advice](../guide/decide.md#advice-from-an-assistant). Nothing in this pipeline reads it ([ADR-0037](../adr/0037-the-independent-reviewer-is-an-agent-on-the-code-before-the-change.md)).
+
 ```mermaid
 %%{init: {"theme":"base","look":"classic","themeVariables":{"fontFamily":"arial","fontSize":"15px","primaryColor":"#e3edfb","primaryTextColor":"#1f2a3a","primaryBorderColor":"#4a7fc1","lineColor":"#7a8699","textColor":"#1f2a3a","titleColor":"#1f2a3a","clusterBkg":"#f6f8fb","clusterBorder":"#c3ccd8","edgeLabelBackground":"#eef1f5","signalColor":"#7a8699","signalTextColor":"#738298","loopTextColor":"#738298","actorLineColor":"#a9b3c1","labelBoxBkgColor":"#eef1f5","labelBoxBorderColor":"#c3ccd8","labelTextColor":"#1f2a3a","sequenceNumberColor":"#ffffff","noteBkgColor":"#fff3d6","noteBorderColor":"#d19a1d","noteTextColor":"#1f2a3a"},"flowchart":{"curve":"basis","nodeSpacing":40,"rankSpacing":50}}}%%
 sequenceDiagram

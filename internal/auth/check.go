@@ -61,6 +61,7 @@ var rules = map[string]Action{
 	tadav1connect.ChangeServiceGetChangedFileProcedure:    See,
 	tadav1connect.ChangeServiceApproveChangeProcedure:     Approve,
 	tadav1connect.ChangeServiceRejectChangeProcedure:      Approve,
+	tadav1connect.ChangeServiceHandInReviewProcedure:      HandInReview,
 	tadav1connect.ControlServiceGetStatusProcedure:        See,
 	tadav1connect.OutcomeServiceGetOutcomesProcedure:      See,
 	tadav1connect.ScoreboardServiceGetScoreboardProcedure: See,

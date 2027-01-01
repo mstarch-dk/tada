@@ -1,15 +1,15 @@
 ---
 id: TASK-21.23
 title: General pipeline for all supported types, as a definition
-status: In Progress
+status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-22T07:39:42Z'
-updated_date: '2026-12-25T21:36:32Z'
+updated_date: '2027-01-01T20:20:24Z'
 field_updated_at:
-  status: '2026-12-25T12:10:12.898Z'
+  status: '2027-01-01T20:20:24.842Z'
   assignee: '2026-12-25T12:10:12.898Z'
-  content: '2026-12-25T21:36:32.653Z'
+  content: '2027-01-01T20:20:24.842Z'
 labels:
   - phase-2
   - definitions
@@ -44,6 +44,9 @@ workflow_history:
     checked: {ac: [1, 2, 3, 5, 7, 8]}
   - at: '2026-12-25T21:36:32Z'
     checked: {ac: [6]}
+  - at: '2027-01-01T20:20:24Z'
+    from: In Progress
+    status: Done
 ---
 
 ## Description
@@ -183,7 +186,15 @@ Step C and threat T20 (2026-12-25): code that writes to GitHub cannot read the f
 Step C, phase 2 (2026-12-25), after 138: connected. deliver stores runs.requirements (migration 00045) for the pipeline work only, and a copy of the findings under changes/<run>/review for the service api. promotion.Load uses judge. TestWork leads all four types to the approval, where only the fake model keeps them from the product, and TestWhatApplied goes on from there to the pull request with the rows of a real run. Open for step D or later: tada outcomes does not count approvals in spite of the reviewer.
 
 Step D (2026-12-25), pull request 142. auto-start has pipeline=work, and scripts and executors for a role; the default stays bugfix. The types that can be released follow the pipeline of the repository, and going back to bugfix ends the releases of the other types. Migration 00046 also sets the unusual cost to EUR 1.50, but only where it was still EUR 1. The estimate on the page of a release counts only runs of the same pipeline. tada outcomes counts reviewer:blocked and reviewer:missing. Scenarios of plan v3 and the estimate of cost are in docs/research/general-pipeline.md; there is no recording of the reviewer with a real model, so Sonnet's baseline runs stand in for it. A real model is still refused until 21.24.
+
+2027-01-01: nothing is left. The refusal of a real model was for the time until 21.24 [Security review], which is done; tada outcomes counts approvals in spite of the reviewer since step D.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+One pipeline, work, runs all four types of work: an agent with a plan, the gates that the change selects, a reviewer, the approval and the promotion. Steps A to D are pull requests 135, 137, 139 and 142.
+<!-- SECTION:FINAL_SUMMARY:END -->
 
 ## Questions & answers
 

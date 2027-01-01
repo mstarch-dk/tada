@@ -56,6 +56,7 @@ The page of the run begins with one sentence that says what the run needs, and w
 | Part | Ask yourself |
 | --- | --- |
 | **The reviewer** | Only in the pipeline `work`. *By its review policy none had to* means that only the gates have judged the change before you: [who decides that](runs.md#choose-who-reviews-the-change). Otherwise a second agent of another model family looked for faults. Read its findings, also those that do not block. It can be wrong in both directions. A change with the tier *high* gets a second review of the same kind: the page then shows what both found, and where they differ, the one that doubts counts |
+| **Advice from assistants** | Only there if somebody handed in [what their own assistant found](#advice-from-an-assistant). It decides nothing. Is what it says true? Look at the place that it names |
 | **Gates** | Each has a result and its evidence. An earlier try that failed is still there: was it repaired, or worked around? Gates that did not apply are there too, only in the pipeline `work`: a refactoring needs no failing test, for example. Each has the reason. Is the type of work right? |
 | **Not checked** | What tada says that it cannot know. This is your part |
 | **Required checks on GitHub that can still fail** | What GitHub demands before a merge and tada does not do, such as a minimum of coverage. It is the same for each change of the repository, and stops nothing in tada. Is one of them likely to fail for this change? The pull request says it too |
@@ -127,6 +128,29 @@ tada review --ask --yes <run id>  # starts it
 - **A change gets at most two such reviews.** Each has the limits of a normal run, and counts towards the limit of the day.
 - **tada refuses it** if somebody has decided, if the change goes to GitHub without a decision here, if it belongs to an open pull request, if its pipeline has no reviewer, such as `bugfix`, if its run was a replay, if a review works already, or while tada is paused.
 - **Your assistant can ask only where [you allow it](runs.md#choose-who-may-ask-for-a-review).** The page and the audit log say who asked.
+
+### Advice from an assistant
+
+An operator can have a change reviewed by their own assistant, such as Claude Code, and keep the result next to the change. Ask the assistant to go through the change with you, and then to hand in what it found. By hand, it is a file:
+
+```bash
+tada review --hand-in review.json <run id>
+```
+
+```json
+{
+  "tree": "the tree that tada review shows",
+  "summary": "One fault, otherwise as asked",
+  "findings": [{"severity": "high", "title": "Wrong sum", "explanation": "It rounds too early", "file": "a.go", "line": 3}],
+  "not_checked": ["the migration"]
+}
+```
+
+- **It is advice.** It blocks nothing, and the change does not count as reviewed. If a review is missing, it is still missing. No agent gets it, and it is not on the pull request.
+- **tada did not check which model wrote it or what it read.** A text in the change can have misled the assistant, also to praise it. The page says whose assistant it was.
+- **It belongs to one tree.** If the change becomes another one, the page no longer shows it.
+- **A later review of the same assistant takes the place of the earlier one.** A change can get 20 in all, with 30 findings each.
+- **tada refuses it** if somebody has decided already, or if a text has a secret of a known form in it.
 
 ### Accept what the reviewer says
 

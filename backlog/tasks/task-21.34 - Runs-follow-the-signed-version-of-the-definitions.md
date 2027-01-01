@@ -1,15 +1,15 @@
 ---
 id: TASK-21.34
 title: Runs follow the signed version of the definitions
-status: In Progress
+status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-28T15:46:09Z'
-updated_date: '2026-12-29T08:39:21Z'
+updated_date: '2027-01-01T20:44:33Z'
 field_updated_at:
-  status: '2026-12-28T21:06:10.513Z'
+  status: '2027-01-01T20:44:33.203Z'
   assignee: '2026-12-28T21:06:10.513Z'
-  content: '2026-12-29T08:39:21.302Z'
+  content: '2027-01-01T20:44:33.203Z'
 labels: []
 dependencies:
   - TASK-21.33
@@ -28,6 +28,10 @@ workflow_history:
     status: In Progress
   - at: '2026-12-29T08:39:21Z'
     checked: {ac: [2, 3, 4, 5]}
+  - at: '2027-01-01T20:44:33Z'
+    from: In Progress
+    status: Done
+    checked: {ac: [1]}
 ---
 
 ## Description
@@ -38,7 +42,7 @@ Found in the review of the general pipeline (TASK-21.24); the owner agreed to th
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 A run follows the newest signed version that was valid when it began, and keeps it to its end, also after a restart of the worker
+- [x] #1 A run follows the newest signed version that was valid when it began, and keeps it to its end, also after a restart of the worker
 - [x] #2 Without a valid version no run begins, and a person sees why
 - [x] #3 A version that this tada cannot follow is refused before a run costs anything, and an update of tada and a new version can come in either order
 - [x] #4 The manifest names the version that the run followed
@@ -67,4 +71,12 @@ The binary keeps `definitions/` for the seed, the tests, the evals and the old w
 From the assessment of hardcoded values on 2026-12-28, for later and not in the scope of this task: quarantine, package-age, licences, environments and products are compiled in too. Quarantine is the likeliest to hurt, because one unstable test needs a deploy. They could join the signed versions after this task. Protected paths stay in the repository (ADR-0016).
 
 2026-12-29: built in pull request 208, with the text of ADR-0036 and ADR-0032 that the owner accepted. Criterion 1 is open: TestWaits and TestOtherPipeline show that a run keeps its version when a newer one comes, but kill-test, which kills the worker, has no result yet. The owner tests in a later branch what had not passed: dev-e2e with its new limit of 15 minutes, bugfix-test, pilot-test and kill-test. The pilot is unchanged: after its update, the owner signs a version with the definitions of the new tada.
+
+2027-01-01: kill-test passed on main at e7b0bce0, all 28 cases, run in three parts. TestWaits signs a newer version, kills the worker and shows that the run keeps its version under the next worker; it passed with bugfix-test on adb0d85c. In a few 'during' cases (Deliver, End) the step can end before the worker is killed; the test allows that, and the 'after' cases demand the kill. The other suites that were left have passed since: pilot-test and bugfix-test on adb0d85c, dev-e2e on ecb553f8 (branch of 21.37).
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+A run follows the newest signed version that was valid when it began, and keeps it to its end, also after a restart of the worker. Without a valid version, or with one that this tada cannot follow, no run begins. The manifest names the version. Pull request 208, ADR-0036.
+<!-- SECTION:FINAL_SUMMARY:END -->

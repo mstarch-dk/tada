@@ -254,6 +254,16 @@ test("a finding that blocks comes first, and an approval names it", async () => 
   expect(approved[0]).toMatchObject({ tree, inSpiteOf: ["reviewer:blocked"], reason: "it does not round" });
 });
 
+test("the advice of an assistant stands apart, and is no review", async () => {
+  const handedIn = [{ person: "mona", assistant: "claude", summary: "One fault", findings: [{ severity: "high", title: "Wrong sum", explanation: "It rounds", file: "a.go", line: 3 }], notChecked: ["the migration"] }, { person: "kim", summary: "Fine" }];
+  const { container } = open(`/runs/${id}`, { change: { ...change, review: undefined, handedIn } });
+  await screen.findByText("Approve this tree");
+  const text = container.textContent!;
+  for (const part of ["The assistant of mona", "claude", "Wrong sum", "a.go:3", "the migration", "The assistant of kim", "It gave no name", "It names no finding", "tada did not check which model wrote it", "no reviewer has looked"]) expect(text).toContain(part);
+  // It changes nothing about the decision.
+  expect(text).not.toContain("The reviewer has findings that block");
+});
+
 test("the approver sees which required checks of GitHub tada does not cover", async () => {
   const see = async (requiredChecks: NonNullable<Server["change"]>["requiredChecks"]) => {
     const { container, unmount } = open(`/runs/${id}`, { change: { ...change, requiredChecks } });
@@ -475,6 +485,7 @@ test("text of an agent is only text", async () => {
     change: {
       ...change, product: attack, sourceUrl: `javascript:window.attacked=true//${attack}`, problems: [attack], explanation: markdownAttack, gates: [gate], closingNote: { done: markdownAttack, decided: attack, notChecked: attack },
       review: { result: "passed", summary: markdownAttack, findings: [{ title: attack, severity: attack, explanation: markdownAttack, file: attack }], warnings: [{ gate: attack, answered: true, explanation: markdownAttack }], notChecked: [attack] },
+      handedIn: [{ person: attack, assistant: attack, summary: markdownAttack, findings: [{ title: attack, severity: attack, explanation: markdownAttack, file: attack }], notChecked: [attack] }],
       changedTests: { tests: [{ file: attack, name: attack, how: attack, cause: attack, reason: attack }], renames: [{ old: attack, new: attack, file: attack }], unread: [{ file: attack, how: attack, language: attack, notRun: true }], levels: [{ language: attack, level: attack, means: attack }] },
       requiredChecks: { compared: true, notCovered: [{ name: attack, missing: [attack] }] },
       criteria: { criteria: [{ number: 1, text: attack, why: attack, said: attack, tests: [{ file: attack, name: attack, result: attack, why: attack }], review: { explanation: attack } }] },

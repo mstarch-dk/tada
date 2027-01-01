@@ -2,11 +2,11 @@ import type { ReactNode } from "react";
 import { accepting } from "./decision";
 import type { DiffFile } from "./diff";
 import { Diff } from "./diff";
-import type { ChangedFile, ChangedTests, Criteria, Dependencies, GetChangeResponse, Review, WarningAnswer } from "./gen/tada/v1/change_pb";
+import type { ChangedFile, ChangedTests, Criteria, Dependencies, GetChangeResponse, HandedInFinding, Review, ReviewFinding, WarningAnswer } from "./gen/tada/v1/change_pb";
 import { Formatted, Note } from "./markdown";
 import { reviewText } from "./review";
 import { Block, Text } from "./text";
-import { Badge, Fold, Jump, Section } from "./ui";
+import { Badge, Fold, Jump, Section, Time } from "./ui";
 
 /** The name of a gate, as a person reads it. */
 export const gateName = (gate: string) => gate.replaceAll("_", " ");
@@ -199,7 +199,7 @@ function Answer({ answer }: { answer: WarningAnswer }) {
   );
 }
 
-function Findings({ findings }: { findings: Review["findings"] }) {
+function Findings({ findings }: { findings: (ReviewFinding | HandedInFinding)[] }) {
   return (
     <ul>
       {findings.map((f, i) => (
@@ -323,6 +323,41 @@ export function Reviewer({ change }: { change: GetChangeResponse }) {
           Review policy: <Text>{reviewText(review.policy)}</Text>
         </p>
       )}
+    </Fold>
+  );
+}
+
+/** What the assistants of people found, apart from the reviewer of tada, because it decides nothing. */
+export function HandedIn({ change }: { change: GetChangeResponse }) {
+  const { handedIn } = change;
+  if (handedIn.length === 0) return null;
+  return (
+    <Fold id="advice" title="Advice from assistants" result={`${many(handedIn.length, "review")}, which decide nothing`} open>
+      <p className="note">Written by the assistant of a person. tada did not check which model wrote it or what it read. The change does not count as reviewed because of it.</p>
+      {handedIn.map((r, i) => (
+        <div key={i}>
+          <h4>
+            The assistant of <Text>{r.person}</Text>
+          </h4>
+          <p className="note">
+            {r.assistant ? <Text>{r.assistant}</Text> : "It gave no name"}, <Time at={r.handedInAt} />
+          </p>
+          <Formatted>{r.summary}</Formatted>
+          {r.findings.length > 0 ? <Findings findings={r.findings} /> : <p>It names no finding.</p>}
+          {r.notChecked.length > 0 && (
+            <>
+              <p>It did not check:</p>
+              <ul>
+                {r.notChecked.map((text, n) => (
+                  <li key={n}>
+                    <Text>{text}</Text>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+        </div>
+      ))}
     </Fold>
   );
 }

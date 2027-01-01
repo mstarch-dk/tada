@@ -274,6 +274,10 @@ func TestEachServiceIsRefused(t *testing.T) {
 			// Only people read which languages were found: nothing that judges a change
 			// may (ADR-0053). integrations writes it.
 			refused(t, service, "SELECT files FROM repository_languages")
+			// Advice of an assistant reaches only the approver: no gate, no agent and
+			// no pull request (ADR-0037).
+			refused(t, service, "SELECT run_id FROM handed_in_reviews")
+			refused(t, service, "INSERT INTO handed_in_reviews (run_id) VALUES (NULL)")
 		}
 		for _, table := range answers {
 			refused(t, service, "SELECT * FROM "+table)

@@ -581,6 +581,21 @@ limits:
     seen: On the page of the run
     note: The database has the same limit. Each is a run of its own, with the limits of a run.
     why: A starting value. After two reviews, a third would rarely help a person to decide
+  - id: handed-in-reviews
+    area: runs
+    what: Reviews of assistants that are handed in for one change
+    value: '20, with 30 findings each'
+    by: api
+    set: constant
+    at: ['internal/review/handed_in.go: mostHandedIn           = 20', 'internal/review/handed_in.go: mostHandedInFindings   = 30']
+    per: change
+    protects: quality
+    effect: refuses
+    message: 'reviews of assistants already, which is the most'
+    message_in: internal/review/handed_in.go
+    seen: The assistant or the command says it
+    note: A summary and an explanation have at most 2000 characters, a title 200. What is longer is refused, not cut.
+    why: A starting value. An approver does not read more
   - id: answers
     area: runs
     what: Answers of a person to a run that waits, in one try
