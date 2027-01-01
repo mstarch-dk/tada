@@ -7,9 +7,9 @@ Made by `env-builder report`; do not edit. What it means: [internal/environment]
 | | |
 | --- | --- |
 | Repository | `https://github.com/mstarch-dk/tada` |
-| Commit | `e16ec003323c95997f117197c637e49dfc51c9df` of 2026-12-30 |
-| Snapshot | `sha256:1039915b731d6ee09aaeb1bf90f508ddd4a35ebc74cc9a590002fd53be3bf91f` |
-| Measured | 2026-12-31, rounds: 2, each in a new sandbox without package sources, `runsc` |
+| Commit | `33ee1dbc87413817669e9b60c85b3715531dcd05` of 2026-12-31 |
+| Snapshot | `sha256:d5456349173d994524ef05721a5fbc6186f2dc12917cec932efffee7670990fd` |
+| Measured | 2027-01-01, rounds: 2, each in a new sandbox without package sources, `runsc` |
 | Limits | 4 CPUs, 3072 MB for processes, 2560 MB for files |
 | Date | the real one |
 | `AGENTS.md` | Yes |
@@ -18,14 +18,14 @@ Made by `env-builder report`; do not edit. What it means: [internal/environment]
 
 | | Command | Failed | Seconds in each round |
 | --- | --- | --- | --- |
-| start | Sandbox, dependencies and checkout | – | 17.6, 18.8 |
-| build | `go build ./...` | 0 of 2 | 41.8, 25.6 |
-| lint | `golangci-lint run ./...` | 0 of 2 | 113.0, 95.3 |
-| test | `git init --quiet && git add --all && go test -count=1 -json ./... \| tee "$RESULTS"` | 0 of 2 | 215.5, 263.5 |
+| start | Sandbox, dependencies and checkout | – | 8.9, 7.1 |
+| build | `go build ./...` | 0 of 2 | 21.1, 19.4 |
+| lint | `golangci-lint run ./...` | 0 of 2 | 74.9, 67.7 |
+| test | `git init --quiet && git add --all && go test -count=1 -json ./... \| tee "$RESULTS"` | 0 of 2 | 194.8, 199.7 |
 
 ## Tests
 
-1681 tests, of which 3 were skipped in the first round.
+1810 tests, of which 3 were skipped in the first round.
 
 - **Fail in every round:** none
 - **Flaky:** none
@@ -38,3 +38,11 @@ Made by `env-builder report`; do not edit. What it means: [internal/environment]
 - **Only in workflows that no branch or pull request of tada can start:** 2
   - `id-token: write (login to other services) in .github/workflows/docs.yml`
   - `pages: write in .github/workflows/docs.yml`
+
+## Required checks on the git host
+
+A change that passes here can still fail there. What tada does not check:
+
+| Check | Not covered |
+| --- | --- |
+| `check` | Nothing |

@@ -110,6 +110,26 @@ All checks passed with the limits of "lean", for the sandbox and for Postgres. T
 - **A run beside one of market-radar** fits, by the same sum: 7.0 and 6.6 GiB.
 - **Read-only packages: yes,** with 4 GiB to spare. [ADR-0022](../adr/0022-environment-snapshots-are-images-with-one-unopened-archive.md) decided against unpacked files in the image, because `.venv` and `node_modules` must be writable. NuGet only reads such a folder, so this reason does not hold for it. The other one does: tada would have to unpack what a stranger's code made.
 
+**What was chosen,** in 63.8 [Readiness of sharpquill], 2026-12-31: the limits of [the environment](../../definitions/environments/sharpquill.yaml) are a little below "lean", so that two fit without read-only packages.
+
+| In MiB | Limit |
+| --- | --- |
+| Memory for programs | 1,920 |
+| Workspace | 2,560 |
+| `/tmp`, and the home directory of the agent | 2,048 |
+| Postgres with its files | 457 |
+| Forwarder | 128 |
+| **One sandbox with an agent** | **7,113** |
+| **Two** | **14,226** of 14,336 |
+
+**Measured** in the three rounds of [the report](../readiness/sharpquill.md), under gVisor and without an agent:
+
+- **The sandbox used 4,144 MiB at most,** programs and files together, of the 5,504 that a round of checks gets. The server limits only this sum. 2,235 MiB of it are the files of the workspace.
+- **Postgres used 212 MiB at most,** with its files.
+- **A round takes 6 to 9 minutes,** and a third of it is the tests of the backend.
+
+A test ([memory_test.go](../../deploy/pilot/memory_test.go)) holds the sum for two. **An agent in sharpquill is still not measured,** so look at the memory of the first runs.
+
 ## NuGet behind a mirror
 
 ### Which addresses it asks for

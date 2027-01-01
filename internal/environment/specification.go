@@ -57,6 +57,13 @@ type Specification struct {
 	// between two versions, to run old tests on new code and the reverse.
 	TestFiles []string `yaml:"test_files" json:"test_files"`
 
+	// RequiredChecks are those that the git host demands before a merge, by name, each
+	// with what it checks and the commands above do not, in words for a person. No
+	// program can compare the two. One that is missing here counts as not covered.
+	RequiredChecks map[string][]string `yaml:"required_checks" json:"required_checks,omitempty"`
+	// Harmless are findings in the git history that the owner of tada has looked at.
+	Harmless []Finding `yaml:"harmless" json:"harmless,omitempty"`
+
 	Services []Service `yaml:"services" json:"services,omitempty"`
 	Limits   Limits    `yaml:"limits" json:"limits"`
 	// Rounds is how often a report runs everything. Flaky tests show only in two
@@ -72,6 +79,20 @@ type Specification struct {
 type Tests struct {
 	Run     string `yaml:"run" json:"run"`
 	Results Format `yaml:"results" json:"results"`
+}
+
+// Finding is a place in the git history where gitleaks sees a secret. All of it must
+// fit, so it covers one line of one commit, which nobody can change any more.
+type Finding struct {
+	Rule   string `yaml:"rule" json:"rule"`
+	File   string `yaml:"file" json:"file"`
+	Line   int    `yaml:"line" json:"line"`
+	Commit string `yaml:"commit" json:"commit"` // in full
+	Why    string `yaml:"why" json:"why"`       // it is harmless
+}
+
+func (f Finding) String() string {
+	return fmt.Sprintf("%s in %s, line %d, commit %.12s", f.Rule, f.File, f.Line, f.Commit)
 }
 
 // Service runs next to the code, such as a database for the tests.
@@ -170,6 +191,16 @@ func (s Specification) check() error {
 			return fmt.Errorf("tests %q: results must be one of %s", tests.Run, slices.Sorted(maps.Keys(known)))
 		}
 	}
+	for name, missing := range s.RequiredChecks {
+		if !oneLine(name) || slices.ContainsFunc(missing, func(text string) bool { return !oneLine(text) }) {
+			return fmt.Errorf("required_checks %q: want one line of text for each thing that is not covered, or an empty list", name)
+		}
+	}
+	for _, f := range s.Harmless {
+		if f.Rule == "" || f.File == "" || f.Line < 1 || !commitPattern.MatchString(f.Commit) || !oneLine(f.Why) {
+			return fmt.Errorf("harmless %q: want rule, file, line, the whole commit and why", f)
+		}
+	}
 	for _, service := range s.Services {
 		if !digestPattern.MatchString(service.Image) {
 			return fmt.Errorf("service %s: the image needs a digest", service.Name)
@@ -186,4 +217,8 @@ func (s Specification) check() error {
 	}
 	// The sandbox has rules of its own, for names, variables and limits.
 	return Snapshot{Specification: s, Image: "sha256:x"}.Sandbox(time.Hour, false).Check()
+}
+
+func oneLine(text string) bool {
+	return strings.TrimSpace(text) != "" && !strings.ContainsAny(text, "\r\n`")
 }

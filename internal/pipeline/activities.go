@@ -322,15 +322,12 @@ func (a *Activities) supports(settings Settings) error {
 
 // environmentOf returns the name of the environment of a product, owner/name.
 func environmentOf(product string) (string, error) {
-	_, short, _ := strings.Cut(product, "/")
-	for _, name := range environment.Names() {
-		spec, err := environment.Load(name)
-		if err != nil {
-			return "", err
-		}
-		if spec.Repository == "https://github.com/"+product || strings.HasPrefix(product, "acme/") && spec.Repository == "fixture:"+short {
-			return name, nil
-		}
+	spec, ok, err := environment.Of(product)
+	if err != nil {
+		return "", err
+	}
+	if ok {
+		return spec.Name, nil
 	}
 	return "", fmt.Errorf("no file in definitions/environments is for %s", product)
 }

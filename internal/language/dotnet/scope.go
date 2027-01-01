@@ -239,24 +239,40 @@ func (r repository) project(file string, s scope, shared map[string]map[string]b
 // count for packages that only other packages need.
 func (repository) central(s scope, l lock, ok bool, missing func(name string, versions []string)) {
 	pinned := slices.ContainsFunc(s.values("CentralPackageTransitivePinningEnabled"), func(v string) bool { return strings.EqualFold(v, "true") })
+	// A large repository has hundreds of central versions, for each of hundreds of
+	// projects, so they are read once and not for each name.
+	names, versions := []string{}, map[string][]string{}
 	for _, line := range s.all(central) {
+		var these []string
+		for _, version := range line.versions {
+			these = append(these, s.expand(version)...)
+		}
 		for _, name := range s.expand(line.name) {
-			versions := s.versions(name, s.all(central))
-			if !ok {
-				if pinned {
-					missing(name, versions)
-				}
-				continue
+			name = strings.TrimSpace(name)
+			names = append(names, name)
+			versions[strings.ToLower(name)] = append(versions[strings.ToLower(name)], these...)
+		}
+	}
+	for name, all := range versions {
+		slices.Sort(all)
+		versions[name] = slices.Compact(all)
+	}
+	for _, name := range names {
+		versions := versions[strings.ToLower(name)]
+		if !ok {
+			if pinned {
+				missing(name, versions)
 			}
-			for _, entries := range l.Dependencies {
-				for key, e := range entries {
-					if !strings.EqualFold(key, name) {
-						continue
-					}
-					old := e.Type == "CentralTransitive" && !slices.ContainsFunc(versions, func(v string) bool { return !unknown(v) && asked(v) == asked(e.Requested) })
-					if old || e.Type == "Transitive" && pinned {
-						missing(name, versions)
-					}
+			continue
+		}
+		for _, entries := range l.Dependencies {
+			for key, e := range entries {
+				if !strings.EqualFold(key, name) {
+					continue
+				}
+				old := e.Type == "CentralTransitive" && !slices.ContainsFunc(versions, func(v string) bool { return !unknown(v) && asked(v) == asked(e.Requested) })
+				if old || e.Type == "Transitive" && pinned {
+					missing(name, versions)
 				}
 			}
 		}

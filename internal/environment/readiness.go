@@ -44,6 +44,7 @@ type Report struct {
 	AgentsMD  bool
 	CI        CI
 	Committed []string // secrets in the history
+	Harmless  []string // findings there that the owner of tada has looked at, with why
 }
 
 // Measured is a command and how it went in each round.
@@ -78,9 +79,11 @@ func (a Assessment) Assess(ctx context.Context, snapshot Snapshot, source *Sourc
 			return Report{}, err
 		}
 	}
-	if report.Committed, err = committedSecrets(ctx, a.Gitleaks, source, snapshot.Commit); err != nil {
+	found, err := committedSecrets(ctx, a.Gitleaks, source, snapshot.Commit)
+	if err != nil {
 		return Report{}, err
 	}
+	report.history(found)
 	agents, err := source.files(ctx, snapshot.Commit, "AGENTS.md")
 	if err != nil {
 		return Report{}, err
@@ -145,6 +148,21 @@ func (a Assessment) round(ctx context.Context, report *Report, source *Source, r
 		}
 	}
 	return nil
+}
+
+// history sorts the findings into those that block and those that the owner of tada
+// has looked at.
+func (r *Report) history(found []Finding) {
+	for _, f := range found {
+		at := slices.IndexFunc(r.Snapshot.Specification.Harmless, func(h Finding) bool {
+			return h.Rule == f.Rule && h.File == f.File && h.Line == f.Line && h.Commit == f.Commit
+		})
+		if at < 0 {
+			r.Committed = append(r.Committed, f.String())
+			continue
+		}
+		r.Harmless = append(r.Harmless, f.String()+": "+r.Snapshot.Specification.Harmless[at].Why)
+	}
 }
 
 func (r Report) fixture() bool {
@@ -258,10 +276,14 @@ func (r Report) Markdown() string {
 	line("")
 	r.list(line, "Secrets of CI", r.CI.Secrets, false)
 	r.list(line, "Secrets in the git history", r.Committed, false)
+	if len(r.Harmless) > 0 {
+		r.list(line, "In the git history, and harmless in the judgement of the owner of tada", r.Harmless, false)
+	}
 	r.list(line, "Rights of the CI token to write", r.CI.Rights, false)
 	if len(r.CI.Elsewhere) > 0 {
 		r.list(line, "Only in workflows that no branch or pull request of tada can start", r.CI.Elsewhere, false)
 	}
+	r.checks(line)
 	for _, command := range r.Commands {
 		if command.Failures > 0 {
 			line("")
@@ -274,6 +296,47 @@ func (r Report) Markdown() string {
 		}
 	}
 	return b.String()
+}
+
+// checks says which required checks can fail although everything above passes.
+func (r Report) checks(line func(string, ...any)) {
+	line("")
+	line("## Required checks on the git host")
+	line("")
+	if !r.CI.HostAsked {
+		if r.fixture() {
+			line("A fixture has no product on a git host.")
+		} else {
+			line("**The git host was not asked.**")
+		}
+		return
+	}
+	if len(r.CI.Required) == 0 {
+		line("The git host demands none before a merge.")
+	} else {
+		line("A change that passes here can still fail there. What tada does not check:")
+		line("")
+		line("| Check | Not covered |")
+		line("| --- | --- |")
+	}
+	covered := r.Snapshot.Specification.RequiredChecks
+	for _, name := range r.CI.Required {
+		missing, compared := covered[name]
+		switch {
+		case !compared:
+			line("| %s | **All of it, because nobody has compared it with the commands above** |", code(name))
+		case len(missing) == 0:
+			line("| %s | Nothing |", code(name))
+		default:
+			line("| %s | %s |", code(name), strings.ReplaceAll(strings.Join(missing, ". "), "|", `\|`))
+		}
+	}
+	for _, name := range slices.Sorted(maps.Keys(covered)) {
+		if !slices.Contains(r.CI.Required, name) {
+			line("")
+			line("The environment names %s, which the git host does not demand.", code(name))
+		}
+	}
 }
 
 func (r Report) list(line func(string, ...any), title string, entries []string, tests bool) {

@@ -40,14 +40,23 @@ END
 	require.Equal(t, "own "+a+"\nserver "+b+"\nserver "+c+"\n", read(t, file))
 }
 
-// TestTwoSandboxesFit: two agents on market-radar fit on the sandbox server at
-// the same time (ADR-0026), also with the forwarders of their sandboxes. A
-// server with 16 GB has a little less for its system, and tada keeps 1 GiB.
+// TestTwoSandboxesFit: two agents on a product fit on the sandbox server at the
+// same time (ADR-0026), also with their services and the forwarders of their
+// sandboxes. So does any pair of these products. A server with 16 GB has a little
+// less for its system, and tada keeps 1 GiB.
 func TestTwoSandboxesFit(t *testing.T) {
 	const gib = 1 << 30
-	spec, err := environment.Load("market-radar")
-	require.NoError(t, err)
-	// /tmp and the home directory of an agent (internal/agentrun) and the forwarder.
-	one := (spec.Limits.MemoryMB+spec.Limits.DiskMB+128)<<20 + 2*gib
-	require.LessOrEqual(t, 2*one, int64(15*gib-gib))
+	for _, name := range []string{"market-radar", "sharpquill"} {
+		spec, err := environment.Load(name)
+		require.NoError(t, err)
+		// /tmp and the home directory of an agent (internal/agentrun) and the forwarder.
+		one := (spec.Limits.MemoryMB+spec.Limits.DiskMB+128)<<20 + 2*gib
+		for _, service := range spec.Services {
+			one += service.Limits.MemoryMB << 20
+			for _, mb := range service.Writable {
+				one += mb << 20
+			}
+		}
+		require.LessOrEqual(t, 2*one, int64(15*gib-gib), name)
+	}
 }

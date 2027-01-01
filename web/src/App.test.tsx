@@ -254,6 +254,20 @@ test("a finding that blocks comes first, and an approval names it", async () => 
   expect(approved[0]).toMatchObject({ tree, inSpiteOf: ["reviewer:blocked"], reason: "it does not round" });
 });
 
+test("the approver sees which required checks of GitHub tada does not cover", async () => {
+  const see = async (requiredChecks: NonNullable<Server["change"]>["requiredChecks"]) => {
+    const { container, unmount } = open(`/runs/${id}`, { change: { ...change, requiredChecks } });
+    await screen.findByText("Approve this tree");
+    const text = container.textContent!;
+    unmount();
+    return text;
+  };
+  const text = await see({ compared: true, notCovered: [{ name: "Test Backend", missing: ["The minimum of coverage"] }] });
+  for (const part of ["Required checks on GitHub that can still fail", "Test Backend", "The minimum of coverage"]) expect(text).toContain(part);
+  expect(await see({ compared: true })).toContain("none, tada checks the same");
+  expect(await see({ compared: false })).toContain("nobody has compared them");
+});
+
 test("the approver sees the risk tier, the rule that set it and a second review that is missing", async () => {
   const tier = { tier: "high", rules: [{ name: "what_the_gates_run", when: "change.steering > 0" }], why: "Changed files: 3.", anotherReview: true };
   const { container } = open(`/runs/${id}`, { change: { ...change, tier, review: { result: "passed", tree, inSpiteOf: "reviewer:second", wanted: 2, done: 1 } } });
@@ -462,6 +476,7 @@ test("text of an agent is only text", async () => {
       ...change, product: attack, sourceUrl: `javascript:window.attacked=true//${attack}`, problems: [attack], explanation: markdownAttack, gates: [gate], closingNote: { done: markdownAttack, decided: attack, notChecked: attack },
       review: { result: "passed", summary: markdownAttack, findings: [{ title: attack, severity: attack, explanation: markdownAttack, file: attack }], warnings: [{ gate: attack, answered: true, explanation: markdownAttack }], notChecked: [attack] },
       changedTests: { tests: [{ file: attack, name: attack, how: attack, cause: attack, reason: attack }], renames: [{ old: attack, new: attack, file: attack }], unread: [{ file: attack, how: attack, language: attack, notRun: true }], levels: [{ language: attack, level: attack, means: attack }] },
+      requiredChecks: { compared: true, notCovered: [{ name: attack, missing: [attack] }] },
       criteria: { criteria: [{ number: 1, text: attack, why: attack, said: attack, tests: [{ file: attack, name: attack, result: attack, why: attack }], review: { explanation: attack } }] },
       dependencies: { packages: [{ system: attack, name: attack, version: attack, before: [attack], licence: attack, published: attack, vulnerabilities: [attack], repairs: [attack] }] },
       files: [{ path: attack, kind: "added", type: attack, notShown: attack, unseen: true }], diff: `diff --git a/x b/x\n@@ -0,0 +1,7 @@\n+${attack.replaceAll("\n", "\n+")}\n`,
