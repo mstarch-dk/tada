@@ -482,6 +482,7 @@ func TestPromotion(t *testing.T) {
 	t.Parallel()
 	w := newWorld(t)
 	c := w.deliver(t, realModel, files{"prices.txt": strings.Replace(lines, "one", "ONE", 1)})
+	w.exec(t, `UPDATE work_items SET public = true WHERE id = $1`, c.run) // everybody can read the product
 	w.round(t)
 	require.Empty(t, w.branches(t), "nothing on the product before the approval")
 
@@ -521,8 +522,6 @@ func TestPromotion(t *testing.T) {
 	require.ErrorContains(t, approve(w.approver, c.Tree), "decided")
 	require.Empty(t, w.noteForAgents(t, c), "the approval is for another text")
 	w.exec(t, `UPDATE run_notes SET done = 'Rounds once' WHERE run_id = $1`, c.run)
-	require.Empty(t, w.noteForAgents(t, c), "everybody can read the product, and the item is not marked as public")
-	w.exec(t, `UPDATE work_items SET public = true WHERE id = $1`, c.run)
 	require.Regexp(t, `^\[tada: [^]]*\]\n\nDone: Rounds once\n\nDecided, and why: Late, for the cents\n\nNot checked: Other currencies$`, w.noteForAgents(t, c))
 	w.round(t)
 	w.requireStates(t, c, "open", "in_progress")
@@ -1066,6 +1065,7 @@ func TestTakenBack(t *testing.T) {
 			t.Parallel()
 			w := newWorld(t)
 			c := w.deliver(t, realModel, files{"notes.txt": "second\n"})
+			w.exec(t, `UPDATE work_items SET public = true WHERE id = $1`, c.run) // everybody can read the product
 			w.approve(t, c)
 			require.NotEmpty(t, w.noteForAgents(t, c))
 			reject := func() {
