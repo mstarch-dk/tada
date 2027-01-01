@@ -4,6 +4,8 @@ Desk research of 2026-12-28. It continues the [product owner review](product-own
 
 ## The answer
 
+*Epic A is TASK-56. The owner decided on 2026-12-31 that the merge passes a closing note on, if the pull request showed it in full. So what this page says about notes in unattended work is how it was before.*
+
 1. **Keep one agent that writes each change.** Several agents help on long work with independent parts. On short fixes, which is what tada does, they often do worse and cost more.
 2. **Put the lead above the items, not inside a run.** tada already has the parts: a planner, items with an order, and a sandbox for each. What is missing is somebody who looks again after each finished item.
 3. **tada's shared memory does not fill in unattended work.** An agent's closing note reaches later agents only after an approval in tada. A change that goes to GitHub without one keeps its note hidden for good.

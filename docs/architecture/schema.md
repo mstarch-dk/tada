@@ -87,7 +87,7 @@ erDiagram
   people |o--o{ requests : "answered_by"
   people |o--o{ tools : "approved_by"
   people ||--o{ assistant_tokens : "person_id"
-  people |o--o{ run_notes : "approved_by"
+  people |o--o{ run_notes : "approved_by, hidden_by"
   people |o--o{ plans : "approved_by"
   people ||--o{ plan_rounds : "started_by"
   people |o--o{ role_models : "set_by"
@@ -241,7 +241,7 @@ erDiagram
 | `item_pulls` | The items that merged pull requests of people name or complete, and what tada did about it; no text of them | **repository_id** → repositories, **pull_request_number**, **item_number**, **completes**, author, merged_at, result, recorded_at |
 | `item_pull_watch` | Up to which time integrations has read the pull requests of a product for lines about items | **repository_id** → repositories, since, pulls_until, watched_at |
 | `assistant_tokens` | The assistants of people. internal/auth/assistants.go says how long a token lives | **id**, token_sha256, person_id → people, name, created_at, last_used_at |
-| `run_notes` | What an agent wrote at the end of its step: done, decided and why, not checked. Other agents read it only after a person approved exactly this text | **step_id**, run_id, item_id → work_items, done, decided, not_checked, written_at, approved_sha256, approved_by → people, approved_at |
+| `run_notes` | What an agent wrote at the end of its step: done, decided and why, not checked. Other agents read it after a person approved exactly this text or merged a pull request that showed it | **step_id**, run_id, item_id → work_items, done, decided, not_checked, written_at, approved_sha256, approved_by → people, approved_at, shown, passed_on_at, reverted, hidden_at, hidden_by → people |
 | `plans` | The plan that an agent made of a specification: an epic, what is wrong with it, and the approval of a person | **epic_id** → work_items, specification_id → work_items, specification, not_covered, noted, faults, head, approved_at, approved_by → people |
 | `plan_rounds` | Each time that a person sent an agent to change a plan: the request, and how the run ended. What it changed is in the history | **run_id**, epic_id → plans, number, request, changed_parts, started_by → people, started_at, faults_before, faults_after, outcome, outcome_reason, ended_at |
 | `role_models` | The model of each role of agents, for one repository or for all. A run copies them when it is made | **id**, repository_id → repositories, role, model, set_by → people, set_at |

@@ -75,6 +75,11 @@ const (
 	// BacklogServiceWithdrawAnswerProcedure is the fully-qualified name of the BacklogService's
 	// WithdrawAnswer RPC.
 	BacklogServiceWithdrawAnswerProcedure = "/tada.v1.BacklogService/WithdrawAnswer"
+	// BacklogServiceListNotesProcedure is the fully-qualified name of the BacklogService's ListNotes
+	// RPC.
+	BacklogServiceListNotesProcedure = "/tada.v1.BacklogService/ListNotes"
+	// BacklogServiceHideNoteProcedure is the fully-qualified name of the BacklogService's HideNote RPC.
+	BacklogServiceHideNoteProcedure = "/tada.v1.BacklogService/HideNote"
 	// BacklogServiceGetBacklogSettingsProcedure is the fully-qualified name of the BacklogService's
 	// GetBacklogSettings RPC.
 	BacklogServiceGetBacklogSettingsProcedure = "/tada.v1.BacklogService/GetBacklogSettings"
@@ -113,6 +118,12 @@ type BacklogServiceClient interface {
 	AnswerRequest(context.Context, *connect.Request[v1.AnswerRequestRequest]) (*connect.Response[v1.AnswerRequestResponse], error)
 	// WithdrawAnswer takes a decision back. What has not begun waits again.
 	WithdrawAnswer(context.Context, *connect.Request[v1.WithdrawAnswerRequest]) (*connect.Response[v1.WithdrawAnswerResponse], error)
+	// ListNotes returns the closing notes of agents that an approval or a merge
+	// passed on, also those that agents do not get any more. For an approver.
+	ListNotes(context.Context, *connect.Request[v1.ListNotesRequest]) (*connect.Response[v1.ListNotesResponse], error)
+	// HideNote hides the closing notes of a run from other agents, or shows them
+	// again. For an approver, and not for an assistant.
+	HideNote(context.Context, *connect.Request[v1.HideNoteRequest]) (*connect.Response[v1.HideNoteResponse], error)
 	GetBacklogSettings(context.Context, *connect.Request[v1.GetBacklogSettingsRequest]) (*connect.Response[v1.GetBacklogSettingsResponse], error)
 	ChangeBacklogSettings(context.Context, *connect.Request[v1.ChangeBacklogSettingsRequest]) (*connect.Response[v1.ChangeBacklogSettingsResponse], error)
 }
@@ -218,6 +229,18 @@ func NewBacklogServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 			connect.WithSchema(backlogServiceMethods.ByName("WithdrawAnswer")),
 			connect.WithClientOptions(opts...),
 		),
+		listNotes: connect.NewClient[v1.ListNotesRequest, v1.ListNotesResponse](
+			httpClient,
+			baseURL+BacklogServiceListNotesProcedure,
+			connect.WithSchema(backlogServiceMethods.ByName("ListNotes")),
+			connect.WithClientOptions(opts...),
+		),
+		hideNote: connect.NewClient[v1.HideNoteRequest, v1.HideNoteResponse](
+			httpClient,
+			baseURL+BacklogServiceHideNoteProcedure,
+			connect.WithSchema(backlogServiceMethods.ByName("HideNote")),
+			connect.WithClientOptions(opts...),
+		),
 		getBacklogSettings: connect.NewClient[v1.GetBacklogSettingsRequest, v1.GetBacklogSettingsResponse](
 			httpClient,
 			baseURL+BacklogServiceGetBacklogSettingsProcedure,
@@ -250,6 +273,8 @@ type backlogServiceClient struct {
 	raiseRequest          *connect.Client[v1.RaiseRequestRequest, v1.RaiseRequestResponse]
 	answerRequest         *connect.Client[v1.AnswerRequestRequest, v1.AnswerRequestResponse]
 	withdrawAnswer        *connect.Client[v1.WithdrawAnswerRequest, v1.WithdrawAnswerResponse]
+	listNotes             *connect.Client[v1.ListNotesRequest, v1.ListNotesResponse]
+	hideNote              *connect.Client[v1.HideNoteRequest, v1.HideNoteResponse]
 	getBacklogSettings    *connect.Client[v1.GetBacklogSettingsRequest, v1.GetBacklogSettingsResponse]
 	changeBacklogSettings *connect.Client[v1.ChangeBacklogSettingsRequest, v1.ChangeBacklogSettingsResponse]
 }
@@ -329,6 +354,16 @@ func (c *backlogServiceClient) WithdrawAnswer(ctx context.Context, req *connect.
 	return c.withdrawAnswer.CallUnary(ctx, req)
 }
 
+// ListNotes calls tada.v1.BacklogService.ListNotes.
+func (c *backlogServiceClient) ListNotes(ctx context.Context, req *connect.Request[v1.ListNotesRequest]) (*connect.Response[v1.ListNotesResponse], error) {
+	return c.listNotes.CallUnary(ctx, req)
+}
+
+// HideNote calls tada.v1.BacklogService.HideNote.
+func (c *backlogServiceClient) HideNote(ctx context.Context, req *connect.Request[v1.HideNoteRequest]) (*connect.Response[v1.HideNoteResponse], error) {
+	return c.hideNote.CallUnary(ctx, req)
+}
+
 // GetBacklogSettings calls tada.v1.BacklogService.GetBacklogSettings.
 func (c *backlogServiceClient) GetBacklogSettings(ctx context.Context, req *connect.Request[v1.GetBacklogSettingsRequest]) (*connect.Response[v1.GetBacklogSettingsResponse], error) {
 	return c.getBacklogSettings.CallUnary(ctx, req)
@@ -369,6 +404,12 @@ type BacklogServiceHandler interface {
 	AnswerRequest(context.Context, *connect.Request[v1.AnswerRequestRequest]) (*connect.Response[v1.AnswerRequestResponse], error)
 	// WithdrawAnswer takes a decision back. What has not begun waits again.
 	WithdrawAnswer(context.Context, *connect.Request[v1.WithdrawAnswerRequest]) (*connect.Response[v1.WithdrawAnswerResponse], error)
+	// ListNotes returns the closing notes of agents that an approval or a merge
+	// passed on, also those that agents do not get any more. For an approver.
+	ListNotes(context.Context, *connect.Request[v1.ListNotesRequest]) (*connect.Response[v1.ListNotesResponse], error)
+	// HideNote hides the closing notes of a run from other agents, or shows them
+	// again. For an approver, and not for an assistant.
+	HideNote(context.Context, *connect.Request[v1.HideNoteRequest]) (*connect.Response[v1.HideNoteResponse], error)
 	GetBacklogSettings(context.Context, *connect.Request[v1.GetBacklogSettingsRequest]) (*connect.Response[v1.GetBacklogSettingsResponse], error)
 	ChangeBacklogSettings(context.Context, *connect.Request[v1.ChangeBacklogSettingsRequest]) (*connect.Response[v1.ChangeBacklogSettingsResponse], error)
 }
@@ -470,6 +511,18 @@ func NewBacklogServiceHandler(svc BacklogServiceHandler, opts ...connect.Handler
 		connect.WithSchema(backlogServiceMethods.ByName("WithdrawAnswer")),
 		connect.WithHandlerOptions(opts...),
 	)
+	backlogServiceListNotesHandler := connect.NewUnaryHandler(
+		BacklogServiceListNotesProcedure,
+		svc.ListNotes,
+		connect.WithSchema(backlogServiceMethods.ByName("ListNotes")),
+		connect.WithHandlerOptions(opts...),
+	)
+	backlogServiceHideNoteHandler := connect.NewUnaryHandler(
+		BacklogServiceHideNoteProcedure,
+		svc.HideNote,
+		connect.WithSchema(backlogServiceMethods.ByName("HideNote")),
+		connect.WithHandlerOptions(opts...),
+	)
 	backlogServiceGetBacklogSettingsHandler := connect.NewUnaryHandler(
 		BacklogServiceGetBacklogSettingsProcedure,
 		svc.GetBacklogSettings,
@@ -514,6 +567,10 @@ func NewBacklogServiceHandler(svc BacklogServiceHandler, opts ...connect.Handler
 			backlogServiceAnswerRequestHandler.ServeHTTP(w, r)
 		case BacklogServiceWithdrawAnswerProcedure:
 			backlogServiceWithdrawAnswerHandler.ServeHTTP(w, r)
+		case BacklogServiceListNotesProcedure:
+			backlogServiceListNotesHandler.ServeHTTP(w, r)
+		case BacklogServiceHideNoteProcedure:
+			backlogServiceHideNoteHandler.ServeHTTP(w, r)
 		case BacklogServiceGetBacklogSettingsProcedure:
 			backlogServiceGetBacklogSettingsHandler.ServeHTTP(w, r)
 		case BacklogServiceChangeBacklogSettingsProcedure:
@@ -585,6 +642,14 @@ func (UnimplementedBacklogServiceHandler) AnswerRequest(context.Context, *connec
 
 func (UnimplementedBacklogServiceHandler) WithdrawAnswer(context.Context, *connect.Request[v1.WithdrawAnswerRequest]) (*connect.Response[v1.WithdrawAnswerResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("tada.v1.BacklogService.WithdrawAnswer is not implemented"))
+}
+
+func (UnimplementedBacklogServiceHandler) ListNotes(context.Context, *connect.Request[v1.ListNotesRequest]) (*connect.Response[v1.ListNotesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("tada.v1.BacklogService.ListNotes is not implemented"))
+}
+
+func (UnimplementedBacklogServiceHandler) HideNote(context.Context, *connect.Request[v1.HideNoteRequest]) (*connect.Response[v1.HideNoteResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("tada.v1.BacklogService.HideNote is not implemented"))
 }
 
 func (UnimplementedBacklogServiceHandler) GetBacklogSettings(context.Context, *connect.Request[v1.GetBacklogSettingsRequest]) (*connect.Response[v1.GetBacklogSettingsResponse], error) {

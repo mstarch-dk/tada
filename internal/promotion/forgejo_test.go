@@ -310,6 +310,11 @@ func (w *world) finish(t *testing.T, run, item uuid.UUID, base string, from orig
 	require.NoError(t, err)
 	evidence.Note = &backlog.ClosingNote{Step: code, Done: "Rounds once", Decided: "Late, for the cents", NotChecked: "Other currencies"}
 	w.exec(t, `INSERT INTO run_notes (step_id, run_id, item_id, done, decided, not_checked) VALUES ($1, $2, $3, 'Rounds once', 'Late, for the cents', 'Other currencies')`, code, run, item)
+	notes, err := NewNotesWith(c.Tree, nil, evidence.Note, noHits)
+	require.NoError(t, err)
+	kept, err := notes.Store()
+	require.NoError(t, err)
+	w.exec(t, `UPDATE runs SET notes = $2 WHERE id = $1`, run, kept)
 	evidence.Criteria = w.criteria
 	require.NoError(t, evidence.Store(ctx, db.New(w.fixtures), storage(t, "orchestrator-worker"), bucket, run, checked))
 	for _, gate := range gates.All {
@@ -477,6 +482,7 @@ func TestPromotion(t *testing.T) {
 	t.Parallel()
 	w := newWorld(t)
 	c := w.deliver(t, realModel, files{"prices.txt": strings.Replace(lines, "one", "ONE", 1)})
+	w.exec(t, `UPDATE work_items SET public = true WHERE id = $1`, c.run) // everybody can read the product
 	w.round(t)
 	require.Empty(t, w.branches(t), "nothing on the product before the approval")
 
@@ -516,7 +522,7 @@ func TestPromotion(t *testing.T) {
 	require.ErrorContains(t, approve(w.approver, c.Tree), "decided")
 	require.Empty(t, w.noteForAgents(t, c), "the approval is for another text")
 	w.exec(t, `UPDATE run_notes SET done = 'Rounds once' WHERE run_id = $1`, c.run)
-	require.Equal(t, "Done: Rounds once\n\nDecided, and why: Late, for the cents\n\nNot checked: Other currencies", w.noteForAgents(t, c))
+	require.Regexp(t, `^\[tada: [^]]*\]\n\nDone: Rounds once\n\nDecided, and why: Late, for the cents\n\nNot checked: Other currencies$`, w.noteForAgents(t, c))
 	w.round(t)
 	w.requireStates(t, c, "open", "in_progress")
 	pulls := w.pulls(t)
@@ -1059,6 +1065,7 @@ func TestTakenBack(t *testing.T) {
 			t.Parallel()
 			w := newWorld(t)
 			c := w.deliver(t, realModel, files{"notes.txt": "second\n"})
+			w.exec(t, `UPDATE work_items SET public = true WHERE id = $1`, c.run) // everybody can read the product
 			w.approve(t, c)
 			require.NotEmpty(t, w.noteForAgents(t, c))
 			reject := func() {

@@ -524,11 +524,19 @@ function SimilarItems({ repository, details }: { repository: string; details: Ba
 function ClosingNotes({ details }: { details: BacklogItemDetails }) {
   if (details.closingNotes.length === 0) return null;
   return (
-    <Section title="Closing notes of agents" note="Each was approved with its change. Agents that work on this repository can read them.">
+    <Section title="Closing notes of agents" note="Agents wrote them, and nobody has checked them. Each was passed on by the approval or the merge of its change. Other agents of this repository can read them, unless the repository is public and this item is not.">
       {details.closingNotes.map((note, i) => (
         <div key={i}>
           <p className="note">
-            <Link to={`/runs/${note.runId}`}>Its run</Link>, approved by <Text>{note.approvedBy}</Text>, <Time at={note.approvedAt} />
+            <Link to={`/runs/${note.runId}`}>Its run</Link>,{" "}
+            {note.approvedBy ? (
+              <>
+                approved by <Text>{note.approvedBy}</Text>
+              </>
+            ) : (
+              "passed on by the merge of its change"
+            )}
+            , <Time at={note.approvedAt} />
           </p>
           <Note note={note} />
         </div>

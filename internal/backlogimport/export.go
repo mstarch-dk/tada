@@ -142,7 +142,11 @@ func (u unmapper) task() Task {
 	u.history(&t, numbersOf)
 
 	for _, n := range i.ClosingNotes {
-		about := fmt.Sprintf("Done: %s\n\nDecided, and why: %s\n\nNot checked: %s\n\nApproved by %s", n.Done, n.Decided, n.NotChecked, n.ApprovedBy)
+		passed := "Approved by " + n.ApprovedBy
+		if n.ApprovedBy == "" {
+			passed = "Passed on by the merge of its change"
+		}
+		about := fmt.Sprintf("Done: %s\n\nDecided, and why: %s\n\nNot checked: %s\n\n%s", n.Done, n.Decided, n.NotChecked, passed)
 		u.miss("closing note of run "+n.Run.String(), about, "Backlog.md has one summary, and this is the text of an agent")
 	}
 	if i.TakenBy != "" {

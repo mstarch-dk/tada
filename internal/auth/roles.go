@@ -58,6 +58,7 @@ const (
 	AskForPlanning Action = "ask a model for help with the backlog" // costs money, so not for assistants
 	ReleaseItem    Action = "release an item to tada"
 	MarkPublic     Action = "mark an item as public" // agents may then show it on GitHub
+	HideNote       Action = "decide which closing notes agents get"
 	ApprovePlan    Action = "approve a plan"
 	AnswerRequest  Action = "answer a request"
 	WidenRights    Action = "answer a request that widens what tada or an agent may do"
@@ -93,6 +94,7 @@ var needs = map[Action]Role{
 	AskForPlanning:     Operator,
 	ReleaseItem:        Operator,
 	MarkPublic:         Approver,
+	HideNote:           Approver,
 	ApprovePlan:        Operator,
 	AnswerRequest:      Operator,
 	WidenRights:        Admin,

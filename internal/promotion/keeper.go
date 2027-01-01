@@ -422,7 +422,7 @@ func (r round) merged(ctx context.Context, change db.GetChangeRow, promotion pgt
 		if err != nil || count == 0 {
 			return err
 		}
-		return errors.Join(q.FinishWorkItem(ctx, change.ID), q.StartOutcome(ctx, promotion),
+		return errors.Join(q.FinishWorkItem(ctx, change.ID), q.StartOutcome(ctx, promotion), q.PassNotesOn(ctx, promotion),
 			event(ctx, q, change, "promotion.merged", map[string]any{"pull_request": pull.Number, "merge_commit": pull.MergeCommit, "commits": len(commits)}))
 	})
 }
@@ -674,6 +674,7 @@ func (r round) promote(ctx context.Context, run uuid.UUID, promotion, permission
 	if err != nil {
 		return err
 	}
+	onGitHub := "" // the text of the pull request
 	if pull == nil {
 		if len(obstacles) > 0 {
 			return r.takeBack(ctx, change.GetChangeRow, promotion, branch, obstacles)
@@ -709,6 +710,7 @@ func (r round) promote(ctx context.Context, run uuid.UUID, promotion, permission
 			return err // the branch stays, and a round after the pause goes on
 		}
 		title, body := pullRequest(change)
+		onGitHub = body
 		made, err := r.GitHub.OpenPull(ctx, r.repository.ProductName, branch, title, body, change.AsDraft)
 		if errors.Is(err, errNoDrafts) { // never as a normal pull request
 			return r.withdraw(ctx, change.GetChangeRow, "tada could not finish this change, and a draft is not possible: "+err.Error())
@@ -719,6 +721,7 @@ func (r round) promote(ctx context.Context, run uuid.UUID, promotion, permission
 		pull = &made
 	} else if pull.State == "open" {
 		// From before a stop, or a person opened it from tada's branch.
+		onGitHub = pull.Body
 		err := r.check(ctx, change, branch, tree)
 		if err == nil && pull.Base.Ref != "main" {
 			err = fmt.Errorf("%w: its pull request goes to the branch %s", errOther, pull.Base.Ref)
@@ -741,6 +744,9 @@ func (r round) promote(ctx context.Context, run uuid.UUID, promotion, permission
 		q := db.New(tx)
 		count, err := q.OpenPromotion(ctx, db.OpenPromotionParams{ID: promotion, PullRequestNumber: pgtype.Int4{Int32: pull.Number, Valid: true}})
 		if err != nil || count == 0 {
+			return err
+		}
+		if err := keepShown(ctx, q, change.ID, shownClosing(change.notes, tree, onGitHub)); err != nil {
 			return err
 		}
 		return event(ctx, q, change.GetChangeRow, "promotion.opened", map[string]any{"pull_request": pull.Number, "tree": tree, "without_approval": permission.Valid, "draft": change.AsDraft})

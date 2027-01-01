@@ -342,6 +342,7 @@ func pullRequest(c Change) (title, body string) {
 	} else {
 		b.WriteString("\nTo have something changed, write it in a comment, or on a line. An agent answers within minutes, and its change passes the same gates. It also tries to repair a check that fails here. Only comments by people who may write to this repository count.\n\nPlease do not push to this branch: nobody has tested or approved what comes after. tada tests the open pull requests together, in the order in which they were opened. After each merge it brings the next one up to date with `main`, so please merge them in this order. For another order, use the button of GitHub: then only GitHub's checks see both together.\n")
 	}
+	b.WriteString(pullClosing(c.notes, c.StagingTree.String, c.NoteMayShow, c.Approval != nil && c.Approval.Decision == "approved", b.String()))
 	return "tada: " + title + " (" + c.ItemNumber + ")", b.String()
 }
 
