@@ -7,6 +7,7 @@ package environment
 import (
 	"cmp"
 	"context"
+	"fmt"
 	"io"
 	"maps"
 	"os"
@@ -391,5 +392,5 @@ func TestReadiness(t *testing.T) {
 	found, err := committedSecrets(t.Context(), os.Getenv("GITLEAKS"), leaking, leaking.tip)
 	require.NoError(t, err)
 	require.Len(t, found, 1)
-	require.NotContains(t, found[0], key)
+	require.NotContains(t, fmt.Sprintf("%+v", found[0]), key) // nor does the report show it
 }
