@@ -1,13 +1,13 @@
 ---
 id: TASK-63.12
 title: 'Providers: a view for each repository of what tada can check there'
-status: In Progress
+status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-31T09:58:14Z'
-updated_date: '2027-01-01T18:40:08Z'
+updated_date: '2027-01-01T19:08:38Z'
 field_updated_at:
-  status: '2027-01-01T15:40:41.776Z'
+  status: '2027-01-01T19:08:38.354Z'
   assignee: '2027-01-01T15:40:41.776Z'
   content: '2027-01-01T18:40:08.125Z'
 labels:
@@ -29,6 +29,9 @@ workflow_history:
     status: In Progress
   - at: '2027-01-01T18:40:08Z'
     checked: {ac: [1, 2, 3, 4]}
+  - at: '2027-01-01T19:08:38Z'
+    from: In Progress
+    status: Done
 ---
 
 ## Description
