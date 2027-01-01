@@ -5,11 +5,11 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-29T19:46:35Z'
-updated_date: '2027-01-01T20:19:22Z'
+updated_date: '2027-01-01T20:47:59Z'
 field_updated_at:
   status: '2027-01-01T19:14:57.657Z'
   assignee: '2027-01-01T19:14:57.657Z'
-  content: '2027-01-01T20:19:22.289Z'
+  content: '2027-01-01T20:47:59.309Z'
 labels:
   - languages
   - pilot
@@ -115,6 +115,8 @@ Correction to question 3: at the level eu, GLM at Hetzner is approved too and is
 2027-01-01, step 1 is done: the owner merged pull request 2 of sharpquill at 20:18:35Z (commit 9d126286). All four required checks and the four image builds had passed on it. CODEOWNERS on main is the one from the list. GitHub showed the skipped job as "Frontend ${{ matrix.app }}", which confirms the fault. protection check now finds only the four rulesets missing on sharpquill: step 2.
 
 Criterion 4 is prepared on the branch of this task: docs/admin/repositories.md has projects with several parts, the list of refused files, checks that never report, checks that refuse the app, an older branch protection, and the token of the check. The steps were not yet followed to the end with sharpquill, so the criterion stays open. The two checks of the workflows are also what 12.24 [CI rule that refuses commits] asks for; compare its criteria when this is merged.
+
+2027-01-01, step 2 with the yes of the owner ("Yes, step 2"): the four rulesets are active on sharpquill, and protection check finds no difference there. The exceptions are only those of administrators, for pull requests, and always for tags. The four required checks are in the rulesets, and passed on main (9d126286). The old branch protection still stands beside them; a copy of its settings is in the private directory of the pilot, for step 3. The rulesets demand all that it does.
 <!-- SECTION:NOTES:END -->
 
 ## Questions & answers
