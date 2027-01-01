@@ -61,6 +61,10 @@ type Keeper struct {
 	// approval; five minutes if it is zero (ADR-0040).
 	Look time.Duration
 
+	// counted has the commit whose languages are stored, by repository. It begins
+	// empty, so a new version of tada counts again with its providers.
+	counted map[pgtype.UUID]string
+
 	// at is for tests, which change something or stop at the last moment.
 	at func(point) error
 }
@@ -224,6 +228,9 @@ func (k *Keeper) round(ctx context.Context, repository db.ListRepositoriesRow, d
 	}()
 
 	main, copied := k.copyMain(ctx, repository, clone, product)
+	if main != "" {
+		k.countLanguages(ctx, repository, clone, main)
+	}
 	// Also if main was rewritten: a merge or a rejection still counts.
 	active, err := q.ListActivePromotions(ctx, repository.ID)
 	if err != nil {

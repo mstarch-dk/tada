@@ -135,7 +135,7 @@ In a cluster, these are the only connections between the services. Network polic
 | `backlog-tools` | `postgres:5432` | the backlog, and whether the run is active |
 | `audit-copier` | `postgres:5432` | the audit log |
 | `audit-copier` | `minio:9000` | its write-once copy |
-| `integrations` | `postgres:5432` | approvals and promotions |
+| `integrations` | `postgres:5432` | approvals and promotions, and how many files of each language a repository has |
 | `integrations` | `forgejo:3000` | the copy of `main`, and the branches of runs |
 | `integrations` | `github-standin:3000` | the product, only in kind |
 | `integrations` | `outside:443` | GitHub |

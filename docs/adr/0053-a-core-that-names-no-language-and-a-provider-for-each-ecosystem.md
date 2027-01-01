@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-12-30
-- **Changed:** 2026-12-31, TASK-63.7, TASK-63.8
+- **Changed:** 2026-12-31, TASK-63.7, TASK-63.8; 2027-01-01, TASK-63.12
 - **Deciders:** Martin Starch
 
 ## Context
@@ -20,8 +20,8 @@ tada (Think, Architect, Develop, Assure) works on any kind of project. To judge 
 | **Environment,** in `definitions/environments` | Toolchains and their versions, system libraries, commands, services, limits, and what the required checks of the git host do beyond the commands | A repository is added |
 
 1. **A provider does not build, lint or test.** These commands differ between two repositories in the same language, so they are in the environment. The provider makes them work in a sandbox, and reads what they leave.
-2. **All providers count in every repository.** tada does not guess the language, so no file escapes because a language was not declared.
-3. **A provider advertises its capabilities in one standard form.** The core has the list, some with levels, and works out what a provider has from what it implements. Gates decide by the level, and people see it with the change.
+2. **All providers count in every repository.** tada does not guess the language, so no file escapes because a language was not declared. Which languages a repository has is only shown to people, and no gate asks for it.
+3. **A provider advertises its capabilities in one standard form.** The core has the list, some with levels, and works out what a provider has from what it implements. Gates decide by the level, and people see it for each repository and with the change.
 4. **A capability can be missing, and the result says so.** What no provider can read fails, waits for a person, or is named as not checked. It is never just green. An ecosystem that tada only recognises is a provider with lists and no reader.
 5. **A provider judges agents,** so it is a protected path, like the gates.
 6. **What tada refuses or protects is decided in `definitions`.** A provider says how that looks in its language. The protected paths stay one file, because the rules on the git hosts are made from it. A test fails if a provider names a file that is missing there.
@@ -40,7 +40,7 @@ tada (Think, Architect, Develop, Assure) works on any kind of project. To judge 
 
 - **Providers as programs or containers of others.** A new border of trust around code that decides whether a gate passes, for one user.
 - **Providers as data only.** Reading lock files, reports and tests needs code.
-- **Finding out the language of a repository.** A person describes the environment anyway, and a wrong guess would open a gap.
+- **Letting gates decide by the languages found in a repository.** A person describes the environment anyway, and a wrong guess would open a gap.
 - **Only the providers that an environment names.** Fewer false hits, but a file in a language that nobody named would pass unseen.
 
 ## Revisit trigger

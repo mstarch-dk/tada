@@ -377,6 +377,7 @@ func TestReadiness(t *testing.T) {
 	require.Equal(t, []string{"example.com/stockroom/internal/supplier.TestFetchFromBusySupplier"}, report.Flaky())
 	require.Empty(t, report.Failing())
 	require.True(t, report.AgentsMD)
+	require.NotEmpty(t, report.Files.Languages)
 	require.Equal(t, KnownFailures, report.Verdict())
 
 	// The history counts, not only the last version, and the repository cannot

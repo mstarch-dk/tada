@@ -1458,6 +1458,22 @@ func TestStorageRights(t *testing.T) {
 	require.ErrorContains(t, err, "AccessDenied")
 }
 
+// TestLanguages: the files of main are counted once for each commit, and again by
+// a new version of tada, which begins without what it has counted.
+func TestLanguages(t *testing.T) {
+	w := newWorld(t) // with a first round
+	const commit, all = "SELECT commit_sha FROM repository_languages WHERE repository_id = $1", "SELECT files->>'all' FROM repository_languages WHERE repository_id = $1"
+	require.Equal(t, w.keeper.counted[pg.UUID(w.id)], w.text(t, commit, w.id))
+	require.NotEqual(t, "0", w.text(t, all, w.id))
+
+	w.exec(t, "UPDATE repository_languages SET files = '{\"all\": 0}' WHERE repository_id = $1", w.id)
+	w.round(t)
+	require.Equal(t, "0", w.text(t, all, w.id), "the same commit")
+	w.keeper.counted = nil
+	w.round(t)
+	require.NotEqual(t, "0", w.text(t, all, w.id))
+}
+
 // TestLook: each round looks at the conditions of ADR-0040 if the last look is
 // old, and a change of what a permission is worth is in the audit log.
 func TestLook(t *testing.T) {

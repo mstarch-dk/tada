@@ -7,6 +7,10 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/require"
+
+	"tada/internal/language"
+	"tada/internal/language/languages"
+	"tada/internal/language/present"
 )
 
 func TestScanWorkflow(t *testing.T) {
@@ -118,6 +122,26 @@ func TestRequiredChecks(t *testing.T) {
 	require.Equal(t, []Check{{"b", []string{"Coverage", "Windows"}}, {"gone", []string{"x"}}}, checks)
 	_, compared = Specification{}.Uncovered()
 	require.False(t, compared)
+}
+
+// The report says what tada can check, with the words of the list of capabilities,
+// and the verdict does not depend on it.
+func TestWhatCanBeChecked(t *testing.T) {
+	r := Report{Files: countFiles([]string{"a.zig"})}
+	before := r.Verdict()
+	for _, p := range languages.All {
+		r.Files.Languages = append(r.Files.Languages, present.Language{Name: p.Name, Files: 1})
+	}
+	text := r.Markdown()
+	require.Equal(t, before, r.Verdict())
+	for _, p := range languages.All {
+		require.Contains(t, text, "\n### "+p.Name+"\n")
+		for _, c := range p.Capabilities() {
+			require.Contains(t, text, "| "+c.Title+" | "+strings.ReplaceAll(string(c.Level), "_", " ")+" | "+c.Means+" | "+c.Work+" |")
+		}
+	}
+	require.Contains(t, text, "`.zig` 1. "+language.Unknown)
+	require.Less(t, strings.Index(text, "## What tada can check"), strings.Index(text, "## Required checks"))
 }
 
 // An exception covers one line of one commit, and the report still shows it.

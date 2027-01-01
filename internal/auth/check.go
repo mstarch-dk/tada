@@ -121,6 +121,7 @@ var rules = map[string]Action{
 	tadav1connect.BacklogFilesServiceImportBacklogProcedure: ImportBacklog,
 
 	tadav1connect.RepositoryServiceListRepositoriesProcedure: See,
+	tadav1connect.RepositoryServiceGetCapabilitiesProcedure:  See,
 	tadav1connect.RepositoryServiceAddRepositoryProcedure:    ChangeRepositories,
 	tadav1connect.RepositoryServiceSetDataLevelProcedure:     ChangeRepositories,
 	tadav1connect.RepositoryServiceSetRealModelProcedure:     ChangeRepositories,

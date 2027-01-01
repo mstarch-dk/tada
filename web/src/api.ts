@@ -10,6 +10,7 @@ import { OverviewService } from "./gen/tada/v1/overview_pb";
 import { PlanService } from "./gen/tada/v1/plan_pb";
 import { PlanningService } from "./gen/tada/v1/planning_pb";
 import { ReleaseService } from "./gen/tada/v1/release_pb";
+import { RepositoryService } from "./gen/tada/v1/repository_pb";
 import { RunService } from "./gen/tada/v1/run_pb";
 import { ScoreboardService } from "./gen/tada/v1/scoreboard_pb";
 import { asking } from "./secrets";
@@ -20,6 +21,7 @@ export interface Api {
   assistants: Client<typeof AssistantService>;
   overview: Client<typeof OverviewService>;
   runs: Client<typeof RunService>;
+  repositories: Client<typeof RepositoryService>;
   changes: Client<typeof ChangeService>;
   backlog: Client<typeof BacklogService>;
   release: Client<typeof ReleaseService>;
@@ -37,6 +39,7 @@ export function connect(to: Transport = createConnectTransport({ baseUrl: window
     assistants: createClient(AssistantService, transport),
     overview: createClient(OverviewService, transport),
     runs: createClient(RunService, transport),
+    repositories: createClient(RepositoryService, transport),
     changes: createClient(ChangeService, transport),
     backlog: createClient(BacklogService, transport),
     release: createClient(ReleaseService, transport),

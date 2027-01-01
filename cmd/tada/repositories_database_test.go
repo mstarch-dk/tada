@@ -7,6 +7,7 @@ import (
 	"crypto/rand"
 	"crypto/rsa"
 	"crypto/x509"
+	"encoding/json"
 	"encoding/pem"
 	"io"
 	"net/http"
@@ -21,6 +22,8 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/stretchr/testify/require"
 
+	"tada/internal/language/languages"
+	"tada/internal/language/present"
 	"tada/internal/modelgateway"
 	"tada/internal/runtoken"
 )
@@ -240,4 +243,31 @@ func TestStricterLevelInAnActiveRun(t *testing.T) {
 	require.Contains(t, answer, "the data level none of the repository does not allow the provider mistral")
 	require.Equal(t, 1, sent, "nothing more reached the provider")
 	require.Equal(t, "running", c.text("SELECT status FROM runs WHERE id = $1", run))
+}
+
+// TestRepositoryChecks: every role sees what tada can check. The levels come from the
+// providers, whatever is stored.
+func TestRepositoryChecks(t *testing.T) {
+	c := newCLI(t)
+	name := "staging/checks-" + uuid.NewString()
+	_, err := c.as("admin", "repositories", "add", "--forgejo", name, strings.Replace(name, "staging", "owner", 1))
+	require.NoError(t, err)
+	out, err := c.as("viewer", "repositories", "checks", name)
+	require.NoError(t, err)
+	require.Contains(t, out, "Nobody has counted the files yet")
+	require.Contains(t, out, "no environment")
+
+	p := languages.All[len(languages.All)-1]
+	files, err := json.Marshal(present.Files{All: 2, Languages: []present.Language{{Name: p.Name, Files: 2}}})
+	require.NoError(t, err)
+	_, err = c.pool.Exec(t.Context(), "INSERT INTO repository_languages (repository_id, commit_sha, files) SELECT id, $2, $3 FROM repositories WHERE staging_name = $1", name, strings.Repeat("a", 40), files)
+	require.NoError(t, err)
+	out, err = c.as("viewer", "repositories", "checks", name)
+	require.NoError(t, err)
+	for _, a := range p.Capabilities() {
+		require.Contains(t, out, a.Means)
+		require.Contains(t, out, a.Work)
+	}
+	_, err = c.as("viewer", "repositories", "checks", "staging/nobody")
+	require.ErrorContains(t, err, "does not know this repository")
 }

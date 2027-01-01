@@ -86,6 +86,15 @@ On the page of the item or of its run, also while the run works. It counts from 
 - **A question still needs its answer,** and a finished change that waits for your approval still needs that.
 - **Towards more stops** there is also a command, which your assistant may use too: `tada item mode manual MR-12`. Fewer stops are only for a person, on the page.
 
+## What tada can check
+
+Before you release an item, see what tada can check in its repository: the button *What tada can check* in the backlog, the link on the page where you release items, or `tada repositories checks <owner/name>`.
+
+- **Each language has the same four capabilities, with a level:** the results of tests, changes of tests, new packages, and tools without a network. Below the best level, *For the work* says what it leaves to you. [All levels](../languages.md#capabilities).
+- **Other files** are those of which tada knows no language.
+- **Required checks on GitHub** are those that can still fail after a change has passed in tada.
+- **The languages come from the names of the files on `main`,** and are counted again after each new commit there. They are only for you to read: every gate works the same, whatever the page says.
+
 ## Choose who reviews the change
 
 The gates look at every change. Whether tada's reviewer, a model of another family, looks at it too is the **review policy**. It finds faults that no test shows, costs money, and lets another provider see the code.

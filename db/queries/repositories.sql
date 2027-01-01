@@ -25,3 +25,13 @@ WHERE id = @id RETURNING staging_name, product_name, data_level_set_at;
 -- Whether a real model may work in the general pipeline.
 UPDATE repositories SET real_model_in_work = @allowed, real_model_set_by = @set_by::text, real_model_set_at = now(), real_model_reason = @reason::text
 WHERE id = @id;
+
+-- name: SetRepositoryLanguages :exec
+-- Without "excluded", which would need the right to read what integrations may only write.
+INSERT INTO repository_languages (repository_id, commit_sha, files) VALUES (@repository_id, @commit_sha, @files)
+ON CONFLICT (repository_id) DO UPDATE SET commit_sha = @commit_sha, counted_at = now(), files = @files;
+
+-- name: GetRepositoryLanguages :one
+-- Only for people to read: what decides about a change never asks for it (ADR-0053).
+SELECT r.product_name, l.commit_sha, l.counted_at, l.files
+FROM repositories r LEFT JOIN repository_languages l ON l.repository_id = r.id WHERE r.staging_name = $1;

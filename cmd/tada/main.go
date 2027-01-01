@@ -73,6 +73,7 @@ var commands = append([]command{
 	{"repositories add", "[--forgejo <owner/name>] <owner/name on GitHub>", "make a repository known to tada. Its data level is none, so no model gets its code; needs the role admin. --forgejo names its copy in Forgejo if that has another name", ownHelp, addRepository},
 	{"repositories level", "<owner/name> none|eu|standard <reason>", "set which model providers may see the code of a repository, from the next call on, also in active runs; needs the role admin", 3, setDataLevel},
 	{"repositories real-model", "<owner/name> allow|refuse <reason>", "say whether a real model may work in the general pipeline (work) in a repository, from the next run on. The data level counts as well; needs the role admin", 3, setRealModel},
+	{"repositories checks", "<owner/name>", "show what tada can check in a repository, for each language in it, what a missing capability means for the work, and which required checks of GitHub tada does not cover", 1, repositoryChecks},
 	{"repositories", "", "show the repositories that tada knows, and which model providers may see the code of each", 0, listRepositories},
 	{"models set", "<role> <model> [<owner/name>]", "let the agents of a role use this model, everywhere or in one repository, from the next run on; needs the role admin", 2, setModel},
 	{"models unset", "<role> [<owner/name>]", "take back the model of a role, everywhere or in one repository; needs the role admin", 1, unsetModel},

@@ -63,6 +63,8 @@ tada repositories add <owner/name on GitHub>
 
 It needs the role `admin`, and refuses a name that tada knows already. **Check the spelling:** there is no command to correct a name. It makes nothing on Forgejo or GitHub. If the repository of step 4 has another name than on GitHub, add `--forgejo <owner/name>`; the other commands then use that name.
 
+A few minutes later, `tada repositories checks <owner/name>` shows [what tada can check there](../guide/runs.md#what-tada-can-check). The readiness report of step 1 says the same before you connect it.
+
 ## 6. Decide who may see its code
 
 The data level is `none` at first, and then no model gets the code, so no run works. **Raise it only after [the proof](../runbooks/set-up-pilot.md#7-the-proof-before-any-real-repository) has passed.**

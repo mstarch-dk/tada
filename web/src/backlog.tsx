@@ -2,6 +2,7 @@ import { ConnectError } from "@connectrpc/connect";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useLoad, type Api } from "./api";
 import { BulkForm, countOf, SelectAll, SelectionBar } from "./bulk";
+import { checksAddress } from "./checks";
 import { types } from "./edit";
 import type { BacklogItem, BacklogRequest, Milestone } from "./gen/tada/v1/backlog_pb";
 import { BacklogMap } from "./map";
@@ -55,6 +56,9 @@ export function BacklogPage({ api, repository, query, roles }: { api: Api; repos
           )}
           <Link to={backlogAddress(repository, "reviews")} button>
             Reviews
+          </Link>
+          <Link to={checksAddress(repository)} button>
+            What tada can check
           </Link>
           {mayChange(roles) && (
             <Link to={backlogAddress(repository, "new")} button>

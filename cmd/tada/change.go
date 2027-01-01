@@ -224,17 +224,9 @@ func printChange(to io.Writer, run string, c *tadav1.GetChangeResponse) { //noli
 			line("  %-15s %s\n  %-15s It applies if: %s", g.Gate, strings.TrimSpace(indent(revealed(g.Why))), "", strings.TrimSpace(indent(revealed(g.When))))
 		}
 	}
-	if checks := c.RequiredChecks; checks != nil {
+	if c.RequiredChecks != nil {
 		section("Required checks on GitHub that can still fail")
-		switch {
-		case !checks.Compared:
-			line("  Nobody has compared them with what tada runs, so each of them can.")
-		case len(checks.NotCovered) == 0:
-			line("  tada checks the same as they do.")
-		}
-		for _, check := range checks.NotCovered {
-			line("  %s. tada does not check: %s", revealed(check.Name), revealed(strings.Join(check.Missing, ". ")))
-		}
+		printRequiredChecks(line, c.RequiredChecks)
 	}
 	section("Not checked")
 	nothing := true

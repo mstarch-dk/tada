@@ -6,13 +6,15 @@ import type { GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegen
 import { fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
 import type { Timestamp } from "@bufbuild/protobuf/wkt";
 import { file_google_protobuf_timestamp } from "@bufbuild/protobuf/wkt";
+import type { RequiredChecks } from "./change_pb";
+import { file_tada_v1_change } from "./change_pb";
 import type { Message } from "@bufbuild/protobuf";
 
 /**
  * Describes the file tada/v1/repository.proto.
  */
 export const file_tada_v1_repository: GenFile = /*@__PURE__*/
-  fileDesc("Chh0YWRhL3YxL3JlcG9zaXRvcnkucHJvdG8SB3RhZGEudjEinwIKClJlcG9zaXRvcnkSDAoEbmFtZRgBIAEoCRIPCgdwcm9kdWN0GAIgASgJEhIKCmRhdGFfbGV2ZWwYAyABKAkSEQoJcHJvdmlkZXJzGAQgAygJEg4KBnNldF9ieRgFIAEoCRIqCgZzZXRfYXQYBiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEg4KBnJlYXNvbhgHIAEoCRISCgpyZWFsX21vZGVsGAggASgIEhkKEXJlYWxfbW9kZWxfc2V0X2J5GAkgASgJEjUKEXJlYWxfbW9kZWxfc2V0X2F0GAogASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIZChFyZWFsX21vZGVsX3JlYXNvbhgLIAEoCSIZChdMaXN0UmVwb3NpdG9yaWVzUmVxdWVzdCJFChhMaXN0UmVwb3NpdG9yaWVzUmVzcG9uc2USKQoMcmVwb3NpdG9yaWVzGAEgAygLMhMudGFkYS52MS5SZXBvc2l0b3J5IjUKFEFkZFJlcG9zaXRvcnlSZXF1ZXN0EgwKBG5hbWUYASABKAkSDwoHcHJvZHVjdBgCIAEoCSJAChVBZGRSZXBvc2l0b3J5UmVzcG9uc2USJwoKcmVwb3NpdG9yeRgBIAEoCzITLnRhZGEudjEuUmVwb3NpdG9yeSJNChNTZXREYXRhTGV2ZWxSZXF1ZXN0EhIKCnJlcG9zaXRvcnkYASABKAkSEgoKZGF0YV9sZXZlbBgCIAEoCRIOCgZyZWFzb24YAyABKAkiTwoUU2V0RGF0YUxldmVsUmVzcG9uc2USJwoKcmVwb3NpdG9yeRgBIAEoCzITLnRhZGEudjEuUmVwb3NpdG9yeRIOCgZiZWZvcmUYAiABKAkiSgoTU2V0UmVhbE1vZGVsUmVxdWVzdBISCgpyZXBvc2l0b3J5GAEgASgJEg8KB2FsbG93ZWQYAiABKAgSDgoGcmVhc29uGAMgASgJIksKFFNldFJlYWxNb2RlbFJlc3BvbnNlEg4KBmJlZm9yZRgBIAEoCBIPCgdhbGxvd2VkGAIgASgIEhIKCmRhdGFfbGV2ZWwYAyABKAky3gIKEVJlcG9zaXRvcnlTZXJ2aWNlElkKEExpc3RSZXBvc2l0b3JpZXMSIC50YWRhLnYxLkxpc3RSZXBvc2l0b3JpZXNSZXF1ZXN0GiEudGFkYS52MS5MaXN0UmVwb3NpdG9yaWVzUmVzcG9uc2UiABJQCg1BZGRSZXBvc2l0b3J5Eh0udGFkYS52MS5BZGRSZXBvc2l0b3J5UmVxdWVzdBoeLnRhZGEudjEuQWRkUmVwb3NpdG9yeVJlc3BvbnNlIgASTQoMU2V0RGF0YUxldmVsEhwudGFkYS52MS5TZXREYXRhTGV2ZWxSZXF1ZXN0Gh0udGFkYS52MS5TZXREYXRhTGV2ZWxSZXNwb25zZSIAEk0KDFNldFJlYWxNb2RlbBIcLnRhZGEudjEuU2V0UmVhbE1vZGVsUmVxdWVzdBodLnRhZGEudjEuU2V0UmVhbE1vZGVsUmVzcG9uc2UiAEKDAQoLY29tLnRhZGEudjFCD1JlcG9zaXRvcnlQcm90b1ABWiZ0YWRhL2ludGVybmFsL2dlbi9wcm90by90YWRhL3YxO3RhZGF2MaICA1RYWKoCB1RhZGEuVjHKAgdUYWRhXFYx4gITVGFkYVxWMVxHUEJNZXRhZGF0YeoCCFRhZGE6OlYxYgZwcm90bzM", [file_google_protobuf_timestamp]);
+  fileDesc("Chh0YWRhL3YxL3JlcG9zaXRvcnkucHJvdG8SB3RhZGEudjEinwIKClJlcG9zaXRvcnkSDAoEbmFtZRgBIAEoCRIPCgdwcm9kdWN0GAIgASgJEhIKCmRhdGFfbGV2ZWwYAyABKAkSEQoJcHJvdmlkZXJzGAQgAygJEg4KBnNldF9ieRgFIAEoCRIqCgZzZXRfYXQYBiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEg4KBnJlYXNvbhgHIAEoCRISCgpyZWFsX21vZGVsGAggASgIEhkKEXJlYWxfbW9kZWxfc2V0X2J5GAkgASgJEjUKEXJlYWxfbW9kZWxfc2V0X2F0GAogASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIZChFyZWFsX21vZGVsX3JlYXNvbhgLIAEoCSIZChdMaXN0UmVwb3NpdG9yaWVzUmVxdWVzdCJFChhMaXN0UmVwb3NpdG9yaWVzUmVzcG9uc2USKQoMcmVwb3NpdG9yaWVzGAEgAygLMhMudGFkYS52MS5SZXBvc2l0b3J5IiwKFkdldENhcGFiaWxpdGllc1JlcXVlc3QSEgoKcmVwb3NpdG9yeRgBIAEoCSKGAgoXR2V0Q2FwYWJpbGl0aWVzUmVzcG9uc2USDgoGY29tbWl0GAEgASgJEi4KCmNvdW50ZWRfYXQYAiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEg0KBWZpbGVzGAMgASgFEjAKCWxhbmd1YWdlcxgEIAMoCzIdLnRhZGEudjEuTGFuZ3VhZ2VDYXBhYmlsaXRpZXMSIwoGb3RoZXJzGAUgAygLMhMudGFkYS52MS5GaWxlRW5kaW5nEhMKC290aGVyc19tZWFuGAYgASgJEjAKD3JlcXVpcmVkX2NoZWNrcxgHIAEoCzIXLnRhZGEudjEuUmVxdWlyZWRDaGVja3MibwoUTGFuZ3VhZ2VDYXBhYmlsaXRpZXMSDAoEbmFtZRgBIAEoCRINCgVmaWxlcxgCIAEoBRIPCgdlbmRpbmdzGAMgAygJEikKDGNhcGFiaWxpdGllcxgEIAMoCzITLnRhZGEudjEuQ2FwYWJpbGl0eSJYCgpDYXBhYmlsaXR5Eg8KB2FiaWxpdHkYASABKAkSDQoFdGl0bGUYAiABKAkSDQoFbGV2ZWwYAyABKAkSDQoFbWVhbnMYBCABKAkSDAoEd29yaxgFIAEoCSIrCgpGaWxlRW5kaW5nEg4KBmVuZGluZxgBIAEoCRINCgVmaWxlcxgCIAEoBSI1ChRBZGRSZXBvc2l0b3J5UmVxdWVzdBIMCgRuYW1lGAEgASgJEg8KB3Byb2R1Y3QYAiABKAkiQAoVQWRkUmVwb3NpdG9yeVJlc3BvbnNlEicKCnJlcG9zaXRvcnkYASABKAsyEy50YWRhLnYxLlJlcG9zaXRvcnkiTQoTU2V0RGF0YUxldmVsUmVxdWVzdBISCgpyZXBvc2l0b3J5GAEgASgJEhIKCmRhdGFfbGV2ZWwYAiABKAkSDgoGcmVhc29uGAMgASgJIk8KFFNldERhdGFMZXZlbFJlc3BvbnNlEicKCnJlcG9zaXRvcnkYASABKAsyEy50YWRhLnYxLlJlcG9zaXRvcnkSDgoGYmVmb3JlGAIgASgJIkoKE1NldFJlYWxNb2RlbFJlcXVlc3QSEgoKcmVwb3NpdG9yeRgBIAEoCRIPCgdhbGxvd2VkGAIgASgIEg4KBnJlYXNvbhgDIAEoCSJLChRTZXRSZWFsTW9kZWxSZXNwb25zZRIOCgZiZWZvcmUYASABKAgSDwoHYWxsb3dlZBgCIAEoCBISCgpkYXRhX2xldmVsGAMgASgJMrYDChFSZXBvc2l0b3J5U2VydmljZRJZChBMaXN0UmVwb3NpdG9yaWVzEiAudGFkYS52MS5MaXN0UmVwb3NpdG9yaWVzUmVxdWVzdBohLnRhZGEudjEuTGlzdFJlcG9zaXRvcmllc1Jlc3BvbnNlIgASVgoPR2V0Q2FwYWJpbGl0aWVzEh8udGFkYS52MS5HZXRDYXBhYmlsaXRpZXNSZXF1ZXN0GiAudGFkYS52MS5HZXRDYXBhYmlsaXRpZXNSZXNwb25zZSIAElAKDUFkZFJlcG9zaXRvcnkSHS50YWRhLnYxLkFkZFJlcG9zaXRvcnlSZXF1ZXN0Gh4udGFkYS52MS5BZGRSZXBvc2l0b3J5UmVzcG9uc2UiABJNCgxTZXREYXRhTGV2ZWwSHC50YWRhLnYxLlNldERhdGFMZXZlbFJlcXVlc3QaHS50YWRhLnYxLlNldERhdGFMZXZlbFJlc3BvbnNlIgASTQoMU2V0UmVhbE1vZGVsEhwudGFkYS52MS5TZXRSZWFsTW9kZWxSZXF1ZXN0Gh0udGFkYS52MS5TZXRSZWFsTW9kZWxSZXNwb25zZSIAQoMBCgtjb20udGFkYS52MUIPUmVwb3NpdG9yeVByb3RvUAFaJnRhZGEvaW50ZXJuYWwvZ2VuL3Byb3RvL3RhZGEvdjE7dGFkYXYxogIDVFhYqgIHVGFkYS5WMcoCB1RhZGFcVjHiAhNUYWRhXFYxXEdQQk1ldGFkYXRh6gIIVGFkYTo6VjFiBnByb3RvMw", [file_google_protobuf_timestamp, file_tada_v1_change]);
 
 /**
  * @generated from message tada.v1.Repository
@@ -123,6 +125,189 @@ export const ListRepositoriesResponseSchema: GenMessage<ListRepositoriesResponse
   messageDesc(file_tada_v1_repository, 2);
 
 /**
+ * @generated from message tada.v1.GetCapabilitiesRequest
+ */
+export type GetCapabilitiesRequest = Message<"tada.v1.GetCapabilitiesRequest"> & {
+  /**
+   * The repository in staging.
+   *
+   * @generated from field: string repository = 1;
+   */
+  repository: string;
+};
+
+/**
+ * Describes the message tada.v1.GetCapabilitiesRequest.
+ * Use `create(GetCapabilitiesRequestSchema)` to create a new message.
+ */
+export const GetCapabilitiesRequestSchema: GenMessage<GetCapabilitiesRequest> = /*@__PURE__*/
+  messageDesc(file_tada_v1_repository, 3);
+
+/**
+ * @generated from message tada.v1.GetCapabilitiesResponse
+ */
+export type GetCapabilitiesResponse = Message<"tada.v1.GetCapabilitiesResponse"> & {
+  /**
+   * The commit of main whose files were counted, and when. Not set: nobody has
+   * counted them yet.
+   *
+   * @generated from field: string commit = 1;
+   */
+  commit: string;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp counted_at = 2;
+   */
+  countedAt?: Timestamp | undefined;
+
+  /**
+   * How many files there are, without what package managers installed.
+   *
+   * @generated from field: int32 files = 3;
+   */
+  files: number;
+
+  /**
+   * Those with the most files first.
+   *
+   * @generated from field: repeated tada.v1.LanguageCapabilities languages = 4;
+   */
+  languages: LanguageCapabilities[];
+
+  /**
+   * The most frequent endings of files that belong to no language here, and what
+   * that means. The means is empty if there are none.
+   *
+   * @generated from field: repeated tada.v1.FileEnding others = 5;
+   */
+  others: FileEnding[];
+
+  /**
+   * @generated from field: string others_mean = 6;
+   */
+  othersMean: string;
+
+  /**
+   * What GitHub demands and tada does not check. Not set: tada has no environment
+   * for the repository, so it cannot work there yet.
+   *
+   * @generated from field: tada.v1.RequiredChecks required_checks = 7;
+   */
+  requiredChecks?: RequiredChecks | undefined;
+};
+
+/**
+ * Describes the message tada.v1.GetCapabilitiesResponse.
+ * Use `create(GetCapabilitiesResponseSchema)` to create a new message.
+ */
+export const GetCapabilitiesResponseSchema: GenMessage<GetCapabilitiesResponse> = /*@__PURE__*/
+  messageDesc(file_tada_v1_repository, 4);
+
+/**
+ * LanguageCapabilities is what tada can do with one language. All texts come from
+ * the list of capabilities, in the version of tada that runs.
+ *
+ * @generated from message tada.v1.LanguageCapabilities
+ */
+export type LanguageCapabilities = Message<"tada.v1.LanguageCapabilities"> & {
+  /**
+   * @generated from field: string name = 1;
+   */
+  name: string;
+
+  /**
+   * @generated from field: int32 files = 2;
+   */
+  files: number;
+
+  /**
+   * The endings of these files. Empty: it only has files that name packages.
+   *
+   * @generated from field: repeated string endings = 3;
+   */
+  endings: string[];
+
+  /**
+   * @generated from field: repeated tada.v1.Capability capabilities = 4;
+   */
+  capabilities: Capability[];
+};
+
+/**
+ * Describes the message tada.v1.LanguageCapabilities.
+ * Use `create(LanguageCapabilitiesSchema)` to create a new message.
+ */
+export const LanguageCapabilitiesSchema: GenMessage<LanguageCapabilities> = /*@__PURE__*/
+  messageDesc(file_tada_v1_repository, 5);
+
+/**
+ * @generated from message tada.v1.Capability
+ */
+export type Capability = Message<"tada.v1.Capability"> & {
+  /**
+   * The name that gates share, such as test_changes, and the one for people.
+   *
+   * @generated from field: string ability = 1;
+   */
+  ability: string;
+
+  /**
+   * @generated from field: string title = 2;
+   */
+  title: string;
+
+  /**
+   * Such as by_file.
+   *
+   * @generated from field: string level = 3;
+   */
+  level: string;
+
+  /**
+   * What tada does at this level.
+   *
+   * @generated from field: string means = 4;
+   */
+  means: string;
+
+  /**
+   * What it means for the work that the level is not the best one. Empty: it is.
+   *
+   * @generated from field: string work = 5;
+   */
+  work: string;
+};
+
+/**
+ * Describes the message tada.v1.Capability.
+ * Use `create(CapabilitySchema)` to create a new message.
+ */
+export const CapabilitySchema: GenMessage<Capability> = /*@__PURE__*/
+  messageDesc(file_tada_v1_repository, 6);
+
+/**
+ * @generated from message tada.v1.FileEnding
+ */
+export type FileEnding = Message<"tada.v1.FileEnding"> & {
+  /**
+   * @generated from field: string ending = 1;
+   */
+  ending: string;
+
+  /**
+   * @generated from field: int32 files = 2;
+   */
+  files: number;
+};
+
+/**
+ * Describes the message tada.v1.FileEnding.
+ * Use `create(FileEndingSchema)` to create a new message.
+ */
+export const FileEndingSchema: GenMessage<FileEnding> = /*@__PURE__*/
+  messageDesc(file_tada_v1_repository, 7);
+
+/**
  * @generated from message tada.v1.AddRepositoryRequest
  */
 export type AddRepositoryRequest = Message<"tada.v1.AddRepositoryRequest"> & {
@@ -146,7 +331,7 @@ export type AddRepositoryRequest = Message<"tada.v1.AddRepositoryRequest"> & {
  * Use `create(AddRepositoryRequestSchema)` to create a new message.
  */
 export const AddRepositoryRequestSchema: GenMessage<AddRepositoryRequest> = /*@__PURE__*/
-  messageDesc(file_tada_v1_repository, 3);
+  messageDesc(file_tada_v1_repository, 8);
 
 /**
  * @generated from message tada.v1.AddRepositoryResponse
@@ -163,7 +348,7 @@ export type AddRepositoryResponse = Message<"tada.v1.AddRepositoryResponse"> & {
  * Use `create(AddRepositoryResponseSchema)` to create a new message.
  */
 export const AddRepositoryResponseSchema: GenMessage<AddRepositoryResponse> = /*@__PURE__*/
-  messageDesc(file_tada_v1_repository, 4);
+  messageDesc(file_tada_v1_repository, 9);
 
 /**
  * @generated from message tada.v1.SetDataLevelRequest
@@ -192,7 +377,7 @@ export type SetDataLevelRequest = Message<"tada.v1.SetDataLevelRequest"> & {
  * Use `create(SetDataLevelRequestSchema)` to create a new message.
  */
 export const SetDataLevelRequestSchema: GenMessage<SetDataLevelRequest> = /*@__PURE__*/
-  messageDesc(file_tada_v1_repository, 5);
+  messageDesc(file_tada_v1_repository, 10);
 
 /**
  * @generated from message tada.v1.SetDataLevelResponse
@@ -216,7 +401,7 @@ export type SetDataLevelResponse = Message<"tada.v1.SetDataLevelResponse"> & {
  * Use `create(SetDataLevelResponseSchema)` to create a new message.
  */
 export const SetDataLevelResponseSchema: GenMessage<SetDataLevelResponse> = /*@__PURE__*/
-  messageDesc(file_tada_v1_repository, 6);
+  messageDesc(file_tada_v1_repository, 11);
 
 /**
  * @generated from message tada.v1.SetRealModelRequest
@@ -245,7 +430,7 @@ export type SetRealModelRequest = Message<"tada.v1.SetRealModelRequest"> & {
  * Use `create(SetRealModelRequestSchema)` to create a new message.
  */
 export const SetRealModelRequestSchema: GenMessage<SetRealModelRequest> = /*@__PURE__*/
-  messageDesc(file_tada_v1_repository, 7);
+  messageDesc(file_tada_v1_repository, 12);
 
 /**
  * @generated from message tada.v1.SetRealModelResponse
@@ -274,7 +459,7 @@ export type SetRealModelResponse = Message<"tada.v1.SetRealModelResponse"> & {
  * Use `create(SetRealModelResponseSchema)` to create a new message.
  */
 export const SetRealModelResponseSchema: GenMessage<SetRealModelResponse> = /*@__PURE__*/
-  messageDesc(file_tada_v1_repository, 8);
+  messageDesc(file_tada_v1_repository, 13);
 
 /**
  * RepositoryService says which repositories tada knows, and which model providers
@@ -290,6 +475,17 @@ export const RepositoryService: GenService<{
     methodKind: "unary";
     input: typeof ListRepositoriesRequestSchema;
     output: typeof ListRepositoriesResponseSchema;
+  },
+  /**
+   * GetCapabilities says which languages a repository has, and what tada can check
+   * in each. It is for people to read. No gate depends on it (ADR-0053).
+   *
+   * @generated from rpc tada.v1.RepositoryService.GetCapabilities
+   */
+  getCapabilities: {
+    methodKind: "unary";
+    input: typeof GetCapabilitiesRequestSchema;
+    output: typeof GetCapabilitiesResponseSchema;
   },
   /**
    * AddRepository makes a repository known, at the data level none. It makes

@@ -90,7 +90,7 @@ test.each([true, false])("hostile and unknown numbers in the address are only te
   expect(container.querySelectorAll("img, script, iframe")).toHaveLength(0);
   expect(document.title).toBe("tada");
   expect(container.textContent).not.toContain("\u202E");
-  for (const link of container.querySelectorAll("main a")) expect(link.getAttribute("href")).toMatch(/^\/backlog\/acme\/market-radar(\/MR-\d+)?$/);
+  for (const link of container.querySelectorAll("main a")) expect(link.getAttribute("href")).toMatch(/^\/backlog\/acme\/market-radar(\/(MR-\d+|checks))?$/);
   expect(called.filter((name) => !/^(Get|List|Preview)[A-Z]/.test(name))).toEqual([]);
 });
 

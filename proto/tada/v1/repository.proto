@@ -3,11 +3,15 @@ syntax = "proto3";
 package tada.v1;
 
 import "google/protobuf/timestamp.proto";
+import "tada/v1/change.proto";
 
 // RepositoryService says which repositories tada knows, and which model providers
 // may see the code of each (ADR-0004). Each change has an entry in the audit log.
 service RepositoryService {
   rpc ListRepositories(ListRepositoriesRequest) returns (ListRepositoriesResponse) {}
+  // GetCapabilities says which languages a repository has, and what tada can check
+  // in each. It is for people to read. No gate depends on it (ADR-0053).
+  rpc GetCapabilities(GetCapabilitiesRequest) returns (GetCapabilitiesResponse) {}
   // AddRepository makes a repository known, at the data level none. It makes
   // nothing on a git host.
   rpc AddRepository(AddRepositoryRequest) returns (AddRepositoryResponse) {}
@@ -43,6 +47,56 @@ message ListRepositoriesRequest {}
 
 message ListRepositoriesResponse {
   repeated Repository repositories = 1;
+}
+
+message GetCapabilitiesRequest {
+  // The repository in staging.
+  string repository = 1;
+}
+
+message GetCapabilitiesResponse {
+  // The commit of main whose files were counted, and when. Not set: nobody has
+  // counted them yet.
+  string commit = 1;
+  google.protobuf.Timestamp counted_at = 2;
+  // How many files there are, without what package managers installed.
+  int32 files = 3;
+  // Those with the most files first.
+  repeated LanguageCapabilities languages = 4;
+  // The most frequent endings of files that belong to no language here, and what
+  // that means. The means is empty if there are none.
+  repeated FileEnding others = 5;
+  string others_mean = 6;
+  // What GitHub demands and tada does not check. Not set: tada has no environment
+  // for the repository, so it cannot work there yet.
+  RequiredChecks required_checks = 7;
+}
+
+// LanguageCapabilities is what tada can do with one language. All texts come from
+// the list of capabilities, in the version of tada that runs.
+message LanguageCapabilities {
+  string name = 1;
+  int32 files = 2;
+  // The endings of these files. Empty: it only has files that name packages.
+  repeated string endings = 3;
+  repeated Capability capabilities = 4;
+}
+
+message Capability {
+  // The name that gates share, such as test_changes, and the one for people.
+  string ability = 1;
+  string title = 2;
+  // Such as by_file.
+  string level = 3;
+  // What tada does at this level.
+  string means = 4;
+  // What it means for the work that the level is not the best one. Empty: it is.
+  string work = 5;
+}
+
+message FileEnding {
+  string ending = 1;
+  int32 files = 2;
 }
 
 message AddRepositoryRequest {

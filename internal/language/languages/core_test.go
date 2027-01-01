@@ -147,6 +147,33 @@ func TestCore(t *testing.T) {
 	}
 }
 
+// TestPages: no page names a language either. What they say about one comes from the
+// providers, through the server.
+func TestPages(t *testing.T) {
+	imports := regexp.MustCompile(`(?m)^import .*$`)
+	words, _ := forbidden()
+	for _, p := range All {
+		words[strings.ToLower(p.Name)] = true
+	}
+	delete(words, "go")   // also a word of English, and the function that opens a page
+	delete(words, "node") // also a part of a page
+	pages, err := filepath.Glob("../../../web/src/*.ts*")
+	require.NoError(t, err)
+	require.NotEmpty(t, pages)
+	for _, name := range pages {
+		if strings.Contains(name, ".test.") {
+			continue
+		}
+		content, err := os.ReadFile(name)
+		require.NoError(t, err)
+		for _, one := range word.FindAllString(strings.ToLower(imports.ReplaceAllString(string(content), "")), -1) {
+			if words[one] {
+				t.Errorf("%s names %q. The words about a language come from the list of capabilities", filepath.Base(name), one)
+			}
+		}
+	}
+}
+
 // TestNamed: what the test above finds, and what it leaves alone.
 func TestNamed(t *testing.T) {
 	for code, want := range map[string]string{
@@ -226,7 +253,10 @@ func TestCapabilities(t *testing.T) {
 		var got []language.Ability
 		for _, c := range p.Capabilities() {
 			got = append(got, c.Ability)
+			require.NotEmpty(t, c.Title, c.Ability)
 			require.NotEmpty(t, c.Means, "%s: %s %s", p.Name, c.Ability, c.Level)
+			best := c.Level == language.Full || c.Level == language.ByTest
+			require.Equal(t, best, c.Work == "", "%s: %s %s: say what a lower level means for the work", p.Name, c.Ability, c.Level)
 			require.Equal(t, c.Level, p.Level(c.Ability))
 		}
 		require.Equal(t, abilities, got, p.Name)
