@@ -5,11 +5,11 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-29T19:46:35Z'
-updated_date: '2027-01-01T19:15:32Z'
+updated_date: '2027-01-01T19:19:31Z'
 field_updated_at:
   status: '2027-01-01T19:14:57.657Z'
   assignee: '2027-01-01T19:14:57.657Z'
-  content: '2027-01-01T19:15:32.421Z'
+  content: '2027-01-01T19:19:31.279Z'
 labels:
   - languages
   - pilot
@@ -109,6 +109,8 @@ This task starts no run. The first two are 63.10 [Two merged changes in sharpqui
 - **The GitHub App** still lacks the three rights to read checks, so tada does not answer a failed check. Not needed for this task.
 
 Correction to question 3: at the level eu, GLM at Hetzner is approved too and is of another family than Mistral, so it could review. The owner has paused GLM, and whether the pilot has a key for it was not looked up. The recommendation stays: standard, with Claude.
+
+2027-01-01, step 1 with the yes of the owner: https://github.com/mstarch-dk/sharpquill/pull/2 adds CODEOWNERS and the job frontend-untouched, which reports "Frontend web" or "Frontend admin" for an app that a change does not touch. The script that chooses the apps was tried for all 16 combinations. The job itself does not run in that pull request, because a change to a workflow runs everything: the first change to one part shows it. The merge is for the owner. definitions/products/sharpquill.yaml is on the branch of this task. Seen at the push: GitHub counts 96 known weaknesses in the dependencies of sharpquill, 54 of them high. They were there before, and tada changes nothing about them.
 <!-- SECTION:NOTES:END -->
 
 ## Questions & answers
@@ -125,6 +127,10 @@ Asked 2027-01-01T19:15:00Z by @claude
 Asked 2027-01-01T19:15:03Z by @claude
 
 > May the CI of sharpquill be repaired in the pull request with CODEOWNERS, so that "Frontend web" and "Frontend admin" always report? Recommended: yes. Otherwise a change only in C# can be merged only past the required checks.
+
+Answered 2027-01-01T19:19:28Z by @mstarch
+
+> Yes. The owner on 2027-01-01, to step 1 of the plan, which contains it: "Yes, step 1".
 
 ### Q3
 
