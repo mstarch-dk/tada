@@ -68,6 +68,7 @@ Records of studies. They describe their date and are not updated.
 
 - **What to build next:** [product owner review](research/product-owner-review.md), with ideas from other tools; [shared memory, lead agents and tiers of models](research/agent-orchestration.md), with four epics to refine; [beyond the pilot](research/beyond-the-pilot.md), with what is missing from the plan and six drafts
 - **Any kind of project:** [where tada is tied to a language](research/language-providers.md), and what a provider for each would hold; [sharpquill in a sandbox](research/sharpquill-trial.md), with what .NET and two Nuxt applications need; [adding .NET](research/adding-dotnet.md), with what it cost and which places had to change
+- **Products on other git hosts:** [where tada is tied to GitHub](research/product-hosts.md), how Forgejo, Gitea, GitLab and Azure DevOps compare, and what a provider for each would hold
 - **General pipeline:** [scenarios and cost](research/general-pipeline.md)
 - **Agents:** [baseline](research/baseline.md) with its [runner](../dev/baseline/README.md), [OpenHands](research/openhands.md), [Optio](research/optio.md)
 - **Infrastructure:** [gVisor](research/gvisor.md), [MCP gateways](research/mcp-gateways.md) with their [test setup](research/mcp-gateways-run/README.md), [object store](research/object-store-ceph-or-minio.md), [Tilt, Skaffold or Make in kind](research/kind-inner-loop.md)
