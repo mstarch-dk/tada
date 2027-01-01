@@ -4,10 +4,10 @@ title: Knowledge that outlives a run (epic)
 status: In Progress
 assignee: []
 created_date: '2026-12-28T16:09:00Z'
-updated_date: '2026-12-31T13:42:51Z'
+updated_date: '2027-01-01T15:38:35Z'
 field_updated_at:
-  content: '2026-12-31T13:42:51.227Z'
   status: '2026-12-31T13:42:51.227Z'
+  content: '2027-01-01T15:38:35.872Z'
 labels:
   - epic
   - research
@@ -35,7 +35,7 @@ The owner decided on 2026-12-31 that nobody accepts notes one by one: the pull r
 
 Order:
 - TASK-56.1 [The merge passes notes on] and TASK-56.3 [Why the last run failed] do not depend on each other. Each is useful alone.
-- TASK-56.2 [Notes on the page Waiting for me] was written for notes that wait for a yes. Since the decision above, no note waits, so the owner decides whether it becomes a page to look at notes and hide them, or is declined.
+- TASK-56.2 [Notes on the page Waiting for me] was declined by the owner on 2027-01-01 and is in the archive. It was written for notes that wait for a yes, and since the decision above none waits. The commands tada note list, hide and unhide are enough to look at notes and hide them.
 - TASK-56.4 [Measure whether it helps] decides whether to go on, and needs real runs. It matters more since the merge passes notes on.
 - TASK-56.5 [Rules from repeated mistakes] comes last, and only if mistakes come back.
 

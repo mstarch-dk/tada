@@ -4,6 +4,9 @@ title: 'Knowledge: notes that wait are on the page Waiting for me'
 status: To Do
 assignee: []
 created_date: '2026-12-28T16:20:55Z'
+updated_date: '2027-01-01T15:38:28Z'
+field_updated_at:
+  content: '2027-01-01T15:38:28.795Z'
 labels:
   - backlog
   - ui
@@ -37,3 +40,9 @@ After a night, up to ten merged changes can each have a note. If a person has to
 - [ ] #5 Notes that wait do not hold back anything and are listed after decisions that do
 - [ ] #6 The guide describes it, and tests of the page cover it
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+2027-01-01: archived, declined by the owner. It was written for notes that wait for the yes of a person. Since 56.1 [The merge passes notes on] the merge passes a note on, so none waits. To look at notes and hide them, there are tada note list, hide and unhide.
+<!-- SECTION:NOTES:END -->
