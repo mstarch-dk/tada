@@ -69,7 +69,10 @@ func active(ctx context.Context, q *db.Queries, c caller) (scope, error) {
 	if err != nil {
 		return scope{}, err
 	}
-	s := scope{Run: c.Run, RepositoryID: row.RepositoryID.Bytes, Repositories: []string{row.StagingName, row.ProductName}}
+	s := scope{Run: c.Run, RepositoryID: row.RepositoryID.Bytes, Repositories: []string{row.StagingName}}
+	if row.ProductName != "" {
+		s.Repositories = append(s.Repositories, row.ProductName)
+	}
 	if !row.Active {
 		return s, refuse("the run or its step has ended")
 	}

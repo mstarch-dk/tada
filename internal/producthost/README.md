@@ -8,13 +8,16 @@ A **product host** is where a product lives, and where people merge. tada (Think
 | [github](github/github.go) | GitHub, with the tokens of its app, signed commits, GitHub Actions and the rules |
 | [forgejo](forgejo/forgejo.go) | Forgejo, so far only as the stand-in for GitHub in development and tests |
 | [rest](rest/rest.go) | The calls that both have in the same form |
-| [producthosts](producthosts/producthosts.go) | The list of providers, and `Open`, which picks one by the credential |
+| [hosts](hosts/hosts.go) | Reads [the file of the server administrator](../../docs/admin/repositories.md#several-product-hosts), with the name, kind and addresses of each host |
+| [producthosts](producthosts/producthosts.go) | The list of providers, and `Open`, which opens the hosts of the configuration |
 
 ## What to know
 
 - **The core names no host.** `TestCore` takes its words from the providers and searches the code. Its exceptions name the task that removes them, and the test fails when one is no longer needed.
 - **No provider can merge or approve.** `TestWrites` calls everything that each provider has, and compares what it changes with a list for that provider. `TestNothingMerges` in [internal/promotion](../promotion/README.md) reads all code for such an address.
 - **Only `integrations` may open a host,** because it alone has the credential.
+- **The database has only the name of a host,** in `repositories.product_host`. Host and name together are unique. `repository_named` in Postgres finds a repository by the name that somebody gives: the one in staging first, and one on a host only if no second repository has it.
+- **Each host has a keeper of its own** in `integrations`, so a host that hangs holds up no other.
 - **Signing is optional.** A host with `Signer` makes the commits of tada itself. Without it, the commits are as tada pushed them.
 - **The rules on the product** that the owner checks with `cmd/protection`, and the secrets of CI that `env-builder` reads, have contracts and credentials of their own.
 - **Providers are protected paths,** because they hold the credential for products. No agent changes one, and the owner approves each change.

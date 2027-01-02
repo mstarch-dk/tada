@@ -6,8 +6,10 @@
 SELECT act_as(@kind::text, sqlc.narg(person_id)::uuid, sqlc.narg(run_id)::uuid, sqlc.narg(name)::text);
 
 -- name: FindRepositories :many
--- By the name on staging or on GitHub, which writes names in any case.
-SELECT id, staging_name, product_name FROM repositories WHERE lower(staging_name) = lower(@name::text) OR lower(product_name) = lower(@name::text);
+-- By the name on staging, or else by the one on a product host, which writes names
+-- in any case. Several if two hosts have that name.
+SELECT id, staging_name, product_name FROM repositories r WHERE lower(r.staging_name) = lower(@name::text)
+   OR lower(r.product_name) = lower(@name::text) AND NOT EXISTS (SELECT FROM repositories s WHERE lower(s.staging_name) = lower(@name::text));
 
 -- name: LockBacklog :one
 -- Whoever writes in a backlog takes this first, so that nobody waits for a lock

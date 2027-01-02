@@ -37,15 +37,15 @@ func (a API) GetCapabilities(ctx context.Context, req *connect.Request[tadav1.Ge
 		answer = capabilities(files)
 		answer.Commit, answer.CountedAt = row.CommitSha.String, timestamppb.New(row.CountedAt.Time)
 	}
-	if answer.RequiredChecks, err = requiredChecks(row.ProductName); err != nil {
+	if answer.RequiredChecks, err = requiredChecks(row.ProductHost, row.ProductName); err != nil {
 		return nil, failure(err)
 	}
 	return connect.NewResponse(answer), nil
 }
 
 // requiredChecks are nil without an environment.
-func requiredChecks(product string) (*tadav1.RequiredChecks, error) {
-	spec, ok, err := environment.Of(product)
+func requiredChecks(host, product string) (*tadav1.RequiredChecks, error) {
+	spec, ok, err := environment.Of(host, product)
 	if err != nil || !ok {
 		return nil, err
 	}

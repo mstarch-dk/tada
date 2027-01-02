@@ -1,6 +1,8 @@
 -- name: GetRunForTools :one
--- What decides whether a step may use tools at all.
-SELECT (r.status = 'running' AND s.status = 'running')::boolean AS active, p.id AS repository_id, p.staging_name, p.product_name
+-- What decides whether a step may use tools at all. The name on the product host is
+-- empty if it means another repository, or several: then a tool must not get it.
+SELECT (r.status = 'running' AND s.status = 'running')::boolean AS active, p.id AS repository_id, p.staging_name,
+       (CASE WHEN repository_named(p.product_name) = p.id THEN p.product_name ELSE '' END)::text AS product_name
 FROM steps s
 JOIN runs r ON r.id = s.run_id
 JOIN work_items w ON w.id = r.work_item_id

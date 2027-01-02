@@ -13,7 +13,8 @@ import (
 
 const countOpenPulls = `-- name: CountOpenPulls :many
 
-SELECT repository_id, count(*) AS open_pulls FROM promotions WHERE status = 'open' GROUP BY repository_id
+SELECT m.repository_id, count(*) AS open_pulls FROM promotions m JOIN repositories p ON p.id = m.repository_id
+WHERE m.status = 'open' AND p.product_host = $1 GROUP BY m.repository_id
 `
 
 type CountOpenPullsRow struct {
@@ -23,8 +24,8 @@ type CountOpenPullsRow struct {
 
 // The prepared row (TASK-30.2): internal/promotion/row.go makes it, and
 // internal/pipeline/row.go tests it.
-func (q *Queries) CountOpenPulls(ctx context.Context) ([]CountOpenPullsRow, error) {
-	rows, err := q.db.Query(ctx, countOpenPulls)
+func (q *Queries) CountOpenPulls(ctx context.Context, productHost string) ([]CountOpenPullsRow, error) {
+	rows, err := q.db.Query(ctx, countOpenPulls, productHost)
 	if err != nil {
 		return nil, err
 	}
@@ -317,7 +318,7 @@ func (q *Queries) ListRowChecks(ctx context.Context, arg ListRowChecksParams) ([
 }
 
 const listRowPlacesToTest = `-- name: ListRowPlacesToTest :many
-SELECT l.run_id, l.repository_id, p.product_name, l.base_commit::text AS base_commit, l.base_tree::text AS base_tree, l.commit_hash::text AS commit_hash, l.tree_hash::text AS tree_hash
+SELECT l.run_id, l.repository_id, p.product_host, p.product_name, l.base_commit::text AS base_commit, l.base_tree::text AS base_tree, l.commit_hash::text AS commit_hash, l.tree_hash::text AS tree_hash
 FROM row_places l JOIN runs r ON r.id = l.run_id JOIN repositories p ON p.id = l.repository_id CROSS JOIN run_controls c
 WHERE l.tree_hash IS NOT NULL AND (l.tree_hash IS DISTINCT FROM r.staging_tree OR r.end_kind IS NOT DISTINCT FROM 'draft') AND p.paused_at IS NULL AND c.paused_at IS NULL
 ORDER BY l.position, l.changed_at, l.run_id
@@ -326,6 +327,7 @@ ORDER BY l.position, l.changed_at, l.run_id
 type ListRowPlacesToTestRow struct {
 	RunID        pgtype.UUID
 	RepositoryID pgtype.UUID
+	ProductHost  string
 	ProductName  string
 	BaseCommit   string
 	BaseTree     string
@@ -348,6 +350,7 @@ func (q *Queries) ListRowPlacesToTest(ctx context.Context) ([]ListRowPlacesToTes
 		if err := rows.Scan(
 			&i.RunID,
 			&i.RepositoryID,
+			&i.ProductHost,
 			&i.ProductName,
 			&i.BaseCommit,
 			&i.BaseTree,

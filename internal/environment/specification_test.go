@@ -38,6 +38,7 @@ func TestSpecifications(t *testing.T) {
 
 const valid = `
 repository: https://example.com/x
+host: example.com
 toolchains: {go: "1.27"}
 libraries: [libfontconfig1]
 date: 2026-12-18
@@ -106,18 +107,41 @@ func TestChecksOfProducts(t *testing.T) {
 			Checks     []string
 		}
 		require.NoError(t, yaml.Unmarshal(content, &product))
-		spec, ok, err := Of(product.Repository)
+		spec, ok, err := Of("github", product.Repository)
 		require.NoError(t, err)
 		require.True(t, ok, file.Name())
 		require.ElementsMatch(t, product.Checks, slices.Collect(maps.Keys(spec.RequiredChecks)), file.Name())
 	}
-	spec, ok, err := Of("acme/go-stockroom")
+	spec, ok, err := Of("github", "acme/go-stockroom")
 	require.NoError(t, err)
 	require.True(t, ok)
 	require.Equal(t, "go-stockroom", spec.Name)
-	_, ok, err = Of("somebody/go-stockroom")
+	for _, other := range [][2]string{{"github", "somebody/go-stockroom"}, {"git.example", "acme/go-stockroom"}, {"git.example", "mstarch-dk/market-radar"}, {"", ""}} {
+		_, ok, err = Of(other[0], other[1])
+		require.NoError(t, err)
+		require.False(t, ok, other)
+	}
+}
+
+func TestHostOfAProduct(t *testing.T) {
+	for _, test := range []struct{ repository, host, on, name string }{
+		{"https://github.com/acme/one", "", "github", "acme/one"},
+		{"https://github.com/acme/one", "github", "github", "acme/one"},
+		{"https://git.example/acme/one", "git.example", "git.example", "acme/one"},
+		{"https://git.example/group/team/one.git", "git.example", "git.example", "group/team/one"},
+		{"fixture:one", "", "", ""},
+	} {
+		on, name := Specification{Repository: test.repository, Host: test.host}.product()
+		require.Equal(t, []string{test.on, test.name}, []string{on, name}, test.repository)
+	}
+	good, err := Load("sharpquill")
 	require.NoError(t, err)
-	require.False(t, ok)
+	for _, wrong := range [][2]string{{"https://git.example/acme/one", ""}, {"https://git.example/acme/one", "github"}, {"https://github.com/acme/one", "git.example"}, {"fixture:one", "git.example"}} {
+		good.Repository, good.Host = wrong[0], wrong[1]
+		require.ErrorContains(t, good.check(), "is not on the host", wrong)
+	}
+	good.Repository, good.Host = "https://git.example/acme/one", "git.example"
+	require.NoError(t, good.check())
 }
 
 func TestClock(t *testing.T) {

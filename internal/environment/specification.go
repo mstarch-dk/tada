@@ -31,6 +31,9 @@ type Specification struct {
 	Name string `yaml:"-" json:"name"`
 	// Repository is the address of the product, or fixture:<name>.
 	Repository string `yaml:"repository" json:"repository"`
+	// Host is the name of the product host in the configuration of the services.
+	// Empty for the only one that there was before, and for a fixture.
+	Host string `yaml:"host" json:"host,omitempty"`
 	// Toolchains are the parts of the image to start from, by name and version:
 	// images/toolchains/<name>-<version>.Dockerfile. Empty in older snapshots.
 	Toolchains map[string]string `yaml:"toolchains" json:"toolchains,omitempty"`
@@ -166,6 +169,9 @@ func (s Specification) check() error {
 	}
 	if !strings.HasPrefix(s.Repository, "https://") && !strings.HasPrefix(s.Repository, fixturePrefix) {
 		return fmt.Errorf("repository %q: want an https address, or %s<name>", s.Repository, fixturePrefix)
+	}
+	if err := s.checkHost(); err != nil {
+		return err
 	}
 	if s.Date != "real" && s.Date != "commit" {
 		if _, err := time.Parse(time.DateOnly, s.Date); err != nil {

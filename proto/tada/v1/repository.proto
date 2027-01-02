@@ -24,7 +24,7 @@ service RepositoryService {
 }
 
 message Repository {
-  // The name in staging, which every other command uses, and the one on GitHub.
+  // The name in staging, which every other command uses, and the one on the product host.
   string name = 1;
   string product = 2;
   // none, eu or standard.
@@ -41,6 +41,8 @@ message Repository {
   string real_model_set_by = 9;
   google.protobuf.Timestamp real_model_set_at = 10;
   string real_model_reason = 11;
+  // The name of the product host that it is on.
+  string host = 12;
 }
 
 message ListRepositoriesRequest {}
@@ -100,10 +102,13 @@ message FileEnding {
 }
 
 message AddRepositoryRequest {
-  // The name in staging as owner/name. Empty: the same as on GitHub.
+  // The name in staging as owner/name. Empty: the same as on the product host.
   string name = 1;
-  // The name on GitHub as owner/name.
+  // The name on the product host as owner/name.
   string product = 2;
+  // The name of the product host in the configuration of the services. Empty: the
+  // only one that there is.
+  string host = 3;
 }
 
 message AddRepositoryResponse {

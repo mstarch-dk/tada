@@ -357,10 +357,10 @@ func (a ModelAPI) SetModel(ctx context.Context, req *connect.Request[tadav1.SetM
 	return connect.NewResponse(&tadav1.SetModelResponse{}), nil
 }
 
-// Snapshot finds the environment of a repository, by its name on the product, for
+// Snapshot finds the environment of a repository, by its product host and its name there, for
 // a question to a model without a run of this package.
-func (a *Activities) Snapshot(ctx context.Context, product string) (environment.Snapshot, error) {
-	name, err := environmentOf(product)
+func (a *Activities) Snapshot(ctx context.Context, host, product string) (environment.Snapshot, error) {
+	name, err := environmentOf(host, product)
 	if err != nil {
 		return environment.Snapshot{}, errors.Join(environment.ErrNoSnapshot, err)
 	}

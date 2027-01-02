@@ -98,12 +98,40 @@ Then set its rules at once, with `apply-forgejo` from [this runbook](../runbooks
 ## 5. Tell tada about it
 
 ```bash
-tada repositories add <owner/name on GitHub>
+tada repositories add <owner/name on the product host>
 ```
 
-It needs the role `admin`, and refuses a name that tada knows already. **Check the spelling:** there is no command to correct a name. It makes nothing on Forgejo or GitHub. If the repository of step 4 has another name than on GitHub, add `--forgejo <owner/name>`; the other commands then use that name.
+It needs the role `admin`, and refuses a name that tada knows already. **Check the spelling:** there is no command to correct a name. It makes nothing on Forgejo or GitHub. If the repository of step 4 has another name than on the product host, add `--forgejo <owner/name>`; the other commands then use that name.
 
 A few minutes later, `tada repositories checks <owner/name>` shows [what tada can check there](../guide/runs.md#what-tada-can-check). The readiness report of step 1 says the same before you connect it.
+
+### Several product hosts
+
+The **product host** is where the product is and where people merge: today, GitHub. **With one host, there is nothing to set up.** Each repository has the host `github`, and `integrations` takes its address and credential from the variables `GITHUB_*`.
+
+For several, the server administrator writes a file, and gives its path to `api` and `integrations` as `PRODUCT_HOSTS`. Then the variables `GITHUB_*` do not count any more:
+
+```yaml
+hosts:
+  - name: github          # keep this name: the repositories of before have it
+    kind: github
+    api: https://api.github.com
+    git: https://github.com
+    app: {id: <client ID>, installation: <number>, key: /run/github-app/private.pem}
+  - name: git.example     # you choose it; small letters, digits, dots and hyphens
+    kind: forgejo
+    api: https://git.example/api/v1
+    git: https://git.example
+    token_file: /run/git.example/token
+```
+
+- **Do not put a real product on a Forgejo yet.** tada does not check there that its own account cannot merge. That comes with 68.4 [Abilities and the hard minimum] and 68.5 [Forgejo provider]. The pilot and the Helm chart do not pass the file on yet either: 68.6 [Several hosts on the pilot].
+- **The file has no secret,** only the paths of them. Only `integrations` gets those files. `api` reads the names.
+- **No page, command or call can set an address.** The database has only the name of the host. `tada repositories add --host <name>` refuses one that is not in the file.
+- **The same name can be on two hosts.** Then give one of them another name in Forgejo, with `--forgejo`. That name is unique, so use it in all commands: a name that two hosts have means neither.
+- **A host that does not answer holds up only its own repositories.** `integrations check` names it, and also each repository whose host is missing in the file.
+- **In `definitions/environments`,** a product that is not on GitHub needs the line `host: <name>`.
+- After a change of the file, restart both services.
 
 ## 6. Decide who may see its code
 

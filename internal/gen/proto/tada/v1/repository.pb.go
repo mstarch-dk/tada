@@ -24,7 +24,7 @@ const (
 
 type Repository struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// The name in staging, which every other command uses, and the one on GitHub.
+	// The name in staging, which every other command uses, and the one on the product host.
 	Name    string `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
 	Product string `protobuf:"bytes,2,opt,name=product,proto3" json:"product,omitempty"`
 	// none, eu or standard.
@@ -41,8 +41,10 @@ type Repository struct {
 	RealModelSetBy  string                 `protobuf:"bytes,9,opt,name=real_model_set_by,json=realModelSetBy,proto3" json:"real_model_set_by,omitempty"`
 	RealModelSetAt  *timestamppb.Timestamp `protobuf:"bytes,10,opt,name=real_model_set_at,json=realModelSetAt,proto3" json:"real_model_set_at,omitempty"`
 	RealModelReason string                 `protobuf:"bytes,11,opt,name=real_model_reason,json=realModelReason,proto3" json:"real_model_reason,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+	// The name of the product host that it is on.
+	Host          string `protobuf:"bytes,12,opt,name=host,proto3" json:"host,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *Repository) Reset() {
@@ -148,6 +150,13 @@ func (x *Repository) GetRealModelSetAt() *timestamppb.Timestamp {
 func (x *Repository) GetRealModelReason() string {
 	if x != nil {
 		return x.RealModelReason
+	}
+	return ""
+}
+
+func (x *Repository) GetHost() string {
+	if x != nil {
+		return x.Host
 	}
 	return ""
 }
@@ -582,10 +591,13 @@ func (x *FileEnding) GetFiles() int32 {
 
 type AddRepositoryRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// The name in staging as owner/name. Empty: the same as on GitHub.
+	// The name in staging as owner/name. Empty: the same as on the product host.
 	Name string `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
-	// The name on GitHub as owner/name.
-	Product       string `protobuf:"bytes,2,opt,name=product,proto3" json:"product,omitempty"`
+	// The name on the product host as owner/name.
+	Product string `protobuf:"bytes,2,opt,name=product,proto3" json:"product,omitempty"`
+	// The name of the product host in the configuration of the services. Empty: the
+	// only one that there is.
+	Host          string `protobuf:"bytes,3,opt,name=host,proto3" json:"host,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -630,6 +642,13 @@ func (x *AddRepositoryRequest) GetName() string {
 func (x *AddRepositoryRequest) GetProduct() string {
 	if x != nil {
 		return x.Product
+	}
+	return ""
+}
+
+func (x *AddRepositoryRequest) GetHost() string {
+	if x != nil {
+		return x.Host
 	}
 	return ""
 }
@@ -918,7 +937,7 @@ var File_tada_v1_repository_proto protoreflect.FileDescriptor
 
 const file_tada_v1_repository_proto_rawDesc = "" +
 	"\n" +
-	"\x18tada/v1/repository.proto\x12\atada.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x14tada/v1/change.proto\"\x96\x03\n" +
+	"\x18tada/v1/repository.proto\x12\atada.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x14tada/v1/change.proto\"\xaa\x03\n" +
 	"\n" +
 	"Repository\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x18\n" +
@@ -934,7 +953,8 @@ const file_tada_v1_repository_proto_rawDesc = "" +
 	"\x11real_model_set_by\x18\t \x01(\tR\x0erealModelSetBy\x12E\n" +
 	"\x11real_model_set_at\x18\n" +
 	" \x01(\v2\x1a.google.protobuf.TimestampR\x0erealModelSetAt\x12*\n" +
-	"\x11real_model_reason\x18\v \x01(\tR\x0frealModelReason\"\x19\n" +
+	"\x11real_model_reason\x18\v \x01(\tR\x0frealModelReason\x12\x12\n" +
+	"\x04host\x18\f \x01(\tR\x04host\"\x19\n" +
 	"\x17ListRepositoriesRequest\"S\n" +
 	"\x18ListRepositoriesResponse\x127\n" +
 	"\frepositories\x18\x01 \x03(\v2\x13.tada.v1.RepositoryR\frepositories\"8\n" +
@@ -967,10 +987,11 @@ const file_tada_v1_repository_proto_rawDesc = "" +
 	"\n" +
 	"FileEnding\x12\x16\n" +
 	"\x06ending\x18\x01 \x01(\tR\x06ending\x12\x14\n" +
-	"\x05files\x18\x02 \x01(\x05R\x05files\"D\n" +
+	"\x05files\x18\x02 \x01(\x05R\x05files\"X\n" +
 	"\x14AddRepositoryRequest\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x18\n" +
-	"\aproduct\x18\x02 \x01(\tR\aproduct\"L\n" +
+	"\aproduct\x18\x02 \x01(\tR\aproduct\x12\x12\n" +
+	"\x04host\x18\x03 \x01(\tR\x04host\"L\n" +
 	"\x15AddRepositoryResponse\x123\n" +
 	"\n" +
 	"repository\x18\x01 \x01(\v2\x13.tada.v1.RepositoryR\n" +

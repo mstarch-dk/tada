@@ -232,7 +232,7 @@ type Details struct {
 type Repository struct {
 	ID          uuid.UUID
 	StagingName string // owner/name on Forgejo
-	ProductName string // owner/name on GitHub
+	ProductName string // owner/name on the product host
 }
 
 // Repository finds one by either of its names.
@@ -247,7 +247,7 @@ func (b Backlog) Repository(ctx context.Context, a Actor, name string) (Reposito
 	case len(rows) == 0:
 		return Repository{}, refuse(ErrNotFound, "tada does not know the repository %q", name)
 	case len(rows) > 1:
-		return Repository{}, refuse(ErrInvalid, "%q is the name of two repositories, one on staging and one on GitHub", name)
+		return Repository{}, refuse(ErrInvalid, "%q is the name of repositories on several product hosts: give the name in staging, which tada repositories shows", name)
 	}
 	return Repository{ID: rows[0].ID.Bytes, StagingName: rows[0].StagingName, ProductName: rows[0].ProductName}, nil
 }

@@ -43,7 +43,9 @@ const (
 // and go on with the next round.
 type Keeper struct {
 	Pool *pgxpool.Pool
-	// Host has the products, and people merge there.
+	// Host has the products, and people merge there. The keeper works only on the
+	// repositories that have its Name.
+	Name string
 	Host producthost.Host
 	// Forgejo has the branches of the runs. Token is that of tada-bot.
 	Forgejo, Token string
@@ -136,7 +138,7 @@ func pace(pulls int64, interval time.Duration) time.Duration {
 const quickLook = 10 * time.Second
 
 func (k *Keeper) openPulls(ctx context.Context) (map[pgtype.UUID]int64, error) {
-	rows, err := db.New(k.Pool).CountOpenPulls(ctx)
+	rows, err := db.New(k.Pool).CountOpenPulls(ctx, k.Name)
 	open := map[pgtype.UUID]int64{}
 	for _, row := range rows {
 		open[row.RepositoryID] = row.OpenPulls
@@ -144,7 +146,7 @@ func (k *Keeper) openPulls(ctx context.Context) (map[pgtype.UUID]int64, error) {
 	return open, err
 }
 
-// Round looks at each repository once.
+// Round looks at each repository of the host once.
 func (k *Keeper) Round(ctx context.Context) error {
 	return k.visit(ctx, func(pgtype.UUID) bool { return true })
 }
@@ -152,7 +154,7 @@ func (k *Keeper) Round(ctx context.Context) error {
 func (k *Keeper) visit(ctx context.Context, due func(repository pgtype.UUID) bool) error {
 	repositories, err := db.New(k.Pool).ListRepositories(ctx)
 	for _, repository := range repositories {
-		if !due(repository.ID) {
+		if repository.ProductHost != k.Name || !due(repository.ID) {
 			continue
 		}
 		limited, cancel := context.WithTimeout(ctx, 10*time.Minute)

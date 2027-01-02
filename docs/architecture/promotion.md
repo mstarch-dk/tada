@@ -33,6 +33,8 @@ flowchart TB
   class pr1,pr2,main external
 ```
 
+**A product can also be on another host.** Each repository names its product host, and `integrations` does this work for each host on its own, so one that does not answer holds up no other. Today, every product is on GitHub.
+
 GitHub's `main` is the source of truth. A run begins at the copy of it, and only the tree that was tested and approved is promoted.
 
 Gates in tada decide **whether to promote**. CI on GitHub decides **whether the change is good for the product**. When they disagree, tada records a `ci_divergence`.

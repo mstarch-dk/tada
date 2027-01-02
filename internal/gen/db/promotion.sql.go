@@ -115,7 +115,7 @@ func (q *Queries) GetApproval(ctx context.Context, arg GetApprovalParams) (GetAp
 
 const getChange = `-- name: GetChange :one
 SELECT r.id, r.status, r.title, r.staging_commit, r.staging_tree, r.review, r.requirements, r.notes, r.tier, (r.end_kind IS NOT DISTINCT FROM 'draft')::boolean AS draft, r.end_reason, coalesce(r.work_type, '')::text AS work_type, r.withdrawn_reason, r.work_item_id, r.ended_at,
-       w.number AS item_number, w.state AS work_item_state, w.source_url, w.repository_id, p.staging_name, p.product_name,
+       w.number AS item_number, w.state AS work_item_state, w.source_url, w.repository_id, p.staging_name, p.product_host, p.product_name,
        r.base_commit, r.created_at, r.without_approval, coalesce(r.mode, '')::text AS mode, coalesce(r.review_policy, '')::text AS review_policy, coalesce(r.review_from, '')::text AS review_from, r.reads_elsewhere, w.public, (w.public OR EXISTS (SELECT FROM product_looks l WHERE l.repository_id = p.id AND l.looked_at IS NOT NULL AND l.private))::boolean AS note_may_show, (p.side_by_side_at IS NOT NULL)::boolean AS side_by_side,
        -- The change of a round has the work of the runs before it in it.
        EXISTS (SELECT FROM takeovers t WHERE (t.run_id = r.id OR t.run_id IN (SELECT unnest(ARRAY[d.of_run_id, d.first_run_id]) FROM review_rounds d WHERE d.run_id = r.id)) AND t.landed_at IS NOT NULL) AS by_person_too,
@@ -148,6 +148,7 @@ type GetChangeRow struct {
 	SourceUrl       pgtype.Text
 	RepositoryID    pgtype.UUID
 	StagingName     string
+	ProductHost     string
 	ProductName     string
 	BaseCommit      pgtype.Text
 	CreatedAt       pgtype.Timestamptz
@@ -189,6 +190,7 @@ func (q *Queries) GetChange(ctx context.Context, id pgtype.UUID) (GetChangeRow, 
 		&i.SourceUrl,
 		&i.RepositoryID,
 		&i.StagingName,
+		&i.ProductHost,
 		&i.ProductName,
 		&i.BaseCommit,
 		&i.CreatedAt,
@@ -423,12 +425,13 @@ func (q *Queries) ListActivePromotions(ctx context.Context, repositoryID pgtype.
 }
 
 const listRepositories = `-- name: ListRepositories :many
-SELECT id, staging_name, product_name FROM repositories WHERE staging_name LIKE '%/%' ORDER BY staging_name
+SELECT id, staging_name, product_host, product_name FROM repositories WHERE staging_name LIKE '%/%' ORDER BY staging_name
 `
 
 type ListRepositoriesRow struct {
 	ID          pgtype.UUID
 	StagingName string
+	ProductHost string
 	ProductName string
 }
 
@@ -442,7 +445,12 @@ func (q *Queries) ListRepositories(ctx context.Context) ([]ListRepositoriesRow, 
 	var items []ListRepositoriesRow
 	for rows.Next() {
 		var i ListRepositoriesRow
-		if err := rows.Scan(&i.ID, &i.StagingName, &i.ProductName); err != nil {
+		if err := rows.Scan(
+			&i.ID,
+			&i.StagingName,
+			&i.ProductHost,
+			&i.ProductName,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

@@ -141,7 +141,7 @@ func (a *Activities) testRow(ctx context.Context, temporal client.Client, snapsh
 	}
 	var problems error
 	for _, p := range places {
-		snapshot, err := snapshots.of(ctx, p.ProductName)
+		snapshot, err := snapshots.of(ctx, p.ProductHost, p.ProductName)
 		if err != nil { // the other repositories go on
 			problems = errors.Join(problems, fmt.Errorf("%s: %w", p.ProductName, err))
 			continue
@@ -201,11 +201,11 @@ type snapshotAt struct {
 	at time.Time
 }
 
-func (n *newest) of(ctx context.Context, product string) (environment.Snapshot, error) {
-	if known, ok := n.known[product]; ok && time.Since(known.at) < snapshotAge {
+func (n *newest) of(ctx context.Context, host, product string) (environment.Snapshot, error) {
+	if known, ok := n.known[host+" "+product]; ok && time.Since(known.at) < snapshotAge {
 		return known.Snapshot, nil
 	}
-	name, err := environmentOf(product)
+	name, err := environmentOf(host, product)
 	if err != nil {
 		return environment.Snapshot{}, err
 	}
@@ -216,7 +216,7 @@ func (n *newest) of(ctx context.Context, product string) (environment.Snapshot, 
 	if n.known == nil {
 		n.known = map[string]snapshotAt{}
 	}
-	n.known[product] = snapshotAt{snapshot, time.Now()}
+	n.known[host+" "+product] = snapshotAt{snapshot, time.Now()}
 	return snapshot, nil
 }
 
