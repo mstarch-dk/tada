@@ -39,8 +39,9 @@ type Host interface {
 	Ready(ctx context.Context) error
 	// Check says why tada cannot work on a repository now. It changes nothing.
 	Check(ctx context.Context, repository string) error
-	// Conditions says what the host allows an account like that of tada, and what
-	// forbids work without an approval. The clone is for what main has.
+	// Conditions says what the host enforces for this repository now, and what the
+	// account of tada could do there. Conditions.Judge decides what that means. The
+	// clone is for what main has.
 	Conditions(ctx context.Context, repository string, clone *gitclone.Clone) (Conditions, error)
 
 	// Remote is a branch of a product, with the credential in it.
@@ -167,13 +168,17 @@ type Check struct {
 	Source any
 }
 
-// Conditions is what a repository allows now (ADR-0040).
+// Conditions is what a repository has now (ADR-0040, ADR-0054).
 type Conditions struct {
 	Private bool
 	// RulesChanged is when somebody last changed the rules, or zero.
 	RulesChanged time.Time
-	// Obstacles forbid work without an approval.
-	Obstacles []string
+	// Findings are about the abilities. One that is not here is not checked.
+	Findings []Finding
+	// NoProduct says why nothing here is a product that needs the hard minimum: the
+	// host is only for development and tests. Every change then needs an approval.
+	// Empty for each real host.
+	NoProduct string
 }
 
 var (

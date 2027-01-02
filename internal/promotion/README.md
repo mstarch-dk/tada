@@ -25,7 +25,7 @@ go run ./cmd/tada outcomes [owner/name]          # the revert rate within 30 day
 | [outcome.go](outcome.go) | `integrations` | Records what a merge put on main, and reads reverts and blames once an hour (ADR-0018) |
 | [links.go](links.go) | `integrations` | Works out which merged change each revert and blame is about, and whether it counts (ADR-0018) |
 | [items.go](items.go) | `integrations` | Reads which items of the backlog the merged pull requests of people name or complete, every five minutes (ADR-0038) |
-| [look.go](look.go) | `integrations` | Looks every five minutes whether a repository meets the conditions for work without an approval (ADR-0040) |
+| [look.go](look.go) | `integrations` | Looks every five minutes whether tada may deliver anything to a repository (ADR-0054), and whether without an approval (ADR-0040) |
 | [edits.go](edits.go) | `integrations` | Records whether somebody changed the code between the approval and the merge |
 | [outcome_api.go](outcome_api.go) | `api` | Shows the revert rate and the signals |
 
@@ -62,7 +62,8 @@ go run ./cmd/tada outcomes [owner/name]          # the revert rate within 30 day
 - **The closing note of the agent goes on with the approval or the merge** ([rules](../backlog/README.md#what-agents-may-write)). An approver sees the text in the evidence. The pull request, or the comment about a follow-up, shows it as its last part, in full or not at all, cleaned and scanned like the other texts of agents. `run_notes.shown` has what stood there, and `merged` passes exactly that on, for every run whose change is in the pull request. If tada finds a pull request that somebody else opened from its branch, only a text that has the note counts. A trigger hides the notes when `outcome_metrics` says that the change was reverted.
 - **The agent's explanation is shown to the person, with the note that nobody has checked it.** It is not in the pull request, where its text could mention people or close issues.
 
-- **A look at the conditions stops nothing.** If it fails, the last one gets too old, and [the permission](../../docs/admin/unattended.md) does not count any more.
+- **`held` stands before everything that puts something on a product:** a new promotion, the push, the pull request, a follow-up and an update. It asks for a pause and for [the hard minimum](../../docs/admin/unattended.md#where-tada-delivers-nothing-at-all). A look that failed, is older than 30 minutes or never asked counts as not met. The change then waits, and no step of it is lost.
+- **A look at the conditions ends no round.** If it fails, nothing new goes to the product until one has seen everything, and after 30 minutes [the permission](../../docs/admin/unattended.md) does not count any more.
 
 ## Follow-up
 

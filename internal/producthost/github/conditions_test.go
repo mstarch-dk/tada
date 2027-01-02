@@ -104,9 +104,35 @@ func TestConditions(t *testing.T) {
 		return look
 	}
 	look := see()
-	require.Empty(t, look.Obstacles)
+	require.Equal(t, producthost.Verdict{}, look.Judge(), "criterion 4 of TASK-68.4: the same rules as before are enough")
 	require.False(t, look.Private)
 	require.Equal(t, "2026-12-21", look.RulesChanged.UTC().Format("2006-01-02"))
+
+	// The hard minimum: what stops the app from merging, pushing and making a tag.
+	for _, test := range []struct {
+		want       []string
+		do, repair func()
+	}{
+		{[]string{"merge into main", "push to main"}, func() { h.rules[1]["enforcement"] = "disabled" }, func() { h.rules[1]["enforcement"] = "active" }},
+		{[]string{"merge into main", "push to main"}, func() { h.rules[1]["current_user_can_bypass"] = "pull_requests_only" }, func() { h.rules[1]["current_user_can_bypass"] = "never" }},
+		{[]string{"cannot see whether its account could merge", "cannot see whether its account could push to main"}, func() { delete(h.rules[1], "current_user_can_bypass") }, func() { h.rules[1]["current_user_can_bypass"] = "never" }},
+		{[]string{"push tags"}, func() { h.rules[3]["enforcement"] = "evaluate" }, func() { h.rules[3]["enforcement"] = "active" }},
+		{[]string{"push tags"}, func() {
+			h.rules[3]["conditions"] = map[string]any{"ref_name": map[string]any{"include": []any{"~ALL"}, "exclude": []any{"refs/tags/x"}}}
+		}, func() {
+			h.rules[3]["conditions"] = map[string]any{"ref_name": map[string]any{"include": []any{"~ALL"}, "exclude": []any{}}}
+		}},
+		{[]string{"default branch is dev"}, func() { h.about["default_branch"] = "dev" }, func() { h.about["default_branch"] = "main" }},
+	} {
+		test.do()
+		refused := see().Judge().Refused
+		require.Len(t, refused, len(test.want))
+		for i, want := range test.want {
+			require.Contains(t, refused[i], want)
+		}
+		test.repair()
+		require.Empty(t, see().Judge().Refused, test.want)
+	}
 
 	for _, test := range []struct {
 		want       string
@@ -125,20 +151,20 @@ func TestConditions(t *testing.T) {
 		{"rules at GitHub are not complete", func() { h.rules[1]["enforcement"] = "disabled" }, func() { h.rules[1]["enforcement"] = "active" }},
 		{"CODEOWNERS", func() { h.codeowners += "x" }, func() { h.codeowners = strings.TrimSuffix(h.codeowners, "x") }},
 		{"the app of tada has an exception", func() { h.rules[0]["current_user_can_bypass"] = "always" }, func() { h.rules[0]["current_user_can_bypass"] = "never" }},
-		{"default branch is dev", func() { h.about["default_branch"] = "dev" }, func() { h.about["default_branch"] = "main" }},
+		{"without the newest main", func() { h.rules[2]["enforcement"] = "disabled" }, func() { h.rules[2]["enforcement"] = "active" }},
+		{"without the approval of the owner", func() { h.rules[2]["enforcement"] = "disabled" }, func() { h.rules[2]["enforcement"] = "active" }},
 	} {
 		test.do()
-		found := see().Obstacles
-		require.Len(t, found, 1, test.want)
-		require.Contains(t, found[0], test.want)
+		require.Contains(t, strings.Join(see().Judge().Approval, "; "), test.want)
 		test.repair()
-		require.Empty(t, see().Obstacles, test.want)
+		require.Equal(t, producthost.Verdict{}, see().Judge(), test.want)
 	}
 
 	h.about["private"], h.about["visibility"] = true, "internal"
 	require.False(t, see().Private, "everybody in the enterprise can read it")
 	h.about["visibility"] = "private"
 	require.True(t, see().Private)
+	require.Len(t, see().Judge().Shown, 1, "drafts depend on the plan")
 
 	h.status = http.StatusForbidden
 	_, err = on.Conditions(t.Context(), product, clone)
@@ -148,11 +174,20 @@ func TestConditions(t *testing.T) {
 	// A repository that tada has no rules for.
 	require.NoError(t, os.MkdirAll(filepath.Join(root, "acme"), 0o700))
 	require.NoError(t, os.Symlink(dir, filepath.Join(root, "acme/other.git")))
-	unknown := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { _ = json.NewEncoder(w).Encode(h.about) }))
+	h.about["private"], h.about["visibility"] = false, "public"
+	unknown := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		r.URL.Path = strings.Replace(r.URL.Path, "acme/other", product, 1)
+		h.ServeHTTP(w, r)
+	}))
 	defer unknown.Close()
 	other, err := New(unknown.URL, "file://"+root, fixed("app")).Conditions(t.Context(), "acme/other", clone)
 	require.NoError(t, err)
-	require.Len(t, other.Obstacles, 1)
-	require.Contains(t, other.Obstacles[0], "definitions/products")
+	require.Len(t, other.Judge().Approval, 1)
+	require.Contains(t, other.Judge().Approval[0], "definitions/products")
+	require.Empty(t, other.Judge().Refused, "the minimum depends on what the rules do")
+	h.rules = nil
+	other, err = New(unknown.URL, "file://"+root, fixed("app")).Conditions(t.Context(), "acme/other", clone)
+	require.NoError(t, err)
+	require.Len(t, other.Judge().Refused, 3)
 	require.Equal(t, writes, h.writes, "a look changes nothing")
 }

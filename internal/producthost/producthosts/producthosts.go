@@ -5,6 +5,8 @@ package producthosts
 import (
 	"errors"
 	"fmt"
+	"net"
+	"net/url"
 	"os"
 	"strings"
 
@@ -81,18 +83,23 @@ func open(h hosts.Host) (producthost.Host, error) {
 		if strings.Contains(strings.ToLower(h.API+h.Git), "github.com") {
 			return nil, errors.New("a fixed token is only for a stand-in; GitHub itself needs an app (docs/adr/0025)")
 		}
-		token := h.Token
+		if h.Token != "" {
+			// The hard minimum does not count there, so a real host must not get in this way.
+			if !local(h.API) || !local(h.Git) {
+				return nil, errors.New("GITHUB_TOKEN is only for a stand-in on this machine or in its network; a real host needs a place in PRODUCT_HOSTS")
+			}
+			return forgejo.StandIn(h.API, h.Git, h.Token), nil
+		}
+		if h.TokenFile == "" || h.App != nil {
+			return nil, errors.New("it needs a token_file, and no other credential")
+		}
+		content, err := os.ReadFile(h.TokenFile)
+		if err != nil {
+			return nil, err
+		}
+		token := strings.TrimSpace(string(content))
 		if token == "" {
-			if h.TokenFile == "" || h.App != nil {
-				return nil, errors.New("it needs a token_file, and no other credential")
-			}
-			content, err := os.ReadFile(h.TokenFile)
-			if err != nil {
-				return nil, err
-			}
-			if token = strings.TrimSpace(string(content)); token == "" {
-				return nil, fmt.Errorf("%s is empty", h.TokenFile)
-			}
+			return nil, fmt.Errorf("%s is empty", h.TokenFile)
 		}
 		return forgejo.New(h.API, h.Git, token), nil
 	}
@@ -101,4 +108,17 @@ func open(h hosts.Host) (producthost.Host, error) {
 		kinds[i] = p.Name
 	}
 	return nil, fmt.Errorf("there is no kind %q; there are %s", h.Kind, strings.Join(kinds, ", "))
+}
+
+// local says whether an address is that of this machine, or a name without a dot, as
+// services have in compose and in a cluster.
+func local(address string) bool {
+	at, err := url.Parse(address)
+	if err != nil || at.Scheme != "http" || at.Hostname() == "" {
+		return false
+	}
+	if ip := net.ParseIP(at.Hostname()); ip != nil {
+		return ip.IsLoopback()
+	}
+	return !strings.Contains(at.Hostname(), ".")
 }

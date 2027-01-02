@@ -199,7 +199,7 @@ func waitingChanges(ctx context.Context, q *db.Queries, answer *tadav1.ListWaiti
 			continue
 		}
 		answer.Changes = append(answer.Changes, &tadav1.WaitingChange{
-			RunId: text(r.ID), Repository: r.StagingName, Title: r.Title, Since: at(r.EndedAt), Problems: change.Problems, NeedsPerson: change.NeedsPerson,
+			RunId: text(r.ID), Repository: r.StagingName, Title: r.Title, Since: at(r.EndedAt), Problems: change.Stopped(), NeedsPerson: change.NeedsPerson,
 		})
 	}
 	return nil

@@ -6,6 +6,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"slices"
 	"strings"
 	"time"
 
@@ -41,9 +42,22 @@ func unattended(ctx context.Context, args []string) error {
 func printUnattended(to io.Writer, u *tadav1.Unattended) {
 	line := liner(to)
 	name := oneLine(u.Repository)
+	// missing has the refusals too, so they come once, at the top.
+	missing := slices.DeleteFunc(slices.Clone(u.Missing), func(m string) bool { return slices.Contains(u.Refused, m) })
+	if len(u.Refused) > 0 {
+		line("REFUSED  %s: tada delivers nothing to the product, also not with an approval", name)
+		for _, r := range u.Refused {
+			line("           refused: %s", oneLine(r))
+		}
+	}
+	defer func() {
+		for _, m := range u.AlsoMissing {
+			line("           for information: %s", oneLine(m))
+		}
+	}()
 	if !u.Allowed {
 		line("manual   %s: every change needs an approval in tada", name)
-		for _, m := range u.Missing {
+		for _, m := range missing {
 			line("           missing: %s", oneLine(m))
 		}
 		if len(u.Missing) == 0 {
@@ -57,7 +71,7 @@ func printUnattended(to io.Writer, u *tadav1.Unattended) {
 	} else {
 		line("MANUAL   %s needs an approval for now, although it was %s", name, by)
 	}
-	for _, m := range u.Missing {
+	for _, m := range missing {
 		line("           missing: %s", oneLine(m))
 	}
 	if u.OnlyPublicItems {

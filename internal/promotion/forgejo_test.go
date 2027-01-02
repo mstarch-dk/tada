@@ -202,7 +202,7 @@ func newWorld(t *testing.T) *world {
 	services := pool("DATABASE_URL")
 	w.keeper = &Keeper{
 		Name: "github", Pool: services, Forgejo: w.staging.url, Token: w.staging.token, Dir: t.TempDir(),
-		Host: forgejo.New(w.productBot.url+"/api/v1", w.productBot.url, w.productBot.token),
+		Host: forgejo.StandIn(w.productBot.url+"/api/v1", w.productBot.url, w.productBot.token),
 	}
 	w.exec(t, `INSERT INTO repositories (id, staging_name, product_name, data_level, data_level_set_by, data_level_set_at, data_level_reason)
 		VALUES ($1, $2, $2, 'eu', 'test', now(), 'test')`, w.id, org+"/"+name)
@@ -1526,7 +1526,7 @@ func TestTwoHosts(t *testing.T) {
 	}))
 	t.Cleanup(silent.Close)
 	works := two.keeper.Host
-	two.keeper.Host = forgejo.New(silent.URL+"/api/v1", silent.URL, "t")
+	two.keeper.Host = forgejo.StandIn(silent.URL+"/api/v1", silent.URL, "t")
 	ctx, stop := context.WithCancel(t.Context())
 	var running sync.WaitGroup
 	for _, w := range []*world{two, one} {

@@ -559,6 +559,10 @@ type ProductLook struct {
 	Obstacles      []string
 	Failure        pgtype.Text
 	FailedAt       pgtype.Timestamptz
+	// Why the hard minimum is not met, so that nothing is delivered, also not with an approval. NULL: no look has asked yet
+	Refusals []string
+	// What the product host does not have, and what changes nothing for the work
+	Lacks []string
 }
 
 // The pull request on the product for a tree that a person approved, or that the owner lets go without it, and the commits of its merge

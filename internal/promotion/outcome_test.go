@@ -15,7 +15,7 @@ import (
 )
 
 func TestPatterns(t *testing.T) {
-	host := forgejo.New("http://forgejo/api/v1", "http://forgejo", "t")
+	host := forgejo.StandIn("http://forgejo/api/v1", "http://forgejo", "t")
 	a, b := strings.Repeat("a", 40), strings.Repeat("b", 40)
 	// What git revert writes, also for a merge commit, and a squash of two.
 	require.Equal(t, []string{a}, revertedCommits("Revert \"x\"\n\nThis reverts commit "+a+"."))

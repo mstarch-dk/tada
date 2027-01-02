@@ -30,7 +30,7 @@ Decided by the owner on 2027-01-01:
 
 ## Where tada is tied to GitHub
 
-This is the state of 2027-01-01. Since 68.2 [Contract with GitHub and the stand-in], the first two rows and the signed commits are behind a [contract](../../internal/producthost/README.md), with a provider for each of the two. Since 68.3 [Repository names its host], a repository has a host and a name, and [a file](../admin/repositories.md#several-product-hosts) lists the hosts.
+This is the state of 2027-01-01. Since 68.2 [Contract with GitHub and the stand-in], the first two rows and the signed commits are behind a [contract](../../internal/producthost/README.md), with a provider for each of the two. Since 68.4 [Abilities and the hard minimum], so is the look at the rules and at what CI can reach. Since 68.3 [Repository names its host], a repository has a host and a name, and [a file](../admin/repositories.md#several-product-hosts) lists the hosts.
 
 | Area | Today | Place | Work |
 | --- | --- | --- | --- |

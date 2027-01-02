@@ -62,6 +62,23 @@ func requireRefused(t *testing.T, what string, err error) {
 	t.Logf("%s: %v", what, err)
 }
 
+// requireMinimum: with its own token, the app sees that the rules hold for it. Without
+// that, tada delivers nothing (ADR-0054).
+func requireMinimum(t *testing.T, app *github.Host, repository string) {
+	t.Helper()
+	token, err := app.Token(t.Context(), repository)
+	require.NoError(t, err)
+	seen, err := protection.GitHub{API: app.Base, Token: token}.Enforced(t.Context(), repository)
+	require.NoError(t, err)
+	require.Equal(t, protection.Yes, seen.Main, "main")
+	require.Equal(t, protection.Yes, seen.Tags, "tags")
+}
+
+// TestGitHubContractMinimum only reads, and needs no login of the owner.
+func TestGitHubContractMinimum(t *testing.T) {
+	requireMinimum(t, asApp(t), setting(t, "GITHUB_TEST_REPOSITORY"))
+}
+
 // TestGitHubProduct shows on a real product that its rules stop the app
 // (criterion 3 of TASK-12.16). Its only commit changes no file, so nothing would
 // be lost if GitHub accepted it, and it starts no CI. It opens a pull request
@@ -78,6 +95,7 @@ func TestGitHubProduct(t *testing.T) {
 	state, err := protection.GitHub{API: g.Base}.Check(ctx, products[at])
 	require.NoError(t, err)
 	require.Empty(t, state.Differences)
+	requireMinimum(t, g, repository)
 
 	remote := func(branch string) gitclone.Remote {
 		r, err := g.Remote(ctx, repository, branch)
@@ -307,6 +325,7 @@ func TestGitHubContractTags(t *testing.T) {
 	token := setting(t, "GITHUB_OWNER_TOKEN")
 	owner := github.New(app.Base, app.Git, ownerToken(token))
 	require.NoError(t, protection.GitHub{API: app.Base, Token: token}.ProtectTags(ctx, repository))
+	requireMinimum(t, app, repository)
 
 	remote, err := app.Remote(ctx, repository, "main")
 	require.NoError(t, err)

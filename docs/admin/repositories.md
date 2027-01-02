@@ -63,6 +63,8 @@ Add `definitions/products/<name>.yaml` with the repository, its owner and the ch
 
 4. **Does the default branch have an older branch protection?** GitHub applies it beside the rulesets, and tada does not look at it. Remove it after step 3, if the rulesets demand all that it does: *Settings → Branches*. Otherwise a check that is renamed later has to be changed in two places.
 
+**Without two of these rules, tada delivers nothing to the product:** [the hard minimum](unattended.md#where-tada-delivers-nothing-at-all).
+
 What each rule does is in [internal/protection](../../internal/protection/README.md#the-rules-on-github). On a free account, GitHub has these rules only for public repositories.
 
 ## 3. Let the GitHub App in
@@ -125,7 +127,7 @@ hosts:
     token_file: /run/git.example/token
 ```
 
-- **Do not put a real product on a Forgejo yet.** tada does not check there that its own account cannot merge. That comes with 68.4 [Abilities and the hard minimum] and 68.5 [Forgejo provider]. The pilot and the Helm chart do not pass the file on yet either: 68.6 [Several hosts on the pilot].
+- **tada delivers nothing to a real Forgejo yet.** Its account cannot see there whether it could push tags, and [what tada cannot see is refused](unattended.md#where-tada-delivers-nothing-at-all). That comes with 68.5 [Forgejo provider]. The pilot and the Helm chart do not pass the file on yet either: 68.6 [Several hosts on the pilot].
 - **The file has no secret,** only the paths of them. Only `integrations` gets those files. `api` reads the names.
 - **No page, command or call can set an address.** The database has only the name of the host. `tada repositories add --host <name>` refuses one that is not in the file.
 - **The same name can be on two hosts.** Then give one of them another name in Forgejo, with `--forgejo`. That name is unique, so use it in all commands: a name that two hosts have means neither.

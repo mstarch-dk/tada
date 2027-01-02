@@ -31,6 +31,9 @@ type Change struct {
 	Results []db.ListResultsForTreeRow
 	// Problems say why the change cannot be promoted, in words for a person.
 	Problems []string
+	// Refused is why tada delivers nothing to the product now, whatever the change is
+	// (ADR-0054). It is no problem of the change: the keeper waits until it is gone.
+	Refused []string
 	// Open is what did not pass for this tree and a person can accept: gates, and
 	// the review.
 	Open []string
@@ -141,27 +144,33 @@ func Load(ctx context.Context, q *db.Queries, run uuid.UUID) (Change, error) {
 	case c.evidence.Type == typeEvidenceCut:
 		problem("tada stored this change before it could say which files a person does not see. Start a new run.")
 	}
+	promotion, err := q.GetPromotion(ctx, c.ID)
+	if err != nil && !isNoRows(err) {
+		return c, err
+	}
+	there := err == nil && promotion.Status != "opening" // it has a pull request already
+	now, err := q.GetUnattended(ctx, c.RepositoryID)
+	if err != nil {
+		return c, err
+	}
+	// For people. The keeper asks itself, and also refuses if nobody has looked (held).
+	if !there {
+		c.Refused = now.Refusals
+	}
 	if c.Mode == backlog.ModeAuto || c.Mode == backlog.ModePlan {
-		return c, c.without(ctx, q)
+		c.without(now, there && promotion.PermissionID.Valid)
 	}
 	return c, nil
 }
 
 // without looks whether the change of a run in the mode auto or plan may go to
 // GitHub without an approval now. Everything that a person would have to accept is
-// a reason to ask one.
-func (c *Change) without(ctx context.Context, q *db.Queries) error {
-	switch promotion, err := q.GetPromotion(ctx, c.ID); {
-	case err != nil && !isNoRows(err):
-		return err
-	case err == nil && promotion.PermissionID.Valid && promotion.Status != "opening":
+// a reason to ask one. went: it has a pull request without one.
+func (c *Change) without(now db.GetUnattendedRow, went bool) {
+	if went {
 		c.Went = true
 		c.draft()
-		return nil
-	}
-	now, err := q.GetUnattended(ctx, c.RepositoryID)
-	if err != nil {
-		return err
+		return
 	}
 	c.Permission = now.PermissionID
 	c.NeedsPerson = runcontrol.Unattended(now).MissingFor(time.Now(), c.CreatedAt.Time, c.Public)
@@ -181,7 +190,7 @@ func (c *Change) without(ctx context.Context, q *db.Queries) error {
 		c.NeedsPerson = append(c.NeedsPerson, "it changes tests that were there before, and no reviewer has judged that")
 	}
 	if len(c.NeedsPerson) == 0 && c.Approval == nil && c.draft() {
-		return nil
+		return
 	}
 	if c.unreadTests() {
 		c.NeedsPerson = append(c.NeedsPerson, "it changes test files in which tada cannot tell tests apart, and a person must look at them")
@@ -192,7 +201,6 @@ func (c *Change) without(ctx context.Context, q *db.Queries) error {
 	if c.required != nil && len(c.required.Unaccepted) > 0 {
 		c.NeedsPerson = append(c.NeedsPerson, unacceptedText(c.required.Unaccepted, c.required.NotDue))
 	}
-	return nil
 }
 
 // draft makes the change a draft, if its run ended as one and it is safe to show.
@@ -207,7 +215,16 @@ func (c *Change) draft() bool {
 }
 
 // NeedsNobody says that the change goes to GitHub by itself, without an approval.
-func (c Change) NeedsNobody() bool { return len(c.Problems) == 0 && c.byPermission() }
+func (c Change) NeedsNobody() bool { return len(c.Stopped()) == 0 && c.byPermission() }
+
+// Stopped says why nobody can approve the change now: its problems, and what is wrong
+// with the product.
+func (c Change) Stopped() []string {
+	if len(c.Refused) == 0 {
+		return c.Problems
+	}
+	return append(slices.Clone(c.Problems), fmt.Sprintf("tada delivers nothing to %s, also not with an approval: %s. An administrator has to repair that there.", c.ProductName, strings.Join(c.Refused, "; ")))
+}
 
 // byPermission says that nobody has to approve the change in tada. As soon as
 // somebody has decided, that counts.

@@ -22,7 +22,19 @@ tada looks at GitHub every five minutes, also in repositories without the permis
 | **Only administrators have an exception from the rules** | **You look:** *Settings → Rules → Rulesets* on GitHub |
 | **The token of GitHub Actions may only read by default** | **You look:** *Settings → Actions → General → Workflow permissions* |
 
-**If tada does not understand a workflow or a trigger, it counts as reachable.** The repository of tada itself is always refused.
+**If tada does not understand a workflow or a trigger, it counts as reachable.** The repository of tada itself is always refused. A line that begins with `not checked` is something that tada cannot see on this product host. It counts as missing.
+
+### Where tada delivers nothing at all
+
+Some of these rules are a **hard minimum**: tada's own account must not be able to merge, push to `main` or push tags ([ADR-0054](../adr/0054-a-core-that-names-no-product-host-and-a-provider-for-each.md)). Without them, or if tada cannot see them, **nothing goes to the product, also not with an approval**. This counts in every mode, and for repositories without the permission too. `tada unattended` says `REFUSED` and why.
+
+- **On GitHub,** two rulesets do it: `tada: only people change main` and `tada: only people push tags`. tada looks at what the rulesets do, so they can have other names. Those of an organisation do not count.
+- **Repair it on the product host.** Waiting changes go on by themselves after the next look, at most five minutes later.
+- **What is open stays open,** and you can merge or close it. tada adds nothing to it meanwhile: no answer to a comment, and no newest `main`.
+- **If the product host does not answer,** tada waits too, until a look has seen everything again.
+- The audit log has each change of it as `repository.minimum_changed`.
+
+`tada unattended` also shows lines with `for information`, such as commits that are not signed. They change nothing.
 
 ## Allow it
 

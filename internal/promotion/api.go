@@ -75,7 +75,7 @@ func (a API) GetChange(ctx context.Context, req *connect.Request[tadav1.GetChang
 	}
 	answer := &tadav1.GetChangeResponse{
 		Repository: c.StagingName, Product: c.ProductName, Title: c.Title, SourceUrl: c.SourceUrl.String,
-		Tree: c.StagingTree.String, Problems: c.Problems, OpenGates: openGates(c.Open), CostMicroeuro: c.CostMicroeuro,
+		Tree: c.StagingTree.String, Problems: c.Stopped(), OpenGates: openGates(c.Open), CostMicroeuro: c.CostMicroeuro,
 	}
 	if !c.StagingTree.Valid {
 		return connect.NewResponse(answer), nil
@@ -337,8 +337,8 @@ func (d decision) possible(c Change) error {
 	if c.byPermission() {
 		return refuse(connect.CodeFailedPrecondition, "this change goes to GitHub without an approval; decide about it there, or reject it here")
 	}
-	if len(c.Problems) > 0 {
-		return refuse(connect.CodeFailedPrecondition, strings.Join(c.Problems, " "))
+	if stopped := c.Stopped(); len(stopped) > 0 {
+		return refuse(connect.CodeFailedPrecondition, strings.Join(stopped, " "))
 	}
 	return accepts(c.Open, d.taken.inSpiteOf, d.reason)
 }

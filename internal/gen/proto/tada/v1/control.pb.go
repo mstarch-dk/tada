@@ -615,8 +615,14 @@ type Unattended struct {
 	OnlyPublicItems bool `protobuf:"varint,8,opt,name=only_public_items,json=onlyPublicItems,proto3" json:"only_public_items,omitempty"`
 	// Released items that cannot begin, because they have no such mark.
 	ReleasedWithoutMark int32 `protobuf:"varint,9,opt,name=released_without_mark,json=releasedWithoutMark,proto3" json:"released_without_mark,omitempty"`
-	unknownFields       protoimpl.UnknownFields
-	sizeCache           protoimpl.SizeCache
+	// Why tada delivers nothing to the product, also not with an approval: its account
+	// could merge, push to main or push tags there, or nobody can see that it could not.
+	// missing has these too.
+	Refused []string `protobuf:"bytes,10,rep,name=refused,proto3" json:"refused,omitempty"`
+	// What the product host does not have, and what changes nothing for the work.
+	AlsoMissing   []string `protobuf:"bytes,11,rep,name=also_missing,json=alsoMissing,proto3" json:"also_missing,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *Unattended) Reset() {
@@ -710,6 +716,20 @@ func (x *Unattended) GetReleasedWithoutMark() int32 {
 		return x.ReleasedWithoutMark
 	}
 	return 0
+}
+
+func (x *Unattended) GetRefused() []string {
+	if x != nil {
+		return x.Refused
+	}
+	return nil
+}
+
+func (x *Unattended) GetAlsoMissing() []string {
+	if x != nil {
+		return x.AlsoMissing
+	}
+	return nil
 }
 
 type AllowUnattendedRequest struct {
@@ -1975,7 +1995,7 @@ const file_tada_v1_control_proto_rawDesc = "" +
 	"\n" +
 	"repository\x18\x01 \x01(\tR\n" +
 	"repository\x12\x16\n" +
-	"\x06reason\x18\x02 \x01(\tR\x06reason\"\xcc\x02\n" +
+	"\x06reason\x18\x02 \x01(\tR\x06reason\"\x89\x03\n" +
 	"\n" +
 	"Unattended\x12\x1e\n" +
 	"\n" +
@@ -1990,7 +2010,10 @@ const file_tada_v1_control_proto_rawDesc = "" +
 	"\x06reason\x18\x06 \x01(\tR\x06reason\x12\x18\n" +
 	"\amissing\x18\a \x03(\tR\amissing\x12*\n" +
 	"\x11only_public_items\x18\b \x01(\bR\x0fonlyPublicItems\x122\n" +
-	"\x15released_without_mark\x18\t \x01(\x05R\x13releasedWithoutMark\"\xa4\x01\n" +
+	"\x15released_without_mark\x18\t \x01(\x05R\x13releasedWithoutMark\x12\x18\n" +
+	"\arefused\x18\n" +
+	" \x03(\tR\arefused\x12!\n" +
+	"\falso_missing\x18\v \x03(\tR\valsoMissing\"\xa4\x01\n" +
 	"\x16AllowUnattendedRequest\x12\x1e\n" +
 	"\n" +
 	"repository\x18\x01 \x01(\tR\n" +

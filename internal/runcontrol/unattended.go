@@ -20,9 +20,9 @@ import (
 // integrations looks at again and again (internal/promotion). It counts for
 // the runs whose mode asks for no approval.
 
-// lookAge is how old the last look at GitHub may be. integrations looks every
-// five minutes, so GitHub can be away for a while.
-const lookAge = 30 * time.Minute
+// LookAge is how old the last look at GitHub may be. integrations looks every
+// five minutes, so GitHub can be away for a while. internal/promotion uses it too.
+const LookAge = 30 * time.Minute
 
 // Unattended is the permission of a repository, and what it depends on.
 type Unattended db.GetUnattendedRow
@@ -37,10 +37,10 @@ func (u Unattended) Conditions(now time.Time) (missing []string) {
 	switch {
 	case !u.LookedAt.Valid:
 		return []string{"integrations has not looked at the repository on GitHub yet" + u.why()}
-	case now.Sub(u.LookedAt.Time) > lookAge:
+	case now.Sub(u.LookedAt.Time) > LookAge:
 		missing = append(missing, fmt.Sprintf("integrations has not seen the repository on GitHub since %s%s", u.LookedAt.Time.UTC().Format("2006-01-02 15:04 UTC"), u.why()))
 	}
-	return append(missing, u.Obstacles...)
+	return append(append(missing, u.Refusals...), u.Obstacles...)
 }
 
 func (u Unattended) why() string {
@@ -93,7 +93,7 @@ func (u Unattended) Without(now time.Time) []string {
 func (u Unattended) message(now time.Time) *tadav1.Unattended {
 	m := &tadav1.Unattended{
 		Repository: u.StagingName, Product: u.ProductName, Allowed: u.AllowedAt.Valid, AllowedBy: u.AllowedBy, Reason: u.Reason.String,
-		OnlyPublicItems: u.OnlyPublic, Missing: u.Conditions(now),
+		OnlyPublicItems: u.OnlyPublic, Missing: u.Conditions(now), Refused: u.Refusals, AlsoMissing: u.Lacks,
 	}
 	if u.AllowedAt.Valid {
 		m.AllowedAt, m.Missing = timestamppb.New(u.AllowedAt.Time), u.Missing(now)

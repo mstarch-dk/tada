@@ -134,6 +134,12 @@ message Unattended {
   bool only_public_items = 8;
   // Released items that cannot begin, because they have no such mark.
   int32 released_without_mark = 9;
+  // Why tada delivers nothing to the product, also not with an approval: its account
+  // could merge, push to main or push tags there, or nobody can see that it could not.
+  // missing has these too.
+  repeated string refused = 10;
+  // What the product host does not have, and what changes nothing for the work.
+  repeated string also_missing = 11;
 }
 
 message AllowUnattendedRequest {
