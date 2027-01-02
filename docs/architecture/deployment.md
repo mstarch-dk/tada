@@ -8,6 +8,7 @@
 %%{init: {"theme":"base","look":"classic","themeVariables":{"fontFamily":"arial","fontSize":"15px","primaryColor":"#e3edfb","primaryTextColor":"#1f2a3a","primaryBorderColor":"#4a7fc1","lineColor":"#7a8699","textColor":"#1f2a3a","titleColor":"#1f2a3a","clusterBkg":"#f6f8fb","clusterBorder":"#c3ccd8","edgeLabelBackground":"#eef1f5","signalColor":"#7a8699","signalTextColor":"#738298","loopTextColor":"#738298","actorLineColor":"#a9b3c1","labelBoxBkgColor":"#eef1f5","labelBoxBorderColor":"#c3ccd8","labelTextColor":"#1f2a3a","sequenceNumberColor":"#ffffff","noteBkgColor":"#fff3d6","noteBorderColor":"#d19a1d","noteTextColor":"#1f2a3a"},"flowchart":{"curve":"basis","nodeSpacing":40,"rankSpacing":50}}}%%
 flowchart LR
   people["People"]
+  admin["Machine of the<br/>server administrator"]
   subgraph sandboxes["Sandbox server: no platform credentials"]
     sandbox["Sandbox, gVisor<br/>implementer or planner"]
     forwarder["Forwarder"]
@@ -46,6 +47,7 @@ flowchart LR
   services -->|"SSH, tunnel"| proxy
   proxy -->|"starts"| sandbox
   people -->|"VPN"| services
+  admin -->|"snapshots, images<br/>of services"| sandboxes
   data -->|"every night"| backup
   protection -->|"compares rules"| forgejo
   protection -->|"compares rules"| github
@@ -55,7 +57,7 @@ flowchart LR
   classDef external fill:#eceff3,stroke:#8a94a3,color:#1f2a3a
   classDef sandbox fill:#fde8e1,stroke:#cf6a45,color:#1f2a3a
   classDef person fill:#fff3d6,stroke:#d19a1d,color:#1f2a3a
-  class people person
+  class people,admin person
   class modelgw,agentgw,tools,mirror,services,integrations,forwarder,proxy,protection service
   class forgejo,data store
   class outside,github,registries,backup external
@@ -74,7 +76,7 @@ flowchart LR
 - **What tada stopped itself reaches a person by mail.** A timer runs `orchestrator-worker attention` every 2 minutes in the container of the worker. It reads from `postgres` which repositories tada has paused and which approved tools their servers changed, and `alertmanager` mails it, without any text of an agent or a stranger ([all alerts](../admin/alerts.md#work-of-tada)).
 - **`dex` also connects to GitHub,** for the login of people.
 - **`protection` compares the rules** of every repository on `forgejo` and of the products on GitHub with the list of protected paths, with two tokens that can only read. A timer starts it; an alert mails each difference ([runbook](../runbooks/protected-paths.md)).
-- **Snapshots of environments** are images in the Docker of the sandbox server. `env-builder` makes them there, in a sandbox that reaches only the package mirror.
+- **Snapshots of environments** are images in the Docker of the sandbox server. The server administrator makes them with `env-builder` on their own machine and sends them over SSH with `pilot ship`, together with the images of the services that an environment names, such as Postgres. Nothing on the sandbox server can fetch an image, and a run whose image is missing goes to a person before it costs anything.
 - Backups of `postgres`, `forgejo` and `minio` go to Hetzner Object Storage, in another project, encrypted on the server.
 - **`audit-copier` copies the audit log to `minio`,** to a bucket with object lock. That is the same server, so whoever takes it over reaches the copy too; only the nightly backup is elsewhere. A locked bucket at Hetzner is still open. Copies are locked for 365 days ([ADR-0027](../adr/0027-who-may-read-recorded-data-and-how-long-it-is-kept.md)).
 - Each run has its own isolated network with its own forwarder, which leads only to fixed addresses. Both are built and tested locally ([internal/sandbox](../../internal/sandbox/README.md)).

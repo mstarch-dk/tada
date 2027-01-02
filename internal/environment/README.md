@@ -97,6 +97,7 @@ err = environment.Prepare(ctx, provider, id, snapshot)
 - **The checkout belongs in `/workspace/repo`.** After `Prepare` it already has the dependencies, so use `git init` and `fetch` there instead of `git clone`. With `git clean -ffd` they stay only if `.gitignore` names them, so the directories under `keep` must be there.
 - **`Prepare` can be called again;** it then changes nothing.
 - **`env-builder build` and `report` need Docker itself,** to build images. So they cannot run in a worker that reaches Docker through a proxy without that right. Their sandboxes have a namespace of their own (`SANDBOX_NAMESPACE`, by default `env-builder`). `publish` needs no Docker, and builds in a cluster.
+- **The image of a service must be in the Docker of the sandboxes** under the checksum of the environment, because nothing fetches it for a run. On the pilot, `pilot ship` brings it. In a local stack, `docker pull <image>` does, or a build of the snapshot. In a cluster the nodes fetch it.
 - **Every file in a sandbox is in memory.** A run needs up to the sum of `memory_mb`, `disk_mb` and 1 GB for `/tmp`, and as much as its services.
 - **A worker that imports this package** needs `definitions/`, `images/` and `deploy/package-mirror/` in `deploy/Dockerfile` and its `.dockerignore`.
 

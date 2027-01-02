@@ -88,11 +88,20 @@ type onward struct {
 
 var route = regexp.MustCompile(`^(/v1\.[0-9]{1,3})?/(_ping|version|info|containers|networks|exec|images)(?:/((?:sha256:)?[a-zA-Z0-9][a-zA-Z0-9_.-]*))?(?:/([a-z]+))?$`)
 
+// serviceImage is the question whether the image of a service is there, by the
+// checksum that an environment names. Such a name has slashes, so it has a route of
+// its own. It fetches nothing.
+var serviceImage = regexp.MustCompile(`^(/v1\.[0-9]{1,3})?(/images/[a-z0-9]+(?:[._:/-]+[a-z0-9]+)*@sha256:[0-9a-f]{64}/json)$`)
+
 // maxBody of a request, except for the input of a command.
 const maxBody = 1 << 20
 
 // ServeHTTP implements http.Handler.
 func (p *Proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	if image := serviceImage.FindStringSubmatch(r.URL.EscapedPath()); image != nil && r.Method == http.MethodGet && !strings.Contains(image[2], "..") {
+		p.pass(w, r, image[1], onward{path: image[2]})
+		return
+	}
 	parts := route.FindStringSubmatch(r.URL.EscapedPath())
 	out, err := onward{}, refuse("%s %s is not allowed", r.Method, r.URL.Path)
 	if parts != nil {
@@ -114,8 +123,13 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		_ = json.NewEncoder(w).Encode(map[string]string{"message": err.Error()})
 		return
 	}
+	p.pass(w, r, parts[1], out)
+}
+
+// pass sends a request on, in the version of the API that the worker asked for.
+func (p *Proxy) pass(w http.ResponseWriter, r *http.Request, version string, out onward) {
 	r = r.Clone(r.Context())
-	r.URL = &url.URL{Path: parts[1] + out.path, RawQuery: out.query.Encode()}
+	r.URL = &url.URL{Path: version + out.path, RawQuery: out.query.Encode()}
 	r.Body, r.ContentLength, r.TransferEncoding = http.NoBody, 0, nil
 	r.Header.Del("Content-Length")
 	if out.body != nil {

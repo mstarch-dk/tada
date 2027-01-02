@@ -47,6 +47,7 @@ func TestFind(t *testing.T) {
 		"gave up":               {Facts{Steps: []Step{agent("failed", answered)}}, "", ""},
 		"main is broken":        {Facts{Reason: "main does not pass its own checks, so nothing can be compared with it: tests", Steps: []Step{gate()}}, "repository-unusable", Environment},
 		"no snapshot":           {Facts{Reason: "the environment go-1.26 has no snapshot; env-builder makes one"}, "no-snapshot", Environment},
+		"no service image":      {Facts{Reason: "the environment sharpquill lacks the image of a service on the sandbox server: postgres (postgres:17@sha256:0)"}, "no-service-image", Environment},
 		"a conflict":            {Facts{Reason: `the change does not fit on the main of now; both changed ["a.go"]`, Steps: []Step{agent("finished", answered)}}, "newer-change", TadaError},
 		"staging moved":         {Facts{Reason: "staging moved 4 times while the gates ran", Steps: []Step{agent("finished", answered), gate()}}, "staging-moved", TadaError},
 		"it hung":               {Facts{Reason: "no sign of life for 15m0s; if an agent has left a change, …", Steps: []Step{agent("", Call{})}}, "no-sign-of-life", TadaError},
@@ -104,7 +105,7 @@ func TestTexts(t *testing.T) {
 	}
 	for _, text := range []string{
 		"main does not pass its own checks, so nothing can be compared with it: %", "the git data of the repository is refused: %",
-		"the instructions for agents in %", "the instructions for agents are ", "the environment %s has no snapshot; ",
+		"the instructions for agents in %", "the instructions for agents are ", "the environment %s has no snapshot; ", "the environment %s lacks the image of a service ",
 		"the change does not fit on the main of now; ", "the change passed the gates, but not together with a newer change in staging: %",
 		"staging moved %d times while the gates ran", "no sign of life for %s", "it did not end within the time for a whole run", "tada could not go on: ",
 		"no answer within %s", "no answer: ", "status %d: ", "the gateway has no key for the provider %",

@@ -25,6 +25,8 @@ var config = docker.Config{
 
 var snapshotID = "sha256:" + strings.Repeat("a", 64)
 
+var postgres = "postgres:17@" + snapshotID
+
 func snapshots(label string) string {
 	return url.Values{"filters": {`{"label":{"` + label + `":true}}`}}.Encode()
 }
@@ -281,6 +283,15 @@ func TestOtherRequests(t *testing.T) {
 		{"GET", "/images/json?filters=%7B%22reference%22%3A%7B%22postgres%22%3Atrue%7D%7D", "", ""},
 		{"GET", "/images/sha256:" + strings.Repeat("b", 64) + "/json", "", ""}, // no snapshot
 		{"GET", "/images/postgres/json", "", ""},
+		{"GET", "/v1.56/images/" + postgres + "/json?platform=x", "", "GET /v1.56/images/" + postgres + "/json"}, // is the image of a service there?
+		{"GET", "/images/ghcr.io/a/b_c:1.2@" + snapshotID + "/json", "", "GET /images/ghcr.io/a/b_c:1.2@" + snapshotID + "/json"},
+		{"POST", "/images/" + postgres + "/json", "", ""},
+		{"DELETE", "/images/" + postgres, "", ""},
+		{"GET", "/images/" + postgres + "/get", "", ""},
+		{"GET", "/images/" + postgres + "/history", "", ""},
+		{"GET", "/images/a/../../containers/x@" + snapshotID + "/json", "", ""},
+		{"GET", "/images/a%2f..%2fx@" + snapshotID + "/json", "", ""},
+		{"POST", "/images/create?fromImage=postgres&tag=" + snapshotID, "", ""},
 		{"GET", "/images/" + snapshotID + "/get", "", ""},
 		{"DELETE", "/images/" + snapshotID, "", ""},
 		{"GET", "/containers/json", "", ""},

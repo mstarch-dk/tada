@@ -100,6 +100,21 @@ func (i Images) Latest(ctx context.Context, name string) (Snapshot, error) {
 	return i.Open(ctx, newest)
 }
 
+// Missing returns the images of the services of a snapshot that are not in this
+// Docker under the checksum of the environment. Nothing fetches one when a sandbox
+// is made: docker-proxy refuses it, and the sandbox server has no internet.
+func (i Images) Missing(ctx context.Context, services []Service) (missing []Service, err error) {
+	for _, service := range services {
+		_, err := i.docker(ctx, nil, "image", "inspect", "--format", "{{.Id}}", service.Image)
+		if err != nil && strings.Contains(err.Error(), "No such image") {
+			missing = append(missing, service)
+		} else if err != nil {
+			return nil, err
+		}
+	}
+	return missing, nil
+}
+
 // tagged returns the images with the label of the latest snapshots that have a
 // tag. They are not settled when one without a tag is newer than all of them: a
 // build may be moving its tag. That one is never the answer, because it can also

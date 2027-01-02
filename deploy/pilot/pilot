@@ -13,7 +13,9 @@
 #   forgejo-tokens       make the users and tokens of tada in Forgejo
 #   platform-config      make the repository with the definitions in Forgejo
 #   deploy               build tada, bring it to both servers and start it
-#   ship <image>         bring an image for sandboxes to the sandbox server
+#   ship <image>         bring a snapshot to the sandbox server, with the images of
+#                        its services; or only the image of a service, as
+#                        <name>:<tag>@sha256:<checksum>
 #   proof                try to get out of a sandbox and of the sandbox server
 #   ssh platform|sandbox [command]
 set -euo pipefail
@@ -253,6 +255,37 @@ load() {
   on "$1" "docker image inspect --format '{{.Id}}' '$2'"
 }
 
+# there <image> : the sandbox server finds it by this name, without fetching it.
+# Another error than a missing image ends the command.
+there() {
+  local answer
+  if answer=$(on sandbox "docker image inspect --format '{{.Id}}' '$1' 2>&1" </dev/null); then return 0; fi
+  [[ $answer == *"No such image"* ]] || { echo "cannot ask the sandbox server for $1: $answer" >&2; exit 1; }
+  return 1
+}
+
+# ship_service <image with its checksum> : the server needs no internet for it
+ship_service() {
+  [[ $1 =~ ^[a-z0-9][a-z0-9./_:-]*@sha256:[0-9a-f]{64}$ ]] || { echo "$1 is not an image with its checksum" >&2; exit 1; }
+  if there "$1"; then echo "$1 is there already"; return; fi
+  "$repository/deploy/pilot/service-image.sh" "$(tool CRANE)" "$1" | on sandbox 'docker load >/dev/null'
+  there "$1" || { echo "the sandbox server does not find $1 after it was sent" >&2; exit 1; }
+  echo "$1 is there now"
+}
+
+# ship <image> : the snapshot comes last, so that no run begins with one whose
+# services are missing
+ship() {
+  if [[ $1 == *@sha256:* ]]; then ship_service "$1"; return; fi
+  local description services service
+  description=$(docker image inspect --format '{{index .Config.Labels "tada.environment.snapshot"}}' "$1")
+  if [[ -n $description ]]; then
+    services=$(jq -r '[.specification.services[]?.image] | unique[]' <<<"$description")
+    for service in $services; do ship_service "$service"; done
+  fi
+  load sandbox "$1"
+}
+
 deploy() {
   settings
   cd "$repository"
@@ -322,7 +355,7 @@ case $command in
   forgejo-tokens) forgejo_tokens ;;
   platform-config) platform_config ;;
   deploy) deploy ;;
-  ship) settings; load sandbox "${1:?which image?}" ;;
+  ship) settings; ship "${1:?which image?}" ;;
   proof) settings; copy sandbox; on sandbox /opt/tada/deploy/pilot/proof.sh "$PLATFORM_ADDRESS" ;;
   ssh) settings; server=${1:?platform or sandbox}; shift; on "$server" "$@" ;;
   *) sed -n '/^# Usage/,/^set/{/^set/d;s/^# \{0,1\}//p}' "${BASH_SOURCE[0]}"; exit 2 ;;

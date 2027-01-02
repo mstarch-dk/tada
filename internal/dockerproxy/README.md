@@ -17,7 +17,8 @@ orchestrator-worker --(socket in a volume)--> docker-proxy --(/var/run/docker.so
 | Create a network | Internal and isolated, with the name that fits its labels |
 | Inspect, start, remove, run a command | Only for containers and networks with the label of its namespace. Others look as if they did not exist. A command runs as the user of the sandbox, never privileged |
 | List | Only with a filter for the namespace |
-| Everything else, such as images, builds, volumes, logs and files | Refused |
+| Look at an image | Only a snapshot, or one that is named with its checksum, such as that of a service |
+| Everything else, such as fetching images, builds, volumes, logs and files | Refused |
 
 **The body of a request is written again** from the settings that the proxy knows. An unknown setting with a value is refused, and one without a value is dropped. So a new option of Docker is refused until somebody allows it here.
 
@@ -46,7 +47,7 @@ Docker says only that a container ran out of memory, and not whether at its own 
 
 - **It does not judge what runs in a sandbox.** Whoever controls the worker can start any local image as a sandbox, read what runs in the sandboxes of its namespace, and stop them.
 - **It does not limit how many sandboxes there are,** or how large they are. The [provider](../sandbox/README.md#room-on-the-server) of the worker does.
-- **It pulls no images.** They must be on the machine already.
+- **It fetches no images.** They must be on the machine already. The worker asks for those of services before a run begins, and `pilot ship` brings them ([how](../../docs/admin/repositories.md#7-bring-the-environment-to-the-servers)).
 
 ## Configuration
 
