@@ -5,11 +5,11 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-29T19:46:35Z'
-updated_date: '2027-01-01T20:47:59Z'
+updated_date: '2027-01-02T08:10:39Z'
 field_updated_at:
   status: '2027-01-01T19:14:57.657Z'
   assignee: '2027-01-01T19:14:57.657Z'
-  content: '2027-01-01T20:47:59.309Z'
+  content: '2027-01-02T08:10:39.069Z'
 labels:
   - languages
   - pilot
@@ -117,6 +117,15 @@ Correction to question 3: at the level eu, GLM at Hetzner is approved too and is
 Criterion 4 is prepared on the branch of this task: docs/admin/repositories.md has projects with several parts, the list of refused files, checks that never report, checks that refuse the app, an older branch protection, and the token of the check. The steps were not yet followed to the end with sharpquill, so the criterion stays open. The two checks of the workflows are also what 12.24 [CI rule that refuses commits] asks for; compare its criteria when this is merged.
 
 2027-01-01, step 2 with the yes of the owner ("Yes, step 2"): the four rulesets are active on sharpquill, and protection check finds no difference there. The exceptions are only those of administrators, for pull requests, and always for tags. The four required checks are in the rulesets, and passed on main (9d126286). The old branch protection still stands beside them; a copy of its settings is in the private directory of the pilot, for step 3. The rulesets demand all that it does.
+
+2027-01-02: the pilot runs adb0d85c since 2027-01-01, updated for the trial night of TASK-30 and not by this task; its proof passed at 20:36:56Z (48 checks). So two of the three parts of criterion 2 are there: the version with the .NET provider, and the proof. The snapshot of sharpquill is missing. Changes to the plan:
+- Steps 11 to 13 no longer wait for an update of the servers.
+- Step 8 becomes a second, smaller update, recommended before step 14. It brings the product file, so that the pilot watches the rules of sharpquill, 63.12 [View of capabilities] and 21.36 [No git login for planner and reworker], with migrations 66 and 67.
+- Before it, run the suites that #241 required and that no run on this machine covers: scoreboard-test, gates-test and environment-test.
+- Step 7 can be done now: ProtectionDiffers fires for CODEOWNERS of market-radar and tada-rehearsal.
+- Version 3 of the definitions still fits; version 4 is open.
+
+make check passed on 7e6c262c.
 <!-- SECTION:NOTES:END -->
 
 ## Questions & answers
