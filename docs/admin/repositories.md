@@ -8,12 +8,23 @@ What an administrator does so that tada (Think, Architect, Develop, Assure) can 
 
 - [ ] **It is public on GitHub.** A private one does not work yet: nothing can clone it.
 - [ ] **Its tests run without a person,** pass, and can write their results as JSON of Go, as TRX of .NET or as JUnit.
+- [ ] **tada knows its languages well enough.** [What it can check in each](../languages.md#capabilities). A project can have several, and the weakest one decides how often a person has to look.
 - [ ] **CI cannot reach a secret** in a pull request. Otherwise the report says "blocked".
-- [ ] **There is work of a [type that tada supports](../adr/0006-supported-and-refused-task-types-for-the-mvp.md#supported).** Today that is bugs that a test can show.
+- [ ] **There is work of a [type that tada supports](../adr/0006-supported-and-refused-task-types-for-the-mvp.md#supported).** The general pipeline takes [four types](../guide/runs.md#which-pipeline), and the older `bugfix` only bugs that a test can show.
 
 ## 1. Describe its environment
 
-Write `definitions/environments/<name>.yaml`, [as described here](../../internal/environment/README.md#add-a-repository): the image to start from, how to install, build, lint and test, and which files are tests. Then make the report:
+Write `definitions/environments/<name>.yaml`, [as described here](../../internal/environment/README.md#add-a-repository): the image to start from, how to install, build, lint and test, and which files are tests.
+
+**A project with several parts or languages has one file for all of them,** such as [sharpquill](../../definitions/environments/sharpquill.yaml) with C#, two web applications and Postgres:
+
+- **Name every toolchain,** and give each part its own line under `install`, `build`, `lint` and `tests`. Every line runs for each change, also for one that touches only another part.
+- **Each line under `tests` has its own format of results.** List the test files of all parts under `test_files`, also those of code that the parts share.
+- **Databases and the like go under `services`.** Their memory counts too: [two runs at once must fit](../../deploy/pilot/memory_test.go) on the sandbox server, or the second one waits. Add the project to that test.
+
+Write `definitions/refused-files/<name>.yaml` too, [as described here](../../internal/gates/README.md#the-lists), if the project keeps its login, its migrations or its deployment in places that [the common list](../../definitions/refused-files/common.yaml) does not know. Look in every part. A change to such a file ends a run.
+
+Then make the report:
 
 ```bash
 GITHUB_TOKEN=$(gh auth token) make environment NAME=<name>
@@ -24,6 +35,11 @@ Say there too [what the required checks on GitHub do and tada does not](../../in
 Read the [verdict](../../internal/environment/README.md#the-readiness-report) in `docs/readiness/<name>.md`. Go on only with "ready", or with known failures that you accept. Commit both files.
 
 ## 2. Set the rules on GitHub
+
+**First look at the workflows of the product.** Two things stop a pull request of tada there, and you can repair both before the rules are on:
+
+- **A required check that does not always report.** In a project with several parts, CI often runs only what a change touches. GitHub takes a job that is skipped for passed, but a skipped job with a matrix reports under its raw name, such as `Frontend ${{ matrix.app }}`. Then the check `Frontend web` never comes, and GitHub waits for ever. Let a small job report for the parts that a change does not touch, as [sharpquill](https://github.com/mstarch-dk/sharpquill/pull/2) does.
+- **A check that refuses commits by tada's app,** such as one that allows only some addresses of authors. The app's address has `[bot]` in it. Do not merge past such a check with your exception: if it reads the whole history, it then fails on `main` and on every later pull request.
 
 Add `definitions/products/<name>.yaml` with the repository, its owner and the checks that must pass, like [market-radar](../../definitions/products/market-radar.yaml). Then, as the owner of the product:
 
@@ -45,15 +61,39 @@ Add `definitions/products/<name>.yaml` with the repository, its owner and the ch
    make protection-check
    ```
 
+4. **Does the default branch have an older branch protection?** GitHub applies it beside the rulesets, and tada does not look at it. Remove it after step 3, if the rulesets demand all that it does: *Settings → Branches*. Otherwise a check that is renamed later has to be changed in two places.
+
 What each rule does is in [internal/protection](../../internal/protection/README.md#the-rules-on-github). On a free account, GitHub has these rules only for public repositories.
 
 ## 3. Let the GitHub App in
 
-On GitHub: *Settings → Applications → Installed GitHub Apps → Configure → Only select repositories*, and add the product. Then [show that the app can do nothing else](../runbooks/github-app.md#4-show-that-it-can-do-nothing-else) there. That opens and closes a pull request which everybody can see.
+On GitHub: *Settings → Applications → Installed GitHub Apps → Configure → Only select repositories*, and add the product. Then [show that the app can do nothing else](../runbooks/github-app.md#4-show-that-it-can-do-nothing-else) there. That opens and closes a pull request which everybody can see, and starts no CI. So look at the checks of the first real pull request too.
+
+Add the product to [the token of the check](../runbooks/change-pilot-secrets.md#the-tokens-of-the-check) as well. Without it, the pilot cannot see who has an exception there, and an alert fires.
 
 ## 4. Make its place on Forgejo
 
-Make an empty repository on Forgejo with the same owner and name as on GitHub, and protect it before anything can write to it. The owner there is an organisation that belongs to `tada-run-admin`, and `tada-bot` may only *write*: as an owner it could change the rules. [This runbook](../runbooks/protected-paths.md#set-the-rules-again) has the command for the pilot. `integrations` then copies `main` of the product there.
+Make an empty repository on Forgejo with the same owner and name as on GitHub, and protect it before anything can write to it. The owner there is an organisation that belongs to `tada-run-admin`, and `tada-bot` may only *write*: as an owner it could change the rules. `integrations` then copies `main` of the product there.
+
+**On the pilot,** this makes the repository. The token that tada has there may not do it, so the command makes one that may, for a few seconds, and deletes it at the end, also after a failure. It must print `201`, `204` and `tokens left: 0`:
+
+```bash
+PILOT_DIR=~/tada-pilot deploy/pilot/pilot ssh platform 'owner=<owner> repository=<name> bash -s' <<'EOF'
+set -euo pipefail
+name=new-repository-$(date +%s)
+sql() { docker exec tada-postgres-1 psql -U postgres -d forgejo -tAqc "$1" </dev/null; }
+trap 'sql "DELETE FROM access_token WHERE name = '"'$name'"'"; echo "tokens left: $(sql "SELECT count(*) FROM access_token WHERE name = '"'$name'"'")"' EXIT
+token=$(docker exec --user git tada-forgejo-1 forgejo admin user generate-access-token --username tada-run-admin --token-name "$name" --scopes write:organization,write:repository --raw </dev/null)
+api() {
+  docker exec -i tada-forgejo-1 curl -sS --fail-with-body -o /dev/null -w '%{http_code}\n' -X "$1" -H 'Content-Type: application/json' --data "$3" \
+    --config - "http://localhost:3000/api/v1$2" <<<"header = \"Authorization: token $token\""
+}
+api POST "/orgs/$owner/repos" "{\"name\": \"$repository\", \"private\": true, \"default_branch\": \"main\"}"
+api PUT "/repos/$owner/$repository/collaborators/tada-bot" '{"permission": "write"}'
+EOF
+```
+
+Then set its rules at once, with `apply-forgejo` from [this runbook](../runbooks/protected-paths.md#set-the-rules-again).
 
 ## 5. Tell tada about it
 

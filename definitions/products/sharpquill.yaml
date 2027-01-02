@@ -1,0 +1,10 @@
+# The product on GitHub, with a backend in C# and two web applications.
+repository: mstarch-dk/sharpquill
+# Approves, and has the only exceptions (ADR-0016).
+owner: mstarch-dk
+# Checks of GitHub Actions that must pass before a merge.
+checks:
+  - Test Backend
+  - Frontend web
+  - Frontend admin
+  - Security scans
