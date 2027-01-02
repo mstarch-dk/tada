@@ -28,7 +28,7 @@ var _ producthost.Host = &Host{}
 
 // New returns the host. API ends with /api/v1, and the token is that of an account.
 func New(api, git, token string) *Host {
-	return &Host{API: rest.API{Name: "Forgejo", Base: api, Git: git, Token: func(context.Context, string) (string, error) { return token, nil }}}
+	return &Host{Name: "Forgejo", Base: api, Git: git, Token: func(context.Context, string) (string, error) { return token, nil }}
 }
 
 // StandIn returns a Forgejo that plays GitHub in development and in tests. It has no

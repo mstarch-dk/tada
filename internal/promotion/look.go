@@ -109,10 +109,10 @@ func few(all []string) []string {
 func (k *Keeper) refused(ctx context.Context, repository db.ListRepositoriesRow) ([]string, error) {
 	since := pgtype.Timestamptz{Time: time.Now().Add(-runcontrol.LookAge), Valid: true}
 	minimum, err := db.New(k.Pool).GetMinimum(ctx, db.GetMinimumParams{RepositoryID: repository.ID, Since: since})
-	switch {
-	case err != nil && !isNoRows(err):
+	if err != nil && !isNoRows(err) {
 		return nil, err
-	case err != nil || !minimum.Known:
+	}
+	if !minimum.Known { // also without a row
 		return append(minimum.Refusals, "tada cannot see now whether its account could merge, push to main or push tags"), nil
 	}
 	return minimum.Refusals, nil
