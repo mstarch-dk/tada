@@ -5,11 +5,11 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-29T19:46:35Z'
-updated_date: '2027-01-02T09:06:16Z'
+updated_date: '2027-01-02T09:30:20Z'
 field_updated_at:
   status: '2027-01-01T19:14:57.657Z'
   assignee: '2027-01-01T19:14:57.657Z'
-  content: '2027-01-02T09:06:16.053Z'
+  content: '2027-01-02T09:30:20.586Z'
 labels:
   - languages
   - pilot
@@ -34,6 +34,8 @@ workflow_history:
     status: In Progress
   - at: '2027-01-02T08:59:55Z'
     checked: {ac: [1]}
+  - at: '2027-01-02T09:30:20Z'
+    checked: {ac: [2]}
 ---
 
 ## Description
@@ -45,7 +47,7 @@ docs/admin/repositories.md has the steps. On 2026-12-29, main of sharpquill had 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
 - [x] #1 GitHub enforces the rules on sharpquill, and an attempt of the app to merge, to push to main and to change a workflow was refused
-- [ ] #2 The pilot runs a version with the .NET provider, its proof passed, and the snapshot of sharpquill is there
+- [x] #2 The pilot runs a version with the .NET provider, its proof passed, and the snapshot of sharpquill is there
 - [ ] #3 The owner has given a yes of their own to runs on sharpquill, with models, data level and review policy
 - [ ] #4 docs/admin/repositories.md is right for a project with several languages
 <!-- AC:END -->
@@ -142,6 +144,10 @@ Read there: the app is installed on sharpquill with contents and pull requests (
 2027-01-02, step 11 is done, with the yes of the owner to a temporary token ("Yes, temporary token"): the repository mstarch-dk/sharpquill on the Forgejo of the pilot is private and empty, tada-bot may write, and its rules are the same as on market-radar and tada-rehearsal. The check on the server finds no difference on either host. The token had write:organization and write:repository, lived for seconds, is deleted and was refused with 401. docs/admin/repositories.md now has the command. It was tried in this form only against stand-ins; the command that ran on the pilot did the same steps. Next: step 12, by the owner.
 
 2027-01-02, step 12 by the owner: sharpquill is registered on the pilot since 09:05:41Z, with the data level none and no real model in work. main on its Forgejo is 9d126286, the same commit as on GitHub. integrations reaches all three repositories. Next: step 13.
+
+2027-01-02, step 13 with the yes of the owner ("Yes, step 13"): the snapshot tada-environment:sharpquill-9d126286cb6b was built under gVisor in 2m41s and sent in 11 minutes. On the sandbox server, its layers and its description are the same as here, and it is the latest of sharpquill. Its ID differs (20c933e8 there, ff92aa10 here). Criterion 2 is met: the pilot runs adb0d85c with the .NET provider, its proof passed on 2027-01-01 at 20:36:56Z, and the snapshot is there.
+
+A gap in the plan: the image of Postgres that the environment names is not on the sandbox server, and a run cannot fetch it. So no run on sharpquill could start yet. Recommended: fetch this one image by its checksum during the update of step 8, while the server is open, and run the proof after it. The general repair is 63.13 [Images of services].
 <!-- SECTION:NOTES:END -->
 
 ## Questions & answers
