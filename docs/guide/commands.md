@@ -10,7 +10,7 @@ All commands of the client of tada (Think, Architect, Develop, Assure), by what 
 | Setting | |
 | --- | --- |
 | `TADA_API` | The address of the server |
-| `TADA_REPOSITORY`, or `--repo <owner/name>` | The repository for commands about the backlog. In a checkout, the remote `origin` counts without it |
+| `TADA_REPOSITORY`, or `--repo <owner/name>` | The repository for commands that take the number of an item, and for others about the backlog. In a checkout, the remote `origin` counts without it |
 | `TADA_CONFIRM_SECRET` | [Confirms a secret](#if-a-text-has-a-secret-in-it) in one text, for scripts |
 
 ## If a text has a secret in it
@@ -82,7 +82,7 @@ Commands that read have `--json` for programs.
 
 | Command | What it does | Role |
 | --- | --- | --- |
-| `tada start <id>` | Starts a run on an item, and follows it. `--type` says [what kind of work](runs.md#which-pipeline) it is; `--pipeline bugfix` takes the older pipeline for bugs. `--work-mode` says [where it waits for you](runs.md#where-a-run-waits-for-you) | operator |
+| `tada start <number>` | Starts a run on an item, and follows it. The long id works too. `--type` says [what kind of work](runs.md#which-pipeline) it is; `--pipeline bugfix` takes the older pipeline for bugs. `--work-mode` says [where it waits for you](runs.md#where-a-run-waits-for-you) | operator |
 | `tada run <owner/name> <file>` | Stores an item from a file and starts it, with the same flags | operator |
 | `tada plan <number>`, or `<owner/name> <file>` | [Turns a specification into an epic with drafts](backlog.md#let-an-agent-plan) | operator |
 | `tada rework <number> [<file>]` | Lets an agent change a plan that nobody has approved | operator |

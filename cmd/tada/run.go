@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
+	"github.com/google/uuid"
 
 	tadav1 "tada/internal/gen/proto/tada/v1"
 	"tada/internal/gen/proto/tada/v1/tadav1connect"
@@ -36,6 +37,7 @@ type runFlags struct {
 	mode     string // only of a run that changes code, as is work
 	work     string
 	review   string // the policy, only of a run that changes code
+	tellItem bool   // say which item it is: the person gave only its number or its id
 }
 
 // newRunFlags returns a pointer, because the flags write into the struct itself.
@@ -151,23 +153,61 @@ func newItem(ctx context.Context, args []string) error {
 	return nil
 }
 
+// startItem starts a run on an item that is there already. Its number is unique
+// only in its repository; its long id needs none.
 func startItem(ctx context.Context, args []string) error {
 	f := newRunFlags("start", false)
-	if err := f.parse(args, 1, "want the id of a work item"); err != nil {
+	repository := f.numberFlag()
+	if err := f.parse(args, 1, "want the number of an item, such as MR-12, and the flags before it"); err != nil {
 		return helped(err)
 	}
+	f.tellItem = true
 	client, control, err := runs()
 	if err != nil {
 		return err
 	}
-	return begin(ctx, client, control, f.set.Arg(0), f)
+	item := f.set.Arg(0)
+	if _, err := uuid.Parse(item); err != nil {
+		if item, err = itemByNumber(ctx, *repository, item); err != nil {
+			return err
+		}
+	}
+	return begin(ctx, client, control, item, f)
+}
+
+// numberFlag is the repository of an item that is given by its number.
+func (f *runFlags) numberFlag() *string {
+	return f.set.String("repo", os.Getenv("TADA_REPOSITORY"), "with the number of an item: its repository as `owner/name`. Otherwise TADA_REPOSITORY, or the remote origin of this checkout")
+}
+
+// itemByNumber returns the long id of an item. Without a repository, that of the
+// checkout counts.
+func itemByNumber(ctx context.Context, repository, number string) (string, error) {
+	if repository == "" {
+		if repository = originRepository(); repository == "" {
+			return "", fmt.Errorf("in which repository is %s? Use --repo <owner/name> before the number, set TADA_REPOSITORY, or work in a checkout with a remote origin. Nothing was started", oneLine(number))
+		}
+	}
+	client, address, option, err := connection()
+	if err != nil {
+		return "", err
+	}
+	answer, err := tadav1connect.NewBacklogServiceClient(client, address, option).
+		GetItem(ctx, connect.NewRequest(&tadav1.GetItemRequest{Repository: repository, Number: number}))
+	if connect.CodeOf(err) == connect.CodeNotFound {
+		return "", fmt.Errorf("%s: %s in %s. Nothing was started. tada item list --repo <owner/name> shows the numbers of a repository", message(err), oneLine(number), oneLine(repository))
+	}
+	if err != nil {
+		return "", err
+	}
+	return answer.Msg.Details.Item.Id, nil
 }
 
 // startPlan lets an agent turn a specification into drafts, and follows it. The
 // specification is an item, or a file that becomes one.
 func startPlan(ctx context.Context, args []string) error {
 	f := newRunFlags("plan", true)
-	repository := f.set.String("repo", os.Getenv("TADA_REPOSITORY"), "with the number of an item: its repository as `owner/name`. Otherwise TADA_REPOSITORY, or the remote origin of this checkout")
+	repository := f.numberFlag()
 	if err := f.set.Parse(args); err != nil {
 		return helped(err)
 	}
@@ -179,19 +219,9 @@ func startPlan(ctx context.Context, args []string) error {
 	var item string
 	switch f.set.NArg() {
 	case 1:
-		if *repository == "" {
-			*repository = originRepository()
-		}
-		connected, address, option, err := connection()
-		if err != nil {
+		if item, err = itemByNumber(ctx, *repository, f.set.Arg(0)); err != nil {
 			return err
 		}
-		answer, err := tadav1connect.NewBacklogServiceClient(connected, address, option).
-			GetItem(ctx, connect.NewRequest(&tadav1.GetItemRequest{Repository: *repository, Number: f.set.Arg(0)}))
-		if err != nil {
-			return err
-		}
-		item = answer.Msg.Details.Item.Id
 	case 2:
 		if item, err = createItem(ctx, client, f.set.Arg(0), f.set.Arg(1), *f.source); err != nil {
 			return err
@@ -304,11 +334,21 @@ func warnHidden(hidden *tadav1.HiddenText, what string) {
 
 func begin(ctx context.Context, client tadav1connect.RunServiceClient, control tadav1connect.ControlServiceClient, item string, f *runFlags) error {
 	started, err := client.StartRun(ctx, connect.NewRequest(&tadav1.StartRunRequest{WorkItemId: item, Settings: f.settings, Request: f.request, Mode: f.mode, WorkType: f.work, Review: f.review}))
+	if err != nil && f.tellItem {
+		return fmt.Errorf("the run on %s did not start: %s", oneLine(f.set.Arg(0)), message(err))
+	}
 	if err != nil {
 		return fmt.Errorf("work item %s is stored, but the run did not start: %s", item, message(err))
 	}
 	if f.request != "" {
 		warnHidden(started.Msg.HiddenText, "request, the specification or the plan")
+	}
+	if f.tellItem {
+		if run, err := client.GetRun(ctx, connect.NewRequest(&tadav1.GetRunRequest{RunId: started.Msg.RunId})); err != nil {
+			say("the run has started, but its item cannot be shown: %s", message(err))
+		} else {
+			say("%s in %s: %s", oneLine(run.Msg.Item), oneLine(run.Msg.Repository), oneLine(run.Msg.Title))
+		}
 	}
 	say("run %s", started.Msg.RunId)
 	for _, role := range slices.Sorted(maps.Keys(started.Msg.Models)) {

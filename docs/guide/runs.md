@@ -4,11 +4,13 @@ What tada (Think, Architect, Develop, Assure) does with an item, how to follow i
 
 ## Start
 
-A released item begins by itself where that is switched on. Otherwise start it with its id, which `tada item view` shows:
+A released item begins by itself where that is switched on. Otherwise start it with its number:
 
 ```bash
-tada start --type bug_fix <id of the item>
+tada start --type bug_fix MR-12
 ```
+
+A number is unique only in its repository. tada takes the one of `--repo <owner/name>`, then of `TADA_REPOSITORY`, then of the remote `origin` of your checkout. Flags stand before the number. The command says the number, the repository and the title of the item, so that you see whether it is the right one. The long id of an item works too, without a repository.
 
 An administrator has [set the models](../admin/models.md). `--model <model>` chooses another one for this run, and `tada models` shows which there are. `--detach` only starts the run and does not follow it. `tada run <owner/name> <file>` stores an item from a file and starts it in one step.
 
@@ -28,7 +30,7 @@ The type decides which checks count, so choose it with care. After the checks, a
 **`work` uses a real model only in a repository where an administrator [has allowed it](../admin/repositories.md#a-real-model-in-the-general-pipeline).** `tada repositories` shows where. Elsewhere it runs only with a script or a recording in place of a model (`--mode fake` or `replay`), and such a change never goes to GitHub. There, fix a real bug with the older pipeline, which needs no type and has no reviewer:
 
 ```bash
-tada start --pipeline bugfix <id of the item>
+tada start --pipeline bugfix MR-12
 ```
 
 `--pipeline bug` means the same. A released item that begins by itself uses the pipeline that an administrator [chose for the repository](../runbooks/stop-runs.md#let-tada-start-released-items), which is `bugfix` unless they say otherwise.
@@ -72,7 +74,7 @@ Each released item, and each run that changes code, has a mode:
 | `manual` | **Waits** | **Waits** | **Waits** | **Waits** |
 
 - **The mode changes no check.** The gates are the same in all three, the [review](#choose-who-reviews-the-change) is a choice of its own, and a person always merges on GitHub.
-- **You choose it at the [release](backlog.md#release-items-to-tada),** or when you start a run yourself: `tada start --work-mode plan <id of the item>`. If you choose none, the default of the repository counts. That is `auto`, until an administrator changes it with `tada item settings --default-mode`.
+- **You choose it at the [release](backlog.md#release-items-to-tada),** or when you start a run yourself: `tada start --work-mode plan MR-12`. If you choose none, the default of the repository counts. That is `auto`, until an administrator changes it with `tada item settings --default-mode`.
 - **Where the owner has not allowed work without an approval,** all three modes work too. The change then waits for your approval at the end.
 - **If something needs a person,** such as a gate that failed, the change waits in every mode.
 
