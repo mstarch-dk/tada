@@ -98,6 +98,7 @@ MSBuild.rsp @mstarch-dk
 /internal/language @mstarch-dk
 /internal/definition @mstarch-dk
 /internal/promotion @mstarch-dk
+/internal/producthost @mstarch-dk
 /internal/review @mstarch-dk
 /internal/platformconfig @mstarch-dk
 /internal/protection @mstarch-dk

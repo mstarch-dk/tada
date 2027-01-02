@@ -1868,8 +1868,8 @@ limits:
     by: integrations
     set: constant
     at:
-      - 'internal/promotion/github.go: Timeout: 30 * time.Second'
-      - 'internal/promotion/github.go: io.LimitReader(resp.Body, 16<<20)'
+      - 'internal/producthost/rest/rest.go: Timeout: 30 * time.Second'
+      - 'internal/producthost/rest/rest.go: io.LimitReader(resp.Body, 16<<20)'
     per: call
     protects: stability
     effect: stops
@@ -1893,7 +1893,7 @@ limits:
     value: 1 h, renewed when 10 min are left
     by: github
     set: service
-    at: ['internal/promotion/github.go: time.Until(known.Expires) > 10*time.Minute']
+    at: ['internal/producthost/github/app.go: time.Until(known.Expires) > 10*time.Minute']
     per: repository
     protects: access
     effect: expires
@@ -1906,7 +1906,7 @@ limits:
     brief: 'Pull requests searched for its own: the newest 50'
     by: integrations
     set: constant
-    at: ['internal/promotion/github.go: "/pulls?state=all&per_page=50&limit=50"']
+    at: ['internal/producthost/rest/rest.go: "/pulls?state=all&per_page=50&limit=50"']
     per: look
     protects: stability
     effect: cuts
@@ -1995,7 +1995,7 @@ limits:
     protects: stability
     effect: stops
     message: more than … pull requests changed since …
-    message_in: internal/promotion/github.go
+    message_in: internal/producthost/rest/rest.go
     seen: Log of `integrations`, in each round
     why: No reason is written down
   - id: main-commits
@@ -3562,7 +3562,7 @@ left_out:
   - {in: internal/protection/forgejo.go, reason: 'The size of a page of a list. All pages are read'}
   - {in: internal/runcreds/branches.go, text: 'limit = 50', reason: 'The size of a page of a list. All pages are read'}
   - {in: internal/runcreds/forgejo.go, text: 'limit = 50', reason: 'The size of a page of a list. All pages are read'}
-  - {in: internal/promotion/github.go, text: '< 50', reason: 'The size of a page of a list. All pages are read'}
+  - {in: internal/producthost/rest/rest.go, text: '< 50', reason: 'The size of a page of a list. All pages are read'}
   - {in: internal/overview/overview.go, text: 'pageSize', reason: 'The size of a page of a list, with a button for the next one'}
   - {in: internal/agentrunner/process.go, text: 'maxRead', reason: 'The size of a part. All parts are read'}
   - {in: internal/backlogimport/api.go, text: 'partSize', reason: 'The size of a part. All parts are read'}

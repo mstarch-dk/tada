@@ -1,0 +1,105 @@
+// Package forgejo is the provider for Forgejo. So far it only stands in for GitHub,
+// in tests and on a machine for development: its account there cannot see what a
+// product needs (docs/research/product-hosts-forgejo-trial.md).
+package forgejo
+
+import (
+	"context"
+	"fmt"
+	"strings"
+	"time"
+
+	"tada/internal/gitclone"
+	"tada/internal/producthost"
+	"tada/internal/producthost/rest"
+)
+
+// Provider is Forgejo. Its name is not forbidden in the core: staging is a Forgejo.
+var Provider = producthost.Provider{Name: "forgejo", Words: []string{"standin", "stand-in"}}
+
+// Host is a Forgejo, for one account.
+type Host struct{ rest.API }
+
+var _ producthost.Host = &Host{}
+
+// New returns the host. API ends with /api/v1, and the token is that of an account.
+func New(api, git, token string) *Host {
+	return &Host{rest.API{Name: "Forgejo", Base: api, Git: git, Token: func(context.Context, string) (string, error) { return token, nil }}}
+}
+
+// Ready implements producthost.Host. Check says whether the token works.
+func (h *Host) Ready(context.Context) error { return nil }
+
+// Conditions implements producthost.Host.
+func (h *Host) Conditions(context.Context, string, *gitclone.Clone) (producthost.Conditions, error) {
+	return producthost.Conditions{Obstacles: []string{"the product is on a stand-in for GitHub, which has no rules that hold back tada"}}, nil
+}
+
+// OpenPull implements producthost.Host. Forgejo knows a draft by its title.
+func (h *Host) OpenPull(ctx context.Context, repository, branch, title, body string, draft bool) (producthost.Pull, error) {
+	if draft {
+		title = "WIP: " + title
+	}
+	return h.Open(ctx, repository, map[string]any{"title": title, "body": body, "head": branch, "base": "main"}, draft)
+}
+
+// PullAddress implements producthost.Host.
+func (h *Host) PullAddress(repository string, number int32) string {
+	return fmt.Sprintf("%s/%s/pulls/%d", h.Git, repository, number)
+}
+
+// MergedPulls implements producthost.Host.
+func (h *Host) MergedPulls(ctx context.Context, repository string, since time.Time, pages int) ([]producthost.Pull, error) {
+	return h.Merged(ctx, repository, since, pages, "sort=recentupdate")
+}
+
+// byProgram: Forgejo does not mark bots, so tada is who opened the pull request.
+func byProgram(pull producthost.Pull) func(producthost.User) bool {
+	return func(who producthost.User) bool { return who.Bot || strings.EqualFold(who.Login, pull.Author.Login) }
+}
+
+// Remarks implements producthost.Host. Forgejo has the comments on lines only below
+// their reviews.
+func (h *Host) Remarks(ctx context.Context, repository string, pull producthost.Pull) ([]producthost.Remark, error) {
+	line, program := func(c rest.Remark) int { return c.Position }, byProgram(pull)
+	comments, err := h.Comments(ctx, repository, pull.Number)
+	if err != nil {
+		return nil, err
+	}
+	all := rest.Neutral(producthost.KindComment, comments, line, program)
+	reviews, err := rest.Pages(func(page string, answer *[]rest.Remark) error {
+		return h.Reviews(ctx, repository, pull.Number, page, answer)
+	})
+	if err != nil {
+		return nil, err
+	}
+	all = append(all, rest.Neutral(producthost.KindReview, reviews, line, program)...)
+	for _, review := range reviews {
+		var lines []rest.Remark
+		if err := h.Reviews(ctx, repository, pull.Number, fmt.Sprintf("/%d/comments", review.ID), &lines); err != nil {
+			return nil, err
+		}
+		if !review.Pending() {
+			all = append(all, rest.Neutral(producthost.KindLine, lines, line, program)...)
+		}
+	}
+	return all, nil
+}
+
+// Comment implements producthost.Host.
+func (h *Host) Comment(ctx context.Context, repository string, pull producthost.Pull, mark, text string) error {
+	return h.Write(ctx, repository, pull.Number, mark, text, byProgram(pull))
+}
+
+// ReadsChecks implements producthost.Host.
+func (h *Host) ReadsChecks(context.Context, string) error { return nil }
+
+// Checks implements producthost.Host. Forgejo Actions writes a status for each job.
+func (h *Host) Checks(ctx context.Context, repository, commit string) ([]producthost.Check, error) {
+	return h.Statuses(ctx, repository, commit)
+}
+
+// Why implements producthost.Host. The API has no log.
+func (h *Host) Why(_ context.Context, _ string, check producthost.Check) string {
+	return producthost.Short(check.Text, 2000)
+}

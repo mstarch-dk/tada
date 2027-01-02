@@ -24,8 +24,3 @@ func TestItemLines(t *testing.T) {
 	}
 	require.Len(t, itemLines(many.String()), maxTargets)
 }
-
-func TestPullAddress(t *testing.T) {
-	require.Equal(t, "https://github.com/acme/one/pull/7", GitHub{API: "https://api.github.com", Git: "https://github.com"}.PullAddress("acme/one", 7))
-	require.Equal(t, "http://forgejo/acme/one/pulls/7", GitHub{API: "http://forgejo/api/v1", Git: "http://forgejo"}.PullAddress("acme/one", 7))
-}

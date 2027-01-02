@@ -3,8 +3,6 @@ package promotion
 import (
 	"errors"
 	"fmt"
-	"net/http"
-	"net/http/httptest"
 	"strings"
 	"testing"
 
@@ -316,35 +314,4 @@ func TestUnfinished(t *testing.T) {
 	// A gate that did not run keeps every other way to GitHub closed too.
 	problems, _ := judge(r, aTree, "refactoring", reviewPassed, passedGates(without(gates.All, gates.Tests)...))
 	require.NotEmpty(t, problems)
-}
-
-// TestOpenDraft: tada never opens an unfinished change as a normal pull request.
-func TestOpenDraft(t *testing.T) {
-	for name, test := range map[string]struct {
-		status     int
-		answer     string
-		draft      bool
-		impossible bool
-	}{
-		"a draft":              {201, `{"number": 7, "draft": true}`, true, false},
-		"a normal one":         {201, `{"number": 7}`, false, false},
-		"GitHub has no drafts": {422, `{"message": "Draft pull requests are not supported in this repository."}`, true, true},
-		"GitHub ignores it":    {201, `{"number": 7, "draft": false}`, true, true},
-	} {
-		t.Run(name, func(t *testing.T) {
-			asked := ""
-			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-				body := make([]byte, 4096)
-				n, _ := r.Body.Read(body)
-				asked += string(body[:n])
-				w.WriteHeader(test.status)
-				_, _ = w.Write([]byte(test.answer))
-			}))
-			defer server.Close()
-			_, err := GitHub{API: server.URL, Tokens: Fixed("t")}.OpenPull(t.Context(), "acme/one", "tada/1", "x", "y", test.draft)
-			require.Equal(t, test.impossible, errors.Is(err, errNoDrafts), err)
-			require.Equal(t, !test.impossible, err == nil, err)
-			require.Equal(t, test.draft, strings.Contains(asked, `"draft":true`) || strings.Contains(asked, "WIP: "))
-		})
-	}
 }

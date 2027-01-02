@@ -1,9 +1,15 @@
 ---
 id: TASK-68.2
 title: 'Product hosts: one contract, with GitHub and the stand-in behind it'
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@claude'
 created_date: '2027-01-01T17:50:44Z'
+updated_date: '2027-01-02T08:13:32Z'
+field_updated_at:
+  status: '2027-01-02T08:11:06.290Z'
+  assignee: '2027-01-02T08:11:06.290Z'
+  content: '2027-01-02T08:13:32.869Z'
 labels:
   - product-hosts
 dependencies: []
@@ -19,6 +25,9 @@ ordinal: 189000
 workflow_history:
   - at: '2027-01-01T17:50:45Z'
     status: To Do
+  - at: '2027-01-02T08:11:06Z'
+    from: To Do
+    status: In Progress
 ---
 
 ## Description
@@ -42,3 +51,15 @@ Things to respect:
 - [ ] #5 For each provider, a test fails if it makes a call that could merge or approve
 - [ ] #6 Providers are protected paths
 <!-- AC:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+1. internal/producthost: the contract Host with neutral types (pull request, remark, check, conditions), an optional Signer, and its errors
+2. internal/producthost/rest: the calls that GitHub and Forgejo answer alike; internal/producthost/github and /forgejo: what differs. No standIn() is left: the configuration chooses the provider, by the credential as today
+3. internal/producthost/producthosts: the list of providers, opening one from the environment, the test that the core names no host (exceptions name the task that removes them), and for each provider a test of the calls that it may write
+4. internal/promotion and cmd/integrations use only the contract. The conditions of GitHub for unattended work move into its provider; cmd/protection and env-builder keep their own code and credentials
+5. Protected paths, CODEOWNERS, dev/affected, READMEs, diagrams
+6. The text of the new ADR goes to the owner first; it is added after the yes
+7. make promotion-test, make github-contract-test, make check
+<!-- SECTION:PLAN:END -->

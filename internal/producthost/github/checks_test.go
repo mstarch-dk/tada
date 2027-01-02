@@ -1,4 +1,4 @@
-package promotion
+package github
 
 import (
 	"crypto/rand"
@@ -12,6 +12,9 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/require"
+
+	"tada/internal/producthost"
+	"tada/internal/producthost/rest"
 )
 
 // answers is GitHub as a list of answers by path. Where is what it was asked.
@@ -36,12 +39,12 @@ func (a *answers) RoundTrip(r *http.Request) (*http.Response, error) {
 	return resp, nil
 }
 
-func onGitHub(t *testing.T, by map[string]string) (GitHub, *answers) {
+func onGitHub(t *testing.T, by map[string]string) (*Host, *answers) {
 	t.Helper()
-	a, before := &answers{by: by}, client.Transport
-	client.Transport = a
-	t.Cleanup(func() { client.Transport = before })
-	return GitHub{API: "https://api.github.com", Tokens: Fixed("ours")}, a
+	a, before := &answers{by: by}, rest.Client.Transport
+	rest.Client.Transport = a
+	t.Cleanup(func() { rest.Client.Transport = before })
+	return New("https://api.github.com", "https://github.com", fixed("ours")), a
 }
 
 // TestReadsGitHub: the answers of GitHub itself differ from those of the stand-in
@@ -53,17 +56,22 @@ func TestReadsGitHub(t *testing.T) {
 		at + "/pulls/7/reviews":   `[{"id": 3, "user": {"login": "dev"}, "body": "Not yet", "state": "CHANGES_REQUESTED", "submitted_at": "2026-12-28T11:00:00Z"}, {"id": 4, "body": "not sent", "state": "PENDING"}]`,
 		at + "/pulls/7/comments":  `[{"id": 5, "user": {"login": "dev"}, "body": "Name it", "path": "a.go", "line": null, "original_line": 9, "position": 2, "diff_hunk": "@@ -1 +1 @@\n a\n+\tx := 1"}]`,
 	})
-	all, err := g.remarks(t.Context(), "acme/one", 7)
+	all, err := g.Remarks(t.Context(), "acme/one", producthost.Pull{Number: 7, Author: producthost.User{Login: "dev"}})
 	require.NoError(t, err)
 	require.Len(t, all, 3)
-	require.Equal(t, []string{kindComment, "1", "Why?"}, []string{all[0].kind, all[0].id, all[0].text})
-	require.Equal(t, []string{kindReview, "3"}, []string{all[1].kind, all[1].id})
-	require.Equal(t, 11, all[1].at.Hour())
-	require.Equal(t, "a.go:9, at the line: x := 1", all[2].about)
+	require.Equal(t, []string{producthost.KindComment, "1", "Why?"}, []string{all[0].Kind, all[0].ID, all[0].Text})
+	require.Equal(t, []string{producthost.KindReview, "3"}, []string{all[1].Kind, all[1].ID})
+	require.Equal(t, 11, all[1].At.Hour())
+	require.Equal(t, "a.go:9, at the line: x := 1", all[2].About)
 
-	require.True(t, g.byProgram(User{Login: "x[bot]"}, Pull{}))
-	require.True(t, g.byProgram(User{Login: "x", Type: "Bot"}, Pull{}))
-	require.False(t, g.byProgram(User{Login: "dev", Type: "User"}, Pull{User: User{Login: "dev"}}), "only the stand-in cannot tell")
+	require.False(t, all[0].ByProgram, "only Forgejo cannot tell, and takes who opened the pull request")
+
+	for _, user := range []string{`{"login": "x[bot]"}`, `{"login": "x", "type": "Bot"}`} {
+		g, _ := onGitHub(t, map[string]string{at + "/issues/7/comments": `[{"id": 1, "user": ` + user + `, "body": "Hi"}]`, at + "/pulls/7/reviews": "[]", at + "/pulls/7/comments": "[]"})
+		all, err := g.Remarks(t.Context(), "acme/one", producthost.Pull{Number: 7})
+		require.NoError(t, err)
+		require.True(t, all[0].ByProgram, user)
+	}
 }
 
 func TestChecksOfGitHub(t *testing.T) {
@@ -80,19 +88,19 @@ func TestChecksOfGitHub(t *testing.T) {
 		at + "/actions/jobs/1/logs":      "-> https://" + logs + "/log?sig=theirs",
 		logs + "/log":                    "start\n\x1b[31mFAIL\x1b[0m TestCount",
 	})
-	all, err := g.checks(t.Context(), "acme/one", "abc")
+	all, err := g.Checks(t.Context(), "acme/one", "abc")
 	require.NoError(t, err)
 	var got []string
 	for _, c := range all {
-		got = append(got, c.name+map[bool]string{true: " ended"}[c.ended]+map[bool]string{true: " failed"}[c.failed])
+		got = append(got, c.Name+map[bool]string{true: " ended"}[c.Ended]+map[bool]string{true: " failed"}[c.Failed])
 	}
 	require.Equal(t, []string{"old ended failed", "waits", "test ended failed", "scan ended failed", "off ended", "works"}, got)
 
-	require.Equal(t, "One failed\na_test.go:4: want 3\nThe step that failed: go test\nThe end of its log:\nstart\nFAIL TestCount", g.why(t.Context(), "acme/one", all[2]))
+	require.Equal(t, "One failed\na_test.go:4: want 3\nThe step that failed: go test\nThe end of its log:\nstart\nFAIL TestCount", g.Why(t.Context(), "acme/one", all[2]))
 	last := a.asked[len(a.asked)-1]
 	require.Equal(t, logs, last.URL.Host)
 	require.Empty(t, last.Header.Get("Authorization"), "our token does not leave GitHub")
-	require.Equal(t, "broken", g.why(t.Context(), "acme/one", all[0]))
+	require.Equal(t, "broken", g.Why(t.Context(), "acme/one", all[0]))
 }
 
 // TestLogElsewhere: tada asks no other host for a log, whatever the answer says.
@@ -138,7 +146,7 @@ func TestReader(t *testing.T) {
 	app := &App{API: server.URL, ID: "client", Installation: "7", Key: func() ([]byte, error) { return encoded, nil }}
 	for range 2 {
 		_, err = app.Reader(t.Context(), "acme/one")
-		require.ErrorIs(t, err, ErrNoChecks)
+		require.ErrorIs(t, err, producthost.ErrNoChecks)
 	}
 	require.Equal(t, 1, asked)
 	token, err := app.Token(t.Context(), "acme/one")
@@ -148,7 +156,7 @@ func TestReader(t *testing.T) {
 	status = http.StatusInternalServerError
 	_, err = app.Reader(t.Context(), "acme/two")
 	require.Error(t, err)
-	require.NotErrorIs(t, err, ErrNoChecks, "GitHub is down")
+	require.NotErrorIs(t, err, producthost.ErrNoChecks, "GitHub is down")
 	status = http.StatusCreated
 	token, err = app.Reader(t.Context(), "acme/two")
 	require.NoError(t, err)

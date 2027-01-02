@@ -13,6 +13,7 @@ import (
 
 	"tada/internal/backlog"
 	"tada/internal/gen/db"
+	"tada/internal/producthost"
 )
 
 // Pull requests of people that name or complete items of the backlog (ADR-0038).
@@ -68,13 +69,13 @@ func (k *Keeper) items(ctx context.Context, repository db.ListRepositoriesRow) e
 	started := time.Now().Add(-time.Second)
 	if !first {
 		// The lists overlap, because a line counts only once.
-		pulls, err := k.GitHub.MergedPulls(ctx, repository.ProductName, state.PullsUntil.Time.Add(-10*time.Minute), maxPages)
+		pulls, err := k.Host.MergedPulls(ctx, repository.ProductName, state.PullsUntil.Time.Add(-10*time.Minute), maxPages)
 		if err != nil {
 			return errors.Join(waiting, err)
 		}
 		var failed error
 		// The oldest first, as they were merged.
-		slices.SortFunc(pulls, func(a, b Pull) int { return a.MergedAt.Compare(*b.MergedAt) })
+		slices.SortFunc(pulls, func(a, b producthost.Pull) int { return a.MergedAt.Compare(*b.MergedAt) })
 		for _, pull := range pulls {
 			if pull.MergedAt.Before(state.Since.Time) {
 				continue // from before tada looked
@@ -92,7 +93,7 @@ func (k *Keeper) items(ctx context.Context, repository db.ListRepositoriesRow) e
 	}))
 }
 
-func (k *Keeper) pullItems(ctx context.Context, b backlog.Backlog, repository db.ListRepositoriesRow, pull Pull) error {
+func (k *Keeper) pullItems(ctx context.Context, b backlog.Backlog, repository db.ListRepositoriesRow, pull producthost.Pull) error {
 	lines := itemLines(pull.Body)
 	if len(lines) == 0 {
 		return nil
@@ -107,17 +108,17 @@ func (k *Keeper) pullItems(ctx context.Context, b backlog.Backlog, repository db
 	if len(lines) == 0 {
 		return nil
 	}
-	author := pull.User.Login
-	if !validLogin.MatchString(author) {
+	author := pull.Author.Login
+	if !k.Host.ValidLogin(author) {
 		author = ""
 	}
-	can, err := k.GitHub.CanWrite(ctx, repository.ProductName, author)
+	can, err := k.Host.CanWrite(ctx, repository.ProductName, author)
 	if err != nil {
 		return err
 	}
 	for _, line := range lines {
 		if err := b.RecordPull(ctx, backlog.Tada(), repository.ID.Bytes, backlog.MergedPull{
-			Number: pull.Number, Address: k.GitHub.PullAddress(repository.ProductName, pull.Number), Author: author, CanWrite: can,
+			Number: pull.Number, Address: k.Host.PullAddress(repository.ProductName, pull.Number), Author: author, CanWrite: can,
 			MergedAt: *pull.MergedAt, Item: line.Item, Completes: line.Completes,
 		}); err != nil {
 			return err

@@ -16,6 +16,8 @@ import (
 	"github.com/stretchr/testify/require"
 
 	tadav1 "tada/internal/gen/proto/tada/v1"
+	"tada/internal/producthost/forgejo"
+	"tada/internal/producthost/rest"
 )
 
 // sudo calls the API of the stand-in as another user, which its admin may do.
@@ -53,7 +55,7 @@ func (w *world) user(t *testing.T, name string) string {
 // rebase. The stand-in dismisses approvals when new commits arrive, and it
 // reads a push in the background: an approval given just after a push can be
 // dismissed a moment later. So each try approves again.
-func (w *world) mergeAs(t *testing.T, number int32, style string) Pull {
+func (w *world) mergeAs(t *testing.T, number int32, style string) rest.Pull {
 	t.Helper()
 	path := fmt.Sprintf("%s/pulls/%d", w.path, number)
 	var last error
@@ -69,21 +71,21 @@ func (w *world) mergeAs(t *testing.T, number int32, style string) Pull {
 			t.Fatalf("merge %s: %v", style, last)
 		}
 	}
-	var pull Pull
+	var pull rest.Pull
 	w.person.must(t, "GET", path, nil, &pull)
 	require.True(t, pull.Merged)
 	return pull
 }
 
 // promoted brings a change through tada up to its open pull request.
-func (w *world) promoted(t *testing.T, content files) (change, Pull) {
+func (w *world) promoted(t *testing.T, content files) (change, rest.Pull) {
 	t.Helper()
 	c := w.deliver(t, realModel, content)
 	w.round(t)
 	w.approve(t, c)
 	w.round(t)
 	w.requireStates(t, c, "open", "in_progress")
-	var pull Pull
+	var pull rest.Pull
 	w.productBot.must(t, "GET", fmt.Sprintf("%s/pulls/%d", w.path, w.number(t, c)), nil, &pull)
 	return c, pull
 }
@@ -112,7 +114,7 @@ func (w *world) main(t *testing.T, count int) []string {
 // personPull is a pull request of a person: work makes its commits on the
 // product's main. by opens it; empty is tada-bot, as in commit. The admin
 // approves and merges it.
-func (w *world) personPull(t *testing.T, by, body, style string, work func()) Pull {
+func (w *world) personPull(t *testing.T, by, body, style string, work func()) rest.Pull {
 	t.Helper()
 	w.personBranch++
 	branch := fmt.Sprintf("person/%d", w.personBranch)
@@ -120,7 +122,7 @@ func (w *world) personPull(t *testing.T, by, body, style string, work func()) Pu
 	git(t, w.dir, "checkout", "--quiet", "--detach", "FETCH_HEAD")
 	work()
 	git(t, w.dir, "push", "--quiet", "origin", "HEAD:refs/heads/"+branch)
-	var pull Pull
+	var pull rest.Pull
 	open := object{"head": branch, "base": "main", "title": branch, "body": body}
 	if by == "" {
 		require.Eventually(t, func() bool {
@@ -196,7 +198,7 @@ func TestOutcomes(t *testing.T) {
 	// The stand-in reads the push in the background. Until its list of the pull
 	// request's commits has both, tada would take the rebase for a squash.
 	require.Eventually(t, func() bool {
-		var commits []PullCommit
+		var commits []rest.PullCommit
 		return w.person.call(t.Context(), "GET", fmt.Sprintf("%s/pulls/%d/commits", w.path, pullC.Number), nil, &commits) == nil && len(commits) == 2
 	}, 20*time.Second, 200*time.Millisecond, "the pull request lists the person's commit")
 	w.mergeAs(t, pullC.Number, "rebase")
@@ -204,7 +206,7 @@ func TestOutcomes(t *testing.T) {
 	w.requireStates(t, c, "merged", "done")
 	last := w.main(t, 2)
 	if commits := w.mergeCommits(t, c); len(commits) != 2 {
-		listed, err := w.keeper.GitHub.PullCommits(t.Context(), product, pullC.Number)
+		listed, err := w.keeper.Host.PullCommits(t.Context(), product, pullC.Number)
 		t.Fatalf("a rebase of two commits gave %v; main has %v; the stand-in lists %d commits now (%v)", commits, last, len(listed), err)
 	}
 	require.Equal(t, []string{last[1], last[0]}, w.mergeCommits(t, c))
@@ -230,7 +232,7 @@ func TestOutcomes(t *testing.T) {
 	// The stand-in lets only an admin read the rights of another person; GitHub
 	// lets the app do it with the right metadata: read, which every app has. No
 	// more pull requests of tada from here on, which the admin could not approve.
-	w.keeper.GitHub.Tokens = Fixed(w.person.token)
+	w.keeper.Host = forgejo.New(w.person.url+"/api/v1", w.person.url, w.person.token)
 
 	writer, outsider := w.user(t, "writer"), w.user(t, "outsider")
 
@@ -320,7 +322,7 @@ func TestOutcomes(t *testing.T) {
 
 func (w *world) pullOf(t *testing.T, author string) int32 {
 	t.Helper()
-	var all []Pull
+	var all []rest.Pull
 	w.person.must(t, "GET", w.path+"/pulls?state=closed&limit=50", nil, &all)
 	for _, p := range all {
 		if p.User.Login == author {
@@ -340,7 +342,7 @@ func TestNoteAddedLater(t *testing.T) {
 	c, pull := w.promoted(t, files{"a.txt": "a\n"})
 	w.mergeAs(t, pull.Number, "squash")
 	w.round(t)
-	w.keeper.GitHub.Tokens = Fixed(w.person.token) // as in TestOutcomes
+	w.keeper.Host = forgejo.New(w.person.url+"/api/v1", w.person.url, w.person.token) // as in TestOutcomes
 	writer := w.user(t, "writer")
 	reverts := "Reverts " + org + "/" + w.name + fmt.Sprintf("#%d", pull.Number)
 	revert := w.personPull(t, writer, reverts, "squash", func() { git(t, w.dir, "revert", "--no-edit", w.mergeCommits(t, c)[0]) })

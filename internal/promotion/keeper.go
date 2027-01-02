@@ -22,6 +22,7 @@ import (
 	"tada/internal/gen/db"
 	"tada/internal/gitclone"
 	"tada/internal/pg"
+	"tada/internal/producthost"
 	"tada/internal/runcreds"
 )
 
@@ -41,8 +42,9 @@ const (
 // Its state is in Postgres and on the two hosts, so it can stop at any point
 // and go on with the next round.
 type Keeper struct {
-	Pool   *pgxpool.Pool
-	GitHub GitHub
+	Pool *pgxpool.Pool
+	// Host has the products, and people merge there.
+	Host producthost.Host
 	// Forgejo has the branches of the runs. Token is that of tada-bot.
 	Forgejo, Token string
 	// Dir has one clone for each repository. It can be deleted at any time.
@@ -57,7 +59,7 @@ type Keeper struct {
 	// the backlog; five minutes if it is zero (ADR-0038). Something may wait for
 	// a completed item, so an hour would be long.
 	Items time.Duration
-	// Look is how often GitHub is asked whether a repository may work without an
+	// Look is how often the host is asked whether a repository may work without an
 	// approval; five minutes if it is zero (ADR-0040).
 	Look time.Duration
 
@@ -201,7 +203,7 @@ func created(dir string, about os.FileInfo) time.Time {
 
 func (k *Keeper) round(ctx context.Context, repository db.ListRepositoriesRow, dir string) (err error) {
 	q := db.New(k.Pool)
-	product, err := k.GitHub.Remote(ctx, repository.ProductName, "main")
+	product, err := k.Host.Remote(ctx, repository.ProductName, "main")
 	if err != nil {
 		return err
 	}
@@ -236,7 +238,7 @@ func (k *Keeper) round(ctx context.Context, repository db.ListRepositoriesRow, d
 	if err != nil {
 		return errors.Join(copied, err)
 	}
-	r := round{k, repository, clone, main, &pulls{open: map[pgtype.UUID]Pull{}}, map[int32]bool{}}
+	r := round{k, repository, clone, main, &pulls{open: map[pgtype.UUID]producthost.Pull{}}, map[int32]bool{}}
 	problems := []error{copied, r.markBusy(ctx)}
 	for _, promotion := range active {
 		if promotion.Status == "opening" && !promotion.Withdrawn && copied != nil {
@@ -304,10 +306,10 @@ func (r round) markBusy(ctx context.Context) error {
 	return nil
 }
 
-// pulls is what this look has seen on GitHub, for the row.
+// pulls is what this look has seen on the host of the product, for the row.
 type pulls struct {
-	open   map[pgtype.UUID]Pull // by run
-	merged bool                 // one of them, so main is newer than round.main
+	open   map[pgtype.UUID]producthost.Pull // by run
+	merged bool                             // one of them, so main is newer than round.main
 }
 
 // about names the run of a problem. One change does not stop the others.
@@ -379,7 +381,7 @@ func (r round) follow(ctx context.Context, promotion db.ListActivePromotionsRow)
 	case promotion.Status == "opening":
 		return r.promote(ctx, promotion.RunID.Bytes, promotion.ID, promotion.PermissionID, promotion.TreeHash, promotion.Branch)
 	}
-	pull, err := r.GitHub.Pull(ctx, r.repository.ProductName, promotion.PullRequestNumber.Int32)
+	pull, err := r.Host.Pull(ctx, r.repository.ProductName, promotion.PullRequestNumber.Int32)
 	if err != nil {
 		return err
 	}
@@ -389,15 +391,15 @@ func (r round) follow(ctx context.Context, promotion db.ListActivePromotionsRow)
 	}
 	why := ""
 	switch {
-	case pull.Merged && pull.Base.Ref == "main":
+	case pull.Merged && pull.Base == "main":
 		return r.merged(ctx, change, promotion.ID, pull)
 	case pull.Merged:
-		why = "the pull request was merged into the branch " + pull.Base.Ref + " and not into main"
-	case pull.State == "closed":
+		why = "the pull request was merged into the branch " + pull.Base + " and not into main"
+	case pull.State == producthost.Closed:
 		why = ClosedOnGitHub
-	case pull.Base.Ref != "main":
+	case pull.Base != "main":
 		// The next round closes it.
-		return r.withdraw(ctx, change, "somebody changed the pull request to the branch "+pull.Base.Ref)
+		return r.withdraw(ctx, change, "somebody changed the pull request to the branch "+pull.Base)
 	default: // a person merges or closes it, and the row brings it up to date
 		r.pulls.open[promotion.RunID] = pull
 		return r.listen(ctx, promotion.RunID, pull, promotion.Branch)
@@ -411,9 +413,9 @@ func (r round) follow(ctx context.Context, promotion db.ListActivePromotionsRow)
 // merged records the end that everybody wants.
 // Every commit that the merge put on main is recorded, so that a revert of any
 // of them is linked to the promotion (outcome.go).
-func (r round) merged(ctx context.Context, change db.GetChangeRow, promotion pgtype.UUID, pull Pull) error {
+func (r round) merged(ctx context.Context, change db.GetChangeRow, promotion pgtype.UUID, pull producthost.Pull) error {
 	if pull.MergeCommit == "" || pull.MergedAt == nil {
-		return fmt.Errorf("pull request %d was merged, but GitHub does not say where", pull.Number)
+		return fmt.Errorf("pull request %d was merged, but %s does not say where", pull.Number, r.Host.Title())
 	}
 	r.pulls.merged = true
 	commits, err := r.mergeCommits(ctx, r.clone, r.repository.ProductName, pull)
@@ -529,7 +531,7 @@ func isMissing(err error) bool {
 	return errors.As(err, &failed) && failed.Code == 128
 }
 
-// giveUp closes what is on GitHub for a change that was withdrawn.
+// giveUp closes what the host has for a change that was withdrawn.
 func (r round) giveUp(ctx context.Context, promotion db.ListActivePromotionsRow) error {
 	change, err := db.New(r.Pool).GetChange(ctx, promotion.RunID)
 	if err != nil {
@@ -559,11 +561,11 @@ func (r round) giveUp(ctx context.Context, promotion db.ListActivePromotionsRow)
 	}
 	switch {
 	case pull == nil:
-	case pull.Merged && pull.Base.Ref == "main":
+	case pull.Merged && pull.Base == "main":
 		// A person was faster. The product has it, so that is what counts.
 		return r.merged(ctx, change, promotion.ID, *pull)
-	case pull.State == "open":
-		if err := r.GitHub.ClosePull(ctx, r.repository.ProductName, *pull, promotion.WithdrawnReason.String); err != nil {
+	case pull.State == producthost.Open:
+		if err := r.Host.ClosePull(ctx, r.repository.ProductName, *pull, promotion.WithdrawnReason.String); err != nil {
 			return err
 		}
 	}
@@ -576,18 +578,18 @@ func (r round) giveUp(ctx context.Context, promotion db.ListActivePromotionsRow)
 // remove deletes the branch of a change that is not promoted. Without it, nobody
 // can open its pull request again, which tada would not notice.
 func (r round) remove(ctx context.Context, branch string) error {
-	remote, err := r.GitHub.Remote(ctx, r.repository.ProductName, branch)
+	remote, err := r.Host.Remote(ctx, r.repository.ProductName, branch)
 	if err != nil {
 		return err
 	}
 	return r.clone.Replace(ctx, remote, "")
 }
 
-func (r round) pull(ctx context.Context, branch string, number pgtype.Int4) (*Pull, error) {
+func (r round) pull(ctx context.Context, branch string, number pgtype.Int4) (*producthost.Pull, error) {
 	if !number.Valid {
-		return r.GitHub.FindPull(ctx, r.repository.ProductName, branch)
+		return r.Host.FindPull(ctx, r.repository.ProductName, branch)
 	}
-	pull, err := r.GitHub.Pull(ctx, r.repository.ProductName, number.Int32)
+	pull, err := r.Host.Pull(ctx, r.repository.ProductName, number.Int32)
 	return &pull, err
 }
 
@@ -658,7 +660,7 @@ func (r round) next(ctx context.Context, run uuid.UUID) error {
 
 // promote opens the pull request for the tree that was approved, or that may go
 // with this permission. Every step can be repeated. Before one of the two, nothing
-// here runs, so that nothing of a change reaches GitHub.
+// here runs, so that nothing of a change reaches the product.
 func (r round) promote(ctx context.Context, run uuid.UUID, promotion, permission pgtype.UUID, tree, branch string) error {
 	q := db.New(r.Pool)
 	change, err := Load(ctx, q, run)
@@ -677,11 +679,11 @@ func (r round) promote(ctx context.Context, run uuid.UUID, promotion, permission
 	} else if f != nil {
 		return r.renew(ctx, change, *f, promotion, permission, tree, branch)
 	}
-	pull, err := r.GitHub.FindPull(ctx, r.repository.ProductName, branch)
+	pull, err := r.Host.FindPull(ctx, r.repository.ProductName, branch)
 	if err != nil {
 		return err
 	}
-	onGitHub := "" // the text of the pull request
+	onHost := "" // the text of the pull request
 	if pull == nil {
 		if len(obstacles) > 0 {
 			return r.takeBack(ctx, change.GetChangeRow, promotion, branch, obstacles)
@@ -701,7 +703,7 @@ func (r round) promote(ctx context.Context, run uuid.UUID, promotion, permission
 		if err := r.reach(pushed); err != nil {
 			return err
 		}
-		// The last look, at what is on GitHub.
+		// The last look, at what the host has.
 		if err := r.check(ctx, change, branch, tree); err != nil {
 			return err
 		}
@@ -717,21 +719,21 @@ func (r round) promote(ctx context.Context, run uuid.UUID, promotion, permission
 			return err // the branch stays, and a round after the pause goes on
 		}
 		title, body := pullRequest(change)
-		onGitHub = body
-		made, err := r.GitHub.OpenPull(ctx, r.repository.ProductName, branch, title, body, change.AsDraft)
-		if errors.Is(err, errNoDrafts) { // never as a normal pull request
+		onHost = body
+		made, err := r.Host.OpenPull(ctx, r.repository.ProductName, branch, title, body, change.AsDraft)
+		if errors.Is(err, producthost.ErrNoDrafts) { // never as a normal pull request
 			return r.withdraw(ctx, change.GetChangeRow, "tada could not finish this change, and a draft is not possible: "+err.Error())
 		}
 		if err != nil {
 			return err
 		}
 		pull = &made
-	} else if pull.State == "open" {
+	} else if pull.State == producthost.Open {
 		// From before a stop, or a person opened it from tada's branch.
-		onGitHub = pull.Body
+		onHost = pull.Body
 		err := r.check(ctx, change, branch, tree)
-		if err == nil && pull.Base.Ref != "main" {
-			err = fmt.Errorf("%w: its pull request goes to the branch %s", errOther, pull.Base.Ref)
+		if err == nil && pull.Base != "main" {
+			err = fmt.Errorf("%w: its pull request goes to the branch %s", errOther, pull.Base)
 		}
 		if err == nil && change.AsDraft && !pull.Draft {
 			err = fmt.Errorf("%w: it is not finished, and its pull request is no draft", errOther)
@@ -753,7 +755,7 @@ func (r round) promote(ctx context.Context, run uuid.UUID, promotion, permission
 		if err != nil || count == 0 {
 			return err
 		}
-		if err := keepShown(ctx, q, change.ID, shownClosing(change.notes, tree, onGitHub)); err != nil {
+		if err := keepShown(ctx, q, change.ID, shownClosing(change.notes, tree, onHost)); err != nil {
 			return err
 		}
 		return event(ctx, q, change.GetChangeRow, "promotion.opened", map[string]any{"pull_request": pull.Number, "tree": tree, "without_approval": permission.Valid, "draft": change.AsDraft})
@@ -811,26 +813,30 @@ func (r round) push(ctx context.Context, change Change, branch, tree string) err
 	if err != nil {
 		return err
 	}
-	remote, err := r.GitHub.Remote(ctx, r.repository.ProductName, branch)
+	remote, err := r.Host.Remote(ctx, r.repository.ProductName, branch)
 	if err != nil {
 		return err
 	}
-	if err := r.clone.Replace(ctx, remote, commit.Hash); err != nil || !r.GitHub.Tokens.Signs() {
+	if err := r.clone.Replace(ctx, remote, commit.Hash); err != nil {
 		return err
 	}
-	signed, err := r.GitHub.Sign(ctx, r.repository.ProductName, commit)
+	signer, ok := r.Host.(producthost.Signer)
+	if !ok {
+		return nil
+	}
+	signed, err := signer.Sign(ctx, r.repository.ProductName, commit)
 	if err != nil {
 		return err
 	}
-	return r.GitHub.SetBranch(ctx, r.repository.ProductName, branch, signed)
+	return signer.SetBranch(ctx, r.repository.ProductName, branch, signed)
 }
 
-// errOther means that GitHub has something else than what was approved.
+// errOther means that the host has something else than what was approved.
 var errOther = errors.New("not the approved change")
 
-// check compares what GitHub has with what was approved.
+// check compares what the host has with what was approved.
 func (r round) check(ctx context.Context, change Change, branch, tree string) error {
-	remote, err := r.GitHub.Remote(ctx, r.repository.ProductName, branch)
+	remote, err := r.Host.Remote(ctx, r.repository.ProductName, branch)
 	if err != nil {
 		return err
 	}

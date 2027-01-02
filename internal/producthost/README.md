@@ -1,0 +1,22 @@
+# internal/producthost
+
+A **product host** is where a product lives, and where people merge. tada (Think, Architect, Develop, Assure) delivers its work there as a pull request. All that it knows about such a host is in one provider, as [internal/language](../language/language.go) has one for each language. The [promotion](../promotion/README.md) uses only the contract.
+
+| Part | Does |
+| --- | --- |
+| [producthost.go](producthost.go) | The contract `Host`, and the types for a pull request, a comment and a check |
+| [github](github/github.go) | GitHub, with the tokens of its app, signed commits, GitHub Actions and the rules |
+| [forgejo](forgejo/forgejo.go) | Forgejo, so far only as the stand-in for GitHub in development and tests |
+| [rest](rest/rest.go) | The calls that both have in the same form |
+| [producthosts](producthosts/producthosts.go) | The list of providers, and `Open`, which picks one by the credential |
+
+## What to know
+
+- **The core names no host.** `TestCore` takes its words from the providers and searches the code. Its exceptions name the task that removes them, and the test fails when one is no longer needed.
+- **No provider can merge or approve.** `TestWrites` calls everything that each provider has, and compares what it changes with a list for that provider. `TestNothingMerges` in [internal/promotion](../promotion/README.md) reads all code for such an address.
+- **Only `integrations` may open a host,** because it alone has the credential.
+- **Signing is optional.** A host with `Signer` makes the commits of tada itself. Without it, the commits are as tada pushed them.
+- **The rules on the product** that the owner checks with `cmd/protection`, and the secrets of CI that `env-builder` reads, have contracts and credentials of their own.
+- **Providers are protected paths,** because they hold the credential for products. No agent changes one, and the owner approves each change.
+
+The plan for a full Forgejo and other hosts is in [the study](../../docs/research/product-hosts.md).

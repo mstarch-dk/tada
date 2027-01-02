@@ -10,9 +10,12 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"tada/internal/gitclone"
+	"tada/internal/producthost"
+	"tada/internal/producthost/forgejo"
 )
 
 func TestPatterns(t *testing.T) {
+	host := forgejo.New("http://forgejo/api/v1", "http://forgejo", "t")
 	a, b := strings.Repeat("a", 40), strings.Repeat("b", 40)
 	// What git revert writes, also for a merge commit, and a squash of two.
 	require.Equal(t, []string{a}, revertedCommits("Revert \"x\"\n\nThis reverts commit "+a+"."))
@@ -21,20 +24,20 @@ func TestPatterns(t *testing.T) {
 	require.Empty(t, revertedCommits("Explain\n\n  This reverts commit "+a+"."), "only at the start of a line")
 	require.Empty(t, revertedCommits("This reverts commit "+a[:12]+"."), "only a whole hash")
 
-	require.Equal(t, []int32{12}, revertedPulls("Reverts acme/shop#12", "acme/shop"))
-	require.Equal(t, []int32{12}, revertedPulls("Reverts ACME/Shop#12\r\n", "acme/shop"))
-	require.Equal(t, []int32{12, 7}, revertedPulls("Reverts #12\nReverts #7  \nReverts #12", "acme/shop"))
-	require.Empty(t, revertedPulls("Reverts other/shop#12", "acme/shop"), "another repository")
-	require.Empty(t, revertedPulls("This Reverts #12", "acme/shop"))
-	require.Empty(t, revertedPulls("Reverts #12 and more", "acme/shop"))
+	require.Equal(t, []int32{12}, revertedPulls(host, "Reverts acme/shop#12", "acme/shop"))
+	require.Equal(t, []int32{12}, revertedPulls(host, "Reverts ACME/Shop#12\r\n", "acme/shop"))
+	require.Equal(t, []int32{12, 7}, revertedPulls(host, "Reverts #12\nReverts #7  \nReverts #12", "acme/shop"))
+	require.Empty(t, revertedPulls(host, "Reverts other/shop#12", "acme/shop"), "another repository")
+	require.Empty(t, revertedPulls(host, "This Reverts #12", "acme/shop"))
+	require.Empty(t, revertedPulls(host, "Reverts #12 and more", "acme/shop"))
 
-	require.Equal(t, []int32{4}, blamedPulls("Fix the total\n\nCaused-by: #4\n"))
-	require.Equal(t, []int32{4, 5}, blamedPulls("Caused-by: #4\r\nCaused-by: #5\r\n"))
-	require.Empty(t, blamedPulls("Caused-by: #4, I think"))
-	require.Empty(t, blamedPulls("caused-by: #4"), "a fixed pattern")
-	require.Empty(t, blamedPulls("Caused-by: #0"))
-	require.Empty(t, blamedPulls("Caused-by: #99999999999"))
-	require.Empty(t, blamedPulls(strings.Repeat("x", maxText)+"\nCaused-by: #4"), "a long text is cut")
+	require.Equal(t, []int32{4}, blamedPulls(host, "Fix the total\n\nCaused-by: #4\n"))
+	require.Equal(t, []int32{4, 5}, blamedPulls(host, "Caused-by: #4\r\nCaused-by: #5\r\n"))
+	require.Empty(t, blamedPulls(host, "Caused-by: #4, I think"))
+	require.Empty(t, blamedPulls(host, "caused-by: #4"), "a fixed pattern")
+	require.Empty(t, blamedPulls(host, "Caused-by: #0"))
+	require.Empty(t, blamedPulls(host, "Caused-by: #99999999999"))
+	require.Empty(t, blamedPulls(host, strings.Repeat("x", maxText)+"\nCaused-by: #4"), "a long text is cut")
 }
 
 // TestLinks is about the rules of ADR-0018 on links, without GitHub.
@@ -153,16 +156,13 @@ func TestRebased(t *testing.T) {
 	last, err := clone.Read(ctx, two)
 	require.NoError(t, err)
 
-	commit := func(message string) PullCommit {
-		var c PullCommit
-		c.Commit.Message = message
-		c.Commit.Author.Date = time.Date(2027, 1, 1, 11, 0, 0, 0, time.FixedZone("", 3600))
-		return c
+	commit := func(message string) producthost.PullCommit {
+		return producthost.PullCommit{Message: message, Authored: time.Date(2027, 1, 1, 11, 0, 0, 0, time.FixedZone("", 3600))}
 	}
-	require.Equal(t, []string{one, two}, rebased(ctx, clone, last, []PullCommit{commit("one"), commit("two\n")}))
-	require.Equal(t, []string{two}, rebased(ctx, clone, last, []PullCommit{commit("first"), commit("two")}), "a squash")
-	require.Equal(t, []string{two}, rebased(ctx, clone, last, []PullCommit{commit("two")}))
+	require.Equal(t, []string{one, two}, rebased(ctx, clone, last, []producthost.PullCommit{commit("one"), commit("two\n")}))
+	require.Equal(t, []string{two}, rebased(ctx, clone, last, []producthost.PullCommit{commit("first"), commit("two")}), "a squash")
+	require.Equal(t, []string{two}, rebased(ctx, clone, last, []producthost.PullCommit{commit("two")}))
 	other := commit("one")
-	other.Commit.Author.Date = time.Now()
-	require.Equal(t, []string{two}, rebased(ctx, clone, last, []PullCommit{other, commit("two")}))
+	other.Authored = time.Now()
+	require.Equal(t, []string{two}, rebased(ctx, clone, last, []producthost.PullCommit{other, commit("two")}))
 }

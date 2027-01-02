@@ -3,6 +3,7 @@
 package promotion
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -19,6 +20,9 @@ import (
 	"tada/internal/gen/db"
 	"tada/internal/gitclone"
 	"tada/internal/pg"
+	"tada/internal/producthost"
+	"tada/internal/producthost/forgejo"
+	"tada/internal/producthost/github"
 )
 
 // say is the worker: it gives an answer for every state of the row that has none,
@@ -363,8 +367,8 @@ func TestRowSigned(t *testing.T) {
 		}
 	}))
 	t.Cleanup(front.Close)
-	w.keeper.GitHub.API = front.URL + "/api/v1"
-	w.keeper.GitHub.Tokens = signing{Fixed(w.productBot.token)}
+	host := signing{forgejo.New(front.URL+"/api/v1", w.productBot.url, w.productBot.token), github.New(front.URL+"/api/v1", w.productBot.url, anyToken(w.productBot.token))}
+	w.keeper.Host = host
 
 	before := w.tip(t, c)[0]
 	w.round(t)
@@ -375,14 +379,22 @@ func TestRowSigned(t *testing.T) {
 	require.Empty(t, git(t, w.dir, "ls-remote", remote, "refs/tada/*"), "the ref for the files is gone")
 
 	// Somebody was faster: GitHub refuses it, and that is no error.
-	err = w.keeper.GitHub.MoveBranch(t.Context(), org+"/"+w.name, w.branch(t, c), before)
+	err = host.MoveBranch(t.Context(), org+"/"+w.name, w.branch(t, c), before)
 	require.ErrorIs(t, err, gitclone.ErrMoved)
 	require.Equal(t, after, w.tip(t, c))
 }
 
-type signing struct{ Fixed }
+// signing is a Forgejo that signs as GitHub does.
+type signing struct {
+	producthost.Host
+	producthost.Signer
+}
 
-func (signing) Signs() bool { return true }
+// anyToken is a token of any account, for a server of a test.
+type anyToken string
+
+func (a anyToken) Token(context.Context, string) (string, error)  { return string(a), nil }
+func (a anyToken) Reader(context.Context, string) (string, error) { return string(a), nil }
 
 // TestRowOtherHistory: somebody replaces the branch of a pull request by one that
 // has nothing in common with main. Only that pull request waits for a person.

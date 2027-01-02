@@ -30,12 +30,14 @@ Decided by the owner on 2027-01-01:
 
 ## Where tada is tied to GitHub
 
+This is the state of 2027-01-01. Since 68.2 [Contract with GitHub and the stand-in], the first two rows and the signed commits are behind a [contract](../../internal/producthost/README.md), with a provider for each of the two.
+
 | Area | Today | Place | Work |
 | --- | --- | --- | --- |
-| Pull requests | One type, `GitHub`, which the keeper uses directly. Eight places ask `standIn()` whether it is a Forgejo | [github.go](../../internal/promotion/github.go), [keeper.go](../../internal/promotion/keeper.go) | Medium |
-| Comments and results of CI | The same type. Check runs, annotations and logs are of GitHub Actions | [remarks.go](../../internal/promotion/remarks.go) | Medium |
+| Pull requests | One type, `GitHub`, which the keeper uses directly. Eight places ask `standIn()` whether it is a Forgejo | [github.go](../../internal/producthost/github/github.go), [keeper.go](../../internal/promotion/keeper.go) | Medium |
+| Comments and results of CI | The same type. Check runs, annotations and logs are of GitHub Actions | [checks.go](../../internal/producthost/github/checks.go) | Medium |
 | Credential | A GitHub App, with tokens for one hour and one repository. A fixed token is refused for github.com | [main.go](../../cmd/integrations/main.go) | Medium for each host |
-| Signed commits | GitHub makes the commit again and signs it | [github.go](../../internal/promotion/github.go) | Small: it can be missing |
+| Signed commits | GitHub makes the commit again and signs it | [github.go](../../internal/producthost/github/github.go) | Small: it can be missing |
 | Rules on `main` and tags | Rulesets and `CODEOWNERS` | [github.go](../../internal/protection/github.go) | **Large for each host** |
 | What CI can reach | Workflows of GitHub Actions, and the secrets that GitHub lists. The look for unattended work reads only `.github/workflows` | [secrets.go](../../internal/environment/secrets.go), [unattended.go](../../internal/environment/unattended.go), [look.go](../../internal/promotion/look.go) | Small for Forgejo, **large** for GitLab and Azure DevOps |
 | Name of a repository | `product_name` is unique without a host, and is always `owner/name`. An environment is found by `https://github.com/` and that name | [schema](../../db/migrations/00003_core_schema.sql), [repositories.go](../../internal/repositories/repositories.go), [checks.go](../../internal/environment/checks.go) | Medium |
