@@ -16,8 +16,7 @@ go run ./cmd/tada outcomes [owner/name]          # the revert rate within 30 day
 | [api.go](api.go) | `api` | Shows it, and records the decision |
 | [keeper.go](keeper.go) | `integrations` | Copies the product's `main` to Forgejo, promotes, and follows every open pull request. Once a minute for each repository, and every 10 seconds or so while it has an open pull request |
 | [row.go](row.go) | `integrations` | Makes the [prepared row](../../docs/architecture/promotion.md#the-prepared-row), publishes it as `candidate`, and brings the next pull request up to date |
-| [github.go](github.go) | `integrations` | The few calls to GitHub that a promotion needs |
-| [remarks.go](remarks.go) | `integrations` | Reads comments, reviews and checks, and writes a comment |
+| [internal/producthost](../producthost/README.md) | `integrations` | All calls to the host of the product: pull requests, comments, checks and its conditions |
 | [feedback.go](feedback.go) | `integrations` | Decides which of them count, keeps them for the worker, and puts the change of a follow-up on the pull request |
 | [change.go](change.go) | both | `Load` decides whether a change may be promoted |
 | [required.go](required.go) | all three | What a change of the pipeline `work` had to show, the minimum that no definition can loosen, and what a person can accept |
@@ -73,7 +72,7 @@ What people and CI say about an open pull request becomes work ([picture](../../
 - **`PullRef` is where Forgejo has the newest commit.** It is a hidden reference and no branch, because the rule for all branches lets nobody delete one. The run compares the commit.
 - **`renew` adds the change:** the tree of the run, on `pull_followups.head_commit`. If the pull request has another end by then, `tooLate` withdraws the change.
 - **`tell` writes one comment for each run.** It begins with a hidden mark, and tada looks for the mark first, so a repeated round writes nothing twice.
-- **The token that reads checks is another one** than that for promotions ([App.Reader](github.go)). Without the rights for it, tada answers comments only, and `integrations check` says so.
+- **The token that reads checks is another one** than that for promotions ([App.Reader](../producthost/github/app.go)). Without the rights for it, tada answers comments only, and `integrations check` says so.
 - **`TestNothingMerges` allows one line with the address of the reviews,** and only with GET. With POST, that address approves.
 
 ## What a change had to show
@@ -139,7 +138,8 @@ The evidence has each acceptance criterion of the item with its tests and their 
 ## Tests
 
 ```bash
-go test ./internal/promotion            # tokens, texts, answers of GitHub
+go test ./internal/promotion            # texts, patterns, decisions
+go test ./internal/producthost/...      # tokens and answers of each host, and what it may change
 make promotion-test                     # some minutes: two real Forgejos, Postgres and MinIO
 make promotion-test RUN=TestStops       # one test
 make promotion-test RUN=TestSideBySide  # several pull requests, merged one after the other

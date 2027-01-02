@@ -17,6 +17,7 @@ import (
 
 	"tada/internal/gates"
 	tadav1 "tada/internal/gen/proto/tada/v1"
+	"tada/internal/producthost/rest"
 )
 
 // recorder sees every call that this package makes to the stand-in for GitHub, in
@@ -57,7 +58,7 @@ func (r *recorder) RoundTrip(req *http.Request) (*http.Response, error) {
 // never merges, approves, or lets GitHub merge by itself.
 func TestMain(m *testing.M) {
 	seen := &recorder{}
-	client.Transport = seen
+	rest.Client.Transport = seen
 	code := m.Run()
 	if len(seen.wrong) > 0 {
 		fmt.Printf("tada changed something at GitHub that it must not: %q\n", seen.wrong)

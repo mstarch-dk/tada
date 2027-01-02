@@ -14,6 +14,7 @@ import (
 
 	"tada/internal/gen/db"
 	"tada/internal/pg"
+	"tada/internal/producthost/rest"
 )
 
 // remark writes a comment on a pull request, and returns its id.
@@ -29,7 +30,7 @@ func (w *world) remark(t *testing.T, who string, number int32, text string) int6
 // comments are those of tada on a pull request.
 func (w *world) comments(t *testing.T, number int32) (texts []string) {
 	t.Helper()
-	var all []apiRemark
+	var all []rest.Remark
 	w.productBot.must(t, "GET", fmt.Sprintf("%s/issues/%d/comments", w.path, number), nil, &all)
 	for _, c := range all {
 		if c.User.Login == bot {
@@ -94,7 +95,7 @@ func (w *world) status(t *testing.T, c change) string {
 }
 
 // opened is an open pull request of a change that nobody had to approve.
-func (w *world) opened(t *testing.T) (change, Pull) {
+func (w *world) opened(t *testing.T) (change, rest.Pull) {
 	t.Helper()
 	w.allow(t)
 	c := w.alone(t, files{"prices.txt": strings.Replace(lines, "one", "ONE", 1)})
@@ -417,7 +418,7 @@ func TestChecksThatFail(t *testing.T) {
 }
 
 // inConflict is an open pull request, and a main that changed the same line.
-func (w *world) inConflict(t *testing.T) (change, Pull) {
+func (w *world) inConflict(t *testing.T) (change, rest.Pull) {
 	t.Helper()
 	c, pull := w.opened(t)
 	w.commit(t, files{"prices.txt": strings.Replace(lines, "one", "uno", 1)})

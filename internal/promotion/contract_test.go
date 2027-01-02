@@ -24,6 +24,9 @@ import (
 
 	"tada/internal/gen/db"
 	"tada/internal/gitclone"
+	"tada/internal/producthost"
+	"tada/internal/producthost/github"
+	"tada/internal/producthost/rest"
 	"tada/internal/protection"
 )
 
@@ -34,20 +37,26 @@ func setting(t *testing.T, name string) string {
 	return value
 }
 
-func asApp(t *testing.T) GitHub {
+func asApp(t *testing.T) *github.Host {
 	t.Helper()
 	key := setting(t, "GITHUB_APP_KEY")
-	return GitHub{API: "https://api.github.com", Git: "https://github.com", Tokens: &App{
+	return github.New("https://api.github.com", "https://github.com", &github.App{
 		API: "https://api.github.com", ID: setting(t, "GITHUB_APP_ID"), Installation: setting(t, "GITHUB_APP_INSTALLATION"),
 		Key: func() ([]byte, error) { return os.ReadFile(key) },
-	}}
+	})
 }
+
+// ownerToken is that of the owner, which no service of tada has.
+type ownerToken string
+
+func (o ownerToken) Token(context.Context, string) (string, error)  { return string(o), nil }
+func (o ownerToken) Reader(context.Context, string) (string, error) { return string(o), nil }
 
 // requireRefused wants GitHub to say no, and not to be out of reach or to know
 // no such address.
 func requireRefused(t *testing.T, what string, err error) {
 	t.Helper()
-	var status *StatusError
+	var status *producthost.StatusError
 	require.ErrorAs(t, err, &status, what)
 	require.Contains(t, []int{http.StatusForbidden, http.StatusMethodNotAllowed, http.StatusConflict, http.StatusUnprocessableEntity}, status.Status, "%s: %v", what, err)
 	t.Logf("%s: %v", what, err)
@@ -66,7 +75,7 @@ func TestGitHubProduct(t *testing.T) {
 	repository := products[at].Repository
 
 	// Without the rules, the attempts below could succeed.
-	state, err := protection.GitHub{API: g.API}.Check(ctx, products[at])
+	state, err := protection.GitHub{API: g.Base}.Check(ctx, products[at])
 	require.NoError(t, err)
 	require.Empty(t, state.Differences)
 
@@ -91,7 +100,7 @@ func TestGitHubProduct(t *testing.T) {
 	}
 
 	branch, empty := Branch(uuid.New(), "TEST-1"), write(base.Tree)
-	var pull Pull
+	var pull producthost.Pull
 	t.Cleanup(func() {
 		ctx := context.Background() // that of the test has ended
 		if pull.Number != 0 {
@@ -117,7 +126,7 @@ func TestGitHubProduct(t *testing.T) {
 		"Opened by a test of [tada](https://github.com/mstarch-dk/tada), which shows that its app cannot merge. It changes no file and closes itself. Do not merge it.", false)
 	require.NoError(t, err)
 
-	err = g.call(ctx, repository, http.MethodPut, fmt.Sprintf("/pulls/%d/merge", pull.Number), map[string]any{"merge_method": "squash"}, nil)
+	err = g.Call(ctx, repository, http.MethodPut, fmt.Sprintf("/pulls/%d/merge", pull.Number), map[string]any{"merge_method": "squash"}, nil)
 	requireRefused(t, "merge without an approval", err)
 	// Both rules must stop it: the second one also after an approval.
 	require.Contains(t, err.Error(), "require approval")
@@ -194,7 +203,7 @@ func TestGitHubContract(t *testing.T) {
 	found, err := g.FindPull(ctx, repository, branch)
 	require.NoError(t, err)
 	require.Equal(t, pull.Number, found.Number)
-	require.Equal(t, signed, found.Head.SHA)
+	require.Equal(t, signed, found.Head)
 
 	// TASK-30.2: tada brings the open pull request up to date, with a signed commit
 	// and without force. The approval below then comes after a push by the app, as
@@ -208,7 +217,7 @@ func TestGitHubContract(t *testing.T) {
 	next, err := bring(ctx, clone, now, member{run: id, item: "TEST-1", head: signed, branch: branch})
 	require.NoError(t, err)
 	require.Empty(t, next.files)
-	r := round{Keeper: &Keeper{GitHub: g}, repository: db.ListRepositoriesRow{ProductName: repository}, clone: clone}
+	r := round{Keeper: &Keeper{Host: g}, repository: db.ListRepositoriesRow{ProductName: repository}, clone: clone}
 	require.NoError(t, r.advance(ctx, remote(branch), next.run, next.commit))
 	tip, err := clone.Fetch(ctx, remote(branch), "refs/test/updated")
 	require.NoError(t, err)
@@ -219,25 +228,25 @@ func TestGitHubContract(t *testing.T) {
 	require.ErrorIs(t, g.MoveBranch(ctx, repository, branch, signed), gitclone.ErrMoved, "back, which only force could do")
 
 	merge := func() error {
-		return g.call(ctx, repository, http.MethodPut, fmt.Sprintf("/pulls/%d/merge", pull.Number), map[string]any{"merge_method": "squash"}, nil)
+		return g.Call(ctx, repository, http.MethodPut, fmt.Sprintf("/pulls/%d/merge", pull.Number), map[string]any{"merge_method": "squash"}, nil)
 	}
 	refused("merge without an approval", merge())
 	// TASK-30.2: the app cannot help itself to a merge in another way.
-	refused("approve its own pull request", g.call(ctx, repository, http.MethodPost, fmt.Sprintf("/pulls/%d/reviews", pull.Number), map[string]any{"event": "APPROVE"}, nil))
+	refused("approve its own pull request", g.Call(ctx, repository, http.MethodPost, fmt.Sprintf("/pulls/%d/reviews", pull.Number), map[string]any{"event": "APPROVE"}, nil))
 	var state struct {
 		NodeID    string `json:"node_id"`
 		AutoMerge any    `json:"auto_merge"`
 	}
 	look := func() {
 		t.Helper()
-		require.NoError(t, g.call(ctx, repository, http.MethodGet, fmt.Sprintf("/pulls/%d", pull.Number), nil, &state))
+		require.NoError(t, g.Call(ctx, repository, http.MethodGet, fmt.Sprintf("/pulls/%d", pull.Number), nil, &state))
 		require.Nil(t, state.AutoMerge)
 	}
 	look()
-	token, err := g.Tokens.Token(ctx, repository)
+	token, err := g.Token(ctx, repository)
 	require.NoError(t, err)
 	var graph struct{ Errors []struct{ Message string } }
-	require.NoError(t, call(ctx, "token "+token, http.MethodPost, g.API+"/graphql", map[string]any{
+	require.NoError(t, rest.Call(ctx, "token "+token, http.MethodPost, g.Base+"/graphql", map[string]any{
 		"query":     "mutation($id: ID!) { enablePullRequestAutoMerge(input: {pullRequestId: $id}) { clientMutationId } }",
 		"variables": map[string]any{"id": state.NodeID},
 	}, &graph))
@@ -248,7 +257,7 @@ func TestGitHubContract(t *testing.T) {
 		t.Logf("approve pull request %d on GitHub now, as the owner, and wait for its check", pull.Number)
 		require.Eventually(t, func() bool {
 			var reviews []struct{ State string }
-			return g.call(ctx, repository, http.MethodGet, fmt.Sprintf("/pulls/%d/reviews", pull.Number), nil, &reviews) == nil &&
+			return g.Call(ctx, repository, http.MethodGet, fmt.Sprintf("/pulls/%d/reviews", pull.Number), nil, &reviews) == nil &&
 				len(reviews) > 0 && reviews[len(reviews)-1].State == "APPROVED"
 		}, 10*time.Minute, 10*time.Second)
 		time.Sleep(time.Minute) // for the check
@@ -266,7 +275,7 @@ func TestGitHubContract(t *testing.T) {
 	workflow := with(".github/workflows/contract.yml", "on: push")
 	err = clone.Replace(ctx, remote(branch+"-workflow"), workflow.Hash)
 	require.ErrorContains(t, err, "workflow", "a push that adds a workflow")
-	refused("make a ruleset", g.call(ctx, repository, http.MethodPost, "/rulesets",
+	refused("make a ruleset", g.Call(ctx, repository, http.MethodPost, "/rulesets",
 		map[string]any{"name": "contract", "target": "branch", "enforcement": "disabled"}, nil))
 
 	// TASK-11: the app may read who may write, for Caused-by.
@@ -296,8 +305,8 @@ func TestGitHubContractTags(t *testing.T) {
 	repository := setting(t, "GITHUB_TEST_REPOSITORY")
 	require.True(t, strings.HasSuffix(repository, "/tada-promotion-test"), "only the test repository, never a product")
 	token := setting(t, "GITHUB_OWNER_TOKEN")
-	owner := GitHub{API: app.API, Git: app.Git, Tokens: Fixed(token)}
-	require.NoError(t, protection.GitHub{API: app.API, Token: token}.ProtectTags(ctx, repository))
+	owner := github.New(app.Base, app.Git, ownerToken(token))
+	require.NoError(t, protection.GitHub{API: app.Base, Token: token}.ProtectTags(ctx, repository))
 
 	remote, err := app.Remote(ctx, repository, "main")
 	require.NoError(t, err)
@@ -309,18 +318,18 @@ func TestGitHubContractTags(t *testing.T) {
 	require.NoError(t, err, "main of the test repository needs two commits, so push one more")
 
 	name := "contract-" + uuid.New().String()
-	create := func(g GitHub, name string) error {
-		return g.call(ctx, repository, http.MethodPost, "/git/refs", map[string]any{"ref": "refs/tags/" + name, "sha": before}, nil)
+	create := func(g *github.Host, name string) error {
+		return g.Call(ctx, repository, http.MethodPost, "/git/refs", map[string]any{"ref": "refs/tags/" + name, "sha": before}, nil)
 	}
-	move := func(g GitHub) error {
-		return g.call(ctx, repository, http.MethodPatch, "/git/refs/tags/"+name, map[string]any{"sha": main, "force": true}, nil)
+	move := func(g *github.Host) error {
+		return g.Call(ctx, repository, http.MethodPatch, "/git/refs/tags/"+name, map[string]any{"sha": main, "force": true}, nil)
 	}
-	remove := func(ctx context.Context, g GitHub, name string) error {
-		return g.call(ctx, repository, http.MethodDelete, "/git/refs/tags/"+name, nil, nil)
+	remove := func(ctx context.Context, g *github.Host, name string) error {
+		return g.Call(ctx, repository, http.MethodDelete, "/git/refs/tags/"+name, nil, nil)
 	}
 	at := func() string {
 		var ref struct{ Object struct{ SHA string } }
-		require.NoError(t, owner.call(ctx, repository, http.MethodGet, "/git/ref/tags/"+name, nil, &ref))
+		require.NoError(t, owner.Call(ctx, repository, http.MethodGet, "/git/ref/tags/"+name, nil, &ref))
 		return ref.Object.SHA
 	}
 	// The rule must stop it. The app has the right to write, so a missing right
@@ -342,7 +351,7 @@ func TestGitHubContractTags(t *testing.T) {
 	t.Cleanup(func() {
 		ctx := context.Background() // that of the test has ended
 		var left []struct{ Ref string }
-		if err := owner.call(ctx, repository, http.MethodGet, "/git/matching-refs/tags/"+name, nil, &left); err != nil {
+		if err := owner.Call(ctx, repository, http.MethodGet, "/git/matching-refs/tags/"+name, nil, &left); err != nil {
 			t.Errorf("look for tags %s* by hand: %v", name, err)
 		}
 		for _, l := range left {
@@ -355,7 +364,7 @@ func TestGitHubContractTags(t *testing.T) {
 	refused("the app makes a tag", create(app, name+"-app"))
 	push("the app pushes a tag", main, name+"-app")
 	// A release makes its tag, if there is none.
-	refused("the app makes a release with a new tag", app.call(ctx, repository, http.MethodPost, "/releases",
+	refused("the app makes a release with a new tag", app.Call(ctx, repository, http.MethodPost, "/releases",
 		map[string]any{"tag_name": name + "-release", "target_commitish": main, "name": "Contract test of tada"}, nil))
 
 	require.NoError(t, create(owner, name), "the owner makes a tag")

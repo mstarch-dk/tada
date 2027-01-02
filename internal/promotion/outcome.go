@@ -20,10 +20,11 @@ import (
 	"tada/internal/gen/db"
 	"tada/internal/gitclone"
 	"tada/internal/pg"
+	"tada/internal/producthost"
 )
 
-// What becomes of a merged change (ADR-0018). integrations asks GitHub, and
-// GitHub never calls tada, so the platform needs no public address. Only fixed
+// What becomes of a merged change (ADR-0018). integrations asks the
+// host, and the host never calls tada, so the platform needs no public address. Only fixed
 // patterns are read; no text of a signal is kept, and nothing here can start a
 // run or reach an agent.
 
@@ -31,13 +32,9 @@ import (
 const Window = 30 * 24 * time.Hour
 
 var (
-	// Git writes this for git revert, and GitHub for its revert button.
+	// Git writes this for git revert, and so does the button of a host.
 	revertsCommit = regexp.MustCompile(`(?m)^This reverts commit ([0-9a-f]{40}|[0-9a-f]{64})\b`)
-	// GitHub's revert button writes "Reverts <owner>/<repository>#<n>".
-	revertsPull = regexp.MustCompile(`(?m)^Reverts ([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)?#([0-9]{1,9})[ \t]*$`)
-	causedBy    = regexp.MustCompile(`(?m)^Caused-by: #([0-9]{1,9})[ \t]*$`)
-	validLogin  = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9-]{0,38}(\[bot\])?$`)
-	validHash   = regexp.MustCompile(`^([0-9a-f]{40}|[0-9a-f]{64})$`)
+	validHash     = regexp.MustCompile(`^([0-9a-f]{40}|[0-9a-f]{64})$`)
 	// commitMessage, which only tada writes on the branch of a promotion.
 	// The older ones do not name the item.
 	tadaCommit = regexp.MustCompile(`^Change of tada run ([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})( for [A-Z0-9.-]{1,60})?$`)
@@ -71,32 +68,32 @@ func revertedCommits(message string) []string {
 
 // revertedPulls are the pull requests of product that a pull request says it
 // reverts.
-func revertedPulls(body, product string) []int32 {
+func revertedPulls(host producthost.Host, body, product string) []int32 {
 	var found []int32
-	for _, match := range revertsPull.FindAllStringSubmatch(normal(body), -1) {
-		if match[1] != "" && !strings.EqualFold(match[1], product) {
-			continue // another repository
-		}
-		found = addNumber(found, match[2])
+	for _, n := range host.Reverts(normal(body), product) {
+		found = addNumber(found, n)
 	}
 	return found
 }
 
-// blamedPulls are the pull requests that a pull request names with Caused-by.
-func blamedPulls(body string) []int32 {
+// blamedPulls are the pull requests that a pull request names with Caused-by, such
+// as "Caused-by: #12".
+func blamedPulls(host producthost.Host, body string) []int32 {
+	causedBy := regexp.MustCompile(`(?m)^Caused-by: ` + regexp.QuoteMeta(host.PullMark()) + `([0-9]{1,9})[ \t]*$`)
 	var found []int32
 	for _, match := range causedBy.FindAllStringSubmatch(normal(body), -1) {
-		found = addNumber(found, match[1])
+		if n, err := strconv.ParseInt(match[1], 10, 32); err == nil {
+			found = addNumber(found, int32(n))
+		}
 	}
 	return found
 }
 
-func addNumber(found []int32, text string) []int32 {
-	n, err := strconv.ParseInt(text, 10, 32)
-	if err != nil || n <= 0 || slices.Contains(found, int32(n)) || len(found) >= maxTargets {
+func addNumber(found []int32, n int32) []int32 {
+	if n <= 0 || slices.Contains(found, n) || len(found) >= maxTargets {
 		return found
 	}
-	return append(found, int32(n))
+	return append(found, n)
 }
 
 // has says whether the clone has a commit.
@@ -106,16 +103,16 @@ func has(ctx context.Context, clone *gitclone.Clone, hash string) bool {
 }
 
 // mergeCommits returns what the merge of a pull request put on main, the merge
-// commit of GitHub last: for a merge commit, it and the commits below it that
+// commit of the host last: for a merge commit, it and the commits below it that
 // main did not have; for a squash, the one commit; for a rebase, each new
 // commit. A rebase is told from a squash by the commits of the pull request:
-// GitHub keeps their messages and the dates of their authors.
-func (k *Keeper) mergeCommits(ctx context.Context, clone *gitclone.Clone, product string, pull Pull) ([]string, error) {
+// the host keeps their messages and the dates of their authors.
+func (k *Keeper) mergeCommits(ctx context.Context, clone *gitclone.Clone, product string, pull producthost.Pull) ([]string, error) {
 	if !validHash.MatchString(pull.MergeCommit) {
 		return nil, fmt.Errorf("pull request %d has the merge commit %q", pull.Number, pull.MergeCommit)
 	}
 	if !has(ctx, clone, pull.MergeCommit) {
-		remote, err := k.GitHub.Remote(ctx, product, "main")
+		remote, err := k.Host.Remote(ctx, product, "main")
 		if err != nil {
 			return nil, err
 		}
@@ -134,20 +131,20 @@ func (k *Keeper) mergeCommits(ctx context.Context, clone *gitclone.Clone, produc
 		}
 		return strings.Fields(out), nil
 	}
-	commits, err := k.GitHub.PullCommits(ctx, product, pull.Number)
+	commits, err := k.Host.PullCommits(ctx, product, pull.Number)
 	if err != nil {
 		return nil, err
 	}
 	// A rebase leaves out the merges of main into the branch.
-	commits = slices.DeleteFunc(commits, func(c PullCommit) bool { return len(c.Parents) > 1 })
+	commits = slices.DeleteFunc(commits, func(c producthost.PullCommit) bool { return c.Parents > 1 })
 	return rebased(ctx, clone, last, commits), nil
 }
 
 // rebased finds the commits of a pull request on main, below last. If they are
-// not there, the merge was a squash, and only last is the merge. GitHub lists
-// the commits oldest first, and the stand-in newest first, so both are tried;
+// not there, the merge was a squash, and only last is the merge. One host
+// lists the oldest commit first, and another the newest, so both are tried;
 // each commit must match in its place.
-func rebased(ctx context.Context, clone *gitclone.Clone, last gitclone.Commit, commits []PullCommit) []string {
+func rebased(ctx context.Context, clone *gitclone.Clone, last gitclone.Commit, commits []producthost.PullCommit) []string {
 	if len(commits) < 2 || len(commits) > maxCommits {
 		return []string{last.Hash}
 	}
@@ -164,13 +161,13 @@ func rebased(ctx context.Context, clone *gitclone.Clone, last gitclone.Commit, c
 
 // chain returns the commits below last, the oldest first, if they have the
 // messages and the dates of the authors of commits, in this order. Otherwise nil.
-func chain(ctx context.Context, clone *gitclone.Clone, last gitclone.Commit, commits []PullCommit) []string {
+func chain(ctx context.Context, clone *gitclone.Clone, last gitclone.Commit, commits []producthost.PullCommit) []string {
 	found := make([]string, len(commits))
 	at := last
 	for i := len(commits) - 1; i >= 0; i-- {
 		author, err := time.Parse(time.RFC3339, at.Author)
-		if err != nil || len(at.Parents) != 1 || at.Message != strings.TrimSpace(normal(commits[i].Commit.Message)) ||
-			!author.Equal(commits[i].Commit.Author.Date) {
+		if err != nil || len(at.Parents) != 1 || at.Message != strings.TrimSpace(normal(commits[i].Message)) ||
+			!author.Equal(commits[i].Authored) {
 			return nil
 		}
 		found[i] = at.Hash
@@ -201,7 +198,7 @@ func (k *Keeper) watch(ctx context.Context, repository db.ListRepositoriesRow, c
 		return err // before the first promotion, nothing can be about tada
 	}
 	started := time.Now()
-	remote, err := k.GitHub.Remote(ctx, repository.ProductName, "main")
+	remote, err := k.Host.Remote(ctx, repository.ProductName, "main")
 	if err != nil {
 		return err
 	}
@@ -248,7 +245,7 @@ func (k *Keeper) watch(ctx context.Context, repository db.ListRepositoriesRow, c
 		}
 	}
 
-	pulls, err := k.GitHub.MergedPulls(ctx, repository.ProductName, since, maxPages)
+	pulls, err := k.Host.MergedPulls(ctx, repository.ProductName, since, maxPages)
 	if err != nil {
 		return err
 	}
@@ -269,22 +266,22 @@ func (k *Keeper) watch(ctx context.Context, repository db.ListRepositoriesRow, c
 }
 
 // pullSignals keeps what a merged pull request says, and who wrote it.
-func (k *Keeper) pullSignals(ctx context.Context, repository db.ListRepositoriesRow, clone *gitclone.Clone, pull Pull) error {
+func (k *Keeper) pullSignals(ctx context.Context, repository db.ListRepositoriesRow, clone *gitclone.Clone, pull producthost.Pull) error {
 	q := db.New(k.Pool)
-	reverts, blames := revertedPulls(pull.Body, repository.ProductName), blamedPulls(pull.Body)
+	reverts, blames := revertedPulls(k.Host, pull.Body, repository.ProductName), blamedPulls(k.Host, pull.Body)
 	if len(reverts) == 0 && len(blames) == 0 {
 		return nil
 	}
 	var author pgtype.Text
 	var canWrite pgtype.Bool
-	if login := pull.User.Login; validLogin.MatchString(login) {
+	if login := pull.Author.Login; k.Host.ValidLogin(login) {
 		author = pgtype.Text{String: login, Valid: true}
 	}
 	ask := func() error {
 		if canWrite.Valid || !author.Valid {
 			return nil
 		}
-		can, err := k.GitHub.CanWrite(ctx, repository.ProductName, author.String)
+		can, err := k.Host.CanWrite(ctx, repository.ProductName, author.String)
 		canWrite = pgtype.Bool{Bool: can, Valid: err == nil}
 		return err
 	}

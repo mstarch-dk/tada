@@ -16,6 +16,7 @@ import (
 	"tada/internal/gen/db"
 	"tada/internal/gitclone"
 	"tada/internal/pg"
+	"tada/internal/producthost"
 	"tada/internal/runcreds"
 )
 
@@ -103,7 +104,7 @@ func (p place) stands() bool {
 // then those that become one, then those that a person can approve as they are. A
 // change with a problem on its way is left out, and the others go on.
 func (r round) members(ctx context.Context, active []db.ListActivePromotionsRow, waiting []pgtype.UUID) (members []member, problems error) {
-	add := func(run pgtype.UUID, pull *Pull, branch string) error {
+	add := func(run pgtype.UUID, pull *producthost.Pull, branch string) error {
 		change, err := Load(ctx, db.New(r.Pool), run.Bytes)
 		if err != nil {
 			return err
@@ -141,9 +142,9 @@ func (r round) members(ctx context.Context, active []db.ListActivePromotionsRow,
 			if change.WithdrawnReason.Valid {
 				return nil // the next look closes it
 			}
-			m.branch, m.head = branch, pull.Head.SHA
+			m.branch, m.head = branch, pull.Head
 			if !validHash.MatchString(m.head) || !has(ctx, r.clone, m.head) {
-				remote, err := r.GitHub.Remote(ctx, r.repository.ProductName, branch)
+				remote, err := r.Host.Remote(ctx, r.repository.ProductName, branch)
 				if err != nil {
 					return err
 				}
@@ -386,7 +387,7 @@ func (r round) update(ctx context.Context, s step) error {
 		return err // an approver took it back
 	}
 	product := r.repository.ProductName
-	remote, err := r.GitHub.Remote(ctx, product, s.branch)
+	remote, err := r.Host.Remote(ctx, product, s.branch)
 	if err != nil {
 		return err
 	}
@@ -404,10 +405,11 @@ func (r round) update(ctx context.Context, s step) error {
 // advance puts a commit on top of a branch of the product, and never forces. If
 // somebody pushed meanwhile, the error is gitclone.ErrMoved.
 func (r round) advance(ctx context.Context, remote gitclone.Remote, run uuid.UUID, commit gitclone.Commit) error {
-	if !r.GitHub.Tokens.Signs() {
+	signer, ok := r.Host.(producthost.Signer)
+	if !ok {
 		return r.clone.Push(ctx, remote, commit.Hash)
 	}
-	// GitHub makes the commit, so that it is signed. It needs the files first. They
+	// The host makes the commit, so that it is signed. It needs the files first. They
 	// come with a ref that is no branch: on the branch itself, the signed commit could
 	// only replace the unsigned one by force.
 	ref := "update/" + run.String()
@@ -419,9 +421,9 @@ func (r round) advance(ctx context.Context, remote gitclone.Remote, run uuid.UUI
 			log.Printf("promotion: refs/tada/%s stays on the product: %v", ref, failed)
 		}
 	}()
-	signed, err := r.GitHub.Sign(ctx, r.repository.ProductName, commit)
+	signed, err := signer.Sign(ctx, r.repository.ProductName, commit)
 	if err != nil {
 		return err
 	}
-	return r.GitHub.MoveBranch(ctx, r.repository.ProductName, remote.Branch, signed)
+	return signer.MoveBranch(ctx, r.repository.ProductName, remote.Branch, signed)
 }

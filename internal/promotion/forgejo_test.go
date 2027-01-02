@@ -45,6 +45,9 @@ import (
 	"tada/internal/gen/proto/tada/v1/tadav1connect"
 	"tada/internal/gitclone"
 	"tada/internal/pg"
+	"tada/internal/producthost/forgejo"
+	"tada/internal/producthost/github"
+	"tada/internal/producthost/rest"
 	"tada/internal/runcreds"
 )
 
@@ -198,7 +201,7 @@ func newWorld(t *testing.T) *world {
 	services := pool("DATABASE_URL")
 	w.keeper = &Keeper{
 		Pool: services, Forgejo: w.staging.url, Token: w.staging.token, Dir: t.TempDir(),
-		GitHub: GitHub{API: w.productBot.url + "/api/v1", Git: w.productBot.url, Tokens: Fixed(w.productBot.token)},
+		Host: forgejo.New(w.productBot.url+"/api/v1", w.productBot.url, w.productBot.token),
 	}
 	w.exec(t, `INSERT INTO repositories (id, staging_name, product_name, data_level, data_level_set_by, data_level_set_at, data_level_reason)
 		VALUES ($1, $2, $2, 'eu', 'test', now(), 'test')`, w.id, org+"/"+name)
@@ -367,7 +370,7 @@ func (w *world) commit(t *testing.T, content files) {
 	git(t, w.dir, "checkout", "--quiet", "--detach", "FETCH_HEAD")
 	w.write(t, "a person's commit", content)
 	git(t, w.dir, "push", "--quiet", "origin", "HEAD:refs/heads/"+branch)
-	var pull Pull
+	var pull rest.Pull
 	require.Eventually(t, func() bool {
 		return w.productBot.call(t.Context(), "POST", w.path+"/pulls", object{"head": branch, "base": "main", "title": branch}, &pull) == nil
 	}, 20*time.Second, 200*time.Millisecond)
@@ -403,14 +406,14 @@ func (w *world) branches(t *testing.T) string {
 
 // pulls are all pull requests but those of commit. A pull request whose branch
 // is gone has another name for it, so the title decides.
-func (w *world) pulls(t *testing.T) []Pull {
+func (w *world) pulls(t *testing.T) []rest.Pull {
 	t.Helper()
 	var all []struct {
-		Pull
+		rest.Pull
 		Title string `json:"title"`
 	}
 	w.productBot.must(t, "GET", w.path+"/pulls?state=all", nil, &all)
-	var others []Pull
+	var others []rest.Pull
 	for _, pull := range all {
 		if !strings.HasPrefix(pull.Title, "person/") {
 			others = append(others, pull.Pull)
@@ -1496,7 +1499,7 @@ func TestLook(t *testing.T) {
 	// GitHub does not answer: what was seen before gets old.
 	seen := w.text(t, "SELECT looked_at::text FROM product_looks WHERE repository_id = $1", w.id)
 	broken := *w.keeper
-	broken.GitHub.API = "http://127.0.0.1:1"
+	broken.Host = github.New("http://127.0.0.1:1", "http://127.0.0.1:1", anyToken("t"))
 	broken.look(t.Context(), db.ListRepositoriesRow{ID: pg.UUID(w.id), ProductName: org + "/" + w.name}, w.clone)
 	require.Equal(t, seen, w.text(t, "SELECT looked_at::text FROM product_looks WHERE repository_id = $1", w.id))
 	require.Contains(t, w.text(t, "SELECT failure FROM product_looks WHERE repository_id = $1", w.id), "log of integrations")

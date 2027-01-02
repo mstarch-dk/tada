@@ -17,11 +17,12 @@ var forbidden = regexp.MustCompile(`(?i)/merges?["/?` + "`" + `]|/reviews|/auto-
 
 // readReviews is the only line with the address of reviews. It can only read them,
 // because GitHub approves with POST (TASK-21.19; the owner accepted this exception).
-const readReviews = `return g.call(ctx, repository, http.MethodGet, fmt.Sprintf("/pulls/%d/reviews%s", number, rest), nil, answer)`
+const readReviews = `return a.Call(ctx, repository, http.MethodGet, fmt.Sprintf("/pulls/%d/reviews%s", number, rest), nil, answer)`
 
 // TestNothingMerges: criterion 3 of TASK-30.2. No code of tada has an address with
-// which it could merge or approve. make promotion-test shows the same of the calls
-// that it makes, and make github-contract-test that GitHub refuses them.
+// which it could merge or approve. producthosts.TestWrites shows
+// the same of the calls that each provider makes, make promotion-test of those of
+// the keeper, and make github-contract-test that GitHub refuses them.
 func TestNothingMerges(t *testing.T) {
 	require.Regexp(t, forbidden, `"/pulls/%d/merge"`)
 	require.Regexp(t, forbidden, `enablePullRequestAutoMerge`)
@@ -37,12 +38,12 @@ func TestNothingMerges(t *testing.T) {
 				return err
 			}
 			for i, line := range strings.Split(string(content), "\n") {
-				if strings.TrimSpace(line) == readReviews && filepath.Base(path) == "remarks.go" {
+				if strings.TrimSpace(line) == readReviews && strings.HasSuffix(path, "internal/producthost/rest/rest.go") {
 					reads++
 					continue
 				}
 				if code, _, _ := strings.Cut(line, "// "); forbidden.MatchString(code) {
-					t.Errorf("%s:%d can merge or approve on GitHub: %s", path, i+1, strings.TrimSpace(line))
+					t.Errorf("%s:%d can merge or approve on a product host: %s", path, i+1, strings.TrimSpace(line))
 				}
 			}
 			return nil

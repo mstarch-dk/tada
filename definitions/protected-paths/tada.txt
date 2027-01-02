@@ -37,6 +37,7 @@
 
 # What a change must show before it can be approved and promoted, and the reviewer
 /internal/promotion
+/internal/producthost
 /internal/review
 
 # Who may release definitions, and what checks the signature

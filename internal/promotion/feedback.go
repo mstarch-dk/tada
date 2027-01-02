@@ -16,6 +16,7 @@ import (
 
 	"tada/internal/gen/db"
 	"tada/internal/gitclone"
+	"tada/internal/producthost"
 	"tada/internal/redact"
 )
 
@@ -26,6 +27,9 @@ import (
 // Nothing here waits: each look does what can be done now.
 
 const (
+	// The kinds of pull_feedback that are no remark of the host.
+	kindCheck    = "check"
+	kindConflict = "conflict"
 	// checksAgain is how often CI is asked about a commit until it has ended. After
 	// an hour without a change of the pull request, it probably has none.
 	checksAgain, checksLater = time.Minute, 10 * time.Minute
@@ -40,7 +44,7 @@ const (
 func PullRef(number int32, commit string) string { return fmt.Sprintf("pull/%d/%s", number, commit) }
 
 // listen keeps what is new about an open pull request.
-func (r round) listen(ctx context.Context, run pgtype.UUID, pull Pull, branch string) error {
+func (r round) listen(ctx context.Context, run pgtype.UUID, pull producthost.Pull, branch string) error {
 	q, id := db.New(r.Pool), r.repository.ID
 	if err := q.StartPullWatch(ctx, db.StartPullWatchParams{RepositoryID: id, PullRequestNumber: pull.Number}); err != nil {
 		return err
@@ -90,7 +94,7 @@ func (r round) listen(ctx context.Context, run pgtype.UUID, pull Pull, branch st
 func (r round) meet(ctx context.Context, watch db.PullWatch, run pgtype.UUID, branch, head string) error {
 	q, id, number := db.New(r.Pool), watch.RepositoryID, watch.PullRequestNumber
 	if !has(ctx, r.clone, head) { // the clone is new
-		remote, err := r.GitHub.Remote(ctx, r.repository.ProductName, branch)
+		remote, err := r.Host.Remote(ctx, r.repository.ProductName, branch)
 		if err != nil {
 			return err
 		}
@@ -138,11 +142,11 @@ func (r round) meet(ctx context.Context, watch db.PullWatch, run pgtype.UUID, br
 }
 
 // keepHead brings the end of the pull request to Forgejo, where a run can begin.
-func (r round) keepHead(ctx context.Context, watch db.PullWatch, pull Pull, branch string) (string, error) {
-	if watch.HeadCommit.Valid && watch.HeadCommit.String == pull.Head.SHA {
-		return pull.Head.SHA, nil
+func (r round) keepHead(ctx context.Context, watch db.PullWatch, pull producthost.Pull, branch string) (string, error) {
+	if watch.HeadCommit.Valid && watch.HeadCommit.String == pull.Head {
+		return pull.Head, nil
 	}
-	remote, err := r.GitHub.Remote(ctx, r.repository.ProductName, branch)
+	remote, err := r.Host.Remote(ctx, r.repository.ProductName, branch)
 	if err != nil {
 		return "", err
 	}
@@ -151,7 +155,7 @@ func (r round) keepHead(ctx context.Context, watch db.PullWatch, pull Pull, bran
 		return "", err
 	}
 	if head == watch.HeadCommit.String {
-		return head, nil // GitHub was slower with its own answer
+		return head, nil // the host was slower with its own answer
 	}
 	if err := r.clone.Upload(ctx, r.staging(r.repository, "main"), PullRef(pull.Number, head), head); err != nil {
 		return "", err
@@ -167,35 +171,35 @@ func (r round) keepHead(ctx context.Context, watch db.PullWatch, pull Pull, bran
 	return head, nil
 }
 
-func (r round) readRemarks(ctx context.Context, watch db.PullWatch, pull Pull) error {
+func (r round) readRemarks(ctx context.Context, watch db.PullWatch, pull producthost.Pull) error {
 	began := time.Now()
-	all, err := r.GitHub.remarks(ctx, r.repository.ProductName, pull.Number)
+	all, err := r.Host.Remarks(ctx, r.repository.ProductName, pull)
 	if err != nil {
 		return err
 	}
 	q := db.New(r.Pool)
 	known := map[string][]string{}
-	for _, kind := range []string{kindComment, kindLine, kindReview} {
+	for _, kind := range []string{producthost.KindComment, producthost.KindLine, producthost.KindReview} {
 		if known[kind], err = q.ListKnownFeedback(ctx, db.ListKnownFeedbackParams{RepositoryID: watch.RepositoryID, PullRequestNumber: pull.Number, Kind: kind}); err != nil {
 			return err
 		}
 	}
-	can := map[string]bool{} // by login, as GitHub says now
+	can := map[string]bool{} // by login, as the host says now
 	for _, c := range all {
-		if slices.Contains(known[c.kind], c.id) || watch.CountsFrom.Valid && c.at.Before(watch.CountsFrom.Time) {
+		if slices.Contains(known[c.Kind], c.ID) || watch.CountsFrom.Valid && c.At.Before(watch.CountsFrom.Time) {
 			continue
 		}
-		row := db.AddFeedbackParams{RepositoryID: watch.RepositoryID, PullRequestNumber: pull.Number, Kind: c.kind, SourceID: c.id}
-		if !r.GitHub.byProgram(c.author, pull) {
-			may, asked := can[c.author.Login]
+		row := db.AddFeedbackParams{RepositoryID: watch.RepositoryID, PullRequestNumber: pull.Number, Kind: c.Kind, SourceID: c.ID}
+		if !c.ByProgram {
+			may, asked := can[c.Author.Login]
 			if !asked {
-				if may, err = r.GitHub.CanWrite(ctx, r.repository.ProductName, c.author.Login); err != nil {
+				if may, err = r.Host.CanWrite(ctx, r.repository.ProductName, c.Author.Login); err != nil {
 					return err
 				}
-				can[c.author.Login] = may
+				can[c.Author.Login] = may
 			}
 			if row.Counts = may; may {
-				row.Author, row.About, row.Text = c.author.Login, shorten(c.about, 1000), shorten(redact.Text(c.text, nil), mostRemark)
+				row.Author, row.About, row.Text = c.Author.Login, shorten(c.About, 1000), shorten(redact.Text(c.Text, nil), mostRemark)
 			}
 		}
 		count, err := q.AddFeedback(ctx, row)
@@ -214,34 +218,34 @@ func (r round) readRemarks(ctx context.Context, watch db.PullWatch, pull Pull) e
 
 // readChecks keeps what failed on the newest commit, as soon as all of CI has
 // ended there. What fails on main too is not the fault of the change.
-func (r round) readChecks(ctx context.Context, watch db.PullWatch, pull Pull, head string) error {
+func (r round) readChecks(ctx context.Context, watch db.PullWatch, pull producthost.Pull, head string) error {
 	q, product := db.New(r.Pool), r.repository.ProductName
 	seen := db.SetPullChecksParams{RepositoryID: watch.RepositoryID, PullRequestNumber: pull.Number}
-	checks, err := r.GitHub.checks(ctx, product, head)
-	if errors.Is(err, ErrNoChecks) {
+	checks, err := r.Host.Checks(ctx, product, head)
+	if errors.Is(err, producthost.ErrNoChecks) {
 		return q.SetPullChecks(ctx, seen) // integrations check says so
 	}
 	if err != nil {
 		return err
 	}
-	if len(checks) == 0 || slices.ContainsFunc(checks, func(c ciCheck) bool { return !c.ended }) {
+	if len(checks) == 0 || slices.ContainsFunc(checks, func(c producthost.Check) bool { return !c.Ended }) {
 		return q.SetPullChecks(ctx, seen)
 	}
-	failed := func(c ciCheck) bool { return c.failed }
-	var onMain []ciCheck
+	failed := func(c producthost.Check) bool { return c.Failed }
+	var onMain []producthost.Check
 	if slices.ContainsFunc(checks, failed) {
-		if onMain, err = r.GitHub.checks(ctx, product, r.main); err != nil {
+		if onMain, err = r.Host.Checks(ctx, product, r.main); err != nil {
 			return err
 		}
 	}
 	for _, check := range checks {
-		if !check.failed || watch.CountsFrom.Valid && check.at.Before(watch.CountsFrom.Time) ||
-			slices.ContainsFunc(onMain, func(m ciCheck) bool { return m.failed && m.name == check.name }) {
+		if !check.Failed || watch.CountsFrom.Valid && check.At.Before(watch.CountsFrom.Time) ||
+			slices.ContainsFunc(onMain, func(m producthost.Check) bool { return m.Failed && m.Name == check.Name }) {
 			continue
 		}
 		count, err := q.AddFeedback(ctx, db.AddFeedbackParams{
-			RepositoryID: watch.RepositoryID, PullRequestNumber: pull.Number, Kind: kindCheck, SourceID: shorten(head+" "+check.name, 200), Counts: true,
-			About: shorten(check.name, 300), Text: shorten(redact.Text(r.GitHub.why(ctx, product, check), nil), 19000), CommitSha: pgtype.Text{String: head, Valid: true},
+			RepositoryID: watch.RepositoryID, PullRequestNumber: pull.Number, Kind: kindCheck, SourceID: shorten(head+" "+check.Name, 200), Counts: true,
+			About: shorten(check.Name, 300), Text: shorten(redact.Text(r.Host.Why(ctx, product, check), nil), 19000), CommitSha: pgtype.Text{String: head, Valid: true},
 		})
 		if err != nil {
 			return err
@@ -310,11 +314,11 @@ func (r round) renew(ctx context.Context, change Change, f db.PullFollowup, prom
 	if change.WithdrawnReason.Valid {
 		return nil // the next look ends it
 	}
-	pull, err := r.GitHub.Pull(ctx, r.repository.ProductName, f.PullRequestNumber)
+	pull, err := r.Host.Pull(ctx, r.repository.ProductName, f.PullRequestNumber)
 	if err != nil {
 		return err
 	}
-	if pull.State != "open" || pull.Base.Ref != "main" {
+	if pull.State != producthost.Open || pull.Base != "main" {
 		return r.closed(ctx, change.GetChangeRow, promotion, "the pull request that it was made for is not open any more")
 	}
 	there, tip, err := r.present(ctx, change.GetChangeRow, f, tree, branch)
@@ -375,7 +379,7 @@ func (r round) takeOver(ctx context.Context, change db.GetChangeRow, f db.PullFo
 // present says whether the branch on the product has the commit of the follow-up,
 // also below one of a person, and returns its end.
 func (r round) present(ctx context.Context, change db.GetChangeRow, f db.PullFollowup, tree, branch string) (bool, string, error) {
-	remote, err := r.GitHub.Remote(ctx, r.repository.ProductName, branch)
+	remote, err := r.Host.Remote(ctx, r.repository.ProductName, branch)
 	if err != nil {
 		return false, "", err
 	}
@@ -418,7 +422,7 @@ func (r round) putOnTop(ctx context.Context, change Change, f db.PullFollowup, t
 	if err != nil {
 		return err
 	}
-	remote, err := r.GitHub.Remote(ctx, r.repository.ProductName, branch)
+	remote, err := r.Host.Remote(ctx, r.repository.ProductName, branch)
 	if err != nil {
 		return err
 	}
@@ -501,11 +505,11 @@ func (r round) tell(ctx context.Context) (problems error) {
 
 // say writes a comment, unless the pull request is not open any more.
 func (r round) say(ctx context.Context, number int32, mark, text string) (said bool, err error) {
-	pull, err := r.GitHub.Pull(ctx, r.repository.ProductName, number)
-	if err != nil || pull.State != "open" {
+	pull, err := r.Host.Pull(ctx, r.repository.ProductName, number)
+	if err != nil || pull.State != producthost.Open {
 		return false, err
 	}
-	err = r.GitHub.comment(ctx, r.repository.ProductName, pull, mark, text)
+	err = r.Host.Comment(ctx, r.repository.ProductName, pull, mark, text)
 	return err == nil, err
 }
 

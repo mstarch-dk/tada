@@ -13,6 +13,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"tada/internal/gates"
+	"tada/internal/producthost/forgejo"
 	"tada/internal/runcontrol"
 )
 
@@ -55,12 +56,12 @@ func TestDraftOnGitHub(t *testing.T) {
 	require.Contains(t, w.text(t, `SELECT string_agg(data::text, '') FROM events WHERE run_id = $1 AND type = 'promotion.opened'`, c.run), `"draft": true`)
 
 	number := w.see(t, c).Promotion.PullRequestNumber
-	pull, err := w.keeper.GitHub.Pull(t.Context(), w.row().ProductName, number)
+	pull, err := w.keeper.Host.Pull(t.Context(), w.row().ProductName, number)
 	require.NoError(t, err)
 	require.True(t, pull.Draft)
 	require.Contains(t, pull.Body, "**This is a draft, because tada could not finish it.**")
 	require.Contains(t, pull.Body, "- These gates failed: `tests`.\n- No reviewer has looked at it.")
-	other, err := w.keeper.GitHub.Pull(t.Context(), w.row().ProductName, w.see(t, good).Promotion.PullRequestNumber)
+	other, err := w.keeper.Host.Pull(t.Context(), w.row().ProductName, w.see(t, good).Promotion.PullRequestNumber)
 	require.NoError(t, err)
 	require.False(t, other.Draft)
 
@@ -86,7 +87,7 @@ func TestDraftOnGitHub(t *testing.T) {
 // ready does what the button of GitHub does. The stand-in knows a draft by its title.
 func (w *world) ready(t *testing.T, number int32, title string) {
 	t.Helper()
-	require.NoError(t, w.keeper.GitHub.call(t.Context(), w.row().ProductName, http.MethodPatch, fmt.Sprintf("/pulls/%d", number), map[string]any{"title": title}, nil))
+	require.NoError(t, w.keeper.Host.(*forgejo.Host).Call(t.Context(), w.row().ProductName, http.MethodPatch, fmt.Sprintf("/pulls/%d", number), map[string]any{"title": title}, nil))
 }
 
 // TestNeverADraft: criterion 3 of TASK-30.3. Of an unfinished change that is not
@@ -160,14 +161,14 @@ func TestNoDraftsThere(t *testing.T) {
 	w := newWorld(t)
 	w.allow(t)
 	c := w.unfinished(t, files{"notes.txt": "half of it\n"})
-	forgejo := strings.TrimSuffix(w.keeper.GitHub.API, "/api/v1")
+	standin := w.productBot.url
 	proxy := httptest.NewServer(http.HandlerFunc(func(to http.ResponseWriter, r *http.Request) {
 		if r.Method == http.MethodPost && strings.HasSuffix(r.URL.Path, "/pulls") {
 			to.WriteHeader(http.StatusUnprocessableEntity)
 			_, _ = io.WriteString(to, `{"message": "Draft pull requests are not supported in this repository."}`)
 			return
 		}
-		out, err := http.NewRequestWithContext(r.Context(), r.Method, forgejo+r.URL.RequestURI(), r.Body)
+		out, err := http.NewRequestWithContext(r.Context(), r.Method, standin+r.URL.RequestURI(), r.Body)
 		if err != nil {
 			t.Error(err)
 			return
@@ -183,7 +184,7 @@ func TestNoDraftsThere(t *testing.T) {
 		_, _ = io.Copy(to, answer.Body)
 	}))
 	defer proxy.Close()
-	w.keeper.GitHub.API = proxy.URL + "/api/v1"
+	w.keeper.Host = forgejo.New(proxy.URL+"/api/v1", w.productBot.url, w.productBot.token)
 	w.round(t)
 	w.round(t)
 	require.Contains(t, w.text(t, `SELECT withdrawn_reason FROM runs WHERE id = $1`, c.run), "a draft is not possible")

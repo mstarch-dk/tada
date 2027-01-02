@@ -8,6 +8,8 @@ import (
 	"time"
 
 	"github.com/stretchr/testify/require"
+
+	"tada/internal/producthost/rest"
 )
 
 // edited is what is recorded about the code of a merged change: true, false or
@@ -32,7 +34,7 @@ func (w *world) personCommits(t *testing.T, c change, number int32, content file
 func (w *world) requireHead(t *testing.T, number int32, is func(string) bool) {
 	t.Helper()
 	require.Eventually(t, func() bool {
-		var pull Pull
+		var pull rest.Pull
 		return w.person.call(t.Context(), "GET", fmt.Sprintf("%s/pulls/%d", w.path, number), nil, &pull) == nil && is(pull.Head.SHA)
 	}, 20*time.Second, 100*time.Millisecond, "the pull request has the new commit")
 }
@@ -65,7 +67,7 @@ func TestEdited(t *testing.T) {
 					w.commit(t, files{fmt.Sprintf("other-%d.txt", i): "x\n"})
 				}
 				if test.updated {
-					var before Pull
+					var before rest.Pull
 					w.person.must(t, "GET", fmt.Sprintf("%s/pulls/%d", w.path, pull.Number), nil, &before)
 					w.updateBranch(t, pull.Number)
 					w.requireHead(t, pull.Number, func(now string) bool { return now != before.Head.SHA })
