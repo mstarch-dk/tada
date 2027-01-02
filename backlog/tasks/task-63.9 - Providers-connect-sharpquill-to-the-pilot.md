@@ -5,11 +5,11 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-29T19:46:35Z'
-updated_date: '2027-01-02T09:51:49Z'
+updated_date: '2027-01-02T09:54:34Z'
 field_updated_at:
   status: '2027-01-01T19:14:57.657Z'
   assignee: '2027-01-01T19:14:57.657Z'
-  content: '2027-01-02T09:51:49.267Z'
+  content: '2027-01-02T09:54:34.001Z'
 labels:
   - languages
   - pilot
@@ -188,6 +188,8 @@ Before it, on the commit that is deployed: the suites that #248 requires, pilot-
 The table in docs/admin/security-review.md still says 99239525. It gets this after the update, in a pull request.
 
 **Version 4 of the definitions (step 10).** The prompts of the implementer and the worker: read the linked items first and do not trust an earlier note unchecked, and write nothing secret in the closing note, because the pull request shows it. The third file differs in a comment. Agents, gates and guides are the same. Version 3 is in force, and what judges whether it fits did not change since adb0d85c, so step 8 does not wait for version 4.
+
+2027-01-02, the yes of the owner to step 8, in the form with #248: "Yes, after 248", to the question "May I update both pilot servers (step 8) once you have merged pull request 248?". #248 was still a draft then, so nothing was begun. The yes covers the steps written above for that form, and no opening of the sandbox server.
 <!-- SECTION:NOTES:END -->
 
 ## Questions & answers
