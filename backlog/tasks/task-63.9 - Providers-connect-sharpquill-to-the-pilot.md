@@ -5,11 +5,11 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-29T19:46:35Z'
-updated_date: '2027-01-02T09:04:05Z'
+updated_date: '2027-01-02T09:06:16Z'
 field_updated_at:
   status: '2027-01-01T19:14:57.657Z'
   assignee: '2027-01-01T19:14:57.657Z'
-  content: '2027-01-02T09:04:05.255Z'
+  content: '2027-01-02T09:06:16.053Z'
 labels:
   - languages
   - pilot
@@ -140,6 +140,8 @@ Read there: the app is installed on sharpquill with contents and pull requests (
 2027-01-02, step 11 with the yes of the owner ("Yes, step 11"), not done yet: Forgejo refused to create the repository, status 403, because the token of tada-run-admin has no write:organization. Nothing was created. It needs a token for this one action, as pilot platform-config makes one for itself and deletes it at the end. That is a stronger token than the one in use, so the owner is asked first. docs/admin/repositories.md does not say how the empty repository is made; add it when it has worked.
 
 2027-01-02, step 11 is done, with the yes of the owner to a temporary token ("Yes, temporary token"): the repository mstarch-dk/sharpquill on the Forgejo of the pilot is private and empty, tada-bot may write, and its rules are the same as on market-radar and tada-rehearsal. The check on the server finds no difference on either host. The token had write:organization and write:repository, lived for seconds, is deleted and was refused with 401. docs/admin/repositories.md now has the command. It was tried in this form only against stand-ins; the command that ran on the pilot did the same steps. Next: step 12, by the owner.
+
+2027-01-02, step 12 by the owner: sharpquill is registered on the pilot since 09:05:41Z, with the data level none and no real model in work. main on its Forgejo is 9d126286, the same commit as on GitHub. integrations reaches all three repositories. Next: step 13.
 <!-- SECTION:NOTES:END -->
 
 ## Questions & answers
