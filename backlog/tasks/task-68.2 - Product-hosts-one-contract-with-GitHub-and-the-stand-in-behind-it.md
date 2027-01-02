@@ -1,15 +1,15 @@
 ---
 id: TASK-68.2
 title: 'Product hosts: one contract, with GitHub and the stand-in behind it'
-status: In Progress
+status: Done
 assignee:
   - '@claude'
 created_date: '2027-01-01T17:50:44Z'
-updated_date: '2027-01-02T09:09:31Z'
+updated_date: '2027-01-02T09:16:09Z'
 field_updated_at:
-  status: '2027-01-02T08:11:06.290Z'
+  status: '2027-01-02T09:16:09.214Z'
   assignee: '2027-01-02T08:11:06.290Z'
-  content: '2027-01-02T09:09:31.777Z'
+  content: '2027-01-02T09:16:09.214Z'
 labels:
   - product-hosts
 dependencies: []
@@ -32,6 +32,10 @@ workflow_history:
     checked: {ac: [2, 4, 5, 6]}
   - at: '2027-01-02T09:09:31Z'
     checked: {ac: [1]}
+  - at: '2027-01-02T09:16:09Z'
+    from: In Progress
+    status: Done
+    checked: {ac: [3]}
 ---
 
 ## Description
@@ -50,7 +54,7 @@ Things to respect:
 <!-- AC:BEGIN -->
 - [x] #1 The owner has accepted an ADR about the core and the providers of product hosts
 - [x] #2 GitHub and the stand-in each have a provider, and nothing asks any more whether a host is a stand-in
-- [ ] #3 make promotion-test and make github-contract-test pass, and their expectations are the same as before
+- [x] #3 make promotion-test and make github-contract-test pass, and their expectations are the same as before
 - [x] #4 A test fails if the core names a product host
 - [x] #5 For each provider, a test fails if it makes a call that could merge or approve
 - [x] #6 Providers are protected paths
@@ -74,4 +78,6 @@ Things to respect:
 2027-01-02: make check passed at ff3bbabe with promotion-test, scoreboard-test, dev-e2e and protection-test; kind-e2e skipped, because the configuration of the service is the same. TestGitHubContract passed on tada-promotion-test, without the merge after an approval. Open: that part and TestGitHubContractTags, which need the owner, and the owner's yes to the ADR (proposed: 0054, a core that names no product host, and a provider for each).
 
 2027-01-02: the owner accepted ADR-0054.
+
+2027-01-02: the owner ran make github-contract-test at 35ac13b1 on tada-promotion-test, with an approval and the part about tags. Both passed: with the approval, GitHub still refused the merge by the app, because updates of main are restricted.
 <!-- SECTION:NOTES:END -->
