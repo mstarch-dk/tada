@@ -5,11 +5,11 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-29T19:46:35Z'
-updated_date: '2027-01-02T08:58:38Z'
+updated_date: '2027-01-02T08:59:55Z'
 field_updated_at:
   status: '2027-01-01T19:14:57.657Z'
   assignee: '2027-01-01T19:14:57.657Z'
-  content: '2027-01-02T08:58:38.991Z'
+  content: '2027-01-02T08:59:55.546Z'
 labels:
   - languages
   - pilot
@@ -32,6 +32,8 @@ workflow_history:
   - at: '2027-01-01T19:14:57Z'
     from: To Do
     status: In Progress
+  - at: '2027-01-02T08:59:55Z'
+    checked: {ac: [1]}
 ---
 
 ## Description
@@ -42,7 +44,7 @@ docs/admin/repositories.md has the steps. On 2026-12-29, main of sharpquill had 
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 GitHub enforces the rules on sharpquill, and an attempt of the app to merge, to push to main and to change a workflow was refused
+- [x] #1 GitHub enforces the rules on sharpquill, and an attempt of the app to merge, to push to main and to change a workflow was refused
 - [ ] #2 The pilot runs a version with the .NET provider, its proof passed, and the snapshot of sharpquill is there
 - [ ] #3 The owner has given a yes of their own to runs on sharpquill, with models, data level and review policy
 - [ ] #4 docs/admin/repositories.md is right for a project with several languages
@@ -132,6 +134,8 @@ make check passed on 7e6c262c.
 2027-01-02, step 4: the owner says that sharpquill is added to the GitHub App and to the token of the check. What the app may do there was read at GitHub with the key of the app. Whether the token sees sharpquill shows only when the pilot has the product file.
 
 Read there: the app is installed on sharpquill with contents and pull requests (write) and metadata (read), as on the other products, and not on tada. It cannot write workflows or settings.
+
+2027-01-02, step 5 with the yes of the owner ("Yes, step 5"): make github-product-test PRODUCT=sharpquill passed in 18 s. GitHub refused the app the merge of pull request 3 (405: approval, 4 of 4 checks, "Cannot update this protected ref"), moving main (422), a push to main, and a push that adds a workflow (no workflows permission). Criterion 1 is met: the rulesets are active, protection check finds no difference, and the three attempts were refused.
 <!-- SECTION:NOTES:END -->
 
 ## Questions & answers
