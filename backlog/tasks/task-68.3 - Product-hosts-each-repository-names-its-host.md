@@ -5,11 +5,11 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2027-01-01T17:50:46Z'
-updated_date: '2027-01-02T11:21:06Z'
+updated_date: '2027-01-02T11:22:26Z'
 field_updated_at:
   status: '2027-01-02T09:21:14.180Z'
   assignee: '2027-01-02T09:21:14.180Z'
-  content: '2027-01-02T11:21:06.477Z'
+  content: '2027-01-02T11:22:26.969Z'
 labels:
   - product-hosts
 dependencies:
@@ -69,4 +69,6 @@ make check passed at 190c5caa with all 13 required suites. Skipped: kind-e2e and
 Found by TestTwoHosts: a cancelled git fetch left git-remote-http behind, which kept its connection. gitclone now ends the whole process group (TestSilentHost).
 A name that two hosts have means neither: the name in staging decides. So nobody reaches another repository by accident.
 Open: the line Not built of ADR-0054 waits for the owner's yes.
+
+The owner accepted the change of ADR-0054, and the line is changed.
 <!-- SECTION:NOTES:END -->

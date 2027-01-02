@@ -3,7 +3,7 @@
 - **Status:** Accepted
 - **Date:** 2027-01-02
 - **Deciders:** Martin Starch
-- **Not built:** a repository names its host (68.3 [Repository names its host]), the hard minimum and what is shown (68.4 [Abilities and the hard minimum]), and Forgejo as a product (68.5 [Forgejo provider])
+- **Not built:** the hard minimum and what is shown (68.4 [Abilities and the hard minimum]), and Forgejo as a product (68.5 [Forgejo provider])
 
 ## Context
 
