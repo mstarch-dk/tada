@@ -1,6 +1,6 @@
 # internal/producthost
 
-A **product host** is where a product lives, and where people merge. tada (Think, Architect, Develop, Assure) delivers its work there as a pull request. All that it knows about such a host is in one provider, as [internal/language](../language/language.go) has one for each language. The [promotion](../promotion/README.md) uses only the contract.
+A **product host** is where a product lives, and where people merge. tada (Think, Architect, Develop, Assure) delivers its work there as a pull request. All that it knows about such a host is in one provider, as [internal/language](../language/language.go) has one for each language. The [promotion](../promotion/README.md) uses only the contract. The decision is [ADR-0054](../../docs/adr/0054-a-core-that-names-no-product-host-and-a-provider-for-each.md).
 
 | Part | Does |
 | --- | --- |
