@@ -55,10 +55,10 @@ It answers with a number, such as `GS-1`. On the pages: *Backlog*, your reposito
 ## 4. Let tada do it
 
 - **On the pages:** open the item, choose *Release to tada*, read what the agent will get, and release it. It begins by itself if an administrator has [switched that on](../runbooks/stop-runs.md#let-tada-start-released-items) for the repository.
-- **On the command line:** a start needs the long id of the item, not its number. `tada item view GS-1` shows it as `Id`:
+- **On the command line:** start it with its number:
 
   ```bash
-  tada start --pipeline bugfix <id of the item>
+  tada start --pipeline bugfix GS-1
   ```
 
   Without `--pipeline bugfix`, tada takes its [general pipeline](runs.md#which-pipeline), which does not run with a real model yet.

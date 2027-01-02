@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -361,4 +362,67 @@ func TestOldCommands(t *testing.T) {
 	require.ErrorContains(t, err, "usage: tada item")
 	_, err = c.as("operator", "item", "veiw", "MR-1")
 	require.ErrorContains(t, err, "nor a command for items")
+}
+
+// TestStartByNumber: TASK-64. The number needs a repository, the long id none,
+// and the person reads which item it is.
+func TestStartByNumber(t *testing.T) {
+	c := newCLI(t)
+	_, err := c.as("admin", "item", "settings", "--prefix", "MR")
+	require.NoError(t, err)
+	start := func(args ...string) (string, error) {
+		return c.as("operator", append([]string{"start", "--pipeline", "bugfix", "--detach", "--model", "claude-sonnet-5-5", "--mode", "fake", "--script", "s"}, args...)...)
+	}
+	runs := func() (n int) {
+		t.Helper()
+		require.NoError(t, c.pool.QueryRow(t.Context(), "SELECT count(*) FROM runs r JOIN work_items w ON w.id = r.work_item_id JOIN repositories p ON p.id = w.repository_id WHERE p.staging_name = $1", c.repository).Scan(&n))
+		return n
+	}
+	started := func(number, title string, args ...string) {
+		t.Helper()
+		before := runs()
+		out, err := start(args...)
+		require.NoError(t, err, out)
+		require.Regexp(t, "(?m)^"+regexp.QuoteMeta(number+" in "+c.repository+": "+title)+"\nrun [0-9a-f-]{36}$", out)
+		require.Equal(t, before+1, runs())
+		require.Contains(t, c.do("item", "view", "--repo", c.repository, number), "State:         in progress")
+	}
+	refused := func(want string, args ...string) {
+		t.Helper()
+		before := runs()
+		_, err := start(args...)
+		require.ErrorContains(t, err, want)
+		require.ErrorContains(t, err, "Nothing was started")
+		require.Equal(t, before, runs())
+	}
+	var numbers []string
+	for _, title := range []string{"One", "Two", "Three", "Four"} {
+		numbers = append(numbers, c.create(title, "--description", "x"))
+	}
+	last := c.json("item", "item", "view", numbers[3])["item"].(map[string]any)["id"].(string)
+
+	started(numbers[0], "One", numbers[0])
+	refused("tada item list", "MR-99")
+
+	// --repo counts before TADA_REPOSITORY, and that before the checkout.
+	checkout := t.TempDir()
+	t.Chdir(checkout)
+	git := func(args ...string) {
+		t.Helper()
+		out, err := exec.Command("git", args...).CombinedOutput()
+		require.NoError(t, err, string(out))
+	}
+	git("init", "--quiet")
+	git("remote", "add", "origin", "https://github.com/acme/another.git")
+	t.Setenv("TADA_REPOSITORY", "acme/wrong")
+	refused("acme/wrong", numbers[1])
+	started(numbers[1], "Two", "--repo", c.repository, strings.ToLower(numbers[1]))
+	t.Setenv("TADA_REPOSITORY", "")
+	refused("acme/another", numbers[2])
+	git("remote", "set-url", "origin", "https://github.com/"+c.repository+".git")
+	started(numbers[2], "Three", numbers[2])
+
+	git("remote", "remove", "origin")
+	refused("--repo <owner/name>", numbers[3])
+	started(numbers[3], "Four", last)
 }

@@ -37,7 +37,7 @@ var commands = append([]command{
 	{"role grant", "<person id> <role>", "give a person a role: viewer, operator, approver or admin", 2, grantRole},
 	{"role revoke", "<person id> <role>", "take a role away, from the next request on", 2, revokeRole},
 	{"item", "[--source <address>] <owner/name> <file>", "store the bug that a file describes as a work item; its first line is the title. Nothing starts", 2, newItem},
-	{"start", "[flags] <work item id>", "start a run on a work item, and follow it. tada start -h shows the flags", 1, startItem},
+	{"start", "[flags] <number>", "start a run on an item, such as MR-12, and follow it. The long id of the item works too. tada start -h shows the flags", 1, startItem},
 	{"run", "[flags] <owner/name> <file>", "item and start in one: do the work that a file describes, and follow the run. tada run -h shows the flags", 1, startRun},
 	{"plan", "[flags] <number> | [flags] <owner/name> <file>", "let an agent turn a specification into an epic with drafts, and follow the run. The specification is an item or a file. Nothing is released. tada plan -h shows the flags", 1, startPlan},
 	{"rework", "[flags] <number> [<file>|-]", "let an agent change a plan that nobody has approved, and follow the run. The number is that of the epic or of the specification. The file has your request, or --request has it as a text. As often as you want: the page of the plan shows what each round changed, and there a person approves it. tada rework -h shows the flags", 1, startRework},
