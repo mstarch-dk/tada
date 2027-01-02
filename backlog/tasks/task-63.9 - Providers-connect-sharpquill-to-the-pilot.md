@@ -5,11 +5,11 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-29T19:46:35Z'
-updated_date: '2027-01-02T09:30:20Z'
+updated_date: '2027-01-02T09:36:09Z'
 field_updated_at:
   status: '2027-01-01T19:14:57.657Z'
   assignee: '2027-01-01T19:14:57.657Z'
-  content: '2027-01-02T09:30:20.586Z'
+  content: '2027-01-02T09:36:09.444Z'
 labels:
   - languages
   - pilot
@@ -148,6 +148,16 @@ Read there: the app is installed on sharpquill with contents and pull requests (
 2027-01-02, step 13 with the yes of the owner ("Yes, step 13"): the snapshot tada-environment:sharpquill-9d126286cb6b was built under gVisor in 2m41s and sent in 11 minutes. On the sandbox server, its layers and its description are the same as here, and it is the latest of sharpquill. Its ID differs (20c933e8 there, ff92aa10 here). Criterion 2 is met: the pilot runs adb0d85c with the .NET provider, its proof passed on 2027-01-01 at 20:36:56Z, and the snapshot is there.
 
 A gap in the plan: the image of Postgres that the environment names is not on the sandbox server, and a run cannot fetch it. So no run on sharpquill could start yet. Recommended: fetch this one image by its checksum during the update of step 8, while the server is open, and run the proof after it. The general repair is 63.13 [Images of services].
+
+2027-01-02, hand-over. The session that did steps 1 to 5 and 11 to 13 is archived by the owner.
+
+- **Done:** steps 1 to 7 and 11 to 13. The pull request of step 6 is #246. Criteria 1 and 2 are met.
+- **Tests before the next update of the pilot:** gates-test, environment-test and scoreboard-test, which #241 required, passed on 6d15674b (main up to #246). Not covered by it: #247 [Contract for product hosts] came later and lacks suites of its own; `make check-plan` names them. kill-test was not run for many merges; the owner decides.
+- **Next, step 8, needs a yes:** the second update of both servers, from adb0d85c to main, with migrations 66 and 67 or later ones. It brings the product file. While the sandbox server is open, fetch the image of Postgres that definitions/environments/sharpquill.yaml names, by its checksum, and run the proof afterwards. Without this image no run on sharpquill can start. Look first whether another session updates the servers.
+- **After it:** look whether the check of the rules sees the exceptions on sharpquill, which shows that its token was extended. Compare the 11 minimum controls with the new version. Version 4 of the definitions (step 10) is open.
+- **Then the yes of the owner for each:** 14 the data level, 15 a real model, 16 the review policy and the prefix. Questions 3 to 6 are not answered. Nothing so far allows a run on sharpquill, and its data level is none.
+- **Criterion 4:** docs/admin/repositories.md is on main. Still missing is that the image of a service has to be brought to the sandbox server: 63.13 [Images of services].
+- **Copy of the old branch protection of sharpquill:** in the private directory of the pilot, for going back.
 <!-- SECTION:NOTES:END -->
 
 ## Questions & answers
