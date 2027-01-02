@@ -5,11 +5,11 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-29T19:46:35Z'
-updated_date: '2027-01-02T08:10:39Z'
+updated_date: '2027-01-02T08:12:35Z'
 field_updated_at:
   status: '2027-01-01T19:14:57.657Z'
   assignee: '2027-01-01T19:14:57.657Z'
-  content: '2027-01-02T08:10:39.069Z'
+  content: '2027-01-02T08:12:35.129Z'
 labels:
   - languages
   - pilot
@@ -126,6 +126,8 @@ Criterion 4 is prepared on the branch of this task: docs/admin/repositories.md h
 - Version 3 of the definitions still fits; version 4 is open.
 
 make check passed on 7e6c262c.
+
+2027-01-02, step 3 with the yes of the owner ("Yes, step 3"): the old branch protection of sharpquill is removed, after its copy was compared with GitHub and found equal. The rulesets hold on main, with the four required checks, and protection check finds no difference on any of the three products. So step 7 is done too, and not by this task: CODEOWNERS of market-radar and tada-rehearsal is that of the list again. Next: step 4, by the owner.
 <!-- SECTION:NOTES:END -->
 
 ## Questions & answers
@@ -136,6 +138,10 @@ make check passed on 7e6c262c.
 Asked 2027-01-01T19:15:00Z by @claude
 
 > Do the rulesets of tada replace the old branch protection of sharpquill, or stand beside it? Recommended: replace it, after the rulesets are on and compared. They contain all of it, with the same four checks, and two places can drift apart without anybody noticing.
+
+Answered 2027-01-02T08:12:32Z by @mstarch
+
+> Replace it. The owner on 2027-01-02: "Yes, step 3".
 
 ### Q2
 
