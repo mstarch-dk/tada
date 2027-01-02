@@ -85,3 +85,23 @@ func TestSnapshotWhileItsTagMoves(t *testing.T) {
 		})
 	}
 }
+
+// TestMissing: only the answer that there is no such image counts as one that is
+// missing. Another problem can pass by itself.
+func TestMissing(t *testing.T) {
+	bin := t.TempDir()
+	t.Setenv("PATH", bin+":"+os.Getenv("PATH"))
+	services := []Service{{Name: "a", Image: "a@" + hashOld}, {Name: "b", Image: "b@" + hashNew}}
+	missing := func(script string) ([]Service, error) {
+		require.NoError(t, os.WriteFile(filepath.Join(bin, "docker"), []byte("#!/bin/sh\n"+script), 0o700))
+		return Images{}.Missing(t.Context(), services)
+	}
+	none, err := missing("exit 0")
+	require.NoError(t, err)
+	require.Empty(t, none)
+	one, err := missing(`case "$*" in "image inspect "*b@*) echo "Error response from daemon: No such image: b" >&2; exit 1 ;; esac`)
+	require.NoError(t, err)
+	require.Equal(t, services[1:], one)
+	_, err = missing("echo 'ssh: connection refused' >&2; exit 1")
+	require.ErrorContains(t, err, "connection refused")
+}

@@ -150,6 +150,16 @@ PILOT_DIR=~/tada-pilot deploy/pilot/pilot ship tada-environment:<name>-<commit>
 
 Run it only after the proof has passed. **Tried with `tada-rehearsal` on 2026-12-26.**
 
+**If the environment names services, such as Postgres,** `pilot ship` brings their images too, before the snapshot. Your machine fetches them from their registry by the checksum in the file, so it needs the internet, and the sandbox server stays closed. An image that is there already is not sent again. A new version of such an image is a change of the environment: update, build the snapshot again, and ship it.
+
+Then ask tada whether everything is there, for all repositories that it knows; yours is in the list after [step 5](#5-tell-tada-about-it). Each line must begin with `ok`:
+
+```bash
+PILOT_DIR=~/tada-pilot deploy/pilot/pilot ssh platform docker exec tada-orchestrator-worker-1 orchestrator-worker environments
+```
+
+If only the image of a service is missing, the line has the command that brings it, such as `pilot ship postgres:17@sha256:<checksum>`. A run that lacks one ends at its start with the same command in its reason, and has cost nothing. Start it again afterwards.
+
 ## 8. Choose the settings
 
 - [ ] **Agents can read the backlog:** [approve the tools](../../internal/backlogtools/README.md#a-new-environment). This counts for all repositories, so it is needed only once.

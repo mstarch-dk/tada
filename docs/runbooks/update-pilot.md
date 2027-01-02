@@ -101,6 +101,13 @@ Keep the list of contents with it: `make sbom`, and copy `sbom/` to your private
 - [ ] `deploy/pilot/pilot proof` passes. It shows also that the sandbox server is closed. Without it no run can work.
 - [ ] No alert is firing, and all services are green in Grafana.
 - [ ] **Did anything in `definitions/` change?** Then bring it into `platform-config` and [sign a version](platform-config.md#release-a-version). Until then, runs follow the version from before. If the new tada cannot follow that one, no run begins and [DefinitionsUnusable](../admin/alerts.md#definitionsunusable) fires.
+- [ ] **The sandbox server has every snapshot and every image of a service.** Each line must begin with `ok`. What is missing comes with [`pilot ship`](../admin/repositories.md#7-bring-the-environment-to-the-servers), and the server stays closed for that:
+
+```bash
+deploy/pilot/pilot ssh platform docker exec tada-orchestrator-worker-1 orchestrator-worker environments
+```
+
+- [ ] **Did a file in `definitions/environments/` change?** Then build and ship its snapshot again. Until then, runs work with the one from before.
 - [ ] Write the date and what was updated in your private directory.
 
 ## The object storage

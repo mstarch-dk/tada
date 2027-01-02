@@ -83,6 +83,8 @@ type Snapshots interface {
 	// Latest returns environment.ErrNoSnapshot if there is none.
 	Latest(ctx context.Context, name string) (environment.Snapshot, error)
 	Open(ctx context.Context, image string) (environment.Snapshot, error)
+	// Missing returns the services whose image no sandbox could start.
+	Missing(ctx context.Context, services []environment.Service) ([]environment.Service, error)
 }
 
 func ended() error {

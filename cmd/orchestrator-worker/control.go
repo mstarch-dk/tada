@@ -37,6 +37,7 @@ const usage = `usage, for an administrator on the server:
   orchestrator-worker auto-start <owner/name in staging> on [pipeline=bugfix|work] [mode=live|record] "who you are, and why"
   orchestrator-worker auto-start <owner/name in staging> off "who you are, and why"
   orchestrator-worker patch <run id>
+  orchestrator-worker environments
   orchestrator-worker attention
   orchestrator-worker definitions`
 
@@ -85,7 +86,7 @@ func (c console) run(args []string) error {
 		if rest == 2 {
 			return errors.New(usage)
 		}
-	case at(0) == "patch" && len(args) == 2, (at(0) == "status" || at(0) == "attention" || at(0) == "definitions") && len(args) == 1, at(0) == "limits":
+	case at(0) == "patch" && len(args) == 2, (at(0) == "status" || at(0) == "environments" || at(0) == "attention" || at(0) == "definitions") && len(args) == 1, at(0) == "limits":
 	default:
 		return errors.New(usage)
 	}
@@ -155,6 +156,8 @@ func (c console) run(args []string) error {
 		return nil
 	case "patch":
 		return c.patch(ctx, at(1))
+	case "environments":
+		return c.environments(ctx)
 	case "attention": // for the timer that raises alerts: deploy/pilot/platform/attention.sh
 		metrics, err := runcontrol.Attention(ctx, c.pool, time.Now())
 		_, _ = io.WriteString(c.out, metrics)

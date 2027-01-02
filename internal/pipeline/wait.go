@@ -450,7 +450,26 @@ func (a *Activities) fit(ctx context.Context, row db.GetRunRow, set *definition.
 	if errors.Is(err, environment.ErrNoSnapshot) {
 		err = person("the environment %s has no snapshot; env-builder makes one", name)
 	}
+	if err == nil {
+		err = servicesThere(ctx, a.Images, snapshot)
+	}
 	return pipeline, snapshot, err
+}
+
+// servicesThere: without the image of a service, every sandbox of the run would
+// fail, so a person hears of it before anything costs money.
+func servicesThere(ctx context.Context, images Snapshots, snapshot environment.Snapshot) error {
+	missing, err := images.Missing(ctx, snapshot.Specification.Services)
+	if err != nil || len(missing) == 0 {
+		return err
+	}
+	var names, commands []string
+	for _, service := range missing {
+		names = append(names, fmt.Sprintf("%s (%s)", service.Name, service.Image))
+		commands = append(commands, "`pilot ship "+service.Image+"`")
+	}
+	return person("the environment %s lacks the image of a service on the sandbox server: %s. Run %s (docs/admin/repositories.md), then start the run again",
+		snapshot.Specification.Name, strings.Join(names, ", "), strings.Join(commands, " and "))
 }
 
 // stillFits: the run was made with the newest definitions of that moment, and a

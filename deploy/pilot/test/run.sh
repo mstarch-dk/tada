@@ -27,7 +27,7 @@ image_of() { sed -n "s|^ *image: *\($1[^ ]*\).*|\1|p" "$pilot/platform/compose.y
 # The steps in their order, each with those that it needs. A step runs only when
 # those have passed. What a step leaves for a later one is on the servers or in
 # $work, not in a variable: each runs in a shell of its own.
-steps=(terraform rules servers private deploy tokens tunnel proof proof-ends vpn pages between database metrics github protected tools definitions secret backup restore)
+steps=(terraform rules servers private deploy tokens tunnel proof services proof-ends vpn pages between database metrics github protected tools definitions secret backup restore)
 static=" terraform rules "
 declare -A needs=(
   [servers]="terraform rules"
@@ -36,6 +36,7 @@ declare -A needs=(
   [tokens]=deploy
   [tunnel]=tokens
   [proof]=tokens
+  [services]=proof
   [proof-ends]=proof
   [vpn]=tokens
   [pages]=vpn
@@ -49,7 +50,7 @@ declare -A needs=(
   [secret]=tools
   [backup]=vpn
   # It replaces the platform server, and with it what another failure left there.
-  [restore]="tunnel proof proof-ends vpn pages between database metrics github protected tools definitions secret backup"
+  [restore]="tunnel proof services proof-ends vpn pages between database metrics github protected tools definitions secret backup"
 )
 
 step() { printf '\n== %s (%s s)\n' "$*" "$SECONDS"; }
@@ -406,6 +407,68 @@ refused "before the proof" "no record"
 tada proof
 permitted "after the proof"
 on sandbox cp /etc/tada/proof /root/proof # for the steps that end it, and for the restore
+}
+
+step_services() {
+step "A product with a service, whose image no sandbox can fetch"
+if ((partial)); then on sandbox cp /root/proof /etc/tada/proof; fi
+local environment=go-postgres-ledger image snapshot label answer row
+image=$(sed -n 's/^ *image: //p' "definitions/environments/$environment.yaml")
+[[ $image == *@sha256:* && $image != *$'\n'* ]] || fail "the environment $environment does not have one service: $image"
+snapshot=tada-environment:$environment-rehearsal
+# What the steps for an update and for a new product ask.
+environments() { on platform docker exec tada-orchestrator-worker-1 orchestrator-worker environments 2>&1; }
+lacks_image() { # lacks_image <when>
+  if answer=$(environments); then fail "nobody notices that the image of a service is missing $1: $answer"; fi
+  [[ $answer == *"MISSING  acme/$environment: the image of the service postgres. Run: pilot ship $image"* ]] || fail "the check of the environments $1: $answer"
+  ok "tada names the missing image and the command $1"
+}
+# start_service : as the worker starts the service of a run
+start_service() {
+  local status=0
+  create_net >/dev/null || return
+  ask run --rm --name tada.tada.rehearsal.sidecar-postgres --label tada.sandbox.namespace=tada --label tada.sandbox.id=rehearsal \
+    --cap-drop ALL --security-opt no-new-privileges --read-only --restart no --no-healthcheck --log-driver local --log-opt max-size=1m --log-opt max-file=2 \
+    --runtime runsc --user 70:70 --cpus 1 --memory 128m --memory-swap 128m --pids-limit 64 --network "$net" --dns 0.0.0.0 --dns-search . \
+    --entrypoint postgres "$image" --version || status=1
+  ask network rm "$net" >/dev/null || true
+  return "$status"
+}
+# The volumes keep images of earlier runs.
+on sandbox sh -c 'docker image rm --force "$@" >/dev/null 2>&1 || true' sh "$snapshot" "$image"
+run_psql "DELETE FROM repositories WHERE staging_name = 'rehearsal/services'" >/dev/null
+run_psql "INSERT INTO repositories (staging_name, product_name) VALUES ('rehearsal/services', 'acme/$environment')" >/dev/null
+
+lacks_image "before it was sent"
+[[ $answer == *"MISSING  acme/$environment: the snapshot"* ]] || fail "the check does not see that the snapshot is missing: $answer"
+if answer=$(ask pull "$image"); then fail "the worker can fetch an image"; fi
+[[ $answer == *docker-proxy*"not allowed"* ]] || fail "docker-proxy, asked to fetch an image: $answer"
+if answer=$(start_service); then fail "a service starts without its image: $answer"; fi
+if on sandbox timeout 20 docker pull --quiet "$image" >/dev/null 2>&1; then fail "the sandbox server can fetch an image"; fi
+ok "nothing fetches it: not docker-proxy, and not the server itself"
+
+label=$(go run ./deploy/pilot/test/description "$environment")
+# Without the label of the latest snapshot: the local stack would take it for its own.
+docker build --quiet --label "tada.environment.snapshot=$label" --tag "$snapshot" - >/dev/null <<<"FROM $(sed -n 's/^IMAGE=//p' "$pilot/proof.sh")"
+tada ship "$snapshot" || fail "the snapshot does not arrive"
+[[ $(tada ship "$snapshot") == *"$image is there already"* ]] || fail "the image of the service is sent again"
+docker image rm "$snapshot" >/dev/null
+on sandbox sh -c 'id=$(docker create "$1" true) && docker commit --change "LABEL tada.environment.latest=$2" "$id" "$1" >/dev/null && docker rm "$id" >/dev/null' sh "$snapshot" "$environment"
+answer=$(environments) || true
+row=$(grep "acme/$environment" <<<"$answer" || true)
+[[ $row == "ok "*"the images of 1 services" ]] || fail "the check after the snapshot was sent: $answer"
+ok "pilot ship brings the image of the service with the snapshot, and the server stays closed"
+answer=$(start_service) || fail "the service does not start: $answer"
+[[ $answer == *"postgres (PostgreSQL)"* ]] || fail "the service does not start: $answer"
+ok "the service starts under gVisor, by the checksum of the environment"
+
+on sandbox docker image rm "$image" >/dev/null
+lacks_image "when only the image is gone"
+tada ship "$image"
+[[ $(environments || true) == *"ok       acme/$environment"* ]] || fail "the image that was sent alone is not found"
+ok "the image can be sent alone"
+run_psql "DELETE FROM repositories WHERE staging_name = 'rehearsal/services'" >/dev/null
+on sandbox docker image rm "$snapshot" >/dev/null
 }
 
 step_proof_ends() {

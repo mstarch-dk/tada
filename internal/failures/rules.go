@@ -93,6 +93,7 @@ var Rules = []Rule{
 		"the instructions for agents ",
 	)},
 	{"no-snapshot", Environment, "the environment of the repository was not built", func(f Facts) bool { return noSnapshot.MatchString(f.Reason) }},
+	{"no-service-image", Environment, "the image of a service of the environment is not on the sandbox server", func(f Facts) bool { return noService.MatchString(f.Reason) }},
 	{"newer-change", TadaError, "another change was faster, and this one did not fit on it", begins(
 		"the change does not fit on the main of now; ",
 		"the change does not fit on a newer change in staging; ",
@@ -111,6 +112,7 @@ var Rules = []Rule{
 var (
 	outage       = regexp.MustCompile(`^(no answer|status (408|429|5[0-9][0-9]):)`)
 	access       = regexp.MustCompile(`^status (401|402|403):`)
+	noService    = regexp.MustCompile(`^the environment [A-Za-z0-9._-]+ lacks the image of a service `)
 	noSnapshot   = regexp.MustCompile(`^the environment [A-Za-z0-9._-]+ has no snapshot; `)
 	stagingMoved = regexp.MustCompile(`^staging moved [0-9]+ times while the gates ran`)
 )

@@ -68,6 +68,7 @@ To work on a step that does not fail, start with `KEEP=1 make pilot-test`. The s
 | `tokens` | Users and tokens in Forgejo, and the worker's way to the sandbox server | `deploy` |
 | `tunnel` | What the private network shows of a request of a sandbox, a restart of each end, and new keys | `tokens` |
 | `proof` | The proof of ADR-0005, 6 to 15 minutes | `tokens` |
+| `services` | A product with a service: what tada says while its image is missing, that nothing can fetch it, and `pilot ship` | `proof` |
 | `proof-ends` | What ends the proof | `proof` |
 | `vpn` | Ports from the internet, and the VPN | `tokens` |
 | `pages` | The pages at their own address: the login up to GitHub, that no other service gets the session, and the way there from a server without them | `vpn` |
@@ -91,6 +92,7 @@ A new step in `test/run.sh` needs its name in `steps` and what it depends on in 
 | Set-up of empty servers, deployment, start after Docker restarts | Terraform creates what it plans; a reboot |
 | From a sandbox under gVisor only four services answer. After an escape, with the server's firewall off, the platform server has four open ports in the tunnel, and none on its private address | Hetzner's Cloud Firewall. A rule in the container plays its part, so closing the internet after an escape is **not** shown |
 | No sandbox starts before the proof, after a change of the firewall, after a way to the internet was open, or after a new set-up and deployment. A restart of Docker changes nothing | The same after a restart with another kernel |
+| The image of a service arrives with the snapshot while the sandbox server is closed, under the checksum of the environment, and starts under gVisor. tada names a missing one, and `docker-proxy` fetches none | A whole run with a service |
 | No TCP port answers from outside; the VPN leads to the services | The same from the real internet |
 | The metadata address is blocked for everybody but root | The real metadata address |
 | Services reach only what is on the list | |
@@ -117,6 +119,6 @@ A new step in `test/run.sh` needs its name in `steps` and what it depends on in 
 - **Traces go nowhere:** the pilot has no collector and no Tempo yet. Nothing else depends on them.
 - **The backups keep runs that tada has deleted** for up to about 6 months more, but no transcripts; see [ADR-0027](../../docs/adr/0027-who-may-read-recorded-data-and-how-long-it-is-kept.md).
 - **The copy of the audit log is on the same server as the database.** It shows what a service or the role for migrations changed. Whoever takes over the whole platform server can delete both, and then only the nightly backup is left. A locked bucket at Hetzner would change that. It needs a name and region that can be set.
-- **Snapshots of environments** are built on the machine of the server administrator, and `pilot ship` brings them to the sandbox server, which has no internet ([how](../../docs/admin/repositories.md#7-bring-the-environment-to-the-servers)). It goes past `docker-proxy`, so nothing stops it before the proof.
+- **Snapshots of environments** are built on the machine of the server administrator, and `pilot ship` brings them, with the images of their services, to the sandbox server, which has no internet ([how](../../docs/admin/repositories.md#7-bring-the-environment-to-the-servers)). It goes past `docker-proxy`, so nothing stops it before the proof.
 - **The clock of the sandbox server** is set only during maintenance, because nothing may go out otherwise. An alert comes when it is wrong by 30 seconds.
 - **Whoever takes over the platform server can delete the backups,** because restic needs that right to clean up. Versioning of the bucket helps only as long as nobody deletes the versions too.

@@ -127,6 +127,9 @@ func (r Registry) Latest(ctx context.Context, name string) (Snapshot, error) {
 	return snapshot, err
 }
 
+// Missing finds nothing: in a cluster, the nodes fetch the images of services.
+func (r Registry) Missing(context.Context, []Service) ([]Service, error) { return nil, nil }
+
 // Open returns a snapshot by its image, as Latest has given it.
 func (r Registry) Open(ctx context.Context, image string) (Snapshot, error) {
 	digest, ok := strings.CutPrefix(image, r.Repository+"@")
