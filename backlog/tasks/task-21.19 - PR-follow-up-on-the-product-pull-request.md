@@ -5,11 +5,11 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-22T07:39:39Z'
-updated_date: '2026-12-30T20:10:49Z'
+updated_date: '2027-01-02T08:08:57Z'
 field_updated_at:
   status: '2026-12-28T15:26:39.266Z'
   assignee: '2026-12-28T15:26:39.266Z'
-  content: '2026-12-30T20:10:49.021Z'
+  content: '2027-01-02T08:08:57.868Z'
 labels:
   - phase-2
   - tools
@@ -119,6 +119,27 @@ H. An exception in a safety test
 Left out
 - A change that conflicts with main before it has a pull request goes to a person, as today. It is no follow-up of a pull request.
 - Running a failed check again, which would need a right to write.
+
+I. The pilot (criterion 7), proposed on 2027-01-02. The owner has not said yes to any step yet. Each step marked (yes) needs its own yes at that moment.
+
+State, only read: the pilot runs adb0d85c since 2027-01-01, which has the follow-up, so no update is needed. make github-contract-test passed on 2027-01-01. Pull request 6 of tada-rehearsal is open, made by run 01a2c27a (work, mode manual, Mistral, with Claude as reviewer), and the owner's comment of 2026-12-29 waits there. 0 of its 5 rounds are used. The data level is none and a real model in work is refused, by the records of 2026-12-29; step 1 looks again.
+
+Everything happens in tada-rehearsal. Highest cost: 2 euros for each round, so 6 euros for three, inside the 10 euros that all runs may cost in 24 hours. The two runs there on 2026-12-29 cost 0.10 and 0.09 euro, so below 1 euro is likely.
+
+0. Nothing is changed: tada failures shows the class of run 01a2c694 of market-radar, which failed on 2026-12-30. This can meet criterion 5 of 21.22 [Failure classification].
+1. Look: tada status, the level and the permission of tada-rehearsal, no active run, no alert that matters. Ask the sessions of 30 and 63.9 whether they use the pilot.
+2. (yes, the owner at GitHub) Checks, Actions and Commit statuses to read-only for the app, and accept it for the installation: docs/runbooks/github-app.md. Opens access: tada, and whoever steals its key, can read checks and logs in every repository where the app is installed. From then on, a failed check on an open pull request of tada starts a run wherever real runs are allowed. Shown by: integrations check no longer says that it cannot answer failed checks.
+3. (yes, merge by the owner) Pull request 7 of tada-rehearsal, so that make test prints no made-up secrets any more. Pull request 8 (CODEOWNERS) belongs to another session; merge it before step 4 or after step 8, not between.
+4. (yes, the owner as admin) Level standard and real-model allow for tada-rehearsal. Opens access: Mistral and Anthropic see this public test code. The comment that waits starts round 1 by itself.
+5. Round 1, a comment: "ensure that make lint and make build are run". The agent may answer without a change. Shown by: one run for the comment, one comment of tada, and no second run from it. If there is a change, the owner approves the new tree in tada before it reaches the pull request.
+6. (yes) Round 2, a failed check and a commit of a person: a commit on the branch of pull request 6 takes the repair back, so CI fails. Shown by: a round starts by itself, the commit of the person stays in the history, the gates and the reviewer look again, and CI is green after the approval of the owner.
+7. (yes, merge by the owner) Round 3, a conflict: a small pull request on main changes the same lines of internal/inventory/csv.go. Shown by: one merge commit with both parents, no force push, and a comment that names the file.
+8. (yes, the owner as admin) Close the access at once after the last round, also if something failed: level none and real-model refuse. Then the owner merges or closes pull request 6, and tada records it.
+9. Record the runs, their cost and the result here; correct the sentences "nobody has done this with the real app yet" in docs/runbooks/github-app.md and "tested only with a stand-in" in docs/guide/decide.md; tick criterion 7.
+
+Stop, close the access and report if: a round does something that is not listed here, a run reaches its cost limit, anything is pushed without the approval of the owner, or a commit of a person is lost.
+
+Not shown by this: several pull requests at once, a comment of a stranger (only the owner may write there; promotion-test covers it), and the end after five rounds.
 <!-- SECTION:PLAN:END -->
 
 ## Implementation Notes
