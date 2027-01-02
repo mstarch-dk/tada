@@ -5,11 +5,11 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-29T19:46:35Z'
-updated_date: '2027-01-02T08:12:35Z'
+updated_date: '2027-01-02T08:58:38Z'
 field_updated_at:
   status: '2027-01-01T19:14:57.657Z'
   assignee: '2027-01-01T19:14:57.657Z'
-  content: '2027-01-02T08:12:35.129Z'
+  content: '2027-01-02T08:58:38.991Z'
 labels:
   - languages
   - pilot
@@ -128,6 +128,10 @@ Criterion 4 is prepared on the branch of this task: docs/admin/repositories.md h
 make check passed on 7e6c262c.
 
 2027-01-02, step 3 with the yes of the owner ("Yes, step 3"): the old branch protection of sharpquill is removed, after its copy was compared with GitHub and found equal. The rulesets hold on main, with the four required checks, and protection check finds no difference on any of the three products. So step 7 is done too, and not by this task: CODEOWNERS of market-radar and tada-rehearsal is that of the list again. Next: step 4, by the owner.
+
+2027-01-02, step 4: the owner says that sharpquill is added to the GitHub App and to the token of the check. What the app may do there was read at GitHub with the key of the app. Whether the token sees sharpquill shows only when the pilot has the product file.
+
+Read there: the app is installed on sharpquill with contents and pull requests (write) and metadata (read), as on the other products, and not on tada. It cannot write workflows or settings.
 <!-- SECTION:NOTES:END -->
 
 ## Questions & answers
