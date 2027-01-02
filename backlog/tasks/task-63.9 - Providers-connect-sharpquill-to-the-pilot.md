@@ -5,11 +5,11 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-29T19:46:35Z'
-updated_date: '2027-01-02T09:36:09Z'
+updated_date: '2027-01-02T09:51:49Z'
 field_updated_at:
   status: '2027-01-01T19:14:57.657Z'
   assignee: '2027-01-01T19:14:57.657Z'
-  content: '2027-01-02T09:36:09.444Z'
+  content: '2027-01-02T09:51:49.267Z'
 labels:
   - languages
   - pilot
@@ -158,6 +158,36 @@ A gap in the plan: the image of Postgres that the environment names is not on th
 - **Then the yes of the owner for each:** 14 the data level, 15 a real model, 16 the review policy and the prefix. Questions 3 to 6 are not answered. Nothing so far allows a run on sharpquill, and its data level is none.
 - **Criterion 4:** docs/admin/repositories.md is on main. Still missing is that the image of a service has to be brought to the sandbox server: 63.13 [Images of services].
 - **Copy of the old branch protection of sharpquill:** in the private directory of the pilot, for going back.
+
+2027-01-02, step 8 prepared, only by reading. No yes yet. No other session updates the servers or plans to: TASK-30 did its update on 2027-01-01, and 21.19 says that it needs none.
+
+**Step 8 with #248 merged (recommended).** The sandbox server stays closed.
+1. Look: no active run, no other update, fresh backup.
+2. `pilot deploy` from main. Two migrations (66 and 67, which only add tables) and no new secret so far. `setup` is not needed: nothing in deploy/ but `pilot ship` itself changed. Services stop for about a minute, and no sandbox starts until the proof has passed.
+3. `pilot proof`, 5 to 13 minutes until now.
+4. `pilot ship` of the image of Postgres alone, by its checksum. The snapshot is there.
+5. `orchestrator-worker environments` must say ok for each line; the check of the rules must see sharpquill; alerts; the line in the private updates.txt.
+
+Before it, on the commit that is deployed: the suites that #248 requires, pilot-test among them if `make check-plan` names it, and the migrations again.
+
+**Step 8 without #248.** The same, but the sandbox server has to be opened with Terraform (`sandbox_maintenance`), then `docker pull` of the image by its checksum there, then closed, and the proof last. `pilot ship` of today does not work for it: 63.13 [Images of services] found that docker save loses the checksum. Two more changes of a firewall, and nothing looks whether an image is missing.
+
+**Undo of both:** the backup, with commit adb0d85c.
+
+**Suites.** `make check-plan` on dd1df2d0: nothing required is open for #241 to #247. `make github-contract-test` ran with the code of #247, by the owner. Still open from older merges: sandbox-test (#176), kind-gvisor-test (#176, #181, #182), kind-e2e (#232). For sandbox-test, only tests changed in internal/sandbox since its last run on 1213f9a6. kill-test is recommended and last ran on a10faced, 2026-12-29. None was run now, because 63.13 has its make check running.
+
+**The 11 minimum controls, 99239525 compared with dd1df2d0,** by the code of each. No verdict gets worse.
+- 1, 2, 3, 4, 7: the code of the control did not change. #248 changes control 1 a little: the worker may look at one image by its checksum, and fetching stays refused. Look at it again when it is merged.
+- 5: stricter. Planner and reworker get a login that can only read (#242).
+- 8: the code for GitHub moved behind a contract (#247). The comparison of the approved tree is the same, and both tests passed with it.
+- 9: an assistant may now ask for a review, if a setting allows it, and hand in its own review as advice. It still cannot approve, release, start or stop.
+- 10: two new lists of protected names; the rules on GitHub and Forgejo have them.
+- 4 also has a new place with texts, the review that an assistant hands in. Its migration says that known forms of secrets are removed; no search for made-up secrets was run for it here.
+- 11: a decision of a person also ends a review that is working. The budget did not change.
+- 6: about the settings of each product at GitHub, not about this code. Not read again now.
+The table in docs/admin/security-review.md still says 99239525. It gets this after the update, in a pull request.
+
+**Version 4 of the definitions (step 10).** The prompts of the implementer and the worker: read the linked items first and do not trust an earlier note unchecked, and write nothing secret in the closing note, because the pull request shows it. The third file differs in a comment. Agents, gates and guides are the same. Version 3 is in force, and what judges whether it fits did not change since adb0d85c, so step 8 does not wait for version 4.
 <!-- SECTION:NOTES:END -->
 
 ## Questions & answers
