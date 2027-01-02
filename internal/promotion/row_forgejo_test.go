@@ -367,7 +367,7 @@ func TestRowSigned(t *testing.T) {
 		}
 	}))
 	t.Cleanup(front.Close)
-	host := signing{forgejo.New(front.URL+"/api/v1", w.productBot.url, w.productBot.token), github.New(front.URL+"/api/v1", w.productBot.url, anyToken(w.productBot.token))}
+	host := signing{forgejo.StandIn(front.URL+"/api/v1", w.productBot.url, w.productBot.token), github.New(front.URL+"/api/v1", w.productBot.url, anyToken(w.productBot.token))}
 	w.keeper.Host = host
 
 	before := w.tip(t, c)[0]

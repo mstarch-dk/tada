@@ -232,7 +232,7 @@ func TestOutcomes(t *testing.T) {
 	// The stand-in lets only an admin read the rights of another person; GitHub
 	// lets the app do it with the right metadata: read, which every app has. No
 	// more pull requests of tada from here on, which the admin could not approve.
-	w.keeper.Host = forgejo.New(w.person.url+"/api/v1", w.person.url, w.person.token)
+	w.keeper.Host = forgejo.StandIn(w.person.url+"/api/v1", w.person.url, w.person.token)
 
 	writer, outsider := w.user(t, "writer"), w.user(t, "outsider")
 
@@ -342,7 +342,7 @@ func TestNoteAddedLater(t *testing.T) {
 	c, pull := w.promoted(t, files{"a.txt": "a\n"})
 	w.mergeAs(t, pull.Number, "squash")
 	w.round(t)
-	w.keeper.Host = forgejo.New(w.person.url+"/api/v1", w.person.url, w.person.token) // as in TestOutcomes
+	w.keeper.Host = forgejo.StandIn(w.person.url+"/api/v1", w.person.url, w.person.token) // as in TestOutcomes
 	writer := w.user(t, "writer")
 	reverts := "Reverts " + org + "/" + w.name + fmt.Sprintf("#%d", pull.Number)
 	revert := w.personPull(t, writer, reverts, "squash", func() { git(t, w.dir, "revert", "--no-edit", w.mergeCommits(t, c)[0]) })

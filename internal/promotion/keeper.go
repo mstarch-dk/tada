@@ -784,15 +784,23 @@ func (r round) needsApproval(ctx context.Context, change db.GetChangeRow, promot
 	})
 }
 
-// held says whether a pause of the repository or of everything keeps a change
-// from the product. Only what begins something there asks this: staging stays in
-// step, open pull requests are followed, and withdrawn ones are closed.
+// held says whether something keeps a change from the product: a pause of the
+// repository or of everything, or a host that does not hold back the account of tada
+// (refused). Only what puts something there asks this: staging stays in step, open
+// pull requests are followed, and withdrawn ones are closed.
 func (k *Keeper) held(ctx context.Context, repository db.ListRepositoriesRow, run uuid.UUID) (bool, error) {
 	pause, err := db.New(k.Pool).GetPause(ctx, repository.ID)
 	if err == nil && pause.Paused {
 		log.Printf("promotion: the change %s waits: %s is paused: %s", run, repository.StagingName, pause.Reason)
 	}
-	return pause.Paused, err
+	if err != nil || pause.Paused {
+		return pause.Paused, err
+	}
+	why, err := k.refused(ctx, repository)
+	if len(why) > 0 {
+		log.Printf("promotion: the change %s waits: tada delivers nothing to %s: %s", run, repository.ProductName, strings.Join(why, "; "))
+	}
+	return len(why) > 0, err
 }
 
 // push puts one commit on a branch of the product: the approved tree, on the

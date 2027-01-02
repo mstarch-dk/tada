@@ -144,6 +144,86 @@ type State struct {
 	// Exempt are the rulesets that the reader need not follow. It is normal for
 	// the owner, and wrong for the app of tada.
 	Exempt []string
+	// Enforced is what the rulesets do, whatever their names are.
+	Enforced Enforced
+}
+
+// Enforced says for the reader of the rulesets what GitHub keeps them from.
+type Enforced struct {
+	// Main: they cannot change main at all, so they can neither push nor merge.
+	Main Held
+	// Tags: they cannot make, move or delete any tag.
+	Tags Held
+	// UpToDate: a branch needs the newest main, with a required check.
+	UpToDate Held
+	// CodeOwner: a code owner has to approve.
+	CodeOwner Held
+}
+
+// Held is the answer about one of them.
+type Held int
+
+// The answers.
+const (
+	No     Held = iota
+	Hidden      // there is such a rule, but GitHub does not say whether it holds for the reader
+	Yes
+)
+
+// Enforced reads what the rulesets of a repository do. Those of an organisation do
+// not count, because only the rulesets of the repository are read.
+func (g GitHub) Enforced(ctx context.Context, repository string) (Enforced, error) {
+	there, err := g.rulesets(ctx, Product{Repository: repository})
+	return enforced(there), err
+}
+
+func enforced(there map[string]ruleset) (e Enforced) {
+	tags := map[string]Held{}
+	for _, r := range there {
+		if r.Enforcement != "active" {
+			continue
+		}
+		held := No
+		switch r.Bypass {
+		case "never":
+			held = Yes
+		case "":
+			held = Hidden
+		}
+		for _, rule := range r.Rules {
+			switch {
+			case r.Target == "tag" && r.covers("~ALL"):
+				tags[rule.Type] = max(tags[rule.Type], held)
+			case r.Target != "branch" || !r.covers("~DEFAULT_BRANCH", "~ALL", "refs/heads/main"):
+			case rule.Type == "update":
+				e.Main = max(e.Main, held)
+			case rule.Type == "required_status_checks":
+				if checks, _ := rule.Parameters["required_status_checks"].([]any); len(checks) > 0 && rule.Parameters["strict_required_status_checks_policy"] == true {
+					e.UpToDate = max(e.UpToDate, held)
+				}
+			case rule.Type == "pull_request":
+				if count, _ := rule.Parameters["required_approving_review_count"].(float64); count > 0 && rule.Parameters["require_code_owner_review"] == true {
+					e.CodeOwner = max(e.CodeOwner, held)
+				}
+			}
+		}
+	}
+	e.Tags = min(tags["creation"], tags["update"], tags["deletion"])
+	return e
+}
+
+// covers says whether a ruleset is for one of these names, without an exclusion.
+func (r ruleset) covers(names ...string) bool {
+	about, _ := r.Conditions["ref_name"].(object)
+	if excluded, ok := about["exclude"].([]any); !ok || len(excluded) > 0 {
+		return false
+	}
+	for _, name := range names {
+		if contains(about["include"], name) {
+			return true
+		}
+	}
+	return false
 }
 
 // Check compares a product with its rules and with the list.
@@ -156,6 +236,7 @@ func (g GitHub) Check(ctx context.Context, p Product) (State, error) {
 	if err != nil {
 		return state, err
 	}
+	state.Enforced = enforced(there)
 	for _, want := range p.rulesets() {
 		got, ok := there[want.Name]
 		if !ok {

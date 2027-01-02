@@ -265,6 +265,7 @@ The owner can [allow a repository to work without an approval in tada](../admin/
 - **What needs attention stands first,** with texts of agents. The worker cleans them and scans them for secrets, and they are shown as plain text ([internal/promotion](../../internal/promotion/README.md#texts-of-agents-on-the-pull-request)).
 - **It looks twice:** when it begins, and right before the pull request opens. If something is missing by then, the branch goes away again and the change waits for an approval.
 - **tada's own repository always needs an approval.** That is in the code, and a permission in the database does not change it.
+- **Before anything goes to the product, tada asks for the hard minimum:** its own account cannot merge, push to `main` or push tags there. Otherwise the change waits, also with an approval ([what to do](../admin/unattended.md#where-tada-delivers-nothing-at-all)).
 - **No call of tada merges, approves or switches on auto-merge.** Tests look at the code and at each call, and the rules on GitHub refuse it too.
 
 ### The conditions for work without an approval
@@ -286,6 +287,7 @@ flowchart LR
   end
   api["api"]
   keeper["Promotion without<br/>an approval"]
+  every["Every promotion,<br/>follow-up and update"]
 
   rules --> integrations
   workflows --> integrations
@@ -296,13 +298,14 @@ flowchart LR
   api --> permission
   permission --> items
   looks -->|"still nothing missing?"| keeper
+  looks -->|"hard minimum met?"| every
   permission --> keeper
 
   classDef service fill:#e3edfb,stroke:#4a7fc1,color:#1f2a3a
   classDef store fill:#e2f4ea,stroke:#3f9a68,color:#1f2a3a
   classDef external fill:#eceff3,stroke:#8a94a3,color:#1f2a3a
   classDef person fill:#fff3d6,stroke:#d19a1d,color:#1f2a3a
-  class integrations,api,keeper service
+  class integrations,api,keeper,every service
   class looks,permission,items store
   class rules,workflows,readers external
   class owner person

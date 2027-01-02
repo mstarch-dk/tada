@@ -38,25 +38,32 @@ func TestConditions(t *testing.T) {
 	}
 	look, err := see(says{})
 	require.NoError(t, err)
-	require.Empty(t, look.Obstacles)
-	require.NotNil(t, look.Obstacles, "the column takes no NULL")
+	require.Len(t, look.Refusals, 3, "a provider that says nothing meets nothing")
+	require.NotEmpty(t, look.Obstacles)
+	require.NotEmpty(t, look.Lacks)
 	require.False(t, look.RulesChangedAt.Valid)
 
 	at := time.Now()
-	look, err = see(says{found: producthost.Conditions{Private: true, RulesChanged: at, Obstacles: strings.Split(strings.Repeat(strings.Repeat("x", 500)+",", 30), ",")}})
+	var many []producthost.Finding
+	for i := range 30 {
+		many = append(many, producthost.Finding{Ability: producthost.Reach, State: producthost.Missing, Why: strings.Repeat("x", 500+i)})
+	}
+	look, err = see(says{found: producthost.Conditions{Private: true, RulesChanged: at, Findings: many}})
 	require.NoError(t, err)
 	require.True(t, look.Private)
 	require.True(t, look.RulesChangedAt.Valid)
 	require.Equal(t, at, look.RulesChangedAt.Time)
 	require.Len(t, look.Obstacles, mostObstacles)
-	require.LessOrEqual(t, len([]rune(look.Obstacles[0])), obstacleText+1)
+	require.LessOrEqual(t, len([]rune(look.Obstacles[mostObstacles-1])), obstacleText+1)
 
 	_, err = see(says{err: &producthost.StatusError{Status: http.StatusForbidden, Text: "a text of the host"}})
 	require.Error(t, err, "no answer is not a good one")
 	require.Equal(t, "The host answered with the status 403", lookFailure(says{}, err))
 	require.NotContains(t, lookFailure(says{}, errors.New("a text of the host")), "text of the host")
 
-	look, err = see(forgejo.New("http://forgejo/api/v1", "http://forgejo", "t"))
+	look, err = see(forgejo.StandIn("http://forgejo/api/v1", "http://forgejo", "t"))
 	require.NoError(t, err)
 	require.Contains(t, look.Obstacles[0], "stand-in")
+	require.Empty(t, look.Refusals)
+	require.NotNil(t, look.Refusals, "NULL means that nobody has looked")
 }

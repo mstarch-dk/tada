@@ -1,12 +1,15 @@
 ---
 id: TASK-68.4
 title: 'Product hosts: abilities with levels, and the hard minimum'
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@claude'
 created_date: '2027-01-01T17:50:52Z'
-updated_date: '2027-01-01T20:19:18Z'
+updated_date: '2027-01-02T10:18:05Z'
 field_updated_at:
-  content: '2027-01-01T20:19:18.667Z'
+  content: '2027-01-02T10:18:05.946Z'
+  status: '2027-01-02T10:18:05.946Z'
+  assignee: '2027-01-02T10:18:05.946Z'
 labels:
   - product-hosts
 dependencies:
@@ -24,6 +27,9 @@ ordinal: 191000
 workflow_history:
   - at: '2027-01-01T17:50:57Z'
     status: To Do
+  - at: '2027-01-02T10:18:05Z'
+    from: To Do
+    status: In Progress
 ---
 
 ## Description
@@ -40,6 +46,18 @@ Today tada compares the rulesets of GitHub. For other hosts it has to ask for th
 - [ ] #4 For GitHub, the same repositories may work without an approval as before
 - [ ] #5 A made-up provider without an ability leads to a visible not checked or to a refusal, and never to green
 <!-- AC:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+1. internal/producthost: abilities with three states (met, missing, not visible) and what each is needed for: the hard minimum, the approval in tada, or only to be shown. A provider reports findings, and the core judges them. What a provider does not report counts as not visible
+2. GitHub: the minimum and the rest are read from what the rulesets do, and not from their names, also without a file in definitions/products. An exception that GitHub does not show counts as not visible
+3. Forgejo: asks with its own account whether it could push, merge or change the rules. Tags are not visible until 68.5 brings the second credential, so a real Forgejo is refused until then. The stand-in for development is no product. It is only possible through the variables from before PRODUCT_HOSTS, and only at a local address
+4. Migration: product_looks keeps the refusals and what is only shown. NULL means that nobody has looked, and counts as refused
+5. The keeper asks in held, which stands before every write to a product. A failed or old look counts as refused. Load shows a refusal to the approver
+6. tada unattended shows refusals and what is missing. An event records each change of the minimum
+7. Tests, documentation, and the proposal for the ADRs
+<!-- SECTION:PLAN:END -->
 
 ## Questions & answers
 

@@ -25,6 +25,12 @@ func TestPrintUnattended(t *testing.T) {
 	allowed.Missing = []string{"a rule is gone"}
 	require.Contains(t, shown(allowed), "MANUAL   acme/a needs an approval for now")
 	require.Contains(t, shown(allowed), "missing: a rule is gone")
+	allowed.Missing, allowed.Refused, allowed.AlsoMissing = []string{"it could merge\u202e", "a rule is gone"}, []string{"it could merge\u202e"}, []string{"no drafts"}
+	require.Contains(t, shown(allowed), "REFUSED  acme/a: tada delivers nothing")
+	require.Contains(t, shown(allowed), "refused: it could merge<U+202E>")
+	require.NotContains(t, shown(allowed), "missing: it could merge")
+	require.Contains(t, shown(allowed), "missing: a rule is gone")
+	require.Contains(t, shown(allowed), "for information: no drafts")
 }
 
 func TestPrintChangeWithoutApproval(t *testing.T) {

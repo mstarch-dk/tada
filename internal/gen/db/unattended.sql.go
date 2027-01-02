@@ -45,9 +45,35 @@ func (q *Queries) EndUnattended(ctx context.Context, repositoryID pgtype.UUID) (
 	return result.RowsAffected(), nil
 }
 
+const getMinimum = `-- name: GetMinimum :one
+SELECT coalesce(l.refusals, '{}')::text[] AS refusals,
+       (l.refusals IS NOT NULL AND l.failure IS NULL AND l.looked_at > $1::timestamptz)::boolean AS known
+FROM product_looks l WHERE l.repository_id = $2
+`
+
+type GetMinimumParams struct {
+	Since        pgtype.Timestamptz
+	RepositoryID pgtype.UUID
+}
+
+type GetMinimumRow struct {
+	Refusals []string
+	Known    bool
+}
+
+// Whether the hard minimum of a product host is met (ADR-0054). known is false if the
+// last look failed, is older than since, or did not ask.
+func (q *Queries) GetMinimum(ctx context.Context, arg GetMinimumParams) (GetMinimumRow, error) {
+	row := q.db.QueryRow(ctx, getMinimum, arg.Since, arg.RepositoryID)
+	var i GetMinimumRow
+	err := row.Scan(&i.Refusals, &i.Known)
+	return i, err
+}
+
 const getUnattended = `-- name: GetUnattended :one
 SELECT r.id, r.staging_name, r.product_name,
        l.looked_at, coalesce(l.private, false)::boolean AS private, l.rules_changed_at, coalesce(l.obstacles, '{}')::text[] AS obstacles, l.failure,
+       coalesce(l.refusals, '{}')::text[] AS refusals, coalesce(l.lacks, '{}')::text[] AS lacks,
        p.id AS permission_id, p.allowed_at, p.reason, coalesce(p.private, false)::boolean AS allowed_private, coalesce(a.login, '')::text AS allowed_by,
        (r.id IN (SELECT o.repository_id FROM only_public_items o))::boolean AS only_public,
        (SELECT count(*) FROM work_items w WHERE w.repository_id = r.id AND w.released_at IS NOT NULL AND w.state = 'ready' AND NOT w.public)::integer AS unmarked
@@ -65,6 +91,8 @@ type GetUnattendedRow struct {
 	RulesChangedAt pgtype.Timestamptz
 	Obstacles      []string
 	Failure        pgtype.Text
+	Refusals       []string
+	Lacks          []string
 	PermissionID   pgtype.UUID
 	AllowedAt      pgtype.Timestamptz
 	Reason         pgtype.Text
@@ -86,6 +114,8 @@ func (q *Queries) GetUnattended(ctx context.Context, id pgtype.UUID) (GetUnatten
 		&i.RulesChangedAt,
 		&i.Obstacles,
 		&i.Failure,
+		&i.Refusals,
+		&i.Lacks,
 		&i.PermissionID,
 		&i.AllowedAt,
 		&i.Reason,
@@ -98,7 +128,8 @@ func (q *Queries) GetUnattended(ctx context.Context, id pgtype.UUID) (GetUnatten
 }
 
 const hasProductLookSince = `-- name: HasProductLookSince :one
-SELECT EXISTS (SELECT FROM product_looks WHERE repository_id = $1 AND greatest(looked_at, failed_at) > $2::timestamptz)::boolean
+SELECT EXISTS (SELECT FROM product_looks WHERE repository_id = $1
+    AND greatest(CASE WHEN refusals IS NOT NULL THEN looked_at END, failed_at) > $2::timestamptz)::boolean
 `
 
 type HasProductLookSinceParams struct {
@@ -106,7 +137,7 @@ type HasProductLookSinceParams struct {
 	Since        pgtype.Timestamptz
 }
 
-// Also one that failed.
+// Also one that failed. One from before the hard minimum does not count.
 func (q *Queries) HasProductLookSince(ctx context.Context, arg HasProductLookSinceParams) (bool, error) {
 	row := q.db.QueryRow(ctx, hasProductLookSince, arg.RepositoryID, arg.Since)
 	var column_1 bool
@@ -117,6 +148,7 @@ func (q *Queries) HasProductLookSince(ctx context.Context, arg HasProductLookSin
 const listUnattended = `-- name: ListUnattended :many
 SELECT r.id, r.staging_name, r.product_name,
        l.looked_at, coalesce(l.private, false)::boolean AS private, l.rules_changed_at, coalesce(l.obstacles, '{}')::text[] AS obstacles, l.failure,
+       coalesce(l.refusals, '{}')::text[] AS refusals, coalesce(l.lacks, '{}')::text[] AS lacks,
        p.id AS permission_id, p.allowed_at, p.reason, coalesce(p.private, false)::boolean AS allowed_private, coalesce(a.login, '')::text AS allowed_by,
        (r.id IN (SELECT o.repository_id FROM only_public_items o))::boolean AS only_public,
        (SELECT count(*) FROM work_items w WHERE w.repository_id = r.id AND w.released_at IS NOT NULL AND w.state = 'ready' AND NOT w.public)::integer AS unmarked
@@ -134,6 +166,8 @@ type ListUnattendedRow struct {
 	RulesChangedAt pgtype.Timestamptz
 	Obstacles      []string
 	Failure        pgtype.Text
+	Refusals       []string
+	Lacks          []string
 	PermissionID   pgtype.UUID
 	AllowedAt      pgtype.Timestamptz
 	Reason         pgtype.Text
@@ -162,6 +196,8 @@ func (q *Queries) ListUnattended(ctx context.Context) ([]ListUnattendedRow, erro
 			&i.RulesChangedAt,
 			&i.Obstacles,
 			&i.Failure,
+			&i.Refusals,
+			&i.Lacks,
 			&i.PermissionID,
 			&i.AllowedAt,
 			&i.Reason,
@@ -194,13 +230,14 @@ func (q *Queries) MayAgentsRead(ctx context.Context, id pgtype.UUID) (bool, erro
 
 const setProductLook = `-- name: SetProductLook :one
 
-WITH before AS (SELECT l.obstacles FROM product_looks l WHERE l.repository_id = $1)
-INSERT INTO product_looks (repository_id, looked_at, private, rules_changed_at, obstacles)
-VALUES ($1, $2, $3, $4, $5)
+WITH before AS (SELECT l.obstacles, l.refusals FROM product_looks l WHERE l.repository_id = $1)
+INSERT INTO product_looks (repository_id, looked_at, private, rules_changed_at, obstacles, refusals, lacks)
+VALUES ($1, $2, $3, $4, $5, $6::text[], $7)
 ON CONFLICT (repository_id) DO UPDATE SET looked_at = excluded.looked_at, private = excluded.private,
-    rules_changed_at = excluded.rules_changed_at, obstacles = excluded.obstacles, failure = NULL, failed_at = NULL
+    rules_changed_at = excluded.rules_changed_at, obstacles = excluded.obstacles, refusals = excluded.refusals, lacks = excluded.lacks, failure = NULL, failed_at = NULL
 RETURNING (EXISTS (SELECT FROM unattended_permissions p WHERE p.repository_id = $1 AND p.ended_at IS NULL))::boolean AS allowed,
-    coalesce((SELECT b.obstacles FROM before b), '{}')::text[] AS before
+    coalesce((SELECT b.obstacles FROM before b), '{}')::text[] AS before,
+    coalesce((SELECT b.refusals FROM before b), '{}')::text[] AS refused_before
 `
 
 type SetProductLookParams struct {
@@ -209,11 +246,14 @@ type SetProductLookParams struct {
 	Private        bool
 	RulesChangedAt pgtype.Timestamptz
 	Obstacles      []string
+	Refusals       []string
+	Lacks          []string
 }
 
 type SetProductLookRow struct {
-	Allowed bool
-	Before  []string
+	Allowed       bool
+	Before        []string
+	RefusedBefore []string
 }
 
 // Work without an approval in tada (ADR-0040): internal/unattended.
@@ -226,9 +266,11 @@ func (q *Queries) SetProductLook(ctx context.Context, arg SetProductLookParams) 
 		arg.Private,
 		arg.RulesChangedAt,
 		arg.Obstacles,
+		arg.Refusals,
+		arg.Lacks,
 	)
 	var i SetProductLookRow
-	err := row.Scan(&i.Allowed, &i.Before)
+	err := row.Scan(&i.Allowed, &i.Before, &i.RefusedBefore)
 	return i, err
 }
 

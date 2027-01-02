@@ -355,6 +355,7 @@
     "GetEvidence",
     "GetFollowup",
     "GetItemPullWatch",
+    "GetMinimum",
     "GetOrigin",
     "GetOutcomeWatch",
     "GetPause",

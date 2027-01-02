@@ -184,7 +184,7 @@ func TestNoDraftsThere(t *testing.T) {
 		_, _ = io.Copy(to, answer.Body)
 	}))
 	defer proxy.Close()
-	w.keeper.Host = forgejo.New(proxy.URL+"/api/v1", w.productBot.url, w.productBot.token)
+	w.keeper.Host = forgejo.StandIn(proxy.URL+"/api/v1", w.productBot.url, w.productBot.token)
 	w.round(t)
 	w.round(t)
 	require.Contains(t, w.text(t, `SELECT withdrawn_reason FROM runs WHERE id = $1`, c.run), "a draft is not possible")
