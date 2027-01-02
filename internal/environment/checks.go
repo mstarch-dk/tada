@@ -1,12 +1,16 @@
 package environment
 
 import (
+	"cmp"
 	"context"
 	"errors"
+	"fmt"
 	"maps"
 	"net/url"
 	"slices"
 	"strings"
+
+	"tada/internal/producthost/hosts"
 )
 
 // Check is a check that the git host demands before a merge.
@@ -27,16 +31,39 @@ func (s Specification) Uncovered() (checks []Check, known bool) {
 	return checks, len(s.RequiredChecks) > 0
 }
 
-// Of returns the specification of a product, as owner/name, or of a fixture, which
-// belongs to acme. ok is false if there is none.
-func Of(product string) (_ Specification, ok bool, err error) {
+// product returns the host of the product and its name there. Both are empty for a
+// fixture.
+func (s Specification) product() (host, name string) {
+	address, found := strings.CutPrefix(s.Repository, "https://")
+	if !found {
+		return "", ""
+	}
+	_, name, _ = strings.Cut(address, "/")
+	return cmp.Or(s.Host, hosts.Only), strings.TrimSuffix(name, ".git")
+}
+
+// checkHost: the address and the name of the host must belong together, or a run
+// would work in the environment of another product.
+func (s Specification) checkHost() error {
+	host, fixture := cmp.Or(s.Host, hosts.Only), strings.HasPrefix(s.Repository, fixturePrefix)
+	if fixture && s.Host == "" || !fixture && strings.HasPrefix(s.Repository, githubPrefix) == (host == hosts.Only) {
+		return nil
+	}
+	return fmt.Errorf("repository %q is not on the host %s", s.Repository, host)
+}
+
+// Of returns the specification of a product, as owner/name on a product host, or of a
+// fixture, which belongs to acme on the only host in development. ok is false if there
+// is none.
+func Of(host, product string) (_ Specification, ok bool, err error) {
 	_, short, _ := strings.Cut(product, "/")
 	for _, name := range Names() {
 		spec, err := Load(name)
 		if err != nil {
 			return Specification{}, false, err
 		}
-		if spec.Repository == githubPrefix+product || strings.HasPrefix(product, "acme/") && spec.Repository == fixturePrefix+short {
+		on, name := spec.product()
+		if on != "" && on == host && name == product || host == hosts.Only && strings.HasPrefix(product, "acme/") && spec.Repository == fixturePrefix+short {
 			return spec, true, nil
 		}
 	}

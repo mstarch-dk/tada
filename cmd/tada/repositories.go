@@ -49,9 +49,9 @@ func printRepository(to io.Writer, r *tadav1.Repository) {
 	line := liner(to)
 	other := ""
 	if r.Name != r.Product {
-		other = fmt.Sprintf(" (on GitHub: %s)", oneLine(r.Product))
+		other = ": " + oneLine(r.Product)
 	}
-	line("%-9s %s%s", oneLine(r.DataLevel), oneLine(r.Name), other)
+	line("%-9s %s (on %s%s)", oneLine(r.DataLevel), oneLine(r.Name), oneLine(r.Host), other)
 	line("          %s", maySee(r))
 	if r.SetAt == nil {
 		line("          nobody has set the level yet")
@@ -82,17 +82,18 @@ func addRepository(ctx context.Context, args []string) error {
 	f := flag.NewFlagSet("tada repositories add", flag.ContinueOnError)
 	f.SetOutput(stderr)
 	f.Usage = func() {
-		_, _ = fmt.Fprint(stderr, "usage: tada repositories add [--forgejo <owner/name>] <owner/name on GitHub>\n\n")
+		_, _ = fmt.Fprint(stderr, "usage: tada repositories add [--host <name>] [--forgejo <owner/name>] <owner/name on the product host>\n\n")
 		f.PrintDefaults()
 	}
 	req := &tadav1.AddRepositoryRequest{}
-	f.StringVar(&req.Name, "forgejo", "", "the name of its copy in Forgejo, as owner/name, if that is not the one on GitHub")
+	f.StringVar(&req.Name, "forgejo", "", "the name of its copy in Forgejo, as owner/name, if that is not the one on the product host")
+	f.StringVar(&req.Host, "host", "", "the product host, by its name in the configuration of tada, if there are several")
 	if err := f.Parse(args); err != nil {
 		return helped(err)
 	}
 	if f.NArg() != 1 {
 		f.Usage()
-		return errors.New("which repository on GitHub?")
+		return errors.New("which repository on the product host?")
 	}
 	req.Product = f.Arg(0)
 	c, err := repositoryService()

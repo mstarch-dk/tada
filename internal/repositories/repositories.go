@@ -46,7 +46,11 @@ func checkName(name string) error {
 
 // API implements tada.v1.RepositoryService in api. internal/auth checks the role
 // of the caller before it is called.
-type API struct{ Pool *pgxpool.Pool }
+type API struct {
+	Pool *pgxpool.Pool
+	// Hosts are the names of the product hosts in the configuration.
+	Hosts []string
+}
 
 // ListRepositories implements tadav1connect.RepositoryServiceHandler.
 func (a API) ListRepositories(ctx context.Context, _ *connect.Request[tadav1.ListRepositoriesRequest]) (*connect.Response[tadav1.ListRepositoriesResponse], error) {
@@ -56,7 +60,7 @@ func (a API) ListRepositories(ctx context.Context, _ *connect.Request[tadav1.Lis
 	}
 	answer := &tadav1.ListRepositoriesResponse{}
 	for _, r := range rows {
-		m := message(r.StagingName, r.ProductName, r.DataLevel, r.SetBy, r.Reason, r.DataLevelSetAt)
+		m := message(r.StagingName, r.ProductHost, r.ProductName, r.DataLevel, r.SetBy, r.Reason, r.DataLevelSetAt)
 		m.RealModel, m.RealModelSetBy, m.RealModelReason = r.RealModelInWork, r.RealModelSetBy, r.RealModelReason
 		if r.RealModelSetAt.Valid {
 			m.RealModelSetAt = timestamppb.New(r.RealModelSetAt.Time)
@@ -76,24 +80,28 @@ func (a API) AddRepository(ctx context.Context, req *connect.Request[tadav1.AddR
 	if err := cmp.Or(checkName(product), checkName(name)); err != nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, err)
 	}
+	host, err := a.host(req.Msg.Host)
+	if err != nil {
+		return nil, connect.NewError(connect.CodeInvalidArgument, err)
+	}
 	err = pgx.BeginFunc(ctx, a.Pool, func(tx pgx.Tx) error {
 		q := db.New(tx)
 		// So that two callers cannot add names that differ only in their capitals.
 		if _, err := q.LockControls(ctx); err != nil {
 			return err
 		}
-		same, err := q.FindRepositoryNames(ctx, db.FindRepositoryNamesParams{StagingName: name, ProductName: product})
+		same, err := q.FindRepositoryNames(ctx, db.FindRepositoryNamesParams{StagingName: name, ProductHost: host, ProductName: product})
 		if err != nil {
 			return err
 		}
 		if len(same) > 0 {
-			return connect.NewError(connect.CodeAlreadyExists, fmt.Errorf("tada knows %s already, which is %s on GitHub", same[0].StagingName, same[0].ProductName))
+			return connect.NewError(connect.CodeAlreadyExists, fmt.Errorf("tada knows %s already, which is %s on %s", same[0].StagingName, same[0].ProductName, same[0].ProductHost))
 		}
-		id, err := q.AddRepository(ctx, db.AddRepositoryParams{StagingName: name, ProductName: product})
+		id, err := q.AddRepository(ctx, db.AddRepositoryParams{StagingName: name, ProductHost: host, ProductName: product})
 		if err != nil {
 			return err
 		}
-		about, err := json.Marshal(map[string]string{"name": name, "product": product, "data_level": levels[0]})
+		about, err := json.Marshal(map[string]string{"name": name, "host": host, "product": product, "data_level": levels[0]})
 		if err != nil {
 			return err
 		}
@@ -104,7 +112,21 @@ func (a API) AddRepository(ctx context.Context, req *connect.Request[tadav1.AddR
 	if err != nil {
 		return nil, failure(err)
 	}
-	return connect.NewResponse(&tadav1.AddRepositoryResponse{Repository: message(name, product, levels[0], "", "", pgtype.Timestamptz{})}), nil
+	return connect.NewResponse(&tadav1.AddRepositoryResponse{Repository: message(name, host, product, levels[0], "", "", pgtype.Timestamptz{})}), nil
+}
+
+// host returns the product host that a caller means. Without a name, it is the only
+// one. Its address is in the configuration, so a caller cannot choose one.
+func (a API) host(name string) (string, error) {
+	switch {
+	case name == "" && len(a.Hosts) == 1:
+		return a.Hosts[0], nil
+	case name == "":
+		return "", fmt.Errorf("on which product host is it? There are %s", strings.Join(a.Hosts, ", "))
+	case !slices.Contains(a.Hosts, name):
+		return "", fmt.Errorf("the configuration of tada has no product host %q; there are %s", name, strings.Join(a.Hosts, ", "))
+	}
+	return name, nil
 }
 
 // SetDataLevel implements tadav1connect.RepositoryServiceHandler.
@@ -132,7 +154,7 @@ func (a API) SetDataLevel(ctx context.Context, req *connect.Request[tadav1.SetDa
 			return nil, err
 		}
 		answer.Before = before.DataLevel
-		answer.Repository = message(now.StagingName, now.ProductName, m.DataLevel, caller.Login, reason, now.DataLevelSetAt)
+		answer.Repository = message(now.StagingName, now.ProductHost, now.ProductName, m.DataLevel, caller.Login, reason, now.DataLevelSetAt)
 		return map[string]any{"before": before.DataLevel, "data_level": m.DataLevel, "reason": reason}, nil
 	})
 	if err != nil {
@@ -171,8 +193,8 @@ func (a API) SetRealModel(ctx context.Context, req *connect.Request[tadav1.SetRe
 	return connect.NewResponse(answer), nil
 }
 
-func message(name, product, level, by, reason string, at pgtype.Timestamptz) *tadav1.Repository {
-	r := &tadav1.Repository{Name: name, Product: product, DataLevel: level, Providers: modelgateway.Providers(level), SetBy: by, Reason: reason}
+func message(name, host, product, level, by, reason string, at pgtype.Timestamptz) *tadav1.Repository {
+	r := &tadav1.Repository{Name: name, Host: host, Product: product, DataLevel: level, Providers: modelgateway.Providers(level), SetBy: by, Reason: reason}
 	if at.Valid {
 		r.SetAt = timestamppb.New(at.Time)
 	}

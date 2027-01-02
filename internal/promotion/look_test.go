@@ -33,7 +33,7 @@ func (s says) Conditions(context.Context, string, *gitclone.Clone) (producthost.
 // providers have the tests of what they look at.
 func TestConditions(t *testing.T) {
 	see := func(host producthost.Host) (look db.SetProductLookParams, err error) {
-		err = (&Keeper{Host: host}).conditions(t.Context(), "acme/one", nil, &look)
+		err = (&Keeper{Name: "github", Host: host}).conditions(t.Context(), "acme/one", nil, &look)
 		return look, err
 	}
 	look, err := see(says{})

@@ -61,7 +61,7 @@ WHERE promotion_id = @promotion_id;
 -- Each merged change, for the revert rate.
 SELECT p.id, p.run_id, r.staging_name, p.pull_request_number, p.merged_at::timestamptz AS merged_at, m.reverted_at, m.blamed_at
 FROM promotions p JOIN outcome_metrics m ON m.promotion_id = p.id JOIN repositories r ON r.id = p.repository_id
-WHERE p.status = 'merged' AND (@repository::text = '' OR r.staging_name = @repository OR r.product_name = @repository)
+WHERE p.status = 'merged' AND (@repository::text = '' OR r.id = repository_named(@repository))
 ORDER BY p.merged_at;
 
 -- name: ListShownSignals :many
@@ -70,7 +70,7 @@ SELECT s.kind, coalesce(s.commit_sha, '')::text AS commit_sha, coalesce(s.pull_r
        s.occurred_at, s.link, s.link_reason, coalesce(s.author, '')::text AS author, r.staging_name, r.product_name,
        p.run_id, coalesce(p.pull_request_number, 0)::integer AS promoted_pull, p.merged_at
 FROM outcome_signals s JOIN repositories r ON r.id = s.repository_id LEFT JOIN promotions p ON p.id = s.promotion_id
-WHERE s.link <> 'none' AND (@repository::text = '' OR r.staging_name = @repository OR r.product_name = @repository)
+WHERE s.link <> 'none' AND (@repository::text = '' OR r.id = repository_named(@repository))
 ORDER BY s.occurred_at, s.id;
 
 -- name: ListOpenGates :many
@@ -95,7 +95,7 @@ JOIN LATERAL (
     -- The first review passed, and the second one that the tier asks for is missing.
     SELECT 'reviewer:second' WHERE r.review = 'passed' AND (r.requirements->>'reviews')::integer > coalesce((r.requirements->>'reviewed')::integer, 0)) g ON true
 LEFT JOIN approvals a ON a.run_id = r.id AND a.tree_hash = r.staging_tree
-WHERE r.status = 'succeeded' AND (@repository::text = '' OR p.staging_name = @repository OR p.product_name = @repository)
+WHERE r.status = 'succeeded' AND (@repository::text = '' OR p.id = repository_named(@repository))
 GROUP BY g.gate ORDER BY g.gate;
 
 -- name: ListMergesToCompare :many

@@ -163,7 +163,7 @@ func (w world) keeper(p *provider, claims *[]runtoken.Claims) *Keeper {
 			*claims = append(*claims, c)
 			return "the token", nil
 		},
-		Snapshot: func(_ context.Context, product string) (environment.Snapshot, error) {
+		Snapshot: func(_ context.Context, _, product string) (environment.Snapshot, error) {
 			if product == "acme/unbuilt" {
 				return environment.Snapshot{}, environment.ErrNoSnapshot
 			}

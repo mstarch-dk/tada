@@ -30,7 +30,7 @@ func ParseMaxArguments(setting string) (int, error) {
 // scope is what a call may be about.
 type scope struct {
 	Run, RepositoryID uuid.UUID
-	Repositories      []string // its names in staging and on GitHub, as owner/name
+	Repositories      []string // its name in staging, and the one on the product host if it means no other; as owner/name
 }
 
 // checkArguments refuses a call that names another repository or another run. A

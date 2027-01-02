@@ -12,41 +12,44 @@ import (
 )
 
 const addRepository = `-- name: AddRepository :one
-INSERT INTO repositories (staging_name, product_name) VALUES ($1, $2) RETURNING id
+INSERT INTO repositories (staging_name, product_host, product_name) VALUES ($1, $2, $3) RETURNING id
 `
 
 type AddRepositoryParams struct {
 	StagingName string
+	ProductHost string
 	ProductName string
 }
 
 // At the default level, none.
 func (q *Queries) AddRepository(ctx context.Context, arg AddRepositoryParams) (pgtype.UUID, error) {
-	row := q.db.QueryRow(ctx, addRepository, arg.StagingName, arg.ProductName)
+	row := q.db.QueryRow(ctx, addRepository, arg.StagingName, arg.ProductHost, arg.ProductName)
 	var id pgtype.UUID
 	err := row.Scan(&id)
 	return id, err
 }
 
 const findRepositoryNames = `-- name: FindRepositoryNames :many
-SELECT staging_name, product_name FROM repositories
-WHERE lower(staging_name) = lower($1::text) OR lower(product_name) = lower($2::text)
+SELECT staging_name, product_host, product_name FROM repositories
+WHERE lower(staging_name) = lower($1::text) OR product_host = $2 AND lower(product_name) = lower($3::text)
 `
 
 type FindRepositoryNamesParams struct {
 	StagingName string
+	ProductHost string
 	ProductName string
 }
 
 type FindRepositoryNamesRow struct {
 	StagingName string
+	ProductHost string
 	ProductName string
 }
 
-// Whoever has one of these names. Git hosts do not tell capitals apart, and a
+// Whoever has this name in staging, or this one on the same host. Git hosts do not tell capitals apart, and a
 // second row for the same code could have another level.
 func (q *Queries) FindRepositoryNames(ctx context.Context, arg FindRepositoryNamesParams) ([]FindRepositoryNamesRow, error) {
-	rows, err := q.db.Query(ctx, findRepositoryNames, arg.StagingName, arg.ProductName)
+	rows, err := q.db.Query(ctx, findRepositoryNames, arg.StagingName, arg.ProductHost, arg.ProductName)
 	if err != nil {
 		return nil, err
 	}
@@ -54,7 +57,7 @@ func (q *Queries) FindRepositoryNames(ctx context.Context, arg FindRepositoryNam
 	var items []FindRepositoryNamesRow
 	for rows.Next() {
 		var i FindRepositoryNamesRow
-		if err := rows.Scan(&i.StagingName, &i.ProductName); err != nil {
+		if err := rows.Scan(&i.StagingName, &i.ProductHost, &i.ProductName); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -66,11 +69,12 @@ func (q *Queries) FindRepositoryNames(ctx context.Context, arg FindRepositoryNam
 }
 
 const getRepositoryLanguages = `-- name: GetRepositoryLanguages :one
-SELECT r.product_name, l.commit_sha, l.counted_at, l.files
+SELECT r.product_host, r.product_name, l.commit_sha, l.counted_at, l.files
 FROM repositories r LEFT JOIN repository_languages l ON l.repository_id = r.id WHERE r.staging_name = $1
 `
 
 type GetRepositoryLanguagesRow struct {
+	ProductHost string
 	ProductName string
 	CommitSha   pgtype.Text
 	CountedAt   pgtype.Timestamptz
@@ -82,6 +86,7 @@ func (q *Queries) GetRepositoryLanguages(ctx context.Context, stagingName string
 	row := q.db.QueryRow(ctx, getRepositoryLanguages, stagingName)
 	var i GetRepositoryLanguagesRow
 	err := row.Scan(
+		&i.ProductHost,
 		&i.ProductName,
 		&i.CommitSha,
 		&i.CountedAt,
@@ -92,13 +97,14 @@ func (q *Queries) GetRepositoryLanguages(ctx context.Context, stagingName string
 
 const listDataLevels = `-- name: ListDataLevels :many
 
-SELECT staging_name, product_name, data_level, coalesce(data_level_set_by, '')::text AS set_by, data_level_set_at, coalesce(data_level_reason, '')::text AS reason,
+SELECT staging_name, product_host, product_name, data_level, coalesce(data_level_set_by, '')::text AS set_by, data_level_set_at, coalesce(data_level_reason, '')::text AS reason,
        real_model_in_work, coalesce(real_model_set_by, '')::text AS real_model_set_by, real_model_set_at, coalesce(real_model_reason, '')::text AS real_model_reason
 FROM repositories WHERE staging_name LIKE '%/%' ORDER BY staging_name
 `
 
 type ListDataLevelsRow struct {
 	StagingName     string
+	ProductHost     string
 	ProductName     string
 	DataLevel       string
 	SetBy           string
@@ -124,6 +130,7 @@ func (q *Queries) ListDataLevels(ctx context.Context) ([]ListDataLevelsRow, erro
 		var i ListDataLevelsRow
 		if err := rows.Scan(
 			&i.StagingName,
+			&i.ProductHost,
 			&i.ProductName,
 			&i.DataLevel,
 			&i.SetBy,
@@ -146,7 +153,7 @@ func (q *Queries) ListDataLevels(ctx context.Context) ([]ListDataLevelsRow, erro
 
 const setDataLevel = `-- name: SetDataLevel :one
 UPDATE repositories SET data_level = $1, data_level_set_by = $2::text, data_level_set_at = now(), data_level_reason = $3::text
-WHERE id = $4 RETURNING staging_name, product_name, data_level_set_at
+WHERE id = $4 RETURNING staging_name, product_host, product_name, data_level_set_at
 `
 
 type SetDataLevelParams struct {
@@ -158,6 +165,7 @@ type SetDataLevelParams struct {
 
 type SetDataLevelRow struct {
 	StagingName    string
+	ProductHost    string
 	ProductName    string
 	DataLevelSetAt pgtype.Timestamptz
 }
@@ -170,7 +178,12 @@ func (q *Queries) SetDataLevel(ctx context.Context, arg SetDataLevelParams) (Set
 		arg.ID,
 	)
 	var i SetDataLevelRow
-	err := row.Scan(&i.StagingName, &i.ProductName, &i.DataLevelSetAt)
+	err := row.Scan(
+		&i.StagingName,
+		&i.ProductHost,
+		&i.ProductName,
+		&i.DataLevelSetAt,
+	)
 	return i, err
 }
 

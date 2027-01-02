@@ -442,7 +442,7 @@ func (a *Activities) fit(ctx context.Context, row db.GetRunRow, set *definition.
 	if err = hopeless(a.Runner.Sandboxes.Ready(ctx)); err != nil {
 		return pipeline, snapshot, err
 	}
-	name, err := environmentOf(row.ProductName)
+	name, err := environmentOf(row.ProductHost, row.ProductName)
 	if err != nil {
 		return pipeline, snapshot, person("%v", err)
 	}

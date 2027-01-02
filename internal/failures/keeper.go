@@ -54,7 +54,7 @@ type Asker struct {
 	// Sign makes a token for a run.
 	Sign func(ctx context.Context, claims runtoken.Claims, lifetime time.Duration) (string, error)
 	// Snapshot finds the environment of a repository, by its name on the product.
-	Snapshot func(ctx context.Context, product string) (environment.Snapshot, error)
+	Snapshot func(ctx context.Context, host, product string) (environment.Snapshot, error)
 }
 
 // Run works until the context ends.
@@ -162,7 +162,7 @@ func (k *Keeper) AskNext(ctx context.Context) error {
 		if model == "" || wait[mode] != "" || mode == runtoken.Live && !modelgateway.Allows(model, run.DataLevel) {
 			continue
 		}
-		snapshot, err := k.Asker.Snapshot(ctx, run.ProductName)
+		snapshot, err := k.Asker.Snapshot(ctx, run.ProductHost, run.ProductName)
 		if errors.Is(err, environment.ErrNoSnapshot) {
 			continue
 		}

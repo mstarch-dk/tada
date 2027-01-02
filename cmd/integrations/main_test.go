@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"crypto/rand"
 	"crypto/rsa"
 	"crypto/x509"
@@ -8,9 +9,13 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/require"
 
+	"tada/internal/gen/db"
+	"tada/internal/producthost"
+	"tada/internal/producthost/forgejo"
 	"tada/internal/producthost/github"
 )
 
@@ -60,4 +65,26 @@ func TestUsable(t *testing.T) {
 			require.NotContains(t, err.Error(), "PRIVATE KEY")
 		})
 	}
+}
+
+// TestUsableAll: a host that does not answer, and a repository whose host nobody has
+// set up, are named, and the others are looked at all the same.
+func TestUsableAll(t *testing.T) {
+	asked := make(chan string, 10)
+	good := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) { asked <- r.URL.Path }))
+	defer good.Close()
+	silent := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) { <-r.Context().Done() }))
+	defer silent.Close()
+	hosts := map[string]producthost.Host{"good.example": forgejo.New(good.URL, good.URL, "t"), "silent.example": forgejo.New(silent.URL, silent.URL, "t")}
+	on := func(host, name string) db.ListRepositoriesRow {
+		return db.ListRepositoriesRow{StagingName: name, ProductHost: host, ProductName: name}
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), time.Second)
+	defer cancel()
+	err := usableAll(ctx, hosts, []db.ListRepositoriesRow{on("silent.example", "acme/two"), on("good.example", "acme/one"), on("gone.example", "acme/three")})
+	require.ErrorContains(t, err, "the product host silent.example: acme/two")
+	require.ErrorContains(t, err, "acme/three is on the product host gone.example, which the configuration does not have")
+	require.NotContains(t, err.Error(), "acme/one")
+	require.Equal(t, "/acme/one.git/info/refs", <-asked)
+	require.NoError(t, usableAll(t.Context(), map[string]producthost.Host{"good.example": hosts["good.example"]}, []db.ListRepositoriesRow{on("good.example", "acme/one")}))
 }

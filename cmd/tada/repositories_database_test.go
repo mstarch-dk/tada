@@ -41,39 +41,39 @@ func TestRepositories(t *testing.T) {
 	name, product := "staging/new-"+id, "Owner/New-"+id
 	const count = "SELECT count(*) FROM repositories WHERE lower(staging_name) = lower($1) OR lower(product_name) = lower($2)"
 
-	out, err := c.as("admin", "repositories", "add", "--forgejo", name, product)
+	out, err := c.as("admin", "repositories", "add", "--host", "github", "--forgejo", name, product)
 	require.NoError(t, err)
-	require.Contains(t, out, "none      "+name+" (on GitHub: "+product+")")
+	require.Contains(t, out, "none      "+name+" (on github: "+product+")")
 	require.Contains(t, out, "no model provider may see its code")
 	require.Equal(t, "admin none", c.text(`SELECT concat_ws(' ', p.login, e.data->>'data_level') FROM events e JOIN repositories r ON r.id = e.repository_id
 		JOIN people p ON p.id = e.person_id WHERE e.type = 'repository.added' AND r.staging_name = $1 AND r.product_name = $2 AND r.data_level = 'none'`, name, product))
 
 	// Either name, also in other capitals.
 	for _, names := range [][2]string{{name, product}, {name, "owner/other-" + id}, {"staging/other-" + id, product}, {strings.ToUpper(name), "owner/other-" + id}, {"staging/other-" + id, strings.ToLower(product)}} {
-		_, err := c.as("admin", "repositories", "add", "--forgejo", names[0], names[1])
+		_, err := c.as("admin", "repositories", "add", "--host", "github", "--forgejo", names[0], names[1])
 		require.ErrorContains(t, err, "already", names)
 	}
 	require.Equal(t, "1", c.text(count, name, product))
 	require.Equal(t, "0", c.text(count, "staging/other-"+id, "owner/other-"+id))
 	for _, wrong := range []string{"name", "a/b/c", "https://github.com/a/b", "a/b.git", "a/..", "-a/b", "a/b c", "failures:eu", "a/\u202eb"} {
-		_, err := c.as("admin", "repositories", "add", "--forgejo="+wrong, "owner/other-"+id)
+		_, err := c.as("admin", "repositories", "add", "--host", "github", "--forgejo="+wrong, "owner/other-"+id)
 		require.ErrorContains(t, err, "want the name of a repository", wrong)
-		_, err = c.as("admin", "repositories", "add", "--forgejo", "staging/other-"+id, "--", wrong)
+		_, err = c.as("admin", "repositories", "add", "--host", "github", "--forgejo", "staging/other-"+id, "--", wrong)
 		require.ErrorContains(t, err, "want the name of a repository", wrong)
 		_, err = c.as("admin", "repositories", "level", wrong, "eu", "why")
 		require.ErrorContains(t, err, "want the name of a repository", wrong)
 	}
 
-	// The name on GitHub is enough, and is then the one in Forgejo too.
-	out, err = c.as("admin", "repositories", "add", "Owner/same-"+id)
+	// The name on the host is enough, and is then the one in Forgejo too.
+	out, err = c.as("admin", "repositories", "add", "--host", "github", "Owner/same-"+id)
 	require.NoError(t, err)
-	require.Contains(t, out, "none      Owner/same-"+id+"\n")
+	require.Contains(t, out, "none      Owner/same-"+id+" (on github)\n")
 	require.Equal(t, "Owner/same-"+id, c.text("SELECT staging_name FROM repositories WHERE product_name = $1", "Owner/same-"+id))
-	_, err = c.as("admin", "repositories", "add", "owner/SAME-"+id)
+	_, err = c.as("admin", "repositories", "add", "--host", "github", "owner/SAME-"+id)
 	require.ErrorContains(t, err, "already")
 	for _, args := range [][]string{nil, {"owner/a", "owner/b"}} {
-		_, err = c.as("admin", append([]string{"repositories", "add"}, args...)...)
-		require.ErrorContains(t, err, "which repository on GitHub?")
+		_, err = c.as("admin", append([]string{"repositories", "add", "--host", "github"}, args...)...)
+		require.ErrorContains(t, err, "which repository on the product host?")
 	}
 
 	out, err = c.as("admin", "repositories", "level", name, "eu", "It", "is", "public")
@@ -103,6 +103,45 @@ func TestRepositories(t *testing.T) {
 	require.Contains(t, out, "nobody has set the level yet", "that of newCLI")
 	require.Contains(t, out, ": Closed")
 	require.NotContains(t, out, "failures:")
+}
+
+// TestHostOfARepository: criteria 1, 3 and 4 of TASK-68.3.
+func TestHostOfARepository(t *testing.T) {
+	c := newCLI(t)
+	id := uuid.NewString()
+	product := "owner/twice-" + id
+	_, err := c.as("admin", "repositories", "add", product)
+	require.ErrorContains(t, err, "on which product host is it? There are github, git.example")
+	for _, unknown := range []string{"gitlab", "https://evil.example", "GitHub"} {
+		_, err = c.as("admin", "repositories", "add", "--host", unknown, product)
+		require.ErrorContains(t, err, "has no product host", unknown)
+	}
+	out, err := c.as("admin", "repositories", "add", "--host", "github", product)
+	require.NoError(t, err)
+	require.Contains(t, out, product+" (on github)")
+	_, err = c.as("admin", "repositories", "add", "--host", "git.example", product)
+	require.ErrorContains(t, err, "already", "the name in staging is taken")
+	out, err = c.as("admin", "repositories", "add", "--host", "git.example", "--forgejo", "staging/twice-"+id, product)
+	require.NoError(t, err)
+	require.Contains(t, out, "staging/twice-"+id+" (on git.example: "+product+")")
+	_, err = c.as("admin", "repositories", "add", "--host", "git.example", "--forgejo", "staging/thrice-"+id, strings.ToUpper(product))
+	require.ErrorContains(t, err, "already", "the same one on the same host")
+	require.Equal(t, "git.example,github", c.text("SELECT string_agg(product_host, ',' ORDER BY product_host) FROM repositories WHERE product_name = $1", product))
+	require.Equal(t, "git.example", c.text("SELECT e.data->>'host' FROM events e JOIN repositories r ON r.id = e.repository_id WHERE e.type = 'repository.added' AND r.staging_name = $1", "staging/twice-"+id))
+
+	// The name in staging counts first, and one on two hosts means neither.
+	named := func(name string) string {
+		return c.text("SELECT r.product_host FROM repositories r WHERE r.id = (SELECT repository_named($1))", name)
+	}
+	require.Equal(t, "github", named(product))
+	require.Equal(t, "git.example", named("staging/twice-"+id))
+	require.Equal(t, "github", named(c.product), "the only one with this name on a host")
+	_, err = c.fixtures.Exec(t.Context(), "UPDATE repositories SET staging_name = 'staging/first-' || $1 WHERE staging_name = $2", id, product)
+	require.NoError(t, err)
+	require.Empty(t, named(product))
+	t.Setenv("TADA_REPOSITORY", product)
+	_, err = c.as("operator", "item", "comment", "X-1", "x")
+	require.ErrorContains(t, err, "on several product hosts")
 }
 
 // TestRealModel: criteria 2 and 3 of TASK-21.35.
@@ -150,7 +189,7 @@ func TestRepositoriesOnlyAdmin(t *testing.T) {
 		"viewer": "you need the role admin", "operator": "you need the role admin", "approver": "you need the role admin",
 		"claude": "an assistant may not change repositories", "agent": "log in",
 	} {
-		_, err := c.as(who, "repositories", "add", "staging/"+who+c.repository[5:])
+		_, err := c.as(who, "repositories", "add", "--host", "github", "staging/"+who+c.repository[5:])
 		require.ErrorContains(t, err, why, who)
 		_, err = c.as(who, "repositories", "level", c.repository, "standard", "why")
 		require.ErrorContains(t, err, why, who)
@@ -179,7 +218,7 @@ func TestRepositoriesNeedTheirEntry(t *testing.T) {
 		require.NoError(t, err)
 		require.NoError(t, admin.Close(ctx))
 	})
-	_, err = c.as("admin", "repositories", "add", "staging/"+mark)
+	_, err = c.as("admin", "repositories", "add", "--host", "github", "staging/"+mark)
 	require.ErrorContains(t, err, "the server has a problem")
 	require.Equal(t, "0", c.text("SELECT count(*) FROM repositories WHERE staging_name = $1", "staging/"+mark))
 	_, err = c.as("admin", "repositories", "level", c.repository, "standard", mark)
@@ -250,7 +289,7 @@ func TestStricterLevelInAnActiveRun(t *testing.T) {
 func TestRepositoryChecks(t *testing.T) {
 	c := newCLI(t)
 	name := "staging/checks-" + uuid.NewString()
-	_, err := c.as("admin", "repositories", "add", "--forgejo", name, strings.Replace(name, "staging", "owner", 1))
+	_, err := c.as("admin", "repositories", "add", "--host", "github", "--forgejo", name, strings.Replace(name, "staging", "owner", 1))
 	require.NoError(t, err)
 	out, err := c.as("viewer", "repositories", "checks", name)
 	require.NoError(t, err)

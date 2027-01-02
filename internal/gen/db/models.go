@@ -670,6 +670,7 @@ type Repository struct {
 	RealModelSetBy  pgtype.Text
 	RealModelSetAt  pgtype.Timestamptz
 	RealModelReason pgtype.Text
+	ProductHost     string
 }
 
 // How many files of each language main of a repository has. Only for people to read

@@ -23,6 +23,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -200,7 +201,7 @@ func newWorld(t *testing.T) *world {
 	w.fixtures = pool("ADMIN_DATABASE_URL")
 	services := pool("DATABASE_URL")
 	w.keeper = &Keeper{
-		Pool: services, Forgejo: w.staging.url, Token: w.staging.token, Dir: t.TempDir(),
+		Name: "github", Pool: services, Forgejo: w.staging.url, Token: w.staging.token, Dir: t.TempDir(),
 		Host: forgejo.New(w.productBot.url+"/api/v1", w.productBot.url, w.productBot.token),
 	}
 	w.exec(t, `INSERT INTO repositories (id, staging_name, product_name, data_level, data_level_set_by, data_level_set_at, data_level_reason)
@@ -1500,9 +1501,55 @@ func TestLook(t *testing.T) {
 	seen := w.text(t, "SELECT looked_at::text FROM product_looks WHERE repository_id = $1", w.id)
 	broken := *w.keeper
 	broken.Host = github.New("http://127.0.0.1:1", "http://127.0.0.1:1", anyToken("t"))
-	broken.look(t.Context(), db.ListRepositoriesRow{ID: pg.UUID(w.id), ProductName: org + "/" + w.name}, w.clone)
+	broken.look(t.Context(), db.ListRepositoriesRow{ID: pg.UUID(w.id), ProductHost: "github", ProductName: org + "/" + w.name}, w.clone)
 	require.Equal(t, seen, w.text(t, "SELECT looked_at::text FROM product_looks WHERE repository_id = $1", w.id))
 	require.Contains(t, w.text(t, "SELECT failure FROM product_looks WHERE repository_id = $1", w.id), "log of integrations")
 	w.round(t)
 	require.Empty(t, w.text(t, "SELECT coalesce(failure, '') FROM product_looks WHERE repository_id = $1", w.id))
+}
+
+// TestTwoHosts: each keeper works on the repositories of its own host, and one whose
+// host never answers holds up no other. The two names are only for this test.
+func TestTwoHosts(t *testing.T) {
+	one, two := newWorld(t), newWorld(t)
+	first, second := one.deliver(t, realModel, files{"a.txt": "x\n"}), two.deliver(t, realModel, files{"b.txt": "x\n"})
+	one.approve(t, first)
+	two.approve(t, second)
+	one.exec(t, "UPDATE repositories SET product_host = 'one.example' WHERE id = $1", one.id)
+	two.exec(t, "UPDATE repositories SET product_host = 'two.example' WHERE id = $1", two.id)
+	one.keeper.Name, two.keeper.Name = "one.example", "two.example"
+
+	asked, asks := make(chan struct{}), sync.Once{}
+	silent := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+		asks.Do(func() { close(asked) })
+		<-r.Context().Done()
+	}))
+	t.Cleanup(silent.Close)
+	works := two.keeper.Host
+	two.keeper.Host = forgejo.New(silent.URL+"/api/v1", silent.URL, "t")
+	ctx, stop := context.WithCancel(t.Context())
+	var running sync.WaitGroup
+	for _, w := range []*world{two, one} {
+		running.Go(func() { w.keeper.Run(ctx) })
+	}
+	<-asked
+	const open = "SELECT count(*)::text FROM promotions WHERE run_id = $1 AND status = 'open'"
+	require.Eventually(t, func() bool { return one.text(t, open, first.run) == "1" }, 30*time.Second, 200*time.Millisecond, "the other host holds it up")
+	require.Empty(t, two.pulls(t))
+	stop()
+	running.Wait()
+	one.requireStates(t, first, "open", "in_progress")
+
+	// It answers again, and both work in the same round.
+	two.keeper.Host = works
+	third := one.deliver(t, realModel, files{"c.txt": "x\n"})
+	one.approve(t, third)
+	failed := make(chan error, 2)
+	for _, w := range []*world{one, two} {
+		go func() { failed <- w.keeper.Round(t.Context()) }()
+	}
+	require.NoError(t, <-failed)
+	require.NoError(t, <-failed)
+	require.Len(t, one.pulls(t), 2)
+	require.Len(t, two.pulls(t), 1)
 }

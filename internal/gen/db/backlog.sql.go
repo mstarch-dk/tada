@@ -232,7 +232,8 @@ func (q *Queries) FindPeopleByLogin(ctx context.Context, login string) ([]pgtype
 }
 
 const findRepositories = `-- name: FindRepositories :many
-SELECT id, staging_name, product_name FROM repositories WHERE lower(staging_name) = lower($1::text) OR lower(product_name) = lower($1::text)
+SELECT id, staging_name, product_name FROM repositories r WHERE lower(r.staging_name) = lower($1::text)
+   OR lower(r.product_name) = lower($1::text) AND NOT EXISTS (SELECT FROM repositories s WHERE lower(s.staging_name) = lower($1::text))
 `
 
 type FindRepositoriesRow struct {
@@ -241,7 +242,8 @@ type FindRepositoriesRow struct {
 	ProductName string
 }
 
-// By the name on staging or on GitHub, which writes names in any case.
+// By the name on staging, or else by the one on a product host, which writes names
+// in any case. Several if two hosts have that name.
 func (q *Queries) FindRepositories(ctx context.Context, name string) ([]FindRepositoriesRow, error) {
 	rows, err := q.db.Query(ctx, findRepositories, name)
 	if err != nil {

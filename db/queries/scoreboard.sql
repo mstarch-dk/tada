@@ -9,7 +9,7 @@
 WITH counted AS (
     SELECT r.*, coalesce(r.settings->>'pipeline', '') IN ('planner', 'rework') AS plans
     FROM runs r JOIN work_items w ON w.id = r.work_item_id JOIN repositories p ON p.id = w.repository_id
-    WHERE p.staging_name LIKE '%/%' AND (@repository::text = '' OR p.staging_name = @repository OR p.product_name = @repository)
+    WHERE p.staging_name LIKE '%/%' AND (@repository::text = '' OR p.id = repository_named(@repository))
       AND EXISTS (SELECT FROM runs l WHERE l.work_item_id = r.work_item_id AND (l.ended_at IS NULL OR l.ended_at > @since))
       AND coalesce(r.settings->>'gateway_mode', 'live') NOT IN ('fake', 'replay') AND coalesce(r.settings->>'executor', '') NOT LIKE 'fake:%'
       AND NOT EXISTS (SELECT FROM steps s JOIN run_manifests m ON m.step_id = s.id
@@ -80,6 +80,6 @@ LEFT JOIN steps s ON s.id = c.step_id LEFT JOIN runs r ON r.id = s.run_id LEFT J
 LEFT JOIN planning_work b ON b.id = c.planning_id
 JOIN repositories p ON p.id = coalesce(w.repository_id, b.repository_id)
 WHERE c.status IN ('succeeded', 'failed') AND c.provider NOT IN ('', 'fake', 'replay') AND c.started_at > @since
-  AND (@repository::text = '' OR p.staging_name = @repository OR p.product_name = @repository)
+  AND (@repository::text = '' OR p.id = repository_named(@repository))
 GROUP BY GROUPING SETS ((c.provider), (c.provider, c.model, c.model_version))
 ORDER BY c.provider, grouping(c.model) DESC, c.model, c.model_version;

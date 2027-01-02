@@ -29,6 +29,7 @@ import (
 	"tada/internal/pipeline"
 	"tada/internal/planning"
 	"tada/internal/platformconfig"
+	"tada/internal/producthost/hosts"
 	"tada/internal/promotion"
 	"tada/internal/recordeddata"
 	"tada/internal/repositories"
@@ -97,6 +98,10 @@ func newHandler(login auth.Method, pool *pgxpool.Pool, objects *s3.Client, webDi
 		return nil, fmt.Errorf("definitions: %w", err)
 	}
 	signed := &platformconfig.Store{Pool: pool, Signers: signers, Supported: pipeline.Supported}
+	productHosts, err := hosts.Names(os.Getenv)
+	if err != nil {
+		return nil, fmt.Errorf("product hosts: %w", err)
+	}
 	sessions := &auth.Sessions{Pool: pool, Issuer: login.Issuer()}
 	// The first refuses whoever may not use an RPC.
 	options := []connect.HandlerOption{connect.WithInterceptors(sessions.Check()), connect.WithReadMaxBytes(1 << 20)}
@@ -107,7 +112,7 @@ func newHandler(login auth.Method, pool *pgxpool.Pool, objects *s3.Client, webDi
 	mux.Handle(tadav1connect.NewAssistantServiceHandler(auth.AssistantAPI{Sessions: sessions}, options...))
 	mux.Handle(tadav1connect.NewRunServiceHandler(pipeline.API{Pool: pool, Definitions: signed}, options...))
 	mux.Handle(tadav1connect.NewModelServiceHandler(pipeline.ModelAPI{Pool: pool, Definitions: signed}, options...))
-	mux.Handle(tadav1connect.NewRepositoryServiceHandler(repositories.API{Pool: pool}, options...))
+	mux.Handle(tadav1connect.NewRepositoryServiceHandler(repositories.API{Pool: pool, Hosts: productHosts}, options...))
 	mux.Handle(tadav1connect.NewControlServiceHandler(runcontrol.API{Pool: pool}, options...))
 	mux.Handle(tadav1connect.NewChangeServiceHandler(review.ChangeAPI{
 		ChangeServiceHandler: promotion.API{Pool: pool, Objects: promotion.Objects{Client: objects, Bucket: agentrun.Bucket}},

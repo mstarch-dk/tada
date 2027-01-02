@@ -320,16 +320,17 @@ func (a *Activities) supports(settings Settings) error {
 	return nil
 }
 
-// environmentOf returns the name of the environment of a product, owner/name.
-func environmentOf(product string) (string, error) {
-	spec, ok, err := environment.Of(product)
+// environmentOf returns the name of the environment of a product, owner/name on
+// a product host.
+func environmentOf(host, product string) (string, error) {
+	spec, ok, err := environment.Of(host, product)
 	if err != nil {
 		return "", err
 	}
 	if ok {
 		return spec.Name, nil
 	}
-	return "", fmt.Errorf("no file in definitions/environments is for %s", product)
+	return "", fmt.Errorf("no file in definitions/environments is for %s on %s", product, host)
 }
 
 // main is the copy of the product's main on Forgejo, which integrations keeps up

@@ -20,6 +20,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"syscall"
 	"time"
 )
 
@@ -164,6 +165,10 @@ func (c *Clone) stream(ctx context.Context, env []string, stdin io.Reader, stdou
 		"-c", `ulimit -f "$1" && shift && exec git "$@"`, "git", strconv.FormatInt(c.maxPack/512, 10), "--git-dir=" + c.dir,
 	}, args...)...)
 	cmd.Env = append(append([]string{}, c.env...), env...)
+	// git fetches with a process of its own, which would wait on for a host that
+	// never answers. So the whole group ends with the context.
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	cmd.Cancel = func() error { return syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL) }
 	cmd.Stdin, cmd.Stdout = stdin, stdout
 	stderr := limited{left: 64 << 10}
 	cmd.Stderr = &stderr

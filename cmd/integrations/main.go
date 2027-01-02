@@ -1,9 +1,9 @@
-// Command integrations is the only service with a credential for the product host. It
+// Command integrations is the only service with a credential for the product hosts. It
 // keeps staging and the products in step, and opens a pull request for a change
 // that a person approved (internal/promotion).
 //
 //	integrations          the service
-//	integrations check    whether the host answers and takes the credential
+//	integrations check    whether each host answers and takes the credential
 //
 // Nothing connects to the service, so on the pilot a timer runs the check in its
 // container (deploy/pilot/platform/github.sh). It changes nothing.
@@ -16,6 +16,7 @@ import (
 	"log"
 	"os"
 	"os/signal"
+	"sync"
 	"syscall"
 	"time"
 
@@ -43,11 +44,12 @@ func main() {
 	}
 }
 
-// check looks at the app, and at every repository that tada promotes to.
+// check looks at each product host, and at every repository that tada promotes to. A
+// host that does not answer leaves the time of the others alone.
 func check() error {
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
-	host, err := producthosts.Open(os.Getenv)
+	hosts, err := producthosts.Open(os.Getenv)
 	if err != nil {
 		return err
 	}
@@ -60,15 +62,40 @@ func check() error {
 	if err != nil {
 		return err
 	}
-	names := make([]string, len(repositories))
-	for i, repository := range repositories {
-		names[i] = repository.ProductName
+	return usableAll(ctx, hosts, repositories)
+}
+
+func usableAll(ctx context.Context, hosts map[string]producthost.Host, repositories []db.ListRepositoriesRow) error {
+	names, missing := byHost(hosts, repositories)
+	answers := make(chan error)
+	for name, host := range hosts {
+		go func() {
+			if err := usable(ctx, host, names[name]); err != nil {
+				answers <- fmt.Errorf("the product host %s: %w", name, err)
+				return
+			}
+			log.Printf("%s answers and takes the credential, also for %d repositories", host.Title(), len(names[name]))
+			answers <- nil
+		}()
 	}
-	if err := usable(ctx, host, names); err != nil {
-		return err
+	for range hosts {
+		missing = errors.Join(missing, <-answers)
 	}
-	log.Printf("%s answers and takes the credential, also for %d repositories", host.Title(), len(names))
-	return nil
+	return missing
+}
+
+// byHost returns the names of the repositories on each host. The error names those
+// that tada cannot work on, because the configuration does not have their host.
+func byHost(hosts map[string]producthost.Host, repositories []db.ListRepositoriesRow) (names map[string][]string, missing error) {
+	names = map[string][]string{}
+	for _, r := range repositories {
+		if _, ok := hosts[r.ProductHost]; !ok {
+			missing = errors.Join(missing, fmt.Errorf("%s is on the product host %s, which the configuration does not have", r.StagingName, r.ProductHost))
+			continue
+		}
+		names[r.ProductHost] = append(names[r.ProductHost], r.ProductName)
+	}
+	return names, missing
 }
 
 // usable looks at everything, also after an error.
@@ -97,7 +124,7 @@ func run() error {
 	if err != nil {
 		return err
 	}
-	host, err := producthosts.Open(os.Getenv)
+	hosts, err := producthosts.Open(os.Getenv)
 	if err != nil {
 		return err
 	}
@@ -109,16 +136,35 @@ func run() error {
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	pool, err := pgxpool.New(ctx, env["DATABASE_URL"])
+	config, err := pgxpool.ParseConfig(env["DATABASE_URL"])
+	if err != nil {
+		return err
+	}
+	// Each keeper holds one for its lock, and needs another one to work.
+	for range hosts {
+		config.MaxConns += 2
+	}
+	pool, err := pgxpool.NewWithConfig(ctx, config)
 	if err != nil {
 		return err
 	}
 	defer pool.Close()
-	keeper := &promotion.Keeper{
-		Pool: pool, Forgejo: env["FORGEJO_URL"], Token: env["FORGEJO_TOKEN"], Dir: env["CLONES"], Interval: interval,
-		Host: host,
+	// The others go on. integrations check says it again.
+	if repositories, err := db.New(pool).ListRepositories(ctx); err != nil {
+		log.Printf("repositories: %v", err)
+	} else if _, missing := byHost(hosts, repositories); missing != nil {
+		log.Print(missing)
 	}
-	log.Printf("integrations promotes to %s", host.Address())
-	keeper.Run(ctx)
+	// One for each host, so that one that does not answer holds up no other.
+	var keepers sync.WaitGroup
+	for name, host := range hosts {
+		keeper := &promotion.Keeper{
+			Pool: pool, Forgejo: env["FORGEJO_URL"], Token: env["FORGEJO_TOKEN"], Dir: env["CLONES"], Interval: interval,
+			Name: name, Host: host,
+		}
+		log.Printf("integrations promotes to %s", host.Address())
+		keepers.Go(func() { keeper.Run(ctx) })
+	}
+	keepers.Wait()
 	return nil
 }

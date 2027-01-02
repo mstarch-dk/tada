@@ -17,7 +17,7 @@ ORDER BY w.ended_at, w.id
 LIMIT 100;
 
 -- name: GetFailedRun :one
-SELECT r.result, coalesce(run.end_reason, '')::text AS end_reason, run.title, run.body, r.repository_id, p.staging_name, p.product_name, p.data_level,
+SELECT r.result, coalesce(run.end_reason, '')::text AS end_reason, run.title, run.body, r.repository_id, p.staging_name, p.product_host, p.product_name, p.data_level,
        coalesce(run.settings->>'gateway_mode', 'live')::text AS gateway_mode
 FROM run_results r
 JOIN runs run ON run.id = r.run_id
@@ -157,7 +157,7 @@ LEFT JOIN run_manifests m ON m.step_id = coalesce(k.step_id, last.id)
 LEFT JOIN LATERAL (
     SELECT d->>'name' AS name, (d->>'version')::integer AS version FROM jsonb_array_elements(m.definitions) d WHERE d->>'kind' = 'pipeline' LIMIT 1
 ) pipeline ON true
-WHERE r.ended_at > @since AND (@repository::text = '' OR p.staging_name = @repository OR p.product_name = @repository)
+WHERE r.ended_at > @since AND (@repository::text = '' OR p.id = repository_named(@repository))
   AND (@made_up::boolean OR coalesce(run.settings->>'gateway_mode', 'live') NOT IN ('fake', 'replay'))
 GROUP BY 1, 2, 3, 4, 5, 6, 7, 8, 9
 ORDER BY 1, 2, 6, 7, 8, 9, 4;
@@ -170,7 +170,7 @@ JOIN run_classifications first ON first.run_id = k.run_id AND first.source <> 'p
 JOIN run_results r ON r.run_id = k.run_id
 JOIN runs run ON run.id = r.run_id
 JOIN repositories p ON p.id = r.repository_id
-WHERE k.source = 'person' AND r.ended_at > @since AND (@repository::text = '' OR p.staging_name = @repository OR p.product_name = @repository)
+WHERE k.source = 'person' AND r.ended_at > @since AND (@repository::text = '' OR p.id = repository_named(@repository))
   AND (@made_up::boolean OR coalesce(run.settings->>'gateway_mode', 'live') NOT IN ('fake', 'replay'))
 GROUP BY first.source ORDER BY first.source;
 
@@ -186,7 +186,7 @@ JOIN runs run ON run.id = r.run_id
 JOIN repositories p ON p.id = r.repository_id
 LEFT JOIN run_classes k ON k.run_id = r.run_id
 LEFT JOIN failure_checks c ON c.run_id = r.run_id
-WHERE r.result = 'failed' AND (k.run_id IS NULL OR k.to_check) AND (@repository::text = '' OR p.staging_name = @repository OR p.product_name = @repository)
+WHERE r.result = 'failed' AND (k.run_id IS NULL OR k.to_check) AND (@repository::text = '' OR p.id = repository_named(@repository))
   AND (@made_up::boolean OR coalesce(run.settings->>'gateway_mode', 'live') NOT IN ('fake', 'replay'))
 ORDER BY k.run_id IS NOT NULL, r.ended_at DESC, r.run_id
 LIMIT 50;

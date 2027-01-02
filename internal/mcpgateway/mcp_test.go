@@ -209,6 +209,30 @@ func (b *bench) token(t *testing.T, c runtoken.Claims) string {
 	return token
 }
 
+// TestNameOnTwoHosts: a name on a product host is for a run only if it means its own
+// repository. Otherwise an agent could ask a server for the other one.
+func TestNameOnTwoHosts(t *testing.T) {
+	b := newBench(t)
+	claims := b.newRun(t)
+	names := func() []string {
+		s, err := active(t.Context(), db.New(b.pool), caller{Run: claims.RunID, Step: claims.StepID})
+		require.NoError(t, err)
+		return s.Repositories
+	}
+	exec := func(sql string, args ...any) {
+		_, err := b.pool.Exec(t.Context(), sql, args...)
+		require.NoError(t, err)
+	}
+	own, product := "acme/"+claims.RunID.String(), "acme/Product-"+claims.RunID.String()
+	exec("UPDATE repositories SET product_name = $2 WHERE id = $1", claims.RunID, product)
+	require.Equal(t, []string{own, product}, names())
+	// Another repository has that name in staging, in other capitals.
+	exec("INSERT INTO repositories (staging_name, product_host, product_name) VALUES (lower($1), 'git.example', $1 || '-other')", product)
+	require.Equal(t, []string{own}, names())
+	exec("UPDATE repositories SET staging_name = staging_name || '-x', product_name = $1 WHERE staging_name = lower($1)", product)
+	require.Equal(t, []string{own}, names(), "on two hosts")
+}
+
 // approve does what a person does with the API: look, and approve what they saw.
 func (b *bench) approve(t *testing.T, person uuid.UUID, tools ...string) {
 	t.Helper()

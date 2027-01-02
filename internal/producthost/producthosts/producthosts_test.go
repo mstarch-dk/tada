@@ -45,14 +45,55 @@ func TestOpen(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			test.env["GITHUB_GIT_URL"] = "http://git"
-			host, err := Open(func(name string) string { return test.env[name] })
+			hosts, err := Open(func(name string) string { return test.env[name] })
 			if test.want != "" {
 				require.ErrorContains(t, err, test.want)
 				return
 			}
 			require.NoError(t, err)
-			require.IsType(t, map[bool]producthost.Host{true: &github.Host{}, false: &forgejo.Host{}}[test.env["GITHUB_APP_ID"] != ""], host)
+			require.IsType(t, map[bool]producthost.Host{true: &github.Host{}, false: &forgejo.Host{}}[test.env["GITHUB_APP_ID"] != ""], hosts["github"])
+			require.Len(t, hosts, 1)
 		})
+	}
+}
+
+func TestOpenFile(t *testing.T) {
+	dir := t.TempDir()
+	write := func(name, content string) string {
+		path := filepath.Join(dir, name)
+		require.NoError(t, os.WriteFile(path, []byte(content), 0o600))
+		return path
+	}
+	key, token, empty := write("key.pem", "x"), write("token", "secret\n"), write("empty", "\n")
+	openFile := func(hosts ...string) (map[string]producthost.Host, error) {
+		path := write("hosts.yaml", "hosts:\n  - "+strings.Join(hosts, "\n  - ")+"\n")
+		return Open(func(name string) string {
+			return map[string]string{"PRODUCT_HOSTS": path, "GITHUB_TOKEN": "not used"}[name]
+		})
+	}
+	hub := "{name: github, kind: github, api: 'https://api.github.com', git: 'https://github.com', app: {id: a, installation: '7', key: " + key + "}}"
+	forge := func(credential string) string {
+		return "{name: git.example, kind: forgejo, api: 'https://git.example/api/v1', git: 'https://git.example'" + credential + "}"
+	}
+	hosts, err := openFile(hub, forge(", token_file: "+token))
+	require.NoError(t, err)
+	require.IsType(t, &github.Host{}, hosts["github"])
+	require.IsType(t, &forgejo.Host{}, hosts["git.example"])
+	remote, err := hosts["git.example"].Remote(t.Context(), "acme/one", "main")
+	require.NoError(t, err)
+	require.Equal(t, "secret", remote.Token)
+	require.Equal(t, "https://git.example/acme/one.git", remote.URL)
+
+	for want, host := range map[string]string{
+		"it needs a token_file": forge(""), "is empty": forge(", token_file: " + empty), "no such file": forge(", token_file: " + token + "x"),
+		"it needs an app":                        strings.Replace(hub, "key: "+key, "key: ''", 1),
+		`there is no kind "gitlab"`:              strings.Replace(hub, "kind: github", "kind: gitlab", 1),
+		"GitHub itself needs an app":             "{name: a, kind: forgejo, api: 'https://api.github.com', git: 'https://github.com', token_file: " + token + "}",
+		"the product host github: it needs an a": strings.Replace(hub, "app: {", "token_file: x, app: {", 1),
+	} {
+		_, err := openFile(host)
+		require.ErrorContains(t, err, want)
+		require.NotContains(t, err.Error(), "secret")
 	}
 }
 
@@ -175,45 +216,41 @@ var notCore = []string{"internal/producthost", "internal/gen"}
 
 // Why something else may still name a host.
 const (
-	words    = "words for people, until 68.7 [Pages and words name the host]"
-	identity = "the name of a repository has no host yet, until 68.3 [Repository names its host]"
-	rules    = "the rules, and what CI can reach, with credentials of their own, until 68.4 and 68.5 [Abilities, Forgejo provider]"
-	other    = "not about a product host"
+	words = "words for people, until 68.7 [Pages and words name the host]"
+	rules = "the rules, and what CI can reach, with credentials of their own, until 68.4 and 68.5 [Abilities, Forgejo provider]"
+	other = "not about a product host"
 )
 
 // exceptions are files with a part of each name or text in them that may stay, and
 // why. An empty part is for the whole file.
 var exceptions = map[string][]struct{ part, why string }{
-	"internal/agentrun/agentrun.go":         {{"You work in the git repository", words}},
-	"internal/auth/oidc.go":                 {{"FIRST_ADMIN must be", other}}, // the login
-	"internal/backlog/earlier.go":           {{"ClosedOnGitHub", words}, {"closed on GitHub without a merge", words}},
-	"internal/backlog/read.go":              {{"one on staging and one on GitHub", words}},
-	"internal/definition/trifecta.go":       {{"writes to GitHub or an issue tracker", words}},
-	"internal/environment/checks.go":        {{"", rules}},
-	"internal/environment/readiness.go":     {{"", rules}},
-	"internal/environment/secrets.go":       {{"", rules}},
-	"internal/language/dotnet/dotnet.go":    {{"nuget.pkg.github.com", other}}, // a registry of packages
-	"internal/language/node/node.go":        {{"npm.pkg.github.com", other}},
-	"internal/pipeline/followup.go":         {{"tada saw on GitHub", words}, {"failed on GitHub", words}},
-	"internal/pipeline/round.go":            {{"this change goes to GitHub without a decision", words}},
-	"internal/promotion/api.go":             {{"this change goes to GitHub without an approval", words}},
-	"internal/promotion/change.go":          {{"use the button of GitHub", words}},
-	"internal/promotion/keeper.go":          {{"ClosedOnGitHub", words}},
-	"internal/protection/github.go":         {{"", rules}},
-	"internal/redact/redact.go":             {{"", other}}, // what a credential looks like
-	"internal/repositories/repositories.go": {{"which is %s on GitHub", identity}},
-	"internal/runcontrol/unattended.go":     {{"", words}},
-	"internal/scoreboard/scoreboard.go":     {{"ClosedOnGitHub", words}},
-	"cmd/env-builder/main.go":               {{"", rules}},
-	"cmd/protection/main.go":                {{"", rules}},
-	"cmd/tada/change.go":                    {{"", words}},
-	"cmd/tada/import.go":                    {{"on staging or on GitHub", words}},
-	"cmd/tada/item.go":                      {{"on staging or on GitHub", words}},
-	"cmd/tada/main.go":                      {{"", words}},
-	"cmd/tada/repositories.go":              {{"", words}},
-	"cmd/tada/repository_checks.go":         {{"", words}},
-	"cmd/tada/show.go":                      {{"merges it on GitHub", words}},
-	"cmd/tada/unattended.go":                {{"", words}},
+	"internal/agentrun/agentrun.go":      {{"You work in the git repository", words}},
+	"internal/auth/oidc.go":              {{"FIRST_ADMIN must be", other}}, // the login
+	"internal/backlog/earlier.go":        {{"ClosedOnGitHub", words}, {"closed on GitHub without a merge", words}},
+	"internal/definition/trifecta.go":    {{"writes to GitHub or an issue tracker", words}},
+	"internal/environment/checks.go":     {{"", rules}},
+	"internal/environment/readiness.go":  {{"", rules}},
+	"internal/environment/secrets.go":    {{"", rules}},
+	"internal/language/dotnet/dotnet.go": {{"nuget.pkg.github.com", other}}, // a registry of packages
+	"internal/language/node/node.go":     {{"npm.pkg.github.com", other}},
+	"internal/pipeline/followup.go":      {{"tada saw on GitHub", words}, {"failed on GitHub", words}},
+	"internal/pipeline/round.go":         {{"this change goes to GitHub without a decision", words}},
+	"internal/promotion/api.go":          {{"this change goes to GitHub without an approval", words}},
+	"internal/promotion/change.go":       {{"use the button of GitHub", words}},
+	"internal/promotion/keeper.go":       {{"ClosedOnGitHub", words}},
+	"internal/protection/github.go":      {{"", rules}},
+	"internal/redact/redact.go":          {{"", other}}, // what a credential looks like
+	"internal/runcontrol/unattended.go":  {{"", words}},
+	"internal/scoreboard/scoreboard.go":  {{"ClosedOnGitHub", words}},
+	"cmd/env-builder/main.go":            {{"", rules}},
+	"cmd/protection/main.go":             {{"", rules}},
+	"cmd/tada/change.go":                 {{"", words}},
+	"cmd/tada/import.go":                 {{"on staging or on GitHub", words}},
+	"cmd/tada/item.go":                   {{"on staging or on GitHub", words}},
+	"cmd/tada/main.go":                   {{"", words}},
+	"cmd/tada/repository_checks.go":      {{"", words}},
+	"cmd/tada/show.go":                   {{"merges it on GitHub", words}},
+	"cmd/tada/unattended.go":             {{"", words}},
 }
 
 // named returns each name and text in a file that has a word of a provider.
@@ -235,8 +272,8 @@ func named(content any, name string) ([]string, error) {
 	ast.Inspect(file, func(n ast.Node) bool {
 		switch n := n.(type) {
 		case *ast.ImportSpec:
-			if path, err := strconv.Unquote(n.Path.Value); err == nil && strings.HasPrefix(path, "tada/internal/producthost/") && path != "tada/internal/producthost/producthosts" {
-				found = append(found, path) // the core knows the contract and the list
+			if path, err := strconv.Unquote(n.Path.Value); err == nil && strings.HasPrefix(path, "tada/internal/producthost/") && path != "tada/internal/producthost/producthosts" && path != "tada/internal/producthost/hosts" {
+				found = append(found, path) // the core knows the contract, the list and the configuration
 			}
 			return false
 		case *ast.Ident:

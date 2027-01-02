@@ -89,7 +89,7 @@ func Load(ctx context.Context, q *db.Queries, run uuid.UUID) (Change, error) {
 		return c, nil
 	}
 
-	spec, _, err := environment.Of(c.ProductName) // without one, nobody has compared the checks
+	spec, _, err := environment.Of(c.ProductHost, c.ProductName) // without one, nobody has compared the checks
 	if err != nil {
 		return c, err
 	}

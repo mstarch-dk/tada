@@ -7,6 +7,8 @@ import (
 	"crypto/rand"
 	"errors"
 	"io"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -417,4 +419,32 @@ func TestDiff(t *testing.T) {
 	none, err := c.CountLines(t.Context(), base, base)
 	require.NoError(t, err)
 	require.Empty(t, none)
+}
+
+// TestSilentHost: nothing goes on waiting for a host after the context has ended.
+func TestSilentHost(t *testing.T) {
+	asked, left := make(chan struct{}, 1), make(chan struct{}, 1)
+	silent := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+		asked <- struct{}{}
+		<-r.Context().Done()
+		left <- struct{}{}
+	}))
+	remote := Remote{URL: silent.URL + "/a/b.git", Branch: "main"}
+	clone, err := Open(t.Context(), t.TempDir(), remote)
+	require.NoError(t, err)
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	go func() {
+		<-asked
+		cancel()
+	}()
+	_, err = clone.Fetch(ctx, remote, "refs/test/main")
+	require.ErrorIs(t, err, context.Canceled)
+	select {
+	case <-left:
+		silent.Close()
+	case <-time.After(10 * time.Second):
+		silent.CloseClientConnections()
+		t.Fatal("a process of git still waits for the host")
+	}
 }

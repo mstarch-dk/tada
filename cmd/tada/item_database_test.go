@@ -87,7 +87,7 @@ func newCLI(t *testing.T) *cli {
 	mux.Handle(tadav1connect.NewPlanServiceHandler(backlog.PlanAPI{API: backlog.API{Backlog: backlog.Backlog{Pool: pool, Service: "api"}}}, options))
 	mux.Handle(tadav1connect.NewRunServiceHandler(pipeline.API{Pool: pool, Definitions: signed}, options))
 	mux.Handle(tadav1connect.NewModelServiceHandler(pipeline.ModelAPI{Pool: pool, Definitions: signed}, options))
-	mux.Handle(tadav1connect.NewRepositoryServiceHandler(repositories.API{Pool: pool}, options))
+	mux.Handle(tadav1connect.NewRepositoryServiceHandler(repositories.API{Pool: pool, Hosts: []string{"github", "git.example"}}, options))
 	mux.Handle(tadav1connect.NewOverviewServiceHandler(overview.API{Pool: pool}, options)) // no evidence of gates: that needs object storage
 	mux.Handle(tadav1connect.NewTranscriptServiceHandler(recordeddata.API{Pool: pool}, options))
 	mux.Handle(tadav1connect.NewFailureServiceHandler(classes.API{Pool: pool}, options))
