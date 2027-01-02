@@ -5,11 +5,11 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-29T19:46:35Z'
-updated_date: '2027-01-02T09:02:39Z'
+updated_date: '2027-01-02T09:04:05Z'
 field_updated_at:
   status: '2027-01-01T19:14:57.657Z'
   assignee: '2027-01-01T19:14:57.657Z'
-  content: '2027-01-02T09:02:39.691Z'
+  content: '2027-01-02T09:04:05.255Z'
 labels:
   - languages
   - pilot
@@ -138,6 +138,8 @@ Read there: the app is installed on sharpquill with contents and pull requests (
 2027-01-02, step 5 with the yes of the owner ("Yes, step 5"): make github-product-test PRODUCT=sharpquill passed in 18 s. GitHub refused the app the merge of pull request 3 (405: approval, 4 of 4 checks, "Cannot update this protected ref"), moving main (422), a push to main, and a push that adds a workflow (no workflows permission). Criterion 1 is met: the rulesets are active, protection check finds no difference, and the three attempts were refused.
 
 2027-01-02, step 11 with the yes of the owner ("Yes, step 11"), not done yet: Forgejo refused to create the repository, status 403, because the token of tada-run-admin has no write:organization. Nothing was created. It needs a token for this one action, as pilot platform-config makes one for itself and deletes it at the end. That is a stronger token than the one in use, so the owner is asked first. docs/admin/repositories.md does not say how the empty repository is made; add it when it has worked.
+
+2027-01-02, step 11 is done, with the yes of the owner to a temporary token ("Yes, temporary token"): the repository mstarch-dk/sharpquill on the Forgejo of the pilot is private and empty, tada-bot may write, and its rules are the same as on market-radar and tada-rehearsal. The check on the server finds no difference on either host. The token had write:organization and write:repository, lived for seconds, is deleted and was refused with 401. docs/admin/repositories.md now has the command. It was tried in this form only against stand-ins; the command that ran on the pilot did the same steps. Next: step 12, by the owner.
 <!-- SECTION:NOTES:END -->
 
 ## Questions & answers

@@ -73,7 +73,27 @@ Add the product to [the token of the check](../runbooks/change-pilot-secrets.md#
 
 ## 4. Make its place on Forgejo
 
-Make an empty repository on Forgejo with the same owner and name as on GitHub, and protect it before anything can write to it. The owner there is an organisation that belongs to `tada-run-admin`, and `tada-bot` may only *write*: as an owner it could change the rules. [This runbook](../runbooks/protected-paths.md#set-the-rules-again) has the command for the pilot. `integrations` then copies `main` of the product there.
+Make an empty repository on Forgejo with the same owner and name as on GitHub, and protect it before anything can write to it. The owner there is an organisation that belongs to `tada-run-admin`, and `tada-bot` may only *write*: as an owner it could change the rules. `integrations` then copies `main` of the product there.
+
+**On the pilot,** this makes the repository. The token that tada has there may not do it, so the command makes one that may, for a few seconds, and deletes it at the end, also after a failure. It must print `201`, `204` and `tokens left: 0`:
+
+```bash
+PILOT_DIR=~/tada-pilot deploy/pilot/pilot ssh platform 'owner=<owner> repository=<name> bash -s' <<'EOF'
+set -euo pipefail
+name=new-repository-$(date +%s)
+sql() { docker exec tada-postgres-1 psql -U postgres -d forgejo -tAqc "$1" </dev/null; }
+trap 'sql "DELETE FROM access_token WHERE name = '"'$name'"'"; echo "tokens left: $(sql "SELECT count(*) FROM access_token WHERE name = '"'$name'"'")"' EXIT
+token=$(docker exec --user git tada-forgejo-1 forgejo admin user generate-access-token --username tada-run-admin --token-name "$name" --scopes write:organization,write:repository --raw </dev/null)
+api() {
+  docker exec -i tada-forgejo-1 curl -sS --fail-with-body -o /dev/null -w '%{http_code}\n' -X "$1" -H 'Content-Type: application/json' --data "$3" \
+    --config - "http://localhost:3000/api/v1$2" <<<"header = \"Authorization: token $token\""
+}
+api POST "/orgs/$owner/repos" "{\"name\": \"$repository\", \"private\": true, \"default_branch\": \"main\"}"
+api PUT "/repos/$owner/$repository/collaborators/tada-bot" '{"permission": "write"}'
+EOF
+```
+
+Then set its rules at once, with `apply-forgejo` from [this runbook](../runbooks/protected-paths.md#set-the-rules-again).
 
 ## 5. Tell tada about it
 
